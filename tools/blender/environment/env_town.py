@@ -11,6 +11,8 @@ import env_moving
 import env_place as E
 import env_props as PR
 import env_winter
+import env_later as L
+import env_hill as H
 
 SQ = C.SQUARE_Y
 PI = math.pi
@@ -160,6 +162,19 @@ def lanes(P, mb):
     P.block(11.6, -2.85, 0.65, 0.65, SQ, 0.9)
     E.crate(mb, 16.5, SQ, 0.05, 0.55, 0.2)
     P.block(16.5, 0.05, 0.6, 0.6, SQ, 0.6)
+
+
+def later(P):
+    """Hugh's years in Crownmarket: a market cross, young trees, the creeper grown thick, a tower rising over the
+    water."""
+    with P.during("later"):
+        mb = P.mb("later_things")
+        L.market_cross(P, mb, -5.6, -14.6, SQ)
+        L.thicker_creeper(P.mb("later_creeper"))
+        L.new_tower(P.mb("later_tower"), -7.0, H.height(-7.0, -84.0) - 0.5, -84.0)
+        for i, (x, z) in enumerate(((-2.6, -16.4), (-8.6, -15.2), (-7.0, -18.2))):
+            P.put("tree_a", (x, SQ, z), 90.0 * i, scale=0.42)
+            P.block(x, z, 0.3, 0.3, SQ, 1.5)
 
 
 def winter(P):

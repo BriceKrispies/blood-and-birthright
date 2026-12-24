@@ -123,7 +123,15 @@ def layout(static):
     for name in static:
         add(name, (0.0, 0.0, 0.0))
     for asset, pos, deg in trees():
-        add(asset, pos, deg)
+        # the big trees about the town are a size larger in Hugh's years
+        if asset == "tree_a":
+            for when, scale in (("autumn", 1.0), ("winter", 1.0), ("later", 1.28)):
+                add(asset, pos, deg)
+                inst[-1]["when"] = when
+                if scale != 1.0:
+                    inst[-1]["scale"] = [scale] * 3
+        else:
+            add(asset, pos, deg)
     return inst
 
 
@@ -225,6 +233,7 @@ def main():
     town = E.Place("crownmarket", "open")
     env_town.build(town)
     env_town.winter(town)
+    env_town.later(town)
     for whens, parts in S.SEASONAL.items():
         town.seasonal.setdefault(whens, []).extend(parts)
     builders += town.static
