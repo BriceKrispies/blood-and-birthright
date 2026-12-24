@@ -6,14 +6,20 @@ days. Win or lose, the family lives with what was promised, and the player inher
 
 Mobile-first, and complete on desktop. Rust, wgpu and Blender.
 
-![Concept art for the opening in Crownmarket](references/01-Crownmarket.png)
+**[Play it in the browser](https://bricekrispies.github.io/blood-and-birthright/).** On a phone, use Chrome and hold it
+sideways. It runs on WebGPU, and on WebGL2 where WebGPU is missing.
 
-*Generated concept art used as a visual target. It is not a screenshot of the game.*
+![Edric arriving at Vale Keep](docs/pictures/vale-keep.jpg)
+
+*A picture of the game running in its desktop window.*
 
 ## Status
 
-The repository holds the brief, the visual references and the working documents. There is no game code
-yet. [docs/PROGRESS.md](docs/PROGRESS.md) has the current state and the next task.
+The whole campaign can be played, from the letter in October 1462 to the seal set by Edric's son in 1476. It is still
+being improved. It has not yet been measured on a real phone. [docs/PROGRESS.md](docs/PROGRESS.md) has the current
+state and the next task.
+
+To run it on a desktop: `cargo run --release -p bb-game`. To build the web version: `scripts/build-web.sh release`.
 
 ## Documents
 
