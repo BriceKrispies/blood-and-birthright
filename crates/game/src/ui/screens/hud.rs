@@ -175,7 +175,7 @@ fn compass(cx: &mut Cx<'_>, safe: Rect, id_right: f32, date_left: f32, phone: bo
         return;
     }
     let top = safe.min.y + 6.0;
-    let name_size = cx.t(if phone { 14.0 } else { 17.0 });
+    let name_size = cx.t(if phone { 16.0 } else { 17.0 });
     let plate = Rect::new(mid - half, top, half * 2.0, 28.0 + name_size * 1.35);
     // A soft shade, not a box: the sky shows through.
     let none = Color::NONE;
@@ -727,14 +727,10 @@ fn standing_words(cx: &Cx<'_>) -> String {
 fn slim_lines(cx: &Cx<'_>) -> Vec<(String, TextStyle)> {
     let short = |t: bb_sim::Time| {
         let d = t.date();
-        format!(
-            "{} {}",
-            d.day,
-            &bb_sim::calendar::MONTHS[(d.month - 1) as usize][..3]
-        )
+        format!("{} {}", d.day, bb_sim::calendar::MONTHS[(d.month - 1) as usize])
     };
     let now = cx.world.now;
-    let small = TextStyle::new(cx.t(14.0), Face::Regular, theme::IVORY).align(Align::Center);
+    let small = TextStyle::new(cx.t(16.0), Face::Regular, theme::IVORY).align(Align::Center);
     let title = TextStyle::new(cx.t(16.0), Face::Medium, theme::GOLD_LIGHT).align(Align::Center);
     if vote_ahead(cx.world) {
         let vote = cx.world.vote_at;
@@ -852,7 +848,7 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
     people.sort_by_key(|won| !won);
     let count = people.len().max(1);
     let d = cx.world.vote_at.date();
-    let month = &bb_sim::calendar::MONTHS[(d.month - 1) as usize][..3];
+    let month = bb_sim::calendar::MONTHS[(d.month - 1) as usize];
     let when = if d == cx.world.now.date() {
         "noon today".to_string()
     } else {

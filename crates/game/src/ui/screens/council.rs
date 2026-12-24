@@ -97,7 +97,7 @@ pub fn draw(cx: &mut Cx<'_>, content: Rect) {
 fn header(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
     let title = TextStyle::new(cx.t(if phone { 19.0 } else { 32.0 }), Face::Medium, theme::IVORY)
         .align(Align::Center);
-    let sub = TextStyle::new(cx.t(if phone { 14.0 } else { 17.0 }), Face::Italic, theme::IVORY)
+    let sub = TextStyle::new(cx.t(if phone { 16.0 } else { 17.0 }), Face::Italic, theme::IVORY)
         .align(Align::Center);
     let mut y = r.min.y + 2.0;
     let th = title.size * 1.25;
@@ -248,7 +248,7 @@ fn seat(cx: &mut Cx<'_>, who: PersonId, p: Vec2, pr: f32, lw: f32, phone: bool) 
         seal(common::known(cx, who))
     };
     ornament::wax_seal(cx.list, p + Vec2::new(pr * 0.82, pr * 0.7), pr * 0.36, face, sym);
-    let st = TextStyle::new(cx.t(if phone { 14.0 } else { 17.0 }), Face::Medium, theme::IVORY)
+    let st = TextStyle::new(cx.t(if phone { 16.0 } else { 17.0 }), Face::Medium, theme::IVORY)
         .align(Align::Center);
     cx.label(Rect::new(p.x - lw * 0.5, p.y + pr + 2.0, lw, name_h), &name, st);
     cx.hit(&key, hit, Tap::Person(who), true);
@@ -342,7 +342,7 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     };
     let role = format!("{}  \u{2022}  {age}", kit::role(cx.world, p));
     let opinion = format!("Opinion {:+}", cx.world.people[&p].opinion);
-    let small = cx.t(if phone { 14.0 } else { 17.0 });
+    let small = cx.t(if phone { 16.0 } else { 17.0 });
     let lh = small * 1.3;
     let mut y;
     if phone {

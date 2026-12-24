@@ -100,11 +100,18 @@ fn rows(world: &World) -> Vec<Row<'_>> {
             ItemGiven { item: i, from, .. } if *i == item::YSABEL_LETTER => {
                 ("A Private Letter".to_string(), name(*from), Art::Letter)
             }
-            LetterRead { item: i, by } if *i == item::YSABEL_LETTER => (
-                format!("{} read the letter", words::doer(world, *by)),
-                name(YSABEL),
-                Art::Letter,
-            ),
+            LetterRead { item: i, by } if *i == item::YSABEL_LETTER => {
+                // Taken and opened the same day, it is one letter and one entry.
+                let day = e.at.date();
+                out.retain(|r| {
+                    !(matches!(r.ev.kind, ItemGiven { item: g, .. } if g == *i) && r.at.date() == day)
+                });
+                (
+                    format!("{} read the letter", words::doer(world, *by)),
+                    name(YSABEL),
+                    Art::Letter,
+                )
+            }
             LetterDeclined { item: i, by } if *i == item::YSABEL_LETTER => (
                 format!("{} declined the letter", words::doer(world, *by)),
                 name(YSABEL),
@@ -403,7 +410,7 @@ pub fn draw(cx: &mut Cx<'_>, _full: Rect) {
             "journal-back",
             Rect::new(right.min.x + 8.0, right.max.y - 56.0, 180.0, 48.0),
             "Back to the list",
-            Btn::tap(Tap::Entry(None)).icon(Icon::Chevron),
+            Btn::tap(Tap::Entry(None)),
         );
     }
 }
@@ -604,7 +611,7 @@ fn list_leaf(cx: &mut Cx<'_>, leaf: Rect, all: &[Row<'_>], shown_id: Option<Even
         let key_s = format!("jf-{key}");
         cx.hot(&key_s, r);
         let ink = if on { theme::GOLD_LIGHT } else { theme::IVORY };
-        let size = cx.t(if phone { 15.0 } else { 18.0 });
+        let size = cx.t(if phone { 16.0 } else { 18.0 });
         let st = TextStyle::new(size, Face::Italic, ink).align(Align::Center);
         let st = cx.fit(label, st, r.w() - 8.0);
         cx.label(r.inset(4.0), label, st);
@@ -621,7 +628,7 @@ fn list_leaf(cx: &mut Cx<'_>, leaf: Rect, all: &[Row<'_>], shown_id: Option<Even
         false,
     );
     cx.hot("jf-Accounts", r);
-    let st = TextStyle::new(cx.t(if phone { 15.0 } else { 18.0 }), Face::Italic, theme::IVORY)
+    let st = TextStyle::new(cx.t(if phone { 16.0 } else { 18.0 }), Face::Italic, theme::IVORY)
         .align(Align::Center);
     let at = r.inset(2.0);
     let st = cx.fit("Accounts", st, at.w());
@@ -669,7 +676,7 @@ fn list_leaf(cx: &mut Cx<'_>, leaf: Rect, all: &[Row<'_>], shown_id: Option<Even
     let date_h = cx.t(18.0);
     let title_h = cx.t(if phone { 22.0 } else { 27.0 });
     let sub_h = cx.t(19.0);
-    let row_h = date_h + title_h + sub_h + if phone { 14.0 } else { 16.0 };
+    let row_h = date_h + title_h + sub_h + if phone { 16.0 } else { 16.0 };
     let rid = cx.region("journal-list", view, false);
     let max = (row_h * shown.len() as f32 - view.h()).max(0.0);
     let off = cx.view_id(rid).offset.y.clamp(-max, 0.0);
@@ -726,7 +733,7 @@ fn list_leaf(cx: &mut Cx<'_>, leaf: Rect, all: &[Row<'_>], shown_id: Option<Even
         cx.label(
             Rect::new(x, top, w, date_h),
             &r.at.date().to_string(),
-            TextStyle::new(cx.t(14.0), Face::Italic, theme::IVORY),
+            TextStyle::new(cx.t(16.0), Face::Italic, theme::IVORY),
         );
         cx.label(
             Rect::new(x, top + date_h + 1.0, w, title_h),
@@ -736,7 +743,7 @@ fn list_leaf(cx: &mut Cx<'_>, leaf: Rect, all: &[Row<'_>], shown_id: Option<Even
         cx.label(
             Rect::new(x, top + date_h + title_h + 4.0, w, sub_h),
             &r.sub,
-            TextStyle::new(cx.t(14.0), Face::Italic, theme::INK_MUTED),
+            TextStyle::new(cx.t(16.0), Face::Italic, theme::INK_MUTED),
         );
         // Rows cut by the edge of the leaf are not offered as targets.
         if rr.min.y >= view.min.y - 1.0 && rr.max.y <= view.max.y + 1.0 {
@@ -786,7 +793,7 @@ fn page(cx: &mut Cx<'_>, r: Rect, row: &Row<'_>, phone: bool) {
     let letter = matches!(row.art, Art::Letter);
     let pr = if phone { 20.0 } else { 40.0 };
     let tx = if letter {
-        r.min.x + pr * 2.0 + if phone { 14.0 } else { 40.0 }
+        r.min.x + pr * 2.0 + if phone { 16.0 } else { 40.0 }
     } else {
         r.min.x
     };
@@ -812,7 +819,7 @@ fn page(cx: &mut Cx<'_>, r: Rect, row: &Row<'_>, phone: bool) {
     cx.label(
         Rect::new(tx, r.min.y + title_h, tw, date_h),
         &row.at.date().to_string(),
-        center(cx.t(if phone { 14.0 } else { 18.0 }), Face::Italic),
+        center(cx.t(if phone { 16.0 } else { 18.0 }), Face::Italic),
     );
     let mut top = r.min.y + (title_h + date_h).max(if letter { pr * 2.0 + 8.0 } else { 0.0 }) + 4.0;
     ornament::divider(
@@ -837,7 +844,7 @@ fn page(cx: &mut Cx<'_>, r: Rect, row: &Row<'_>, phone: bool) {
     // The body scrolls when the text setting makes it longer than the page.
     let rid = cx.region("journal-page", body, false);
     let prev = cx.view_id(rid).offset.y;
-    let st = TextStyle::new(cx.t(if phone { 15.0 } else { 20.0 }), Face::Italic, ink);
+    let st = TextStyle::new(cx.t(if phone { 16.0 } else { 20.0 }), Face::Italic, ink);
     let mut paragraphs: Vec<String> = Vec::new();
     let mut signature = None;
     match &row.ev.kind {

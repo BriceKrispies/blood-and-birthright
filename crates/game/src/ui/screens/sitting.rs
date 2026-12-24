@@ -272,12 +272,18 @@ fn strip(
         let under = face * 2.0 + 7.0;
         let room = Rect::new(at.min.x + 1.0, at.min.y + under, at.w() - 2.0, small * 1.3);
         cx.label(room, name, st);
-        if let Some((_, absent)) = proxies.iter().find(|p| p.0 == *who) {
-            let full = common::short_name(cx, *absent);
+        // Both ends of a proxy are marked, so that neither vote is taken for the voter's own.
+        let proxy = proxies.iter().find_map(|p| match (p.0 == *who, p.1 == *who) {
+            (true, _) => Some(("for", p.1)),
+            (_, true) => Some(("by", p.0)),
+            _ => None,
+        });
+        if let Some((word, other)) = proxy {
+            let full = common::short_name(cx, other);
             let given = full.split_whitespace().nth(1).unwrap_or(&full);
             let second = Rect::new(room.min.x, room.max.y - 1.0, room.w(), small * 1.2);
             let st = TextStyle::new(small, Face::Italic, theme::IVORY).align(Align::Center);
-            cx.label(second, &format!("for {given}"), st);
+            cx.label(second, &format!("{word} {given}"), st);
         }
         let key = format!("seat-{}", who.0);
         let shown = (cx.sel.seat != Some(*who)).then_some(*who);
@@ -301,7 +307,16 @@ fn strip(
         } else {
             format!("{name} {n}, elected")
         };
-        cx.label(at, &so_far, st);
+        // The shield beside each name is the one set on whoever gave it: the key to the letters.
+        let shield = [Mark::VotedEdric, Mark::VotedRolf][i];
+        let wide = cx.text.measure(&so_far, &st, None).x;
+        let mid = Vec2::new(at.center().x - wide * 0.5 - 4.0, at.center().y);
+        seal(cx, mid, 8.0, shield, 1.0);
+        cx.label(
+            Rect::new(at.min.x + 10.0, at.min.y, at.w() - 10.0, at.h()),
+            &so_far,
+            st,
+        );
     }
     r.max.y
 }
@@ -432,7 +447,8 @@ pub fn draw(cx: &mut Cx<'_>) {
         .flatten();
     let speaker = voter.unwrap_or(v.speaker);
     let seats: Vec<(PersonId, Option<Seat>)> = v.seats.iter().map(|(p, s)| (*p, Some(*s))).collect();
-    let foot = strip(cx, &seats, cx.sel.seat.or(Some(speaker)), &events, hidden);
+    // The seals and the count stand with the words: the strip is never behind what has been said aloud.
+    let foot = strip(cx, &seats, cx.sel.seat.or(Some(speaker)), &events, None);
     if let Some(who) = cx.sel.seat {
         return about(cx, foot, who, &events, hidden);
     }

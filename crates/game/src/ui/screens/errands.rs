@@ -104,7 +104,7 @@ pub fn draw(cx: &mut Cx<'_>) {
         );
         let x = at.min.x + 46.0;
         let name = TextStyle::new(cx.t(17.0), Face::Medium, theme::IVORY);
-        let small = TextStyle::new(cx.t(14.0), Face::Italic, theme::INK_MUTED);
+        let small = TextStyle::new(cx.t(16.0), Face::Italic, theme::INK_MUTED);
         let (nh, sh) = (name.size * 1.25, small.size * 1.25);
         let top = at.center().y - (nh + sh) * 0.5;
         cx.label(Rect::new(x, top, at.max.x - x - 8.0, nh), label, name);

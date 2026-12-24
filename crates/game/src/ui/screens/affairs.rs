@@ -9,6 +9,7 @@ use super::super::{Tap, UiCommand};
 use super::bridge::Told;
 use super::charges::Charge;
 use super::kit::{self, Opt};
+use super::receipts;
 use bb_sim::ids::{item, person::*};
 use bb_sim::world::charter::{self, WITNESSES};
 use bb_sim::world::journal::{callings_within, item_name};
@@ -35,14 +36,8 @@ pub fn draw(cx: &mut Cx<'_>) {
     let section = cx.sel.section.min(FAMILY);
     let title = "Affairs of the house";
     let leave = Some(("Leave", Tap::Home));
-    // The waiting list is a page only as large as what it holds; the rest have the whole screen.
-    let body = if section == WAITING {
-        let wide = cx.t(720.0).min(760.0);
-        let tall = waiting_height(cx, wide - 18.0);
-        kit::side(cx, title, leave, wide, tall + 54.0)
-    } else {
-        kit::frame(cx, title, leave)
-    };
+    // One size for every tab, so that the tabs stay where they were pressed.
+    let body = kit::frame(cx, title, leave);
     let tw = (body.w() - 4.0 * 4.0) / 5.0;
     for (i, (key, label)) in SECTIONS.iter().enumerate() {
         let r = Rect::new(body.min.x + i as f32 * (tw + 4.0), body.min.y, tw, 48.0);
@@ -95,22 +90,6 @@ fn waiting_words(w: &World, pick: usize) -> (Option<DecisionId>, usize, Vec<Stri
     // Where is on the ride button, or is where the player stands.
     let lines = vec![format!("{}, by {}.", d.title, d.deadline.date()), asked];
     (Some(id), open.len(), lines)
-}
-
-/// How tall the waiting tab's contents stand in a page `wide`.
-fn waiting_height(cx: &mut Cx<'_>, wide: f32) -> f32 {
-    let (matter, count, lines) = waiting_words(cx.world, cx.sel.pick);
-    let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Regular, theme::INK);
-    let styled: Vec<_> = lines.into_iter().map(|l| (l, st)).collect();
-    let Some(id) = matter else {
-        return kit::text_height(cx, &styled, wide);
-    };
-    let left = wide * 0.46;
-    let away = cx.world.player_spot != cx.world.decisions[&id].at;
-    let feet = usize::from(away) + usize::from(count > 1);
-    let text = kit::text_height(cx, &styled, left) + feet as f32 * 54.0;
-    let opts = answers(cx, id);
-    text.max(kit::options_height(cx, &opts, wide - left - 10.0))
 }
 
 fn waiting(cx: &mut Cx<'_>, r: Rect) {
@@ -347,19 +326,20 @@ fn bridge(cx: &mut Cx<'_>, r: Rect) {
     let gone = if shares {
         format!(
             "diverted {}, held for the piers {}, ",
-            totals.diverted.whole_gold(),
-            totals.repairs.whole_gold()
+            receipts::gold(totals.diverted),
+            receipts::gold(totals.repairs)
         )
     } else {
         String::new()
     };
     let mut lead = vec![format!(
-        "Tolls {}. Collected {}, {gone}costs {}, received {} gold. Treasury {} gold.",
+        // To the penny, as the household book has them: parts rounded one by one do not add up.
+        "Tolls {}. Collected {}, {gone}costs {}, received {}. Treasury {}.",
         if w.tolls_active { "running" } else { "suspended" },
-        totals.collected.whole_gold(),
-        totals.costs.whole_gold(),
-        totals.received.whole_gold(),
-        w.treasury.whole_gold()
+        receipts::gold(totals.collected),
+        receipts::gold(totals.costs),
+        receipts::gold(totals.received),
+        receipts::gold(w.treasury)
     )];
     let mut opts = Vec::new();
     let go = |cx: &Cx<'_>, opts: &mut Vec<Opt>, to: Spot| {

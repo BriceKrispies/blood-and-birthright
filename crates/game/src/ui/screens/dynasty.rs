@@ -52,7 +52,7 @@ pub fn draw(cx: &mut Cx<'_>, content: Rect) {
 /// The house's shield, name and motto. Returns the height taken.
 fn heading(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
     let title = TextStyle::new(cx.t(if phone { 20.0 } else { 36.0 }), Face::Medium, theme::IVORY);
-    let motto = TextStyle::new(cx.t(if phone { 14.0 } else { 17.0 }), Face::Italic, theme::IVORY);
+    let motto = TextStyle::new(cx.t(if phone { 16.0 } else { 17.0 }), Face::Italic, theme::IVORY);
     let tw = cx.text.measure("House Vale", &title, None).x;
     let mw = cx.text.measure(data::MOTTO, &motto, None).x;
     let h = title.size * 1.25 + if phone { 0.0 } else { motto.size * 1.3 };
@@ -212,7 +212,7 @@ fn tree(cx: &mut Cx<'_>, r: Rect, phone: bool) {
             name = format!("{name}, {}", if you { "you" } else { mark });
         }
         let lw = (ux * 1.1 * k.clamp(0.8, 1.3)).max(96.0);
-        let style = TextStyle::new(cx.t(if phone { 14.0 } else { 18.0 }), Face::Medium, theme::IVORY)
+        let style = TextStyle::new(cx.t(if phone { 16.0 } else { 18.0 }), Face::Medium, theme::IVORY)
             .align(Align::Center);
         let nr = Rect::new(c.x - lw * 0.5, c.y + prs + 3.0, lw, name_h);
         match mark {
@@ -276,7 +276,7 @@ fn ribbon(cx: &mut Cx<'_>, c: Vec2, s: &str, h: f32) {
     cx.label(
         r,
         s,
-        TextStyle::new(cx.t(13.0), Face::Bold, theme::INK_DARK).align(Align::Center),
+        TextStyle::new(cx.t(16.0), Face::Bold, theme::INK_DARK).align(Align::Center),
     );
 }
 
@@ -354,7 +354,7 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
         cx.label(
             Rect::new(tx, y + cx.t(21.0), tw, cx.t(18.0)),
             &role,
-            TextStyle::new(cx.t(14.0), Face::Italic, theme::IVORY),
+            TextStyle::new(cx.t(16.0), Face::Italic, theme::IVORY),
         );
         if p != cx.world.player && cx.world.people[&p].alive {
             let oy = y + cx.t(39.0) + cx.t(9.0);
@@ -362,7 +362,7 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
             cx.label(
                 Rect::new(tx + 18.0, oy - cx.t(9.0), tw - 18.0, cx.t(18.0)),
                 &format!("Opinion {op:+}"),
-                TextStyle::new(cx.t(14.0), Face::Medium, theme::IVORY),
+                TextStyle::new(cx.t(16.0), Face::Medium, theme::IVORY),
             );
         }
         y += (pr * 2.0 + 8.0).max(cx.t(58.0));
@@ -432,19 +432,19 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
             cx.label(
                 Rect::new(tx, y, r.max.x - tx, lh),
                 "The Succession Vote",
-                TextStyle::new(cx.t(if phone { 14.0 } else { 19.0 }), Face::Medium, theme::IVORY),
+                TextStyle::new(cx.t(if phone { 16.0 } else { 19.0 }), Face::Medium, theme::IVORY),
             );
             cx.label(
                 Rect::new(tx, y + lh, r.max.x - tx, lh),
                 word,
-                TextStyle::new(cx.t(if phone { 14.0 } else { 17.0 }), Face::Italic, col),
+                TextStyle::new(cx.t(if phone { 16.0 } else { 17.0 }), Face::Italic, col),
             );
             y += lh * 2.0 + 6.0;
         }
     }
     // The reason heard, then the family ties, as many as fit above the actions.
     let mut lines: Vec<(String, TextStyle)> = Vec::new();
-    let small = cx.t(if phone { 14.0 } else { 16.0 });
+    let small = cx.t(if phone { 16.0 } else { 16.0 });
     if let Some(why) = known_reason(cx, p) {
         lines.push((why, center(small, Face::Italic, theme::IVORY)));
     }

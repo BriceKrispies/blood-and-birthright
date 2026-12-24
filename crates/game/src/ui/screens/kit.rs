@@ -772,6 +772,11 @@ pub fn tap(w: &World, action: &Action, then: Vec<Tap>) -> Tap {
             lines.extend(pending(w));
             "Let the time pass?"
         }
+        // Hours are not lost to a finger that only brushed the line.
+        Action::WaitUntil { at } if at.0 - w.now.0 >= LONG_WAIT => {
+            lines.push(format!("It will be {}.", when(*at)));
+            "Let the hours pass?"
+        }
         _ if !lines.is_empty() => "Go on?",
         _ => return yes,
     };
@@ -781,6 +786,9 @@ pub fn tap(w: &World, action: &Action, then: Vec<Tap>) -> Tap {
         yes,
     }))
 }
+
+/// Minutes of waiting that are asked about before they pass.
+const LONG_WAIT: i64 = 120;
 
 /// When a seat can be taken before the vote.
 pub fn chamber_opens(w: &World) -> Time {
