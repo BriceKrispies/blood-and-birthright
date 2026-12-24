@@ -32,8 +32,22 @@ impl Scenario for Opening {
 
 /// From a clean launch to the street of a new game.
 pub fn new_game(ctx: &mut Ctx) -> Res<()> {
+    // A desktop window that has just been sized still shows the old layout until the game draws again, and a click
+    // aimed by that picture lands elsewhere. Once it has, the motto under the title is in the middle of the window.
+    let desktop = ctx.has_keys();
     let (seen, _) = wait_for(ctx, "the title screen", |s| {
-        (s.has("New Game") || s.has("Play in this tab")).then_some(())
+        let centred = || match (
+            s.find_in("Still Waters", Area::ALL),
+            s.find_in("Steady Wings", Area::ALL),
+        ) {
+            (Some(left), Some(right)) => {
+                let off = (left.x as i64 + (right.x + right.w) as i64 - s.frame.w as i64).abs();
+                off * 10 < s.frame.w as i64
+            }
+            _ => false,
+        };
+        let ready = s.has("Play in this tab") || (s.has("New Game") && (!desktop || centred()));
+        ready.then_some(())
     })?;
     // The web build first asks how to show itself.
     if !seen.has("New Game") {

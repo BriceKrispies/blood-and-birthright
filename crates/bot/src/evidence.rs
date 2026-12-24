@@ -2,16 +2,17 @@
 
 use crate::Res;
 use crate::frame::Frame;
+use crate::proc::Group;
 use serde_json::{Value, json};
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 
 pub struct Evidence {
     pub dir: PathBuf,
     trace: BufWriter<File>,
-    video: Option<Child>,
+    video: Option<Group>,
     video_size: Option<(u32, u32)>,
     video_frames: u64,
     decisions: u32,
@@ -53,8 +54,8 @@ impl Evidence {
         // yuv420p needs even dimensions, so odd edges are trimmed for the video only.
         let f = &f.crop(crate::frame::Rect::new(0, 0, f.w & !1, f.h & !1));
         if self.video.is_none() {
-            let child = Command::new("ffmpeg")
-                .args(["-hide_banner", "-loglevel", "error", "-y", "-threads", "1"])
+            let mut cmd = Command::new("ffmpeg");
+            cmd.args(["-hide_banner", "-loglevel", "error", "-y", "-threads", "1"])
                 .args([
                     "-f",
                     "rawvideo",
@@ -70,8 +71,8 @@ impl Evidence {
                 .args(["-fps_mode", "vfr"])
                 .arg(self.dir.join("video.mp4"))
                 .stdin(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn();
+                .stderr(Stdio::piped());
+            let child = Group::spawn("ffmpeg", cmd);
             match child {
                 Ok(c) => {
                     self.video = Some(c);
@@ -86,7 +87,7 @@ impl Evidence {
         if self.video_size != Some((f.w, f.h)) {
             return Ok(());
         }
-        if let Some(stdin) = self.video.as_mut().and_then(|c| c.stdin.as_mut())
+        if let Some(stdin) = self.video.as_mut().and_then(|c| c.child.stdin.as_mut())
             && stdin.write_all(&f.rgb).is_ok()
         {
             self.video_frames += 1;
@@ -109,11 +110,11 @@ impl Evidence {
     pub fn finish(&mut self) -> Res<Value> {
         self.trace.flush()?;
         if let Some(mut c) = self.video.take() {
-            drop(c.stdin.take());
-            let status = c.wait()?;
+            drop(c.child.stdin.take());
+            let status = c.child.wait()?;
             if !status.success() {
                 let mut err = String::new();
-                if let Some(mut e) = c.stderr.take() {
+                if let Some(mut e) = c.child.stderr.take() {
                     use std::io::Read;
                     let _ = e.read_to_string(&mut err);
                 }
@@ -128,14 +129,5 @@ impl Evidence {
         Ok(
             json!({"video": video.display().to_string(), "video_bytes": size, "video_frames": self.video_frames}),
         )
-    }
-}
-
-impl Drop for Evidence {
-    fn drop(&mut self) {
-        if let Some(mut c) = self.video.take() {
-            let _ = c.kill();
-            let _ = c.wait();
-        }
     }
 }
