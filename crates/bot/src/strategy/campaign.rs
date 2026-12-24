@@ -108,7 +108,7 @@ fn classify(s: &Seen) -> Option<Screen> {
         Screen::Credits
     } else if s.has("Affairs of the house") {
         Screen::Affairs
-    } else if s.has("Vale Lands") {
+    } else if s.has("holdings") && s.has("Monthly income") {
         Screen::Estates
     } else if s.has("All entries") {
         Screen::Journal
