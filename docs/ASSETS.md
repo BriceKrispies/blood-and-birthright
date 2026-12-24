@@ -23,7 +23,9 @@ Haven publishes everything it offers under CC0 1.0 (https://polyhaven.com/licens
 credited anyway. The files and their authors come from its API; its web pages could not be opened from the build machine, so
 the licence line on the pages below still wants a look by a person.
 `tools/blender/environment/env_photo.py` fetches them at 1024 px from `dl.polyhaven.org`, evens out their light, grades them
-to the game's palette and shrinks them to 512 px. The layers keep only lightness and slope. `grunge` and `ripples` use no photograph.
+to the game's palette and shrinks them to 512 px. The layers keep only lightness and slope. `grunge`, `ripples` and `wicker`
+use no photograph. The props (pots, fruit, sacks, baskets, cloth, sheaves, the mill wheel) carry their whole colour on the
+vertices and borrow only the grain of a layer, so they add no picture of their own.
 
 | Item | Page | Author | Used for |
 | --- | --- | --- | --- |

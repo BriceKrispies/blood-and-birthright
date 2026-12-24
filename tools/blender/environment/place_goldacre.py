@@ -50,7 +50,7 @@ def windmill(P, mb):
     mb.shade = lambda p, n: 0.74 + 0.26 * min(1.0, max(0.0, p[1] / 6.0)) * (0.93 + 0.07 * math.sin(p[0] * 1.3 + p[1]))
     mb.lathe("stone", (cx, 0, cz), [(4.3, -0.2), (4.0, 2.0), (3.15, 11.0), (3.35, 11.3)], seg=16, cap=False)
     mb.shade = None
-    mb.lathe("planks", (cx, 11.3, cz), [(3.5, 0.0), (3.0, 1.4), (1.8, 2.9), (0.0, 3.7)], seg=16, cap=False)
+    mb.lathe("planks", (cx, 11.3, cz), [(3.0, -0.12), (3.55, -0.12), (3.5, 0.06), (3.0, 1.4), (1.8, 2.9), (0.0, 3.7)], seg=16, cap=False)
     mb.lathe("iron", (cx, 15.0, cz), [(0.1, 0.0), (0.02, 0.8)], seg=6, cap=False)
     # door and windows toward the yard
     E.plank_door(mb, cx, 0.1, cz + 4.22, 1.3, 2.3)
@@ -108,10 +108,10 @@ def barn(P, mb, sacks):
     # a ladder to the eave, and the last sheaves leaning by the door
     lx = x0 + 2.6
     for dx in (-0.22, 0.22):
-        E.beam(mb, "oak", (lx + dx, 0.0, z1 + 1.15), (lx + dx, 3.5, z1 + 0.3), 0.032, caps=True)
+        E.beam(mb, "oak", (lx + dx, 0.0, z1 + 1.1), (lx + dx, 3.02, z1 + 0.14), 0.032, caps=True)
     for i in range(1, 11):
         t = i / 11
-        E.beam(mb, "oak", (lx - 0.22, 3.5 * t, z1 + 1.15 - 0.85 * t), (lx + 0.22, 3.5 * t, z1 + 1.15 - 0.85 * t), 0.02)
+        E.beam(mb, "oak", (lx - 0.22, 3.02 * t, z1 + 1.1 - 0.96 * t), (lx + 0.22, 3.02 * t, z1 + 1.1 - 0.96 * t), 0.02)
     P.block(lx, z1 + 0.7, 0.6, 1.0, 0.0, 2.5)
     for i, (dx, dz, k) in enumerate(((9.35, 0.55, 1.0), (10.0, 0.5, 0.92), (9.65, 1.0, 0.85))):
         x, z, a = x0 + dx, z1 + dz, 2.1 * i
@@ -126,6 +126,9 @@ def barn(P, mb, sacks):
     mb.push(((x0 + x1) / 2, 0, (z0 + z1) / 2), math.pi / 2)
     E.pitched_roof(mb, z1 - z0, x1 - x0, H_, 4.2, "thatch", over=0.6, gable_key="planks")
     mb.pop()
+    for x in (x0 + 0.12, x1 - 0.12):  # the gables boarded on their inner side too
+        mb.extrude("planks", [[(z0, H_ - 0.05), (z1, H_ - 0.05), ((z0 + z1) / 2, H_ + 4.1)]], (x, 0.0, 0.0), (0, 0, 1),
+                   (0, 1, 0), 0.05)
     for x in (x0 + 4.3, x0 + 8.7):
         mb.box("oak", (x, H_ - 0.1, (z0 + z1) / 2), 0.24, 0.3, z1 - z0, bevel=0.04)
         E.beam(mb, "oak", (x, H_, (z0 + z1) / 2), (x, H_ + 4.0, (z0 + z1) / 2), 0.1)

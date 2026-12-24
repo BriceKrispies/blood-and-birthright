@@ -148,7 +148,7 @@ def timber_yard(P, mb):
     # the saw pit: a trunk on trestles over the trench, the long saw standing in its cut
     E.floor(mb, "dirt", 8.5, 25.0, -9.5, 9.5, 0.006, 3.0)
     R.verge_round(mb, 8.5, 25.0, -9.5, 9.5, 0.006, 1.1)
-    mb.box("paint", (14.5, 0.012, -3.5), 3.6, 0.006, 1.0, tint=(0.07, 0.05, 0.03))
+    mb.box("linen", (14.5, 0.012, -3.5), 3.6, 0.006, 1.0, tint=(0.012, 0.008, 0.005))
     for z in (-4.12, -2.88):
         mb.box("oak", (14.5, 0.09, z), 4.0, 0.18, 0.22, bevel=0.03)
     for x in (12.6, 16.4):
@@ -161,7 +161,7 @@ def timber_yard(P, mb):
         E.beam(mb, "oak", (15.4 - w / 2, y, -3.5), (15.4 + w / 2, y, -3.5), 0.022, caps=True)
     for _ in range(60):
         x, z = 14.6 + rng.gauss(0, 1.2), -2.4 + rng.gauss(0, 0.5)
-        mb.box("paint", (x, 0.016, z), 0.07, 0.008, 0.04, ry=rng.uniform(0, 3), tint=(0.78, 0.6, 0.34))
+        mb.box("linen", (x, 0.016, z), 0.09, 0.008, 0.05, ry=rng.uniform(0, 3), tint=(0.62, 0.42, 0.19))
     P.block(14.5, -3.5, 6.1, 1.8, 0.0, 1.6)
     # the open sawshed with sawn boards drying in it
     for x in (18.5, 21.5, 24.5):
