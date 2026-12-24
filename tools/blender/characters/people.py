@@ -38,7 +38,7 @@ def folk(male, age, height, wear, hair, stance=None, lines=None, skin=(0.76, 0.5
     """A person built from the shared townsfolk wardrobe."""
     brow = [(0.009, 0.0185), (0.027, 0.0225), (0.043, 0.0232), (0.056, 0.0185)] if male else [(0.011, 0.0235), (0.028, 0.0280), (0.043, 0.0285), (0.055, 0.0240)]
     return dict(stance=stance, outfit="folk", hair="folk", hair_style=style, wear=wear, kind=kind, lod=lod, gown=wear.get("length") in ("floor", "calf"),
-                skin_size=512, budget=extra.pop("budget", 5200), grip_end="near",
+                skin_size=extra.pop("skin_size", 512), budget=extra.pop("budget", 5200), grip_end="near",
                 body=dict(male=float(male), age=age, height=height, muscle=muscle, weight=weight, ideal=0.5, details=details or {}),
                 look=dict(skin=skin, hair=hair, iris=iris, stubble=stubble if male else 0.0, cheek=0.3, age=(min(1.0, max(0.0, (age - 38) / 24)) if lines is None else lines), lips=(0.54, 0.37, 0.33) if male else (0.66, 0.32, 0.31),
                           liner=0.0 if male else 0.2, brow=dict(shape=brow, width=0.0032 if male else 0.0024, count=200, dense=0.45, soft=0.4)),
@@ -70,7 +70,7 @@ FOLK = {
 def principal(male, age, height, wear, hair, **kw):
     kw.setdefault("kind", "principal")
     d = folk(male, age, height, wear, hair, lod=False, **kw)
-    d.update(skin_size=1024, budget=kw.get("budget", 6000))
+    d.update(skin_size=kw.get("skin_size", 1024), budget=kw.get("budget", 6000))
     return d
 
 # Edric's and his wife's features, shared out to their son so that the likeness holds at both ages
@@ -100,7 +100,7 @@ PRINCIPALS = {
     "beran": principal(True, 48, 1.76, dict(body=(0.23, 0.02, 0.045), stuff="wine_brocade", lapels=True, legs=(0.08, 0.06, 0.06), length="calf", edge=(0.55, 0.40, 0.18),
                        fur=(0.17, 0.10, 0.055), chain=True, cloak=(0.16, 0.03, 0.04), hat="cap", hat_colour=(0.20, 0.03, 0.045)),
                        (0.07, 0.05, 0.04), style="long", budget=4000, beard=0.042, stubble=0.9, weight=0.68, muscle=0.6, skin=(0.72, 0.50, 0.39),
-                       details={"nose/nose-hump-incr": 0.5, "nose/nose-width1-incr": 0.25, "head/head-square": 0.35, "eyebrows/eyebrows-trans-down": 0.4}, stance="belt"),
+                       details={"nose/nose-hump-incr": 0.5, "nose/nose-width1-incr": 0.25, "head/head-square": 0.35, "eyebrows/eyebrows-trans-down": 0.4}, stance="belt", skin_size=768),
     "maud": principal(False, 62, 1.62, dict(body=(0.38, 0.34, 0.30), stuff="dove_damask", legs=(0.1, 0.1, 0.1), length="floor", edge=(0.60, 0.50, 0.32),
                       hat="veil", hat_colour=(0.80, 0.77, 0.69), chain=True), (0.45, 0.43, 0.40), style="under",
                       skin=(0.76, 0.57, 0.47), details={"head/head-oval": 0.4, "cheek/*-cheek-volume-decr": 0.4, "nose/nose-scale-depth-incr": 0.25,

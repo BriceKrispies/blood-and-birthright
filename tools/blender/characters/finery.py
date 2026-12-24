@@ -64,7 +64,7 @@ def tufts(path, out, down, rng, n=60, length=0.028):
         quads.append([root - side * w, root + side * w, tip + side * w * 0.15, tip - side * w * 0.15])
     return quads
 
-def links(A, path, normals, weights, rect, painter, pitch=0.024):
+def links(A, path, normals, weights, rect, painter, pitch=0.028):
     """A chain of separate links along a path, lying turn and turn about."""
     path = np.asarray(path)
     seg = np.linalg.norm(np.diff(path, axis=0), axis=1)

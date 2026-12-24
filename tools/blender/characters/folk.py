@@ -405,7 +405,7 @@ def outfit(b, out, P):
         shell, _ = head_shell(b, edge(0.50, -0.55, -0.60), 0.024, drop=0.16)
         A.add("hood", shell, rect, wool(spec["hat_colour"]), rigid)
     elif hat in ("cap", "plumed"):
-        shell, centre = head_shell(b, edge(0.58, 0.20, -0.05), 0.016)
+        shell, centre = head_shell(b, edge(0.58, 0.20, -0.05), 0.016 if hat == "plumed" else 0.027)
         A.add("hat", shell, rect, wool(spec["hat_colour"]), rigid)
         rim = shell[-1]
         mid = rim[:-1].mean(0)
@@ -504,7 +504,7 @@ def outfit(b, out, P):
             A.add("blade", F.sweep(cloth.along([tip, tip - ax * 0.30], 7), [0.018, 0.034, 0.030, 0.022, 0.015, 0.008, 0.001], 8, 0.22, ref=(0, 1, 0)),
                   (896, 912, 128, 48), steel((0.55, 0.57, 0.60), 0.3), hw)
 
-    objs = A.build(scale=spec.get("scale", 1.0), color_quality=70 if spec.get("stuff") else 76)
+    objs = A.build(scale=spec.get("scale", 1.0), color_quality=50 if spec.get("stuff") else 76)
     for T_ in own:
         objs += T_.build(color_quality=82)
     objs += jewels
