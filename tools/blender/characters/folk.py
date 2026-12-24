@@ -24,7 +24,8 @@ def wool(colour, edge=None, edges=("DB",)):
 
 def party(a, b_, device=False, zc=0.0):
     """Quartered cloth for a tabard, optionally with the gold heron on it."""
-    emblem = {"heron": motifs.heron(0.0, 0.0, 0.34, sprays=False), "lion": motifs.lion(0.0, 0.0, 0.36), None: None}[device or None]
+    emblem = {"heron": motifs.heron(0.0, 0.0, 0.34, sprays=False), "lion": motifs.banner_lion(0.0, 0.0, 0.245), None: None}[device or None]
+    lines = motifs.banner_lion(0.0, 0.0, 0.245, details=True) if device == "lion" else None
     base = motifs.fabric((1.0, 1.0, 1.0), 0.9, 1.0)
     def f(q):
         col, r, met, h = base(q)
@@ -38,8 +39,10 @@ def party(a, b_, device=False, zc=0.0):
         if emblem is not None:
             front = q["P"][..., 1] < 0
             m = emblem.sample(np.where(front, x, -x), z - zc)
-            if device == "lion":      # red cloth applied to the gold, not gold thread
-                return paint.mix(col, RED, m), r, met, h + band + m * 2
+            if device == "lion":      # red cloth applied to the gold and worked over with gold lines
+                col = paint.mix(col, RED, m)
+                col = paint.mix(col, GOLD, lines.sample(np.where(front, x, -x), z - zc) * m)
+                return col, r, met, h + band + m * 2
             return motifs.embroider(col, r, met, h + band, m, q)
         return col, r, met, h + band
     return f
@@ -81,6 +84,7 @@ def outfit(b, out, P):
     fit = F.Fit(b)
     bones = gown_bones(fit)
     A = cloth.Atlas(f"{name}_cloth_wool", out, 1024, rough=0.92)
+    own = []        # further sheets of cloth beside the shared one
     hip, sh, neck = fit.hip, fit.sh, fit.neck
     gown = P.get("gown", False)
     waist = hip + 0.13
@@ -208,8 +212,13 @@ def outfit(b, out, P):
             rows = np.concatenate([pick(upper_, nt)[1:], pick(lower, nt2)[1:6]])
             centre = np.stack([np.zeros(rows.shape[:2]), np.full(rows.shape[:2], fit.axis(sh - 0.2)[1]), rows[..., 2]], -1)
             rows = rows + cloth.norm(rows - centre) * 0.014
-            A.add(f"tabard_{nm}", rows, (704 + i * 160, 0, 160, 384), painter,
-                  lambda V: _blend(fit, V, hip))
+            if t_[2] == "lion":     # a device seen close needs pixels of its own
+                if i == 0:
+                    T = cloth.Atlas(f"{name}_tabard_wool", out, 1024, rough=0.92)
+                    own.append(T)
+                T.add(f"tabard_{nm}", rows, (i * 512, 0, 512, 1024), painter, lambda V: _blend(fit, V, hip))
+            else:
+                A.add(f"tabard_{nm}", rows, (704 + i * 160, 0, 160, 384), painter, lambda V: _blend(fit, V, hip))
 
     # --- a short cloak behind
     if spec.get("cloak"):
@@ -366,6 +375,8 @@ def outfit(b, out, P):
                   (896, 912, 128, 48), steel((0.55, 0.57, 0.60), 0.3), hw)
 
     objs = A.build(scale=spec.get("scale", 1.0), color_quality=76)
+    for T_ in own:
+        objs += T_.build(color_quality=82)
     if not (gown or spec.get("length") in ("floor", "calf")):
         bones = {k: v for k, v in bones.items() if not k.startswith("skirt_")}
     return objs, bones, {}, F.keep_skin(b, fit)

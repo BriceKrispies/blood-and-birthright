@@ -547,7 +547,7 @@ def look_about(a, seconds=6.0, gown=False):
 def herald_pose(a, p, held, w, speak):
     """Scroll held upright before him in the left hand, right hand open to the square."""
     sh = p.point("chest", a.sk.head["upperarm_l"])
-    a.carry(p, "l", held["l"], sh + Vector((-0.06, -0.27, -0.21 + 0.008 * np.sin(w))), Vector((-0.12, -0.05, -1.0)), Vector((-1.0, 0.45, 0.0)))
+    a.carry(p, "l", held["l"], sh + Vector((0.115, -0.17, -0.25 + 0.008 * np.sin(w))), Vector((0.05, -0.12, -1.0)), Vector((-1.0, 0.10, 0.0)))
     if speak <= 0:
         a.hang(p, "r")
         a.relaxed(p, "r")

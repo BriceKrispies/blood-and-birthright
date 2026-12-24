@@ -1,4 +1,5 @@
 """Embroidery and weave patterns, drawn as vector shapes and sampled in metres."""
+import os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 import paint
@@ -130,6 +131,24 @@ def lion(cx=0.0, cy=0.0, s=1.0, ppm=1400):
     B((0.30, 0.34), (0.36, 0.46), (0.18, 0.50), (0.18, 0.38), 0.035, 0.030)
     for a in (-2.2, -1.6, -1.0):
         c.leaf(np.array(P(0.18, 0.39)), a, 0.13 * s, 0.045 * s, vein=False)
+    return c
+
+def banner_lion(cx, cy, width, details=False, px=1024):
+    """The lion of the town exactly as it flies on the banners: the environment's own drawing, `width` metres
+    across, facing the viewer's left. With `details`, the lines drawn over it (eye, mane, muscle)."""
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../environment")
+    if here not in sys.path:
+        sys.path.append(here)
+    import env_textures as E
+    art = E.Art(px, px * 7 // 5)
+    E.lion(art)
+    c = Canvas(cx - width / 2, cx + width / 2, cy - width * 0.7, cy + width * 0.7, px / width)
+    body = art.mask(c.size)
+    if details:
+        lines = E.Art(px, px * 7 // 5)
+        E.lion_details(lines)
+        body = body * lines.mask(c.size)
+    c.gold = Image.fromarray((body * 255).astype(np.uint8))
     return c
 
 def vine_tile(period=0.09, width=0.06, ppm=2400):
