@@ -40,14 +40,15 @@ impl Milestone {
         Milestone::EdricDies,
     ];
 
+    /// Each opens on a morning, when people are about.
     pub fn time(self) -> Time {
         match self {
-            Milestone::Winter1462 => Time::at(1462, 12, 1, 0, 0),
-            Milestone::Lent1463 => Time::at(1463, 3, 25, 0, 0),
-            Milestone::Years1465 => Time::at(1465, 6, 24, 0, 0),
-            Milestone::Years1468 => Time::at(1468, 9, 29, 0, 0),
-            Milestone::HughAdult => Time::at(1471, 9, 9, 0, 0),
-            Milestone::Years1473 => Time::at(1473, 4, 1, 0, 0),
+            Milestone::Winter1462 => Time::at(1462, 12, 1, 9, 0),
+            Milestone::Lent1463 => Time::at(1463, 3, 25, 9, 0),
+            Milestone::Years1465 => Time::at(1465, 6, 24, 9, 0),
+            Milestone::Years1468 => Time::at(1468, 9, 29, 9, 0),
+            Milestone::HughAdult => Time::at(1471, 9, 9, 9, 0),
+            Milestone::Years1473 => Time::at(1473, 4, 1, 9, 0),
             Milestone::EdricDies => Time::at(1476, 3, 2, 9, 0),
         }
     }
