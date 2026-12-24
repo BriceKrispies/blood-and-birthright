@@ -77,6 +77,15 @@ def build(name):
         sk.orient[f"socket_hand_{s}"] = Matrix(probe.socket(s)[1:]).transposed()
     sk.build()
 
+    if P.get("lod"):        # a crowd shares its bodies: vertex alpha says which cloth takes another dye
+        dyed = ("body", "skirt", "roll_l", "roll_r", "hood") + (() if "sleeve" in P["wear"] else ("sleeve_l", "sleeve_r"))
+        for o in cloth_objs:
+            scene.colour(o, 1.0, float(o.name.split(".")[0] in dyed))
+        for o in eye_objs:
+            scene.colour(o, 1.0)
+        for o in face:
+            if not o.data.color_attributes:
+                scene.colour(o, 1.0)
     head = rig.join(face, f"{name}_face")
     rest = rig.join(eye_objs + cloth_objs, f"{name}_costume")
     crown = rig.join(hair_obj, f"{name}_hair")
@@ -124,7 +133,7 @@ def clips(name, sk, P, b):
         add("sit_idle", anim.sit_idle(a))
         add("sit_talk", anim.sit_talk(a))
         add("sit_raise_hand", anim.sit_raise_hand(a), loop=False)
-    if kind == "crowd":
+    if kind == "crowd" and "child" not in name:
         add("sit_idle", anim.sit_idle(a))
     if "talk" not in info:
         add("talk", anim.held_talk(a, held) if held else anim.talk(a))

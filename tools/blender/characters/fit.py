@@ -103,10 +103,11 @@ def shoulder_join(b, s, body, sleeve, roots=3):
     body: (n,3) points, sleeve: (rows,columns,3) grid whose first `roots` rows lie at the shoulder. Edited in place."""
     sgn = 1 if s == "l" else -1
     sho = b.bones[f"upperarm_{s}"][0]
+    k_ = min(1.0, b.height / 1.70)
     n = cloth.norm(np.array([sgn, 0.0, 0.28]))
     c = sho - n * 0.006
     d = (body - c) @ n
-    m = (d > 0) & (body[:, 2] > sho[2] - 0.11) & (sgn * body[:, 0] > 0.08)
+    m = (d > 0) & (body[:, 2] > sho[2] - 0.11 * k_) & (sgn * body[:, 0] > 0.08 * k_)
     body[m] -= n * d[m][:, None]
     top = sleeve[:roots]
     d = (top - c) @ n

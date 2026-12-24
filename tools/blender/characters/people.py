@@ -67,6 +67,21 @@ FOLK = {
                    details={"chin/chin-width-incr": 0.5, "head/head-rectangular": 0.4, "nose/nose-width2-incr": 0.2}),
 }
 
+# Children of the town, as they are at about eight. The game scales them by their years.
+FOLK.update({
+    "child_boy": folk(True, 7.5, 1.30, dict(body=(0.30, 0.17, 0.075), sleeve=(0.50, 0.44, 0.33), legs=(0.12, 0.13, 0.15), length="thigh",
+                   boot=0.30), (0.30, 0.18, 0.09), style="short", muscle=0.4, weight=0.45, stubble=0.0),
+    # and more of the grown ones, so that a crowd is not one man in one jerkin
+    "townsman_carter": folk(True, 40, 1.80, dict(body=(0.15, 0.17, 0.19), legs=(0.15, 0.11, 0.08), length="knee", thick=0.016, boot=0.12,
+                   hat="felt", hat_colour=(0.17, 0.13, 0.09)), (0.20, 0.12, 0.07), style="under", beard="rough", muscle=0.8, weight=0.62, stance="belt"),
+    "townsman_youth": folk(True, 20, 1.74, dict(body=(0.16, 0.20, 0.10), sleeve=(0.36, 0.30, 0.21), legs=(0.17, 0.10, 0.08), length="thigh",
+                   boot=0.42), (0.28, 0.17, 0.09), style="long", muscle=0.5, weight=0.36, stubble=0.1),
+    "townswoman_goodwife": folk(False, 36, 1.65, dict(body=(0.26, 0.07, 0.07), legs=(0.1, 0.1, 0.1), length="floor", edge=(0.20, 0.13, 0.09),
+                   hat="coif", hat_colour=(0.72, 0.67, 0.56)), (0.24, 0.14, 0.08), style="under", weight=0.52, stance="folded"),
+    "child_girl": folk(False, 7.5, 1.30, dict(body=(0.17, 0.22, 0.27), sleeve=(0.55, 0.50, 0.39), legs=(0.1, 0.1, 0.1), length="calf",
+                   apron=(0.62, 0.57, 0.46)), (0.36, 0.21, 0.11), style="plaits", muscle=0.4, weight=0.45),
+})
+
 def principal(male, age, height, wear, hair, **kw):
     kw.setdefault("kind", "principal")
     d = folk(male, age, height, wear, hair, lod=False, **kw)
@@ -87,10 +102,10 @@ PRINCIPALS = {
     "mason": principal(True, 44, 1.79, dict(body=(0.36, 0.33, 0.27), legs=(0.14, 0.12, 0.10), length="thigh", apron=(0.24, 0.15, 0.08),
                        hat="coif", hat_colour=(0.55, 0.50, 0.40)), (0.16, 0.11, 0.07), style="under", beard="cropped", weight=0.62, muscle=0.85,
                        skin=(0.70, 0.49, 0.37), stance="belt", details={"head/head-square": 0.6, "nose/nose-width2-incr": 0.5, "chin/chin-width-incr": 0.5}),
-    "clerk": principal(True, 36, 1.70, dict(body=(0.05, 0.05, 0.06), legs=(0.07, 0.07, 0.08), length="calf", edge=(0.55, 0.52, 0.45),
+    "clerk": principal(True, 36, 1.70, dict(body=(0.085, 0.082, 0.100), legs=(0.07, 0.07, 0.08), length="calf", edge=(0.55, 0.52, 0.45),
                        hat="cap", hat_colour=(0.05, 0.05, 0.06)), (0.24, 0.16, 0.09), style="short", stubble=0.15, weight=0.35, muscle=0.3,
                        skin=(0.82, 0.62, 0.51), stance="folded", details={"head/head-oval": 0.6, "nose/nose-scale-vert-incr": 0.3, "chin/chin-width-decr": 0.4}),
-    "miller": principal(True, 50, 1.74, dict(body=(0.60, 0.55, 0.44), legs=(0.22, 0.17, 0.12), length="knee", apron=(0.74, 0.70, 0.60),
+    "miller": principal(True, 50, 1.74, dict(body=(0.42, 0.37, 0.28), sleeve=(0.55, 0.50, 0.40), legs=(0.22, 0.17, 0.12), length="knee", apron=(0.74, 0.70, 0.60),
                         hat="coif", hat_colour=(0.70, 0.66, 0.56)), (0.34, 0.27, 0.19), style="under", stubble=0.6, weight=0.85,
                         skin=(0.80, 0.56, 0.45), stance="folded", details={"head/head-round": 0.7, "head/head-fat-incr": 0.5, "nose/nose-width1-incr": 0.5}),
     "piers": principal(True, 29, 1.80, dict(body=(0.11, 0.21, 0.20), sleeve=(0.40, 0.30, 0.12), legs=(0.13, 0.07, 0.06), length="thigh",
@@ -106,7 +121,7 @@ PRINCIPALS = {
                       skin=(0.76, 0.57, 0.47), details={"head/head-oval": 0.4, "cheek/*-cheek-volume-decr": 0.4, "nose/nose-scale-depth-incr": 0.25,
                                                         "mouth/mouth-upperlip-volume-decr": 0.5}, stance="folded"),
     "rolf": principal(True, 51, 1.83, dict(body=(0.06, 0.055, 0.06), stuff="oxblood_quilt", legs=(0.05, 0.045, 0.045), length="knee", edge=(0.42, 0.07, 0.05),
-                      fur=(0.15, 0.115, 0.09), chain=True, cloak=(0.24, 0.03, 0.03), thick=0.018), (0.30, 0.27, 0.24), style="short", beard="cropped",
+                      fur=(0.27, 0.215, 0.17), chain=True, cloak=(0.24, 0.03, 0.03), thick=0.018), (0.30, 0.27, 0.24), style="short", beard="cropped",
                       muscle=0.72, skin=(0.71, 0.49, 0.39), details={"head/head-rectangular": 0.5, "chin/chin-width-incr": 0.4,
                       "eyebrows/eyebrows-trans-down": 0.6, "mouth/mouth-scale-vert-decr": 0.4, "nose/nose-hump-incr": 0.35}, stance="belt"),
     "agnes": principal(False, 38, 1.68, dict(body=(0.035, 0.035, 0.05), stuff="black_woven", legs=(0.05, 0.05, 0.05), length="floor", edge=(0.72, 0.56, 0.28),

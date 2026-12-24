@@ -44,12 +44,12 @@ def jawness(c):
 
 CUTS = {
     # length at the chin and on the cheek; bulk: how far the outer locks stand off; count of locks
-    "courtly": dict(chin=0.036, cheek=0.017, bulk=0.0080, locks=300, under=150, tache=0.024, width=0.0088, taper_in=0.55),
-    "elder": dict(chin=0.056, cheek=0.017, bulk=0.0105, locks=320, under=170, tache=0.030, width=0.0090, taper_in=0.75, wave=0.10),
+    "courtly": dict(chin=0.036, cheek=0.017, bulk=0.0080, locks=288, under=106, tache=0.024, width=0.0088, taper_in=0.55),
+    "elder": dict(chin=0.056, cheek=0.017, bulk=0.0105, locks=320, under=160, tache=0.030, width=0.0090, taper_in=0.75, wave=0.10),
     "rough": dict(chin=0.044, cheek=0.020, bulk=0.0115, locks=300, under=150, tache=0.024, width=0.0092, taper_in=0.25, wave=0.22, wild=0.55, curl=0.5),
     "cropped": dict(chin=0.011, cheek=0.0080, bulk=0.0018, locks=620, under=0, tache=0.011, width=0.0105, taper_in=0.3, cheek_line=0.004, close=True),
-    "forked": dict(chin=0.046, cheek=0.011, bulk=0.0075, locks=280, under=130, tache=0.028, width=0.0095, taper_in=-0.35, fork=0.6),
-    "goatee": dict(chin=0.026, cheek=0.0, bulk=0.0055, locks=90, under=50, tache=0.022, width=0.0085, taper_in=0.6, parts="ts", chin_only=True),
+    "forked": dict(chin=0.046, cheek=0.011, bulk=0.0075, locks=276, under=118, tache=0.028, width=0.0095, taper_in=-0.35, fork=0.6),
+    "goatee": dict(chin=0.026, cheek=0.0, bulk=0.0055, locks=90, under=44, tache=0.022, width=0.0085, taper_in=0.6, parts="ts", chin_only=True),
 }
 
 def grow(surf, cut, hair, rng, grey=0.0):
