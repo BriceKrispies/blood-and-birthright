@@ -626,7 +626,8 @@ impl App {
             _ => {}
         }
         for (piece, batch) in &self.dressing {
-            g.renderer.batches[*batch].visible = dressing::shown(&self.game.world).contains(piece);
+            let at_table = matches!(scene_of, Stage::Table | Stage::AtTable(_));
+            g.renderer.batches[*batch].visible = dressing::shown(&self.game.world, at_table).contains(piece);
         }
         if sitting && let Some(p) = self.game.layout.seats.get(7) {
             // The house stands to be heard, before the table.

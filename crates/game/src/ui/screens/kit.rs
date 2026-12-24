@@ -274,17 +274,125 @@ pub fn side(cx: &mut Cx<'_>, title: &str, leave: Option<(&str, Tap)>, w: f32, ta
     body
 }
 
+/// The least width in which a phone sets choices side by side.
+const TWO_ACROSS: f32 = 440.0;
+
+/// Each row's height when the choices stand two across a width `w`.
+pub fn pair_heights(cx: &mut Cx<'_>, opts: &[Opt], w: f32) -> Vec<f32> {
+    let cw = (w - GAP) * 0.5;
+    opts.chunks(2)
+        .map(|row| row.iter().map(|o| height_of(cx, o, cw)).fold(0.0, f32::max))
+        .collect()
+}
+
+/// Whether a phone cannot show these choices one under another in a panel `narrow` wide and `room` high, so
+/// that they take the width of the screen and are compared side by side.
+pub fn crowded(cx: &mut Cx<'_>, opts: &[Opt], narrow: f32, room: f32) -> bool {
+    cx.layout == Layout::Phone && opts.len() > 1 && options_height(cx, opts, narrow) > room
+}
+
+/// The height the choices take across `w`: in one column if `room` holds that, else two across.
+pub fn height_across(cx: &mut Cx<'_>, opts: &[Opt], w: f32, room: f32) -> f32 {
+    let one = options_height(cx, opts, w);
+    if one <= room || opts.len() < 2 || w < TWO_ACROSS {
+        return one;
+    }
+    let rows = pair_heights(cx, opts, w);
+    rows.iter().sum::<f32>() + GAP * (rows.len() as f32 - 1.0)
+}
+
+/// A phone's whole conversation in one panel across the screen, for when the answers will not stand beside
+/// the speaker: who it is with the way out, what they say, and every answer at once. Returns where the
+/// answers go.
+pub fn across(
+    cx: &mut Cx<'_>,
+    title: &str,
+    leave: bool,
+    said: &[(String, TextStyle)],
+    opts: &[Opt],
+    also: Vec<(&str, String, Btn<'_>)>,
+) -> Rect {
+    let area = safe(cx).inset(4.0);
+    let pad = 8.0;
+    let w = area.w() - 2.0 * pad;
+    let head = 48.0 + GAP;
+    let need = if said.is_empty() {
+        0.0
+    } else {
+        text_height(cx, said, w)
+    };
+    let room = area.h() - 2.0 * pad - head;
+    let choices = height_across(cx, opts, w, room - need - GAP);
+    // The words give way to the answers, and turn by pages if they must.
+    let left = room - choices - GAP;
+    // (A page of them needs room for its turning buttons under it.)
+    let words = need.min(left.max(110.0));
+    let under = if said.is_empty() { 0.0 } else { words + GAP };
+    let tall = (2.0 * pad + head + under + choices).min(area.h());
+    let panel = Rect::new(area.min.x, area.max.y - tall, area.w(), tall);
+    cx.panel(panel);
+    let inner = panel.inset(pad);
+    let mut right = inner.max.x;
+    let mut buttons = also;
+    if leave {
+        buttons.push(("leave", "Leave".into(), Btn::tap(Tap::Home).key("Esc")));
+    }
+    for (key, label, b) in buttons.into_iter().rev() {
+        let at = Rect::new(right - 140.0, inner.min.y, 140.0, 48.0);
+        cx.button(key, at, &label, b);
+        right = at.min.x - GAP;
+    }
+    let plaque = Rect::new(inner.min.x, inner.min.y + 4.0, right - inner.min.x, 40.0);
+    heading(cx, plaque, title);
+    if !said.is_empty() {
+        let at = Rect::new(inner.min.x, inner.min.y + head, inner.w(), words);
+        text_styled(cx, at, said, theme::IVORY);
+    }
+    let y = inner.min.y + head + under;
+    Rect::new(inner.min.x, y, inner.w(), inner.max.y - y)
+}
+
 /// Draws the choices in `columns`, as many as fit, with a button for the rest. Nothing scrolls, so every
-/// choice is reached the same way by finger, mouse and keys.
+/// choice is reached the same way by finger, mouse and keys. A phone that cannot hold one column sets them
+/// two across, row by row, so that they can be compared before the rest is paged.
 pub fn options(cx: &mut Cx<'_>, r: Rect, opts: Vec<Opt>, columns: usize) {
     if opts.is_empty() {
         return;
     }
+    let paired = cx.layout == Layout::Phone
+        && columns == 1
+        && opts.len() > 1
+        && r.w() >= TWO_ACROSS
+        && options_height(cx, &opts, r.w()) > r.h();
+    let columns = if paired { 2 } else { columns };
     let cw = (r.w() - GAP * (columns as f32 - 1.0)) / columns as f32;
-    let heights: Vec<f32> = opts.iter().map(|o| height_of(cx, o, cw)).collect();
+    let mut heights: Vec<f32> = opts.iter().map(|o| height_of(cx, o, cw)).collect();
+    if paired {
+        // Those side by side are as tall as each other.
+        for row in heights.chunks_mut(2) {
+            let tall = row.iter().copied().fold(0.0, f32::max);
+            row.fill(tall);
+        }
+    }
     // Lay out into pages; try the whole height first and keep room for the turner only if needed.
     let pages = |room: f32| {
         let mut pages: Vec<Vec<(usize, Rect)>> = vec![Vec::new()];
+        if paired {
+            let mut y = 0.0;
+            for (row, h) in heights.chunks(2).map(|c| c[0]).enumerate() {
+                if y + h > room && y > 0.0 {
+                    pages.push(Vec::new());
+                    y = 0.0;
+                }
+                for i in (row * 2..heights.len()).take(2) {
+                    let x = r.min.x + (i % 2) as f32 * (cw + GAP);
+                    let at = Rect::new(x, r.min.y + y, cw, h);
+                    pages.last_mut().expect("one page").push((i, at));
+                }
+                y += h + GAP;
+            }
+            return pages;
+        }
         let (mut col, mut y) = (0, 0.0);
         for (i, h) in heights.iter().enumerate() {
             if y + h > room && y > 0.0 {

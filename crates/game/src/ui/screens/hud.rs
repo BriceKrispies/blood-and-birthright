@@ -606,18 +606,20 @@ fn tracker_rect(cx: &mut Cx<'_>, safe: Rect, phone: bool) -> Rect {
                 .map(|(s, st)| cx.layout(s, st, Some(w - 20.0)).height + 2.0)
                 .sum()
         });
-        (w, (tall + 14.0).max(52.0))
+        (w, (tall + 14.0 + cx.t(WAY_DP)).max(52.0))
     } else {
         let w = cx.t(310.0);
-        let more = lead(cx.world).map_or(0.0, |a| {
-            let st = lead_style(cx);
-            cx.layout(&a.title, &st, Some(w - 24.0)).height + 6.0
-        });
+        let more = lead(cx.world).map_or(0.0, |_| LEAD_DP);
         (w, cx.t(18.0) * 1.35 + cx.t(16.0) * 1.35 + 56.0 + more)
     };
     let top = safe.min.y + cx.t(18.0) * 1.32 + 28.0;
     Rect::new(safe.max.x - w - 14.0, top, w, h)
 }
+
+/// The height of the plate's foot that says what pressing it does.
+const WAY_DP: f32 = 28.0;
+/// The height of the vote plate's own button for what the evidence calls for.
+const LEAD_DP: f32 = 54.0;
 
 fn lead_style(cx: &Cx<'_>) -> TextStyle {
     TextStyle::new(cx.t(16.0), Face::Medium, theme::GOLD_LIGHT).align(Align::Center)
@@ -692,14 +694,61 @@ fn slim_words(cx: &mut Cx<'_>, r: Rect, mut y: f32) {
     }
 }
 
+/// What the aim plate says it will do when pressed.
+fn way_words(cx: &Cx<'_>, goto: Goto) -> String {
+    let w = cx.world;
+    match goto {
+        Goto::Person(who) if w.locate(who) == w.player_spot => "Speak".to_string(),
+        Goto::Person(_) => "Where to find them".to_string(),
+        Goto::Chamber => "Go to the chamber".to_string(),
+        Goto::Waiting => "See the matter".to_string(),
+        Goto::Promises => "See the promise".to_string(),
+        Goto::Time => "Let time pass".to_string(),
+        Goto::Bridge => "Go to the bridge".to_string(),
+        Goto::Family => "See the family".to_string(),
+        Goto::Things => "Open your things".to_string(),
+        Goto::Letter => "Read the letter".to_string(),
+    }
+}
+
+/// Where pressing toward an aim leads. Travel asks where to, as it does from the errands.
+fn toward(cx: &Cx<'_>, goto: Goto) -> Tap {
+    let w = cx.world;
+    let tollhouse = bb_sim::Spot::Tollhouse;
+    if goto == Goto::Bridge && w.player_spot != tollhouse {
+        let section = super::wait::section_of(tollhouse.place());
+        return Tap::Seq(vec![Tap::Push(Screen::Travel), Tap::Section(section)]);
+    }
+    Tap::Seq(super::after::open(cx, goto))
+}
+
+/// The foot of a pressable plate: what it does, and a chevron.
+fn way_line(cx: &mut Cx<'_>, r: Rect, words: &str) {
+    let st = TextStyle::new(cx.t(16.0), Face::Bold, theme::GOLD_LIGHT).align(Align::Center);
+    ornament::divider(cx.list, r.min.x + 12.0, r.max.x - 12.0, r.min.y, theme::GOLD);
+    cx.label(
+        Rect::new(r.min.x + 8.0, r.min.y + 2.0, r.w() - 16.0, r.h() - 2.0),
+        &format!("{words} \u{203a}"),
+        st,
+    );
+}
+
 fn aim_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
     let r = tracker_rect(cx, safe, phone);
     let Some((aim, words)) = aim_words(cx) else {
         return;
     };
-    cx.plate(r);
+    // A button, so that it looks and answers like one under finger, mouse and keys.
+    let tap = toward(cx, aim.goto);
+    cx.button("aim-tracker", r, "", Btn::tap(tap));
     if phone {
         slim_words(cx, r, r.min.y + 4.0);
+        let chevron = TextStyle::new(cx.t(22.0), Face::Bold, theme::GOLD_LIGHT).align(Align::Center);
+        cx.label(
+            Rect::new(r.max.x - 16.0, r.min.y, 14.0, r.h()),
+            "\u{203a}",
+            chevron,
+        );
     } else {
         let mut y = r.min.y + 7.0;
         for (s, st) in &words {
@@ -708,9 +757,13 @@ fn aim_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
                 y += cx.paragraph(at, s, *st) + 2.0;
             }
         }
+        let foot = cx.t(WAY_DP);
+        way_line(
+            cx,
+            Rect::new(r.min.x, r.max.y - foot, r.w(), foot - 3.0),
+            &way_words(cx, aim.goto),
+        );
     }
-    let taps = super::after::open(cx, aim.goto);
-    cx.hit("aim-tracker", r, Tap::Seq(taps), true);
 }
 
 fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
@@ -734,15 +787,19 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
     let line_size = cx.t(16.0);
     let r = tracker_rect(cx, safe, phone);
     cx.plate(r);
-    // What the evidence calls for lies along the foot of the desktop's plate.
+    // What the evidence calls for is a button of its own along the foot of the desktop's plate.
     let more = lead(cx.world).filter(|_| !phone);
     let mut h = r.h();
     if let Some(a) = &more {
+        let at = Rect::new(r.min.x + 6.0, r.max.y - LEAD_DP + 2.0, r.w() - 12.0, 48.0);
+        let tap = toward(cx, a.goto);
+        cx.button("aim-lead", at, "", Btn::tap(tap));
         let st = lead_style(cx);
-        let tall = cx.layout(&a.title, &st, Some(r.w() - 24.0)).height;
-        let at = Rect::new(r.min.x + 12.0, r.max.y - tall - 7.0, r.w() - 24.0, tall);
-        cx.paragraph(at, &a.title, st);
-        h -= tall + 6.0;
+        let words = format!("{} \u{203a}", a.title);
+        let tall = cx.layout(&words, &st, Some(at.w() - 16.0)).height.min(at.h());
+        let y = at.center().y - tall * 0.5;
+        cx.paragraph(Rect::new(at.min.x + 8.0, y, at.w() - 16.0, tall), &words, st);
+        h -= LEAD_DP;
     }
     if phone {
         // Seven small shields over what is had and needed.
@@ -817,8 +874,11 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
         let c = shields_x + gap * (i as f32 + 0.5);
         ornament::lion_shield(cx.list, Rect::new(c - sw * 0.5, y, sw, sh), won);
     }
+    // The rest of the plate opens the council.
+    let above = Rect::new(r.min.x, r.min.y, r.w(), h);
+    cx.hot("vote-tracker", above);
     let tap = tracker_taps(cx);
-    cx.hit("vote-tracker", r, tap, true);
+    cx.hit("vote-tracker", above, tap, true);
 }
 
 /// The centre of a scene's ground and the scale that fits all of it into a disc of radius `r`.

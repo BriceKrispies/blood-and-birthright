@@ -457,8 +457,36 @@ pub fn draw(cx: &mut Cx<'_>) {
         let mut o = kit::act_then(cx, words.clone(), action, vec![Tap::Page(0), Tap::Leaf(0)]);
         // With large lettering the words of an address say enough, and two of them fit a page.
         let terse = matches!(step, CouncilMove::Speak(_)) && cx.t(1.0) > 1.15;
-        o.note = if terse { String::new() } else { note };
+        // A phone sets the answers side by side, and leaves out what only says an answer over again.
+        let echo = matches!(
+            step,
+            CouncilMove::Speak(_)
+                | CouncilMove::Answer(
+                    bb_sim::world::council::Answer::Admit
+                        | bb_sim::world::council::Answer::Stand
+                        | bb_sim::world::council::Answer::Silence
+                )
+        );
+        let phone = cx.layout == Layout::Phone;
+        o.note = if terse || phone && echo && o.enabled {
+            String::new()
+        } else {
+            note
+        };
         opts.push(o);
+    }
+
+    if phone && opts.len() > 1 {
+        return answers_across(
+            cx,
+            foot,
+            &w.people[&speaker].name,
+            title,
+            &events,
+            hidden,
+            said,
+            opts,
+        );
     }
 
     // Who speaks and at which step, on one line: the choices need the room.
@@ -494,6 +522,48 @@ pub fn draw(cx: &mut Cx<'_>) {
     let h = choices.min(r.h() - tall - 6.0);
     let list = Rect::new(r.min.x, r.max.y - h, r.w(), h);
     kit::options(cx, list, opts, 1);
+}
+
+/// A phone's sitting where there is a choice to make: the panel takes the width under the strip, the words
+/// that have been spoken fold to the size of the answers, and every answer stands in view, two across.
+#[allow(clippy::too_many_arguments)]
+fn answers_across(
+    cx: &mut Cx<'_>,
+    top: f32,
+    speaker: &str,
+    title: &str,
+    events: &[&Event],
+    hidden: Option<EventId>,
+    mut said: Vec<(String, TextStyle)>,
+    mut opts: Vec<kit::Opt>,
+) {
+    let area = kit::safe(cx).inset(4.0);
+    let pad = 8.0;
+    let wide = area.w() - 2.0 * pad;
+    for (_, st) in &mut said {
+        st.size = cx.t(theme::BODY_DP);
+    }
+    // One line of heading: who speaks, and what is at stake if the next name settles it.
+    let at = match_point(events, hidden).unwrap_or_else(|| title.to_string());
+    let head = format!("{speaker} \u{b7} {at}");
+    let heading = TextStyle::new(cx.t(theme::BODY_DP), Face::Medium, theme::GOLD_LIGHT);
+    let heading_h = cx.layout(&head, &heading, Some(wide)).height + 3.0;
+    let room = area.max.y - top - 4.0 - 2.0 * pad - heading_h;
+    let need = kit::text_height(cx, &said, wide);
+    // The notes under the answers are kept only while they cost the words nothing.
+    if need + 6.0 + kit::height_across(cx, &opts, wide, 0.0) > room {
+        opts.iter_mut().for_each(|o| o.note.clear());
+    }
+    let choices = kit::height_across(cx, &opts, wide, (room - need - 6.0).max(0.0));
+    let tall = need.min((room - choices - 6.0).max(48.0));
+    let h = (2.0 * pad + heading_h + tall + 6.0 + choices).min(area.max.y - top - 4.0);
+    let panel = Rect::new(area.min.x, area.max.y - h, area.w(), h);
+    cx.panel(panel);
+    let r = panel.inset(pad);
+    let r = line(cx, r, &head, theme::BODY_DP, Face::Medium, theme::GOLD_LIGHT);
+    kit::text_styled(cx, Rect::new(r.min.x, r.min.y, r.w(), tall), &said, theme::INK);
+    let y = r.min.y + tall + 6.0;
+    kit::options(cx, Rect::new(r.min.x, y, r.w(), r.max.y - y), opts, 1);
 }
 
 /// What was said as a name was given, and why.

@@ -51,7 +51,11 @@ pub fn draw(cx: &mut Cx<'_>) {
             all
         }
         _ if !person.alive => vec![format!("{} is dead.", person.name)],
-        _ if !here => vec![format!("{} is not here.", person.name)],
+        _ if !here => vec![format!(
+            "{} is not here, but at {}.",
+            person.name,
+            w.locate(who).name()
+        )],
         (None, Some(b)) => vec![quoted(b.text)],
         _ if who.0 >= FIRST_RESIDENT => vec![quoted(&w.resident_line(who))],
         _ => vec![format!("{} has nothing new to say to you.", person.name)],
@@ -95,6 +99,25 @@ pub fn draw(cx: &mut Cx<'_>) {
     let pad = if phone { 8.0 } else { 14.0 };
     let news = if cx.sel.news.is_empty() { 0.0 } else { 54.0 };
     let head = 54.0 + if tabbed { 54.0 } else { 0.0 };
+    // Where a phone would page the answers beside the speaker, everything takes the width instead.
+    let narrow = right_w - 2.0 * pad;
+    if kit::crowded(cx, &opts, narrow, area.h() - head - 2.0 * pad) {
+        let name = w.people[&who].name.clone();
+        // What the person has said folds to the size of the answers.
+        let said = spoken(cx, &line);
+        let mut also = Vec::new();
+        if tabbed {
+            let (key, label, to) = if section == 0 {
+                ("tab-matters", "Other matters", 1)
+            } else {
+                ("tab-say", "Reply", 0)
+            };
+            also.push((key, label.to_string(), Btn::tap(Tap::Section(to))));
+        }
+        let list = kit::across(cx, &name, true, &said, &opts, also);
+        cx.prefer(first.as_deref().unwrap_or("nothing-to-take"));
+        return kit::options(cx, list, opts, 1);
+    }
     let tall = head + news + kit::options_height(cx, &opts, right_w - 2.0 * pad) + 2.0 * pad;
     let tall = tall.min(area.h());
     let panel = Rect::new(area.max.x - right_w, area.max.y - tall, right_w, tall);
@@ -166,7 +189,18 @@ fn matter(cx: &mut Cx<'_>, id: DecisionId) {
     } else {
         0.0
     };
-    let tall = 54.0 + news + kit::options_height(cx, &opts, right_w - 2.0 * pad) + 2.0 * pad;
+    let narrow = right_w - 2.0 * pad;
+    if d.answer.is_none() && kit::crowded(cx, &opts, narrow, area.h() - 54.0 - 2.0 * pad) {
+        let name = match voice {
+            Some(v) => format!("{} \u{b7} {}", w.people[&v.who].name, d.title),
+            None => d.title.clone(),
+        };
+        let said = spoken(cx, &[line]);
+        let list = kit::across(cx, &name, true, &said, &opts, Vec::new());
+        cx.prefer("nothing-to-take");
+        return kit::options(cx, list, opts, 1);
+    }
+    let tall = 54.0 + news + kit::options_height(cx, &opts, narrow) + 2.0 * pad;
     let panel = Rect::new(
         area.max.x - right_w,
         area.max.y - tall.min(area.h()),
@@ -210,6 +244,12 @@ fn matter(cx: &mut Cx<'_>, id: DecisionId) {
         "nothing-to-take"
     });
     kit::options(cx, right, opts, 1);
+}
+
+/// What is said, in the lettering of a panel rather than of speech.
+fn spoken(cx: &Cx<'_>, line: &[String]) -> Vec<(String, TextStyle)> {
+    let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Regular, theme::IVORY);
+    line.iter().map(|s| (s.clone(), st)).collect()
 }
 
 /// What is said, at the foot and at the size of speech, under the speaker's name. The portrait is shown only of

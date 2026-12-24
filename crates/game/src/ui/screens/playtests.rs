@@ -273,6 +273,16 @@ impl Player {
         assert_eq!(self.ui.top(), Screen::Hud);
     }
 
+    /// The heir's first aim, pressed from the street: it says where Holt is and offers the way there.
+    fn follow_the_aim(&mut self) {
+        self.home();
+        self.press("aim-tracker");
+        assert_eq!(self.ui.top(), Screen::Dialogue, "the aim plate does something");
+        let go = Self::act_key(&Action::Travel { to: Spot::Tollhouse });
+        assert!(self.shows(&go), "no way offered to the man the aim names");
+        self.press("leave");
+    }
+
     /// From the street into one of the errands.
     fn errand(&mut self, which: &str) {
         self.home();
@@ -709,6 +719,7 @@ fn by_touch_the_toll_is_proved_the_vote_won_and_the_bridge_returned() {
     );
 
     p.live_out(0);
+    p.follow_the_aim();
     p.hugh_asks(PIERS);
     p.hugh_asks(CLERK);
     p.hugh_asks(FERRYMAN);
@@ -763,6 +774,7 @@ fn by_keys_the_vote_is_missed_a_rider_brings_it_and_the_long_opposition_ends() {
     assert_eq!(p.ui.top(), Screen::Aftermath, "the defeat is talked over");
     p.press("leave");
     p.live_out(2);
+    p.follow_the_aim();
     // At the booth the key on Holt's card opens his claim, as a click does.
     p.morning();
     p.later(2);
@@ -823,6 +835,7 @@ fn by_mouse_the_tolls_buy_the_vote_and_the_company_keeps_the_bridge() {
     p.press("aff-bridge");
     p.does(Action::EnactTolls { honest: false });
     p.live_out(2);
+    p.follow_the_aim();
     p.hugh_asks(PIERS);
     p.seal(CharterOption::RenewToHolt);
     p.finish(Ending::HoltCharter);
@@ -932,4 +945,57 @@ fn by_touch_the_family_wins_the_vote_and_the_heir_shares_the_bridge() {
         option: CharterOption::SharedLease,
     });
     p.finish(Ending::SharedBridge);
+}
+
+/// Every answer the sitting offers is in view together on a phone, so that they can be compared.
+#[test]
+fn a_phone_shows_every_answer_of_the_council_at_once() {
+    for (wide, tall) in [(844, 390), (740, 360)] {
+        let mut p = Player::new(How::Touch);
+        p.viewport = Viewport::new(wide * 2, tall * 2, 2.0);
+        p.press("title-new");
+        p.wait(Time::at(1462, 10, 15, 8, 0));
+        p.morning();
+        p.morning();
+        p.travel(Spot::CouncilChamber);
+        let open = p.game.world.vote_at.plus_minutes(-45);
+        if p.game.world.now < open {
+            p.wait(open);
+        }
+        p.home();
+        p.press("interact");
+        p.does(Action::Council {
+            step: CouncilMove::Open,
+        });
+        let mut compared = 0;
+        for step in [
+            CouncilMove::Speak(Theme::Candour),
+            CouncilMove::Answer(Answer::Admit),
+        ] {
+            let moves = bb_sim::world::council::view(&p.game.world)
+                .expect("a sitting")
+                .moves;
+            assert!(moves.len() > 1, "nothing to compare");
+            for (other, words) in &moves {
+                let key = Player::act_key(&Action::Council { step: *other });
+                assert!(p.shows(&key), "not in view at {wide}x{tall}: {words}");
+            }
+            compared = compared.max(moves.len());
+            p.does(Action::Council { step });
+        }
+        assert!(compared >= 4, "the address has four to choose among");
+    }
+}
+
+/// Before the vote the desktop's plate also names what the evidence calls for, and that line goes there.
+#[test]
+fn the_vote_plate_s_line_leads_where_it_says() {
+    for how in [How::Mouse, How::Keys] {
+        let mut p = Player::new(how);
+        p.press("title-new");
+        p.press("interact");
+        p.home();
+        p.press("aim-lead");
+        assert_eq!(p.ui.top(), Screen::Letter, "the unread letter is opened");
+    }
 }
