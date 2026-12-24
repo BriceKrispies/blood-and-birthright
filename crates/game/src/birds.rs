@@ -514,7 +514,7 @@ impl Birds {
     pub fn new(r: &mut Renderer, scene: &str) -> Self {
         let market = scene.contains("crownmarket");
         let home = if market {
-            Vec3::new(-2.0, 16.0, -42.0)
+            Vec3::new(2.0, 11.0, -52.0)
         } else {
             Vec3::new(0.0, 27.0, -22.0)
         };

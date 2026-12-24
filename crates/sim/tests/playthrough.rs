@@ -268,6 +268,23 @@ fn family_campaign(seed: u64) -> World {
 
 #[test]
 fn family_route_earns_maud_without_beran_and_changes_the_winter() {
+    // Maud's word alone is not enough either: Rolf buys two of those Edric counted on.
+    let mut alone = World::new(1);
+    to(&mut alone, Spot::Keep);
+    let reserve = Term::GrainReserve {
+        measures: 200,
+        gold: Money::gold(60),
+    };
+    go(
+        &mut alone,
+        Action::Promise {
+            to: MAUD,
+            term: reserve,
+        },
+    );
+    at(&mut alone, 18, 9);
+    assert_eq!(result(&alone).0, Some(Candidate::Rolf), "{:?}", votes(&alone));
+
     let mut w = family_campaign(1);
     assert_eq!(result(&w).0, Some(Candidate::Edric), "{:?}", votes(&w));
     assert!(!w.promises.values().any(|p| p.term == Term::RestoreTolls));
