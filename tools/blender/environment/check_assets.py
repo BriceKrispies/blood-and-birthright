@@ -6,6 +6,7 @@ Checks every scene: files, textures, limits, and that each spot, standing place 
 Exits non-zero if something is broken.
 """
 import json
+import math
 import os
 import struct
 import sys
@@ -87,6 +88,87 @@ def check_one(path, name, doc_asset, failures):
     return tris, size
 
 
+# Ways on foot between scenes: scene -> the spots its exits must lead to.
+EXITS = {
+    "crownmarket": ["CouncilChamber", "Keep", "Crossing"],
+    "council": ["Guildhall"],
+    "keep": ["Lanes", "Farms"],
+    "heron_bridge": ["RiverStairs"],
+    "goldacre": ["Keep", "Village"],
+    "oakwood": ["Farms"],
+}
+
+
+def check_exits(name, doc, built, failures):
+    """Each way out is on the ground, away from the posts, and whoever comes back through it can walk to the
+    arrival post of the spot they asked for."""
+    exits = doc.get("exits")
+    if exits is None:
+        if name != "crownmarket" or "spots" in doc:
+            failures.append(f"{name}: no exits")
+        return
+    if sorted(e["to"] for e in exits) != sorted(EXITS[name]):
+        failures.append(f"{name}: exits lead to {[e['to'] for e in exits]}, wanted {EXITS[name]}")
+        return
+    ground = walking.Ground(doc)
+    posts = [(spot, p["position"]) for spot, v in doc["spots"].items() for p in [v["arrive"]] + v["stand"]]
+    first = [0.0, 0.0, 0.0] if name == "crownmarket" else next(iter(doc["spots"].values()))["arrive"]["position"]
+    reached = ground.reachable(first)
+    for i, e in enumerate(exits):
+        x, y, z = e["position"]
+        r = e["radius"]
+        where = f"{name} exit to {e['to']}"
+        if not 1.2 <= r <= 1.8:
+            failures.append(f"{where}: radius {r}")
+        h = ground.height(x, y, z)
+        if h is None or abs(h - y) > 0.02:
+            failures.append(f"{where}: ground is {h}, not {y}")
+            continue
+        for k in range(8):
+            a = math.pi * k / 4
+            h = ground.height(x + math.cos(a), y, z + math.sin(a))
+            if h is None or abs(h - y) > 0.5:
+                failures.append(f"{where}: less than 1 m inside walkable ground")
+                break
+        if not walking.got_to(reached, (x, y, z)):
+            failures.append(f"{where}: cannot be reached on foot")
+        near = min(posts, key=lambda s: math.dist((x, z), (s[1][0], s[1][2])))
+        d = math.dist((x, z), (near[1][0], near[1][2]))
+        if d < 3.0:
+            failures.append(f"{where}: only {d:.2f} m from a post of {near[0]}")
+        for other in exits[i + 1:]:
+            if math.dist(e["position"], other["position"]) < r + other["radius"] + 1.0:
+                failures.append(f"{where}: too close to the exit to {other['to']}")
+        # someone arriving through this exit from the scene it leads to, bound for any spot reached that way
+        other = next((n for n, spots in SPOTS.items() if e["to"] in spots), None)
+        if other not in built:
+            continue
+        back = [b["to"] for b in built[other].get("exits", []) if b["to"] in SPOTS[name]]
+        if not back:
+            failures.append(f"{where}: no exit in {other} leads back")
+        for spot in back:
+            goal = doc["spots"][spot]["arrive"]["position"]
+            d = math.hypot(goal[0] - x, goal[2] - z)
+            t = (r + 0.4) / d
+            start = (x + (goal[0] - x) * t, y, z + (goal[2] - z) * t)
+            h = ground.height(*start)
+            if h is None or ground.clearance(start[0], h, start[2]) < walking.RADIUS:
+                failures.append(f"{where}: no room to arrive beside it")
+            elif not walking.straight(ground, (start[0], h, start[2]), goal):
+                failures.append(f"{where}: the way to the {spot} arrival post is not clear")
+
+
+def check_apart(name, doc, failures):
+    """The spots of one scene must be far enough apart that walking to another one can be told."""
+    items = list(doc["spots"].items())
+    for i, (a, va) in enumerate(items):
+        for b, vb in items[i + 1:]:
+            d = min(math.dist(p["position"], q["position"]) for p in [va["arrive"]] + va["stand"]
+                    for q in [vb["arrive"]] + vb["stand"])
+            if d <= 3.2:
+                failures.append(f"{name}: {a} and {b} have posts only {d:.2f} m apart")
+
+
 # The spots each scene must hold (docs/CONTRACTS.md, "The other places").
 SPOTS = {
     "crownmarket": ["Arcade", "Market", "Guildhall", "Cathedral", "RiverStairs", "Lanes", "Mill"],
@@ -143,6 +225,12 @@ def main():
     failures = []
     seen = {}
     props_found = []
+    built = {}
+    for name in SPOTS:
+        path = os.path.join(ASSET_DIR, name + ".json")
+        if os.path.exists(path):
+            with open(path) as f:
+                built[name] = json.load(f)
     for name in SPOTS:
         path = os.path.join(ASSET_DIR, name + ".json")
         if not os.path.exists(path):
@@ -170,6 +258,9 @@ def main():
         if drawn > limit_tris:
             failures.append(f"{name}: {drawn} triangles is over the limit")
         check_places(name, doc, failures)
+        if "spots" in doc:
+            check_apart(name, doc, failures)
+        check_exits(name, doc, built, failures)
         if "--write" in sys.argv:
             for key in doc["assets"]:
                 doc["assets"][key]["triangles"] = tris[key]

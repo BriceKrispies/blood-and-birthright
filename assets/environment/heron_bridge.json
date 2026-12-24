@@ -20,14 +20,14 @@
  "assets": {
   "grove": {
    "file": "assets/environment/grove.glb",
-   "triangles": 90,
-   "bytes": 96408,
+   "triangles": 108,
+   "bytes": 97808,
    "instances": 206
   },
   "heron_bridge_1": {
    "file": "assets/environment/heron_bridge_1.glb",
-   "triangles": 45659,
-   "bytes": 3531372,
+   "triangles": 45851,
+   "bytes": 3546640,
    "instances": 1
   },
   "tree_a": {
@@ -3994,6 +3994,17 @@
    ]
   }
  },
+ "exits": [
+  {
+   "to": "RiverStairs",
+   "position": [
+    0.0,
+    0.0,
+    -47.0
+   ],
+   "radius": 1.5
+  }
+ ],
  "props": [
   {
    "name": "ferry_book",
@@ -4008,9 +4019,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 80662,
+  "instanced_triangles": 84562,
   "limit_triangles": 300000,
-  "total_bytes": 3790812,
+  "total_bytes": 3807480,
   "limit_total_bytes": 8388608
  }
 }

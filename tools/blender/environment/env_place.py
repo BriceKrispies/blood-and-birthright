@@ -28,7 +28,7 @@ class Place:
         self.instances = []   # (asset name, position, yaw)
         self.shared = []      # (asset name, position, yaw): tree_a and grove, already built
         self.boxes, self.areas = [], []
-        self.spots, self.props, self.seats = {}, [], []
+        self.spots, self.props, self.seats, self.exits = {}, [], [], []
 
     def mb(self, name):
         b = MB(f"{self.name}_{name}")
@@ -84,6 +84,10 @@ class Place:
 
         self.spots[name] = {"arrive": one(arrive), "stand": [one(p) for p in stand]}
 
+    def exit(self, to, pos, radius=1.4):
+        """A way out on foot to the spot `to` in another scene."""
+        self.exits.append({"to": to, "position": [round(v, 3) for v in pos], "radius": radius})
+
     def prop(self, name, builder, pos, deg=0.0):
         self.props.append((name, builder, pos, deg))
 
@@ -132,6 +136,7 @@ def write(place):
         "collision_boxes": place.boxes,
         "walkable_areas": place.areas,
         "spots": place.spots,
+        "exits": place.exits,
         "props": props,
         "budget": {"instanced_triangles": sum(triangles[k] * count[k] for k in count) + sum(p["triangles"] for p in props),
                    "limit_triangles": 300000, "total_bytes": sum(sizes.values()) + prop_bytes,
@@ -484,12 +489,13 @@ def chandelier(mb, x, y, z, r=0.8, n=10, drop=1.4):
         beam(mb, "iron", (x + r * math.cos(a), y, z + r * math.sin(a)), (x, y + drop, z), 0.01)
 
 
-def flames(mb, x, y, z, h, rng, w=0.07):
-    """One licking tongue of flame."""
-    lean = rng.uniform(-0.05, 0.05)
-    mb.face("flame", [(x - w, y, z), (x + w, y, z), (x + w * 0.8 + lean, y + h * 0.4, z),
-                      (x + lean * 2, y + h, z), (x - w * 0.5 + lean, y + h * 0.55, z)],
-            tint=(1.0, rng.uniform(0.45, 0.8), 0.4))
+def flames(mb, x, y, z, h, rng, w=0.08):
+    """One licking tongue of fire: an orange leaf with a bright heart."""
+    lean = rng.uniform(-0.06, 0.06)
+    for key, k, dz in (("ember", 1.0, 0.0), ("flame", 0.5, 0.012)):
+        mb.face(key, [(x - w * k, y, z + dz), (x + w * k, y, z + dz), (x + w * 0.9 * k + lean * k, y + h * 0.3 * k, z + dz),
+                      (x + lean * 0.2, y + h * 0.55 * k, z + dz), (x + lean * 1.6 * k, y + h * k, z + dz),
+                      (x - w * 0.5 * k + lean * k, y + h * 0.5 * k, z + dz), (x - w * k, y + h * 0.22 * k, z + dz)])
 
 
 def hearth(mb, x, y, z, yaw, w=2.2, h=1.5):
@@ -511,7 +517,7 @@ def hearth(mb, x, y, z, yaw, w=2.2, h=1.5):
     rng = random.Random(5)
     for i in range(9):
         fx = -0.4 + 0.1 * i
-        flames(mb, fx, 0.3, 0.3 + 0.03 * (i % 3), rng.uniform(0.2, 0.5) * (1 - abs(fx)), rng)
+        flames(mb, fx, 0.25, 0.3 + 0.035 * (i % 3), rng.uniform(0.35, 0.75) * (1 - abs(fx)), rng)
     mb.pop()
 
 
@@ -695,6 +701,21 @@ def cottage(P, mb, x, z, w, d, yaw, roof="thatch", seed=0, door=True, collide=Tr
     if collide:
         c, s = abs(math.cos(yaw)), abs(math.sin(yaw))
         P.block(x, z, w * c + d * s + 0.1, w * s + d * c + 0.1)
+
+
+def fingerpost(P, mb, x, z, arms, y=0.0):
+    """A way-mark: a post with a pointing board for each road. arms are headings in degrees (0 = +z)."""
+    mb.box("oak", (x, y + 1.25, z), 0.16, 2.5, 0.16, bevel=0.03)
+    mb.lathe("oak", (x, y + 2.5, z), [(0.12, 0.0), (0.0, 0.18)], seg=4, smooth=False, phase=PI / 4)
+    for i, deg in enumerate(arms):
+        yy = y + 2.22 - 0.3 * i
+        mb.push((x, yy, z), math.radians(deg) - PI / 2)
+        pts = [(0.05, -0.11), (0.82, -0.11), (1.0, 0.0), (0.82, 0.11), (0.05, 0.11)]
+        mb.extrude("planks", [pts], (0, 0, 0), (1, 0, 0), (0, 1, 0), 0.05)
+        for k in (-1, 1):
+            mb.box("paint", (0.44, 0.0, k * 0.028), 0.54, 0.05, 0.004, tint=(0.13, 0.08, 0.05))
+        mb.pop()
+    P.block(x, z, 0.2, 0.2, y, 2.0)
 
 
 def banner_pole(P, mb, key, x, y, z, h=4.6, yaw=0.0, w=0.9, hgt=2.0, point=0.0, notch=0.0):

@@ -32,8 +32,9 @@ def shell(P):
              E.Opening(9.8 - 0.45, 9.8 + 0.45, 3.4, 5.0, rise=0.6, fill="glass")]
     E.wall(P, mb, (X1 + 0.4, Z1 + 0.2), (X0 - 0.4, Z1 + 0.2), EAVE, 0.4, "stone", south, gable=RISE + 0.1)
     for sg in (-1, 1):
-        E.plank_door(mb, sg * 0.55, 0.0, Z1 + 0.33, 1.14, 3.2)
+        E.plank_door(mb, sg * 0.55, 0.0, Z1 + 0.33, 1.14, 3.2, key="planks")
     P.block(0, Z1 + 0.25, 2.3, 0.3)
+    E.floor(mb, "flag", -1.2, 1.2, Z1, Z1 + 0.45, 0.0, 1.5)
     mb.shade = None
     E.pitched_ceiling(mb, X0, X1, Z0, Z1, EAVE, RISE, rafters=0.9)
     for z in (-6.0, -2.4, 1.2, 4.8):
@@ -204,7 +205,8 @@ def build(P):
     furnishings(P)
     P.walk(X0 + 0.05, X1 - 0.05, Z0 + 0.1, Z1 - 0.05, 0.0)
     T = TABLE
-    P.spot("CouncilChamber", (0.0, 0.0, 7.6, 0.0, -2.4),
+    P.exit("Guildhall", (0.0, 0.0, 7.7), 1.2)
+    P.spot("CouncilChamber", (0.0, 0.0, 4.4, 0.0, -2.4),
            [(0.0, 0.0, 2.35, *T), (-3.6, 0.0, 2.3, *T), (3.6, 0.0, 2.3, *T), (-4.6, 0.0, -0.4, *T),
-            (4.3, 0.0, -3.0, *T), (-1.8, 0.0, 5.25, *T), (1.8, 0.0, 6.55, *T), (-3.0, 0.0, -6.2, *T),
-            (2.4, 0.2, -7.3, *T), (0.6, 0.0, 4.0, *T)])
+            (4.3, 0.0, -3.0, *T), (-1.6, 0.0, 4.2, *T), (1.6, 0.0, 4.1, *T), (-3.0, 0.0, -6.2, *T),
+            (2.4, 0.2, -7.3, *T)])

@@ -8,7 +8,7 @@
   "position": [
    0.0,
    1.6,
-   7.6
+   4.4
   ],
   "yaw_deg": 180.0,
   "vertical_fov_deg": 45.0,
@@ -20,8 +20,8 @@
  "assets": {
   "council_1": {
    "file": "assets/environment/council_1.glb",
-   "triangles": 31038,
-   "bytes": 2257308,
+   "triangles": 31105,
+   "bytes": 2262940,
    "instances": 1
   }
  },
@@ -525,7 +525,7 @@
     "position": [
      0.0,
      0.0,
-     7.6
+     4.4
     ],
     "yaw_deg": 180.0
    },
@@ -572,19 +572,19 @@
     },
     {
      "position": [
-      -1.8,
+      -1.6,
       0.0,
-      5.25
+      4.2
      ],
-     "yaw_deg": 166.8
+     "yaw_deg": 166.4
     },
     {
      "position": [
-      1.8,
+      1.6,
       0.0,
-      6.55
+      4.1
      ],
-     "yaw_deg": 191.4
+     "yaw_deg": 193.8
     },
     {
      "position": [
@@ -601,23 +601,26 @@
       -7.3
      ],
      "yaw_deg": 333.9
-    },
-    {
-     "position": [
-      0.6,
-      0.0,
-      4.0
-     ],
-     "yaw_deg": 185.4
     }
    ]
   }
  },
+ "exits": [
+  {
+   "to": "Guildhall",
+   "position": [
+    0.0,
+    0.0,
+    7.7
+   ],
+   "radius": 1.2
+  }
+ ],
  "props": [],
  "budget": {
-  "instanced_triangles": 31038,
+  "instanced_triangles": 31105,
   "limit_triangles": 300000,
-  "total_bytes": 2257308,
+  "total_bytes": 2262940,
   "limit_total_bytes": 8388608
  },
  "seats": [

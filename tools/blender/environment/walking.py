@@ -71,7 +71,8 @@ class Ground:
     def reachable(self, start, limit=400000):
         """Every place a walker starting at `start` can get to, one per grid cell."""
         start = tuple(start)
-        key = lambda q: (round(q[0] / STEP), round(q[1] / 0.2), round(q[2] / STEP))
+        # cells are counted from the start, so that whole steps never round two places into one
+        key = lambda q: (round((q[0] - start[0]) / STEP), round(q[1] / 0.2), round((q[2] - start[2]) / STEP))
         seen = {key(start): start}
         todo = collections.deque([start])
         while todo and len(seen) < limit:
@@ -86,6 +87,19 @@ class Ground:
         for q in seen.values():
             flat[(int(math.floor(q[0])), int(math.floor(q[2])))].append(q)
         return flat
+
+
+def straight(ground, a, b):
+    """True if a walker can go from a straight to b without being turned aside or stopped."""
+    p = tuple(a)
+    total = math.hypot(b[0] - a[0], b[2] - a[2])
+    n = max(1, int(total / 0.1))
+    dx, dz = (b[0] - a[0]) / n, (b[2] - a[2]) / n
+    for i in range(1, n + 1):
+        p = ground.walk(p, a[0] + dx * i - p[0], a[2] + dz * i - p[2])
+        if math.hypot(p[0] - a[0] - dx * i, p[2] - a[2] - dz * i) > 0.05:
+            return False
+    return abs(p[1] - b[1]) < 0.1
 
 
 def got_to(flat, p, near=0.3):

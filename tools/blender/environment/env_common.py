@@ -79,6 +79,7 @@ SPECS = {
     "glass": dict(albedo="glass_albedo.jpg", tile=(0.8, 1.6), roughness=0.3, glow=(0.20, 0.19, 0.16)),
     "inlay": _pbr("inlay", 3.4, 0.72),
     "flame": _flat((1.0, 0.62, 0.2, 1.0), 0.8, glow=(1.6, 0.75, 0.2)),
+    "ember": _flat((0.6, 0.14, 0.02, 1.0), 0.9, glow=(0.85, 0.20, 0.02)),
 }
 
 

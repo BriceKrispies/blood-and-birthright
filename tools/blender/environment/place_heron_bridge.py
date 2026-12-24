@@ -424,10 +424,13 @@ def build(P):
     gate(P, mb)
     mb = P.mb("bank")
     river_banks(P, mb)
+    E.lantern(mb, -1.55, 2.55, SPAN1 - 0.25)
+    E.lantern(mb, 1.55, 2.55, SPAN1 - 0.25)
     tollhouse(P, mb)
     landing(P, mb)
     cottages(P, mb)
     distance(P, P.mb("far"))
+    P.exit("RiverStairs", (0.0, 0.0, SPAN1 - 3.0), 1.5)
     T = (-3.9, 2.75)
     P.spot("Tollhouse", (1.0, 0.0, 6.4, -4.0, 2.0),
            [(-2.7, 0.0, 2.2, *T), (-2.6, 0.0, 3.6, *T), (-1.4, 0.0, 1.4, *T), (-5.6, 0.02, 3.4, -4.0, 2.7),
