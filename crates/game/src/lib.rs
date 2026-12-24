@@ -5,4 +5,5 @@ pub mod asset;
 pub mod files;
 pub mod input;
 pub mod render;
+pub mod scene;
 pub mod street;

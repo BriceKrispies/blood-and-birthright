@@ -5,6 +5,7 @@ use crate::{
     files,
     input::{Command, Input},
     render::{Instance, Light, Quality, Renderer},
+    scene::Scene,
     street::{Place, Walker},
 };
 use bb_sim::World;
@@ -94,6 +95,8 @@ struct App {
     input: Input,
     world: World,
     place: Place,
+    /// Where to put models that are still on their way.
+    expected: Vec<(String, Vec<Instance>)>,
     walker: Walker,
     player: Option<Actor>,
     started: Instant,
@@ -102,6 +105,7 @@ struct App {
     grabbed: bool,
 }
 
+const SCENE: &str = "environment/crownmarket.json";
 /// Longest step the game takes at once, so that a pause never throws the player across the street.
 const LONGEST_FRAME: f32 = 0.1;
 
@@ -123,6 +127,17 @@ impl App {
             let id = g.renderer.add_model(&model);
             let batch = g.renderer.add_batch(id, vec![Instance::at(Mat4::IDENTITY)], true);
             self.player = Some(Actor { model, batch });
+        } else if path == SCENE {
+            let scene = Scene::parse(&data)?;
+            self.place = scene.place;
+            for (file, _) in &scene.models {
+                self.request(file);
+            }
+            self.expected = scene.models;
+        } else if let Some(i) = self.expected.iter().position(|(f, _)| f == path) {
+            let (_, instances) = self.expected.swap_remove(i);
+            let id = g.renderer.add_model(&Model::parse(&data)?);
+            g.renderer.add_batch(id, instances, false);
         }
         Ok(())
     }
@@ -254,6 +269,7 @@ impl ApplicationHandler<Arrived> for App {
                     w.request_redraw();
                 }
                 self.request("characters/edric.glb");
+                self.request(SCENE);
             }
             Arrived::File(path, data) => {
                 if let Err(e) = data.and_then(|d| self.file(&path, d)) {
@@ -334,6 +350,7 @@ pub fn run() {
         input: Input::default(),
         world: World::new(1462),
         place: opening_ground(),
+        expected: vec![],
         walker: Walker::opening(),
         player: None,
         started: Instant::now(),
