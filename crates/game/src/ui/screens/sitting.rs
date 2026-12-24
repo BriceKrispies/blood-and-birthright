@@ -712,7 +712,17 @@ fn result(cx: &mut Cx<'_>, events: &[&Event], hidden: Option<EventId>) {
         Some((_, None, ..)) => "Nobody is Warden yet",
         None => "Word has not reached you",
     };
-    let mut paras = Vec::new();
+    // A wardenship that hung on the last name is told as one.
+    let close = decided.and_then(|(_, _, e, r)| herald_cry(e.into(), r.into()));
+    let large = match close {
+        Some(_) => format!("Four to three: {large}"),
+        None => large.to_string(),
+    };
+    let large = large.as_str();
+    let mut paras: Vec<String> = close
+        .iter()
+        .map(|c| format!("Herald: \u{201c}{c}\u{201d}"))
+        .collect();
     if let Some((e, ..)) = decided {
         paras.push(w.describe(e));
     }
