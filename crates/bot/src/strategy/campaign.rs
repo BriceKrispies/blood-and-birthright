@@ -84,6 +84,8 @@ enum Screen {
     Title,
     Confirm,
     News,
+    /// Ysabel's offer to talk the result over, after the vote.
+    Aftermath,
     /// The page that says what went by while time passed.
     Meanwhile,
     Heir,
@@ -102,6 +104,8 @@ fn classify(s: &Seen) -> Option<Screen> {
         Screen::Confirm
     } else if s.has("Send the rider") {
         Screen::News
+    } else if s.has("Not now") {
+        Screen::Aftermath
     } else if s.has("Go out into") {
         Screen::Meanwhile
     } else if s.has("Take up the house") {
@@ -162,6 +166,17 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, w: &mut Witnessed) -> Res<
                 ctx.ev.event("vote_lost", json!({"read": read}))?;
             }
             press(ctx, seen, "send the rider away", "Send the rider", None)
+        }
+        // Her three ways forward are offers, not duties: the strategy goes straight to the winter.
+        Screen::Aftermath => {
+            ctx.ev.event("aftermath_page", json!({"read": text(seen)}))?;
+            press(
+                ctx,
+                seen,
+                "leave the talk about the vote",
+                "Not now",
+                Some("Escape"),
+            )
         }
         Screen::Meanwhile => {
             ctx.ev.event("meanwhile_page", json!({"read": text(seen)}))?;
