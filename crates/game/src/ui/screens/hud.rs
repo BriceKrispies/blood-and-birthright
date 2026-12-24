@@ -613,13 +613,20 @@ fn vote_ahead(w: &bb_sim::World) -> bool {
 }
 
 /// The most pressing thing, as the tracker words it: title, line and date.
+/// The aim that only waits on the years.
+const YEARS: &str = "The years go on";
+
 fn aim_words(cx: &Cx<'_>) -> Option<(bb_sim::world::outlook::Aim, [(String, TextStyle); 3])> {
     let aim = bb_sim::world::outlook::aims(cx.world).into_iter().next()?;
-    let date = aim.date.map_or(String::new(), |t| {
-        let d = t.date();
-        let month = bb_sim::calendar::MONTHS[(d.month - 1) as usize];
-        format!("{} {month} {}", d.day, d.year)
-    });
+    // The day of a death is nobody's appointment.
+    let date = aim
+        .date
+        .filter(|_| aim.title != YEARS)
+        .map_or(String::new(), |t| {
+            let d = t.date();
+            let month = bb_sim::calendar::MONTHS[(d.month - 1) as usize];
+            format!("{} {month} {}", d.day, d.year)
+        });
     let size = cx.t(16.0);
     let words = [
         (
@@ -736,7 +743,7 @@ fn slim_lines(cx: &Cx<'_>) -> Vec<(String, TextStyle)> {
     let Some(aim) = bb_sim::world::outlook::aims(cx.world).into_iter().next() else {
         return vec![(common::date_text(cx), small)];
     };
-    let day = match aim.date {
+    let day = match aim.date.filter(|_| aim.title != YEARS) {
         Some(due) => format!("{} \u{b7} due {} {}", short(now), short(due), due.date().year),
         None => common::date_text(cx),
     };

@@ -356,9 +356,19 @@ pub(crate) fn arrive(w: &mut World, who: PersonId, topic: Topic) {
     }
     let player = w.player;
     let spot = w.player_spot;
-    let comes = who != person::ROLF && w.people[&who].opinion >= -30;
+    // An elector leaves in time to take their seat, and one sent for too near the hour stays away.
+    let opens = w.vote_at.plus_minutes(-60);
+    let sits = !w.council_done
+        && ELECTORS.contains(&who)
+        && spot.place() != crate::ids::place::CROWNMARKET
+        && w.now <= w.vote_at;
+    let comes = who != person::ROLF && w.people[&who].opinion >= -30 && !(sits && w.now >= opens);
     if comes {
-        w.audiences.insert(who, (spot, w.now.plus_minutes(180)));
+        let mut until = w.now.plus_minutes(180);
+        if sits && until > opens {
+            until = opens;
+        }
+        w.audiences.insert(who, (spot, until));
         if topic == Topic::Letter && w.holder.get(&item::YSABEL_LETTER) == Some(&who) {
             w.offers.insert(item::YSABEL_LETTER, player);
             w.record_in(
@@ -641,6 +651,17 @@ fn stand(w: &World, who: PersonId) -> &'static str {
 mod voices {
     use super::*;
     use crate::world::promises::Term;
+
+    #[test]
+    fn an_elector_sent_for_on_the_day_is_back_in_town_for_the_sitting() {
+        let mut w = World::new(1);
+        w.now = w.vote_at.plus_minutes(-150);
+        w.player_spot = crate::Spot::GrainStores;
+        arrive(&mut w, person::AGNES, Topic::Audience);
+        assert_eq!(w.locate(person::AGNES), crate::Spot::GrainStores);
+        w.now = w.vote_at.plus_minutes(-45);
+        assert_eq!(w.locate(person::AGNES).place(), crate::ids::place::CROWNMARKET);
+    }
 
     #[test]
     fn whatever_is_done_with_an_elector_is_answered() {

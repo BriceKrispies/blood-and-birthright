@@ -7,11 +7,13 @@ use super::super::text::{Align, Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx, Icon};
 use super::super::{JournalFilter, Layout, Screen, Tap, UiCommand};
-use super::{common, kit, receipts};
+use super::{common, kit, receipts, words};
 use bb_sim::action::Action;
 use bb_sim::ids::{item, person::*};
+use bb_sim::world::dialogue::HERALD_ANNOUNCEMENT;
 use bb_sim::world::electors::Candidate;
 use bb_sim::world::journal::item_name;
+use bb_sim::world::promises::Term;
 use bb_sim::world::toll::{Claim, Subject};
 use bb_sim::{Event, EventId, EventKind, PersonId, PlaceId, Stance, Time, World};
 use glam::Vec2;
@@ -88,28 +90,36 @@ fn rows(world: &World) -> Vec<Row<'_>> {
         None => format!("A promise {fate}"),
     };
     let accused = |s| match s {
-        Subject::Beran => "Beran",
-        Subject::Aldren => "your father",
+        Subject::Beran => "Beran".to_string(),
+        Subject::Aldren => words::kin(world, "your father"),
     };
+
     for e in world.known_to(world.player) {
         use EventKind::*;
         let (title, sub, art) = match &e.kind {
             ItemGiven { item: i, from, .. } if *i == item::YSABEL_LETTER => {
                 ("A Private Letter".to_string(), name(*from), Art::Letter)
             }
-            LetterRead { item: i, .. } if *i == item::YSABEL_LETTER => {
-                ("You read the letter".to_string(), name(YSABEL), Art::Letter)
-            }
-            LetterDeclined { item: i, .. } if *i == item::YSABEL_LETTER => {
-                ("You declined the letter".to_string(), name(YSABEL), Art::Letter)
-            }
+            LetterRead { item: i, by } if *i == item::YSABEL_LETTER => (
+                format!("{} read the letter", words::doer(world, *by)),
+                name(YSABEL),
+                Art::Letter,
+            ),
+            LetterDeclined { item: i, by } if *i == item::YSABEL_LETTER => (
+                format!("{} declined the letter", words::doer(world, *by)),
+                name(YSABEL),
+                Art::Letter,
+            ),
             VoteCalled { .. } => (
                 "The Succession Vote".to_string(),
                 "Called by the herald".to_string(),
                 Art::Vote,
             ),
             DemandMade { by } => ("Beran's Price".to_string(), name(*by), Art::Bridge),
-            Funeral { of } => ("Father's Funeral".to_string(), name(*of), Art::House),
+            Funeral { of } => {
+                let title = words::kin(world, "Father's Funeral");
+                (title, name(*of), Art::House)
+            }
             Promised { to, .. } => ("A promise".to_string(), name(*to), Art::Note),
             CouncilResult { elected, .. } => {
                 let title = match elected {
@@ -180,7 +190,11 @@ fn rows(world: &World) -> Vec<Row<'_>> {
                 (title, "A declared vote".to_string(), Art::Vote)
             }
             DecisionOpened { id } => (matter(*id), "A matter waiting".to_string(), Art::Note),
-            DecisionMade { id, .. } => (matter(*id), "Your decision".to_string(), Art::House),
+            DecisionMade { id, .. } => {
+                let by = e.actors.first().copied().unwrap_or(world.player);
+                let sub = format!("{} decision", words::whose(world, by));
+                (matter(*id), sub, Art::House)
+            }
             DecisionLapsed { id } => (matter(*id), "Left unanswered".to_string(), Art::House),
             Milestone { which } => (
                 kit::milestone_name(*which).to_string(),
@@ -832,19 +846,23 @@ fn page(cx: &mut Cx<'_>, r: Rect, row: &Row<'_>, phone: bool) {
             paragraphs = data::LETTER_TEXT[..n - 1].iter().map(|s| s.to_string()).collect();
             signature = Some(data::LETTER_TEXT[n - 1]);
         }
-        EventKind::LetterDeclined { .. } => paragraphs.push("You would not take the letter.".into()),
+        EventKind::LetterDeclined { by, .. } => {
+            let who = words::doer(cx.world, *by);
+            paragraphs.push(format!("{who} would not take the letter."));
+        }
         _ if letter => paragraphs.push("The seal is unbroken. You have not read this letter yet.".into()),
         EventKind::VoteCalled { at } => {
-            paragraphs.push("\u{201c}Hear this. House Vale is held by blood, and Lord Edric holds it. The wardenship of Crownmarket is held by vote, and it stands empty.".into());
+            paragraphs.push(format!("\u{201c}{HERALD_ANNOUNCEMENT}\u{201d}"));
             paragraphs.push(format!(
-                "The council sits at noon on {} {}. Four of its seven votes make a Warden.\u{201d}",
+                "The council sits at noon on {} {}. Four of its seven votes make a Warden.",
                 day(*at),
                 at.date().year
             ));
         }
         EventKind::DemandMade { by } => paragraphs.push(format!(
-            "{} named a price for his vote: the river tolls restored before the vote. It is a request, not an agreement.",
-            cx.world.people[by].name
+            "{} named a price for his vote: the river tolls restored, by {}. It is a request, not an agreement.",
+            cx.world.people[by].name,
+            Term::RestoreTolls.due().date()
         )),
         EventKind::Funeral { of } => paragraphs.push(format!(
             "{} was laid to rest at Vale Keep.",
@@ -871,7 +889,9 @@ fn page(cx: &mut Cx<'_>, r: Rect, row: &Row<'_>, phone: bool) {
             if let Some(d) = cx.world.decisions.get(id) {
                 let c = &d.choices[usize::from(*option)];
                 paragraphs.push(d.prompt.clone());
-                paragraphs.push(format!("Your answer: {}", c.label));
+                let by = row.ev.actors.first().copied().unwrap_or(cx.world.player);
+                let whose = words::whose(cx.world, by);
+                paragraphs.push(format!("{whose} answer: {}", c.label));
                 paragraphs.push(c.cost.clone());
             }
         }

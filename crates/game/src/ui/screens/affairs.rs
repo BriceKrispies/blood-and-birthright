@@ -11,11 +11,11 @@ use super::charges::Charge;
 use super::kit::{self, Opt};
 use bb_sim::ids::{item, person::*};
 use bb_sim::world::charter::{self, WITNESSES};
-use bb_sim::world::journal::item_name;
+use bb_sim::world::journal::{callings_within, item_name};
 use bb_sim::world::outlook;
 use bb_sim::world::promises::{Pledge, Promise, Status};
 use bb_sim::world::succession::{DecisionId, Milestone, Phase, unmet};
-use bb_sim::{Action, Spot, World};
+use bb_sim::{Action, EventKind, Spot, World};
 
 pub const WAITING: usize = 0;
 pub const PROMISES: usize = 1;
@@ -82,7 +82,7 @@ fn waiting_words(w: &World, pick: usize) -> (Option<DecisionId>, usize, Vec<Stri
     if open.is_empty() {
         let mut lines = vec!["Nothing waits for your answer.".to_string()];
         lines.extend(outlook::aims(w).into_iter().map(|a| match a.goto {
-            outlook::Goto::Time => format!("{} comes next, when you let time pass.", a.title),
+            outlook::Goto::Time => format!("Next: {}, when you let time pass.", a.title),
             _ => a.line,
         }));
         return (None, 0, lines);
@@ -157,10 +157,10 @@ fn promises(cx: &mut Cx<'_>, r: Rect) {
         .values()
         .map(|p| {
             let state = match p.status {
-                Status::Made => format!("due {}", p.term.due().date()),
+                Status::Made => format!("Due {}", p.term.due().date()),
                 Status::Due => "DUE NOW".to_string(),
-                Status::Kept => "kept".to_string(),
-                Status::Broken => "broken".to_string(),
+                Status::Kept => "Kept".to_string(),
+                Status::Broken => "Broken".to_string(),
             };
             format!(
                 "To {}: {}. {state}.",
@@ -338,15 +338,28 @@ fn time(cx: &mut Cx<'_>, r: Rect) {
 fn bridge(cx: &mut Cx<'_>, r: Rect) {
     let w = cx.world;
     let totals = w.toll_totals();
+    // Where the money goes is told only to one who has found out that it goes anywhere.
+    let shares = w.known_to(w.player).any(|e| match e.kind {
+        EventKind::LetterRead { item: i, .. } => i == item::YSABEL_LETTER,
+        EventKind::Inspected { item: i, .. } => i == item::FERRY_BOOK || i == item::SEALED_ORDER,
+        _ => false,
+    });
+    let gone = if shares {
+        format!(
+            "diverted {}, held for the piers {}, ",
+            totals.diverted.whole_gold(),
+            totals.repairs.whole_gold()
+        )
+    } else {
+        String::new()
+    };
     let mut lead = vec![format!(
-        "Tolls {}. Collected {}, diverted {}, held for the piers {}, costs {}, received {} gold. Treasury {} gold.",
+        "Tolls {}. Collected {}, {gone}costs {}, received {} gold. Treasury {} gold.",
         if w.tolls_active { "running" } else { "suspended" },
         totals.collected.whole_gold(),
-        totals.diverted.whole_gold(),
-        totals.repairs.whole_gold(),
         totals.costs.whole_gold(),
         totals.received.whole_gold(),
-        w.treasury.whole_gold(),
+        w.treasury.whole_gold()
     )];
     let mut opts = Vec::new();
     let go = |cx: &Cx<'_>, opts: &mut Vec<Opt>, to: Spot| {
@@ -378,7 +391,8 @@ fn bridge(cx: &mut Cx<'_>, r: Rect) {
                 .filter(|i| w.holder.get(i) == Some(&w.player))
                 .map(item_name)
                 .collect();
-            lead.push(format!("Witnesses who have told you: {}.", list(&names)));
+            let told = format!("Witnesses who have told you: {}.", list(&names));
+            lead.push(callings_within(told));
             lead.push(format!("Papers in your hand: {}.", list(&papers)));
             lead.push(format!(
                 "Holt's price to be gone: {} gold. {}",

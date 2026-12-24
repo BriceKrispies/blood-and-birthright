@@ -964,7 +964,7 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
             |k| matches!(k, EventKind::LetterRead { item: i, .. } if *i == item::YSABEL_LETTER),
         );
     let mut notes = Vec::new();
-    if demand {
+    if demand && !cx.world.council_done {
         notes.push(format!(
             "{} named his price for the vote.",
             common::short_name(cx, BERAN)

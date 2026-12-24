@@ -6,7 +6,7 @@
 //! was not there hears the whole of it from a rider. Four of seven elect. Without a majority the sitting
 //! adjourns for a week, at most twice.
 use super::electors::{self, Candidate, Reason};
-use super::promises::{Pledge, Term};
+use super::promises::{Pledge, Status, Term};
 use super::schedule::Happening;
 use super::toll::{self, Claim, Subject};
 use super::{Stance, World};
@@ -128,10 +128,17 @@ pub fn tally(w: &World, candidate: Candidate) -> usize {
         .count()
 }
 
-fn challenge_line(who: PersonId) -> &'static str {
+/// The challenger's question, from what that elector has been shown or has heard.
+fn challenge_line(w: &World, who: PersonId) -> &'static str {
+    // Ten and six are known to her only from the ferryman's book or a charge made in public.
+    let counted = w.toll.presented.contains(&item::FERRY_BOOK)
+        || toll::known_claim(w, person::AGNES, Subject::Beran) >= Claim::Accused;
     match who {
-        person::AGNES => {
+        person::AGNES if counted => {
             "Lord Edric. Your father's bridge took ten and your treasury saw six. Before I hear one word about your blood, where did four go?"
+        }
+        person::AGNES => {
+            "Lord Edric. Your father's bridge was busy, his treasury was thin, and his books reached me late. Before I hear one word about your blood, where is the rest?"
         }
         person::MAUD => {
             "You sit where your father sat. He let the barns run low and called it prudence. What will my tenants eat in February?"
@@ -139,8 +146,11 @@ fn challenge_line(who: PersonId) -> &'static str {
         person::SIR_HUGH => {
             "I loved your father, boy. So tell me to my face: will you put a price on every guild cart that crosses his bridge?"
         }
+        person::BERAN if w.toll.response == Some(toll::Response::Repay) => {
+            "I have paid back what the town was told I owed. Will the young lord still call me a thief at this table?"
+        }
         person::BERAN => {
-            "The young lord has been in the lanes asking after my books. Perhaps he will tell the table what he thinks he found."
+            "I have been named to the town. Let him say it here, to my face, and lay down what he has."
         }
         _ => {
             "A dead man's son asks for a living office. What has he ever held that his father did not hand him?"
@@ -448,6 +458,31 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
             Answer::Pledge if promise_for(session.challenger).is_none() => Err(Refusal::Requires(
                 "There is nothing this challenger would take from you.",
             )),
+            // A promise kept or broken cannot be made over again.
+            Answer::Pledge
+                if promise_for(session.challenger).is_some_and(|term| {
+                    w.promises.values().any(|p| {
+                        p.term.pledge() == term.pledge() && matches!(p.status, Status::Kept | Status::Broken)
+                    })
+                }) =>
+            {
+                Err(Refusal::Requires("That promise has had its answer already."))
+            }
+            Answer::Stand
+                if w.history.iter().any(|e| {
+                    matches!(
+                        e.kind,
+                        EventKind::Accused {
+                            subject: Subject::Aldren,
+                            ..
+                        }
+                    )
+                }) =>
+            {
+                Err(Refusal::Requires(
+                    "You have charged him before the town yourself.",
+                ))
+            }
             _ => Ok(()),
         },
         (Stage::Evidence, CouncilMove::Show(object)) => {
@@ -591,8 +626,20 @@ fn answer_effects(w: &mut World, session: &Session, answer: Answer) {
                 10,
                 "He answered with pieces, not opinions.",
             );
-            impress(w, session, person::SIR_HUGH, 4, "He has done the work.");
-            impress(w, session, person::OREN, 4, "He has done the work.");
+            impress(
+                w,
+                session,
+                person::SIR_HUGH,
+                4,
+                "He has done the work, and looked a man in the eye with it.",
+            );
+            impress(
+                w,
+                session,
+                person::OREN,
+                4,
+                "He came with pieces and not with a sermon.",
+            );
         }
         Answer::Silence => {
             for who in present {
@@ -759,7 +806,7 @@ pub fn view(w: &World) -> Option<View> {
                 "Ask me about particulars. I have two papers that agree with each other.".into(),
             );
             offer(CouncilMove::Answer(Answer::Silence), "Call your vote.".into());
-            (s.challenger, challenge_line(s.challenger).into())
+            (s.challenger, challenge_line(w, s.challenger).into())
         }
         Stage::Evidence => {
             for object in item::EVIDENCE {

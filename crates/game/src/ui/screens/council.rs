@@ -116,8 +116,9 @@ fn header(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
     };
     let sh = sub.size * 1.3;
     let line = if heir(cx) {
-        match cx.world.warden {
-            Some(w) => format!("{} was named Warden", common::short_name(cx, w)),
+        // The office lapses at a death: what the council did is read from its history.
+        match named(cx.world) {
+            Some(who) => format!("{} was named Warden", common::short_name(cx, who)),
             None => "No Warden was named".to_string(),
         }
     } else if phone {
@@ -147,6 +148,19 @@ fn header(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
         y += h;
     }
     y
+}
+
+/// Whom the council of 1462 gave the wardenship, if it gave it at all.
+pub fn named(w: &bb_sim::World) -> Option<PersonId> {
+    let given = w.history.iter().rev().find_map(|e| match e.kind {
+        EventKind::CouncilResult { elected, .. } => Some(elected),
+        _ => None,
+    });
+    match given.flatten() {
+        Some(Candidate::Edric) => Some(bb_sim::ids::person::EDRIC),
+        Some(Candidate::Rolf) => Some(bb_sim::ids::person::ROLF),
+        None => w.warden,
+    }
 }
 
 fn seats_round_table(cx: &mut Cx<'_>, r: Rect) {
@@ -289,7 +303,10 @@ fn notes(cx: &Cx<'_>, who: PersonId) -> Vec<String> {
         .world
         .knows(me, |k| matches!(k, EventKind::DemandMade { by } if *by == who))
     {
-        out.push("Named a price: the river tolls restored before the vote.".to_string());
+        out.push(format!(
+            "Named a price: the river tolls restored, by {}.",
+            Term::RestoreTolls.due().date()
+        ));
     }
     for p in cx
         .world
@@ -312,11 +329,13 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     let gap = if phone { 4.0 } else { 8.0 };
     let by = r.max.y - (bh + gap) * 2.0;
     let name = cx.world.people[&p].name.clone();
-    let role = format!(
-        "{}  \u{2022}  Age {}",
-        data::role(p, cx.world.player),
-        cx.world.now.date().year - cx.world.people[&p].born
-    );
+    let them = &cx.world.people[&p];
+    let age = if them.alive {
+        format!("Age {}", cx.world.now.date().year - them.born)
+    } else {
+        "Dead".to_string()
+    };
+    let role = format!("{}  \u{2022}  {age}", data::role(p, cx.world.player));
     let opinion = format!("Opinion {:+}", cx.world.people[&p].opinion);
     let small = cx.t(if phone { 14.0 } else { 17.0 });
     let lh = small * 1.3;

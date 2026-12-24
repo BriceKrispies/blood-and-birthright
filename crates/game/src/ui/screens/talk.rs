@@ -456,7 +456,9 @@ fn matters(cx: &Cx<'_>, who: PersonId) -> Vec<Opt> {
     if elector && who != ROLF && me == EDRIC {
         for office in Office::ALL {
             let appoint = Action::Appoint { to: who, office };
-            opts.push(put(cx, who, format!("Make them {}", office.title()), appoint));
+            let name: Vec<&str> = w.people[&who].name.split(' ').take(2).collect();
+            let label = format!("Make {} {}", name.join(" "), office.title());
+            opts.push(put(cx, who, label, appoint));
         }
     }
     if who == ELINOR && me == EDRIC && !w.flags.contains(&bb_sim::world::dialogue::Flag::FamilyAgreed) {

@@ -1,8 +1,42 @@
 //! News as a person would tell it: one plain sentence to the player for each change worth knowing.
+use bb_sim::PersonId;
 use bb_sim::ids::item;
+use bb_sim::ids::person::{EDRIC, HUGH_VALE};
 use bb_sim::world::journal::{callings_within, item_from, item_name};
 use bb_sim::world::succession::{DecisionId, Effect};
 use bb_sim::{Event, EventKind, ItemId, World};
+
+/// Who did a thing, as the player would say it: "You", or for the heir "Your father".
+pub fn doer(w: &World, who: PersonId) -> String {
+    if who == w.player {
+        "You".into()
+    } else if w.player == HUGH_VALE && who == EDRIC {
+        "Your father".into()
+    } else {
+        w.people[&who].name.clone()
+    }
+}
+
+/// [`doer`] as an owner: "Your", "Your father's".
+pub fn whose(w: &World, who: PersonId) -> String {
+    if who == w.player {
+        "Your".into()
+    } else {
+        format!("{}'s", doer(w, who))
+    }
+}
+
+/// Words written for Edric about Aldren, as Hugh reads them: Aldren was his grandfather.
+pub fn kin(w: &World, words: &str) -> String {
+    if w.player != HUGH_VALE {
+        return words.into();
+    }
+    words
+        .replace("Your father", "Your grandfather")
+        .replace("your father", "your grandfather")
+        .replace("Father's", "Grandfather's")
+        .replace("Father ", "Grandfather ")
+}
 
 fn thing(object: ItemId) -> &'static str {
     if object == item::YSABEL_LETTER {
