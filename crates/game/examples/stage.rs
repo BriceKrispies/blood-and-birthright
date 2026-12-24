@@ -30,6 +30,7 @@ fn main() {
     let place = std::env::var("SCENE").unwrap_or("crownmarket".into());
     let season = match std::env::var("SEASON").as_deref() {
         Ok("winter") => Season::Winter,
+        Ok("spring") => Season::Spring,
         Ok("later") => Season::Later,
         _ => Season::Autumn,
     };

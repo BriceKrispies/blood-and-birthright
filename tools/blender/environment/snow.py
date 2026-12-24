@@ -7,7 +7,7 @@ import struct
 
 ROOFED_MOST = 0.62   # under a roof nothing that looks up may be lighter than this
 OPEN_LEAST = 0.85    # open ground away from walls is lighter than this
-GROUND = {"meadow", "cobble", "dirt", "field", "grass", "flag", "verge"}
+GROUND = {"meadow", "cobble", "dirt", "field", "canopy_hill", "flag", "verge", "litter", "tuft"}
 FOLIAGE = ("leaf", "leaves", "canopy")
 WALL_REACH = 1.6
 _FORMAT = {5121: ("B", 1), 5123: ("H", 2), 5125: ("I", 4), 5126: ("f", 4)}

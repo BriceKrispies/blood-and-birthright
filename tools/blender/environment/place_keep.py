@@ -7,6 +7,7 @@ import random
 from env_common import MB, add, sub, mul, norm
 import env_place as E
 import env_winter as W
+import env_things as T
 import env_country as R
 from env_arcade import hang
 
@@ -373,6 +374,118 @@ def court(P, mb):
         P.put("grove", (r * math.cos(a), -1.0, r * math.sin(a)), rng.uniform(0, 360))
 
 
+def mason(P, mb, x, z):
+    """Work in hand: dressed blocks stacked, one on the banker half cut, lime slaking, a block on the shear legs."""
+    rng = random.Random(61)
+    for row, n in enumerate((4, 3, 2)):
+        for i in range(n):
+            mb.box("stone", (x + 2.0 + 0.56 * i + 0.27 * row, 0.17 + 0.34 * row, z - 0.3 + rng.uniform(-0.05, 0.05)),
+                   0.53, 0.33, 0.45, bevel=0.035, ry=rng.uniform(-0.07, 0.07))
+    P.block(x + 2.85, z - 0.3, 2.4, 0.6, 0.0, 1.0)
+    for dx in (-0.45, 0.45):  # the banker
+        mb.box("oak", (x + dx, 0.34, z + 0.2), 0.22, 0.68, 0.5, bevel=0.03)
+    mb.box("planks", (x, 0.72, z + 0.2), 1.3, 0.1, 0.62, bevel=0.015)
+    mb.box("stone", (x - 0.12, 0.98, z + 0.2), 0.55, 0.42, 0.45, bevel=0.03, ry=0.12)
+    mb.lathe("oak", (x + 0.42, 0.77, z + 0.3), [(0.05, 0.0), (0.09, 0.02), (0.09, 0.16), (0.0, 0.17)], seg=8)
+    E.beam(mb, "oak", (x + 0.42, 0.86, z + 0.3), (x + 0.42, 0.84, z + 0.55), 0.018)
+    E.beam(mb, "steel", (x + 0.3, 0.79, z + 0.05), (x + 0.55, 0.79, z - 0.02), 0.012)
+    P.block(x, z + 0.2, 1.4, 0.75, 0.0, 1.2)
+    for _ in range(46):  # spalls underfoot
+        a, r = rng.uniform(0, 6.3), rng.uniform(0.2, 1.3)
+        s = rng.uniform(0.025, 0.07)
+        mb.box("trim", (x + r * math.cos(a), s * 0.3, z + 0.3 + r * 0.7 * math.sin(a)), s * 1.6, s * 0.6, s,
+               ry=a, tint=(0.95, 0.93, 0.88))
+    # mortar tub and a sand heap
+    mb.box("planks", (x - 1.6, 0.12, z + 0.1), 1.1, 0.06, 0.8)
+    for sg in (-1, 1):
+        mb.box("planks", (x - 1.6, 0.25, z + 0.1 + sg * 0.4), 1.16, 0.24, 0.05)
+        mb.box("planks", (x - 1.6 + sg * 0.56, 0.25, z + 0.1), 0.05, 0.24, 0.8)
+    mb.face("paint", [(x - 2.12, 0.29, z - 0.26), (x - 2.12, 0.29, z + 0.46), (x - 1.08, 0.29, z + 0.46),
+                      (x - 1.08, 0.29, z - 0.26)], tint=(0.88, 0.86, 0.80))
+    E.beam(mb, "oak", (x - 1.5, 0.3, z + 0.2), (x - 1.15, 1.15, z + 0.75), 0.022)
+    P.block(x - 1.6, z + 0.1, 1.2, 0.9, 0.0, 0.5)
+    mb.lathe("paint", (x - 1.5, 0.0, z - 1.0), [(0.75, 0.0), (0.45, 0.22), (0.0, 0.46)], seg=12,
+             tint=(0.74, 0.60, 0.38))
+    E.barrel(mb, x - 2.7, 0.0, z - 0.5, 0.3, 0.75)
+    P.block(x - 2.7, z - 0.5, 0.65, 0.65, 0.0, 0.8)
+    # shear legs with a block on the rope
+    lx, lz = x + 1.0, z - 1.7
+    head = (lx, 3.3, lz)
+    for dx, dz in ((-1.1, -0.35), (1.1, -0.35), (0.0, 1.0)):
+        E.beam(mb, "timber", (lx + dx, 0.0, lz + dz), (lx - dx * 0.07, 3.45, lz - dz * 0.07), 0.07, caps=True)
+        P.block(lx + dx, lz + dz, 0.2, 0.2, 0.0, 1.5)
+    mb.lathe("oak", (lx, 3.02, lz), [(0.0, -0.1), (0.12, -0.04), (0.12, 0.06), (0.0, 0.12)], seg=8)
+    E.beam(mb, "bark", head, (lx, 1.5, lz), 0.014)
+    for dx in (-0.2, 0.2):
+        E.beam(mb, "bark", (lx, 1.5, lz), (lx + dx, 1.12, lz), 0.012)
+    mb.box("stone", (lx, 0.95, lz), 0.55, 0.36, 0.45, bevel=0.035, ry=0.3)
+    E.beam(mb, "bark", head, (lx - 1.35, 0.5, lz + 0.2), 0.012)
+    mb.box("oak", (lx - 1.4, 0.3, lz + 0.2), 0.16, 0.6, 0.16, bevel=0.02)
+    P.block(lx, lz, 0.6, 0.5, 0.0, 1.3)
+
+
+def household(P, mb):
+    """The life of the house in the yard: wood being split, washing out, hens, the churn and the kitchen beds."""
+    # the wood yard, under the west wall
+    T.chopping_block(mb, -10.6, 0.0, -2.0)
+    T.logs(mb, -11.6, 0.0, -2.6, 0.4, 22, 3)
+    T.logs(mb, -10.0, 0.0, -1.0, 1.9, 8, 4)
+    T.sawhorse(mb, -11.2, 0.0, 0.0, 1.3)
+    W.woodpile(P, mb, -13.8, 14.6, 90.0, 0.0, 2.4)
+    P.block(-10.6, -2.0, 0.7, 0.7, 0.0, 0.8)
+    P.block(-11.6, -2.6, 1.1, 0.9, 0.0, 0.5)
+    P.block(-11.2, 0.0, 1.0, 1.7, 0.0, 1.0)
+    # washing near the well, with its tub and a basket of linen
+    for p in ((-9.4, 6.7), (-4.7, 8.3)):  # the posts stand all year; the linen is indoors in the frost
+        E.beam(mb, "timber", (p[0], 0.0, p[1]), (p[0], 1.96, p[1]), 0.045, caps=True)
+    with P.during("spring", "autumn", "later"):
+        T.washing(P.mb("linen"), (-9.4, 6.7), (-4.7, 8.3), 1.9, seed=5, posts=False)
+    for p in ((-9.4, 6.7), (-4.7, 8.3)):
+        P.block(p[0], p[1], 0.2, 0.2, 0.0, 1.9)
+    mb.lathe("oak", (-8.3, 0.0, 3.3), [(0.42, 0.0), (0.52, 0.42), (0.46, 0.42), (0.40, 0.12)], seg=14, cap=False)
+    mb.face("puddle", [(-8.3 + 0.45 * math.cos(-k * math.pi / 6), 0.36, 3.3 + 0.45 * math.sin(-k * math.pi / 6))
+                       for k in range(12)])
+    P.block(-8.3, 3.3, 1.0, 1.0, 0.0, 0.6)
+    T.basket(mb, -9.3, 0.0, 3.5, 0.3, 0.3, (0.94, 0.92, 0.84), 2)
+    for x, z, rx, rz, s in ((-6.0, 5.9, 0.6, 0.4, 1), (-5.2, 3.3, 0.5, 0.35, 2), (-8.0, 4.0, 0.7, 0.5, 3)):
+        T.puddle(mb, x, 0.006, z, rx, rz, s)
+    T.pot(mb, -5.2, 0.0, 5.3, 0.19, 0.38)
+    mb.lathe("oak", (-7.6, 0.0, 5.7), [(0.15, 0.0), (0.2, 0.3)], seg=10)
+    # the kitchen door end: bench, churn, crocks, broom
+    E.bench(mb, -7.4, 0.0, -5.25, 1.8, 0.0)
+    P.block(-7.4, -5.25, 1.9, 0.4, 0.0, 0.5)
+    T.churn(mb, -5.9, 0.0, -5.1)
+    for i, (x, z, r, h) in enumerate(((-8.7, -5.3, 0.2, 0.44), (-9.15, -5.2, 0.15, 0.3), (-8.95, -4.85, 0.12, 0.22))):
+        T.pot(mb, x, 0.0, z, r, h, (0.66, 0.38, 0.24) if i % 2 else (0.50, 0.42, 0.30))
+    P.block(-8.9, -5.1, 0.8, 0.7, 0.0, 0.5)
+    T.broom(mb, -5.0, 0.0, -5.55, math.pi)
+    T.basket(mb, -7.0, 0.485, -5.25, 0.17, 0.14, (0.55, 0.66, 0.2), 8)
+    # hens about, where the grain is spilt
+    rng = random.Random(33)
+    for i, (x, z) in enumerate(((-10.4, 5.2), (-11.3, 5.8), (-10.0, 4.6), (9.8, 3.6), (10.4, 4.5), (-4.4, 12.4),
+                                (9.2, 4.9))):
+        T.hen(mb, x, 0.0, z, rng.uniform(0, 6.3), ((0.86, 0.80, 0.70), (0.58, 0.30, 0.12), (0.26, 0.20, 0.18))[i % 3],
+              i % 2 == 0)
+    # stable: hay, a trough, buckets
+    T.trough(mb, 10.4, 0.0, 6.5, math.pi / 2, 1.8)
+    P.block(10.4, 6.5, 0.6, 1.9, 0.0, 0.6)
+    for i, (x, y, z, a) in enumerate(((13.4, 0.0, 11.9, 0.1), (13.5, 0.46, 12.0, -0.2), (12.4, 0.0, 12.0, 0.5),
+                                      (13.3, 0.0, 1.0, 1.5))):
+        mb.box("thatch", (x, y + 0.23, z), 0.95, 0.46, 0.6, ry=a, bevel=0.09)
+    P.block(13.0, 11.95, 1.9, 0.9, 0.0, 1.0)
+    P.block(13.3, 1.0, 0.8, 1.0, 0.0, 0.5)
+    T.puddle(mb, 9.7, 0.006, 7.4, 0.55, 0.4, 9)
+    # kitchen beds south of the yard
+    T.veg_bed(P, mb, -7.6, -3.2, 13.4, 16.4, seed=1)
+    T.veg_bed(P, mb, 3.2, 7.6, 13.4, 16.4, seed=2)
+    for x, z in ((-8.2, 14.0), (-8.2, 15.8), (8.2, 14.6)):
+        T.bean_poles(mb, x, 0.0, z, int(x * 3 + z))
+        P.block(x, z, 0.6, 0.6, 0.0, 1.6)
+    E.barrel(mb, 2.6, 0.0, 15.9, 0.3, 0.7)
+    P.block(2.6, 15.9, 0.65, 0.65, 0.0, 0.8)
+    T.pot(mb, -2.6, 0.0, 16.3, 0.17, 0.3)
+
+
 def winter(P):
     """Braziers in the court and the archive, wood along the walls, the range's ground-floor windows shuttered."""
     with P.during("winter"):
@@ -395,6 +508,8 @@ def build(P):
     family(P, mb)
     archive(P, mb)
     court(P, P.mb("court"))
+    mason(P, P.mb("mason"), 5.6, 4.6)
+    household(P, P.mb("household"))
     F, A = (-4.6, -10.6), (5.4, -10.4)
     P.exit("Lanes", (0.0, 0.0, 16.6), 1.5)
     P.exit("Farms", (-13.3, 0.0, 6.7), 1.2)

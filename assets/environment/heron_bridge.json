@@ -26,45 +26,63 @@
   },
   "heron_bridge_1": {
    "file": "assets/environment/heron_bridge_1.glb",
-   "triangles": 72193,
-   "bytes": 3402520,
+   "triangles": 74084,
+   "bytes": 3398348,
    "instances": 1
   },
   "heron_bridge_2": {
    "file": "assets/environment/heron_bridge_2.glb",
-   "triangles": 10940,
-   "bytes": 1153252,
+   "triangles": 13968,
+   "bytes": 1231628,
    "instances": 1
   },
   "heron_bridge_autumn_1": {
    "file": "assets/environment/heron_bridge_autumn_1.glb",
-   "triangles": 970,
-   "bytes": 60300,
+   "triangles": 1579,
+   "bytes": 104316,
    "instances": 1
-  },
-  "heron_bridge_autumn_winter_1": {
-   "file": "assets/environment/heron_bridge_autumn_winter_1.glb",
-   "triangles": 5400,
-   "bytes": 306940,
-   "instances": 2
   },
   "heron_bridge_later_1": {
    "file": "assets/environment/heron_bridge_later_1.glb",
-   "triangles": 21856,
-   "bytes": 1768048,
+   "triangles": 21928,
+   "bytes": 1729380,
    "instances": 1
+  },
+  "heron_bridge_spring_autumn_1": {
+   "file": "assets/environment/heron_bridge_spring_autumn_1.glb",
+   "triangles": 970,
+   "bytes": 58448,
+   "instances": 2
+  },
+  "heron_bridge_spring_autumn_winter_1": {
+   "file": "assets/environment/heron_bridge_spring_autumn_winter_1.glb",
+   "triangles": 5400,
+   "bytes": 292196,
+   "instances": 3
+  },
+  "heron_bridge_tuft_flowers": {
+   "file": "assets/environment/heron_bridge_tuft_flowers.glb",
+   "triangles": 20,
+   "bytes": 37992,
+   "instances": 100
+  },
+  "heron_bridge_tuft_grass": {
+   "file": "assets/environment/heron_bridge_tuft_grass.glb",
+   "triangles": 20,
+   "bytes": 37992,
+   "instances": 100
   },
   "heron_bridge_winter_1": {
    "file": "assets/environment/heron_bridge_winter_1.glb",
-   "triangles": 7013,
-   "bytes": 365504,
+   "triangles": 7028,
+   "bytes": 357044,
    "instances": 1
   },
   "tree_a": {
    "file": "assets/environment/tree_a.glb",
    "triangles": 884,
    "bytes": 133648,
-   "instances": 72
+   "instances": 95
   }
  },
  "instances": [
@@ -1951,7 +1969,27 @@
    "when": "autumn"
   },
   {
-   "asset": "heron_bridge_autumn_winter_1",
+   "asset": "heron_bridge_later_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "later"
+  },
+  {
+   "asset": "heron_bridge_spring_autumn_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "spring"
+  },
+  {
+   "asset": "heron_bridge_spring_autumn_1",
    "position": [
     0.0,
     0.0,
@@ -1961,7 +1999,27 @@
    "when": "autumn"
   },
   {
-   "asset": "heron_bridge_autumn_winter_1",
+   "asset": "heron_bridge_spring_autumn_winter_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "spring"
+  },
+  {
+   "asset": "heron_bridge_spring_autumn_winter_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "asset": "heron_bridge_spring_autumn_winter_1",
    "position": [
     0.0,
     0.0,
@@ -1969,16 +2027,6 @@
    ],
    "rotation_y_deg": 0.0,
    "when": "winter"
-  },
-  {
-   "asset": "heron_bridge_later_1",
-   "position": [
-    0.0,
-    0.0,
-    0.0
-   ],
-   "rotation_y_deg": 0.0,
-   "when": "later"
   },
   {
    "asset": "heron_bridge_winter_1",
@@ -1998,6 +2046,16 @@
     30.575
    ],
    "rotation_y_deg": 239.91,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -44.102,
+    -0.1,
+    30.575
+   ],
+   "rotation_y_deg": 239.91,
    "when": "autumn"
   },
   {
@@ -2033,6 +2091,16 @@
     24.109
    ],
    "rotation_y_deg": 134.91,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -37.23,
+    -0.1,
+    24.109
+   ],
+   "rotation_y_deg": 134.91,
    "when": "autumn"
   },
   {
@@ -2068,6 +2136,16 @@
     32.103
    ],
    "rotation_y_deg": 248.61,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -28.504,
+    -0.1,
+    32.103
+   ],
+   "rotation_y_deg": 248.61,
    "when": "autumn"
   },
   {
@@ -2103,6 +2181,16 @@
     29.582
    ],
    "rotation_y_deg": 238.08,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -18.994,
+    -0.1,
+    29.582
+   ],
+   "rotation_y_deg": 238.08,
    "when": "autumn"
   },
   {
@@ -2138,6 +2226,16 @@
     28.401
    ],
    "rotation_y_deg": 58.42,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -12.619,
+    -0.1,
+    28.401
+   ],
+   "rotation_y_deg": 58.42,
    "when": "autumn"
   },
   {
@@ -2173,6 +2271,16 @@
     24.588
    ],
    "rotation_y_deg": 294.78,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -1.376,
+    -0.1,
+    24.588
+   ],
+   "rotation_y_deg": 294.78,
    "when": "autumn"
   },
   {
@@ -2208,6 +2316,16 @@
     30.869
    ],
    "rotation_y_deg": 121.32,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    3.498,
+    -0.1,
+    30.869
+   ],
+   "rotation_y_deg": 121.32,
    "when": "autumn"
   },
   {
@@ -2243,6 +2361,16 @@
     32.424
    ],
    "rotation_y_deg": 6.7,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    13.018,
+    -0.1,
+    32.424
+   ],
+   "rotation_y_deg": 6.7,
    "when": "autumn"
   },
   {
@@ -2278,6 +2406,16 @@
     33.15
    ],
    "rotation_y_deg": 183.21,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    19.843,
+    -0.1,
+    33.15
+   ],
+   "rotation_y_deg": 183.21,
    "when": "autumn"
   },
   {
@@ -2313,6 +2451,16 @@
     33.871
    ],
    "rotation_y_deg": 340.82,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    28.164,
+    -0.1,
+    33.871
+   ],
+   "rotation_y_deg": 340.82,
    "when": "autumn"
   },
   {
@@ -2348,6 +2496,16 @@
     28.232
    ],
    "rotation_y_deg": 48.63,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    36.45,
+    -0.1,
+    28.232
+   ],
+   "rotation_y_deg": 48.63,
    "when": "autumn"
   },
   {
@@ -2383,6 +2541,16 @@
     4.0
    ],
    "rotation_y_deg": 112.51,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -28.0,
+    -0.1,
+    4.0
+   ],
+   "rotation_y_deg": 112.51,
    "when": "autumn"
   },
   {
@@ -2418,6 +2586,16 @@
     15.0
    ],
    "rotation_y_deg": 223.72,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -30.0,
+    -0.1,
+    15.0
+   ],
+   "rotation_y_deg": 223.72,
    "when": "autumn"
   },
   {
@@ -2453,6 +2631,16 @@
     22.0
    ],
    "rotation_y_deg": 58.87,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -6.5,
+    -0.1,
+    22.0
+   ],
+   "rotation_y_deg": 58.87,
    "when": "autumn"
   },
   {
@@ -2488,6 +2676,16 @@
     19.0
    ],
    "rotation_y_deg": 250.86,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    8.0,
+    -0.1,
+    19.0
+   ],
+   "rotation_y_deg": 250.86,
    "when": "autumn"
   },
   {
@@ -2523,6 +2721,16 @@
     3.0
    ],
    "rotation_y_deg": 18.49,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    22.0,
+    -0.1,
+    3.0
+   ],
+   "rotation_y_deg": 18.49,
    "when": "autumn"
   },
   {
@@ -2558,6 +2766,16 @@
     11.0
    ],
    "rotation_y_deg": 61.64,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    27.0,
+    -0.1,
+    11.0
+   ],
+   "rotation_y_deg": 61.64,
    "when": "autumn"
   },
   {
@@ -2593,6 +2811,16 @@
     -50.0
    ],
    "rotation_y_deg": 293.65,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -9.0,
+    -0.1,
+    -50.0
+   ],
+   "rotation_y_deg": 293.65,
    "when": "autumn"
   },
   {
@@ -2628,6 +2856,16 @@
     -49.0
    ],
    "rotation_y_deg": 144.19,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    9.0,
+    -0.1,
+    -49.0
+   ],
+   "rotation_y_deg": 144.19,
    "when": "autumn"
   },
   {
@@ -2663,6 +2901,16 @@
     -48.0
    ],
    "rotation_y_deg": 150.78,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -31.0,
+    -0.1,
+    -48.0
+   ],
+   "rotation_y_deg": 150.78,
    "when": "autumn"
   },
   {
@@ -2698,6 +2946,16 @@
     -50.0
    ],
    "rotation_y_deg": 214.55,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    30.0,
+    -0.1,
+    -50.0
+   ],
+   "rotation_y_deg": 214.55,
    "when": "autumn"
   },
   {
@@ -2733,6 +2991,16 @@
     -62.0
    ],
    "rotation_y_deg": 171.64,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -7.0,
+    -0.1,
+    -62.0
+   ],
+   "rotation_y_deg": 171.64,
    "when": "autumn"
   },
   {
@@ -2768,6 +3036,16 @@
     -68.0
    ],
    "rotation_y_deg": 138.45,
+   "when": "spring"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    8.0,
+    -0.1,
+    -68.0
+   ],
+   "rotation_y_deg": 138.45,
    "when": "autumn"
   },
   {
@@ -2793,6 +3071,2991 @@
     1.32,
     1.32,
     1.32
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -13.007,
+    -0.005,
+    15.053
+   ],
+   "rotation_y_deg": 274.1,
+   "when": "spring",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    16.44,
+    -0.005,
+    15.983
+   ],
+   "rotation_y_deg": 124.58,
+   "when": "spring",
+   "scale": [
+    1.13,
+    1.13,
+    1.13
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -3.888,
+    -0.005,
+    16.478
+   ],
+   "rotation_y_deg": 160.41,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    11.622,
+    -0.005,
+    -51.053
+   ],
+   "rotation_y_deg": 300.74,
+   "when": "spring",
+   "scale": [
+    1.13,
+    1.13,
+    1.13
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -11.176,
+    -0.005,
+    22.126
+   ],
+   "rotation_y_deg": 293.33,
+   "when": "spring",
+   "scale": [
+    0.91,
+    0.91,
+    0.91
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    18.773,
+    -0.005,
+    25.071
+   ],
+   "rotation_y_deg": 194.11,
+   "when": "spring",
+   "scale": [
+    1.06,
+    1.06,
+    1.06
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    16.083,
+    -0.005,
+    10.461
+   ],
+   "rotation_y_deg": 262.08,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -23.374,
+    -0.005,
+    22.09
+   ],
+   "rotation_y_deg": 124.61,
+   "when": "spring",
+   "scale": [
+    1.07,
+    1.07,
+    1.07
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    18.32,
+    -0.005,
+    28.182
+   ],
+   "rotation_y_deg": 25.75,
+   "when": "spring",
+   "scale": [
+    1.1,
+    1.1,
+    1.1
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -5.262,
+    -0.005,
+    -54.471
+   ],
+   "rotation_y_deg": 264.71,
+   "when": "spring",
+   "scale": [
+    1.03,
+    1.03,
+    1.03
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -12.886,
+    -0.005,
+    -46.902
+   ],
+   "rotation_y_deg": 233.43,
+   "when": "spring",
+   "scale": [
+    1.13,
+    1.13,
+    1.13
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    5.559,
+    -0.005,
+    -58.096
+   ],
+   "rotation_y_deg": 77.1,
+   "when": "spring",
+   "scale": [
+    0.99,
+    0.99,
+    0.99
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -4.497,
+    -0.005,
+    15.993
+   ],
+   "rotation_y_deg": 358.47,
+   "when": "spring",
+   "scale": [
+    0.98,
+    0.98,
+    0.98
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    9.881,
+    -0.005,
+    22.609
+   ],
+   "rotation_y_deg": 155.1,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -16.912,
+    -0.005,
+    3.842
+   ],
+   "rotation_y_deg": 78.44,
+   "when": "spring",
+   "scale": [
+    0.89,
+    0.89,
+    0.89
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    22.065,
+    -0.005,
+    25.23
+   ],
+   "rotation_y_deg": 335.14,
+   "when": "spring",
+   "scale": [
+    1.2,
+    1.2,
+    1.2
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    17.702,
+    -0.005,
+    -46.126
+   ],
+   "rotation_y_deg": 314.9,
+   "when": "spring",
+   "scale": [
+    1.34,
+    1.34,
+    1.34
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -17.39,
+    -0.005,
+    -47.951
+   ],
+   "rotation_y_deg": 220.37,
+   "when": "spring",
+   "scale": [
+    1.31,
+    1.31,
+    1.31
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    18.475,
+    -0.005,
+    -52.032
+   ],
+   "rotation_y_deg": 192.86,
+   "when": "spring",
+   "scale": [
+    1.03,
+    1.03,
+    1.03
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -16.622,
+    -0.005,
+    -48.357
+   ],
+   "rotation_y_deg": 341.3,
+   "when": "spring",
+   "scale": [
+    1.3,
+    1.3,
+    1.3
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    9.556,
+    -0.005,
+    15.952
+   ],
+   "rotation_y_deg": 341.86,
+   "when": "spring",
+   "scale": [
+    1.07,
+    1.07,
+    1.07
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    19.837,
+    -0.005,
+    -58.761
+   ],
+   "rotation_y_deg": 278.45,
+   "when": "spring",
+   "scale": [
+    1.02,
+    1.02,
+    1.02
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -13.433,
+    -0.005,
+    -57.889
+   ],
+   "rotation_y_deg": 359.03,
+   "when": "spring",
+   "scale": [
+    1.31,
+    1.31,
+    1.31
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -8.47,
+    -0.005,
+    22.193
+   ],
+   "rotation_y_deg": 105.14,
+   "when": "spring",
+   "scale": [
+    1.31,
+    1.31,
+    1.31
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -14.705,
+    -0.005,
+    -47.667
+   ],
+   "rotation_y_deg": 66.45,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    12.087,
+    -0.005,
+    -46.021
+   ],
+   "rotation_y_deg": 260.05,
+   "when": "spring",
+   "scale": [
+    0.96,
+    0.96,
+    0.96
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    6.998,
+    -0.005,
+    8.428
+   ],
+   "rotation_y_deg": 187.0,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    6.955,
+    -0.005,
+    15.637
+   ],
+   "rotation_y_deg": 14.6,
+   "when": "spring",
+   "scale": [
+    1.21,
+    1.21,
+    1.21
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    9.021,
+    -0.005,
+    -46.579
+   ],
+   "rotation_y_deg": 99.35,
+   "when": "spring",
+   "scale": [
+    1.04,
+    1.04,
+    1.04
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    10.045,
+    -0.005,
+    -53.554
+   ],
+   "rotation_y_deg": 124.12,
+   "when": "spring",
+   "scale": [
+    1.21,
+    1.21,
+    1.21
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    16.807,
+    -0.005,
+    23.935
+   ],
+   "rotation_y_deg": 268.85,
+   "when": "spring",
+   "scale": [
+    0.96,
+    0.96,
+    0.96
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    16.327,
+    -0.005,
+    29.109
+   ],
+   "rotation_y_deg": 37.21,
+   "when": "spring",
+   "scale": [
+    0.96,
+    0.96,
+    0.96
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    12.51,
+    -0.005,
+    25.805
+   ],
+   "rotation_y_deg": 147.99,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -17.918,
+    -0.005,
+    23.685
+   ],
+   "rotation_y_deg": 55.16,
+   "when": "spring",
+   "scale": [
+    1.22,
+    1.22,
+    1.22
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    14.878,
+    -0.005,
+    15.172
+   ],
+   "rotation_y_deg": 252.15,
+   "when": "spring",
+   "scale": [
+    1.34,
+    1.34,
+    1.34
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -12.285,
+    -0.005,
+    0.904
+   ],
+   "rotation_y_deg": 352.67,
+   "when": "spring",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    16.57,
+    -0.005,
+    15.901
+   ],
+   "rotation_y_deg": 134.13,
+   "when": "spring",
+   "scale": [
+    0.89,
+    0.89,
+    0.89
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    13.218,
+    -0.005,
+    25.189
+   ],
+   "rotation_y_deg": 112.3,
+   "when": "spring",
+   "scale": [
+    1.05,
+    1.05,
+    1.05
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -9.72,
+    -0.005,
+    20.28
+   ],
+   "rotation_y_deg": 189.34,
+   "when": "spring",
+   "scale": [
+    1.1,
+    1.1,
+    1.1
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    4.781,
+    -0.005,
+    11.404
+   ],
+   "rotation_y_deg": 129.5,
+   "when": "spring",
+   "scale": [
+    1.27,
+    1.27,
+    1.27
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    8.018,
+    -0.005,
+    -53.612
+   ],
+   "rotation_y_deg": 102.67,
+   "when": "spring",
+   "scale": [
+    1.05,
+    1.05,
+    1.05
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    10.265,
+    -0.005,
+    20.459
+   ],
+   "rotation_y_deg": 319.25,
+   "when": "spring",
+   "scale": [
+    1.24,
+    1.24,
+    1.24
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -16.543,
+    -0.005,
+    18.258
+   ],
+   "rotation_y_deg": 107.06,
+   "when": "spring",
+   "scale": [
+    0.93,
+    0.93,
+    0.93
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -16.381,
+    -0.005,
+    20.766
+   ],
+   "rotation_y_deg": 290.4,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    13.022,
+    -0.005,
+    12.06
+   ],
+   "rotation_y_deg": 47.33,
+   "when": "spring",
+   "scale": [
+    1.09,
+    1.09,
+    1.09
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -19.505,
+    -0.005,
+    21.214
+   ],
+   "rotation_y_deg": 192.9,
+   "when": "spring",
+   "scale": [
+    0.89,
+    0.89,
+    0.89
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -18.371,
+    -0.005,
+    -55.492
+   ],
+   "rotation_y_deg": 18.09,
+   "when": "spring",
+   "scale": [
+    0.91,
+    0.91,
+    0.91
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    6.709,
+    -0.005,
+    -55.286
+   ],
+   "rotation_y_deg": 277.2,
+   "when": "spring",
+   "scale": [
+    1.06,
+    1.06,
+    1.06
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    21.675,
+    -0.005,
+    21.767
+   ],
+   "rotation_y_deg": 352.54,
+   "when": "spring",
+   "scale": [
+    1.23,
+    1.23,
+    1.23
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -7.703,
+    -0.005,
+    21.706
+   ],
+   "rotation_y_deg": 352.52,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -18.372,
+    -0.005,
+    21.263
+   ],
+   "rotation_y_deg": 66.61,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    20.086,
+    -0.005,
+    20.179
+   ],
+   "rotation_y_deg": 155.65,
+   "when": "spring",
+   "scale": [
+    0.99,
+    0.99,
+    0.99
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    8.529,
+    -0.005,
+    12.712
+   ],
+   "rotation_y_deg": 18.45,
+   "when": "spring",
+   "scale": [
+    1.1,
+    1.1,
+    1.1
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -15.728,
+    -0.005,
+    5.587
+   ],
+   "rotation_y_deg": 33.77,
+   "when": "spring",
+   "scale": [
+    0.97,
+    0.97,
+    0.97
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -23.906,
+    -0.005,
+    23.194
+   ],
+   "rotation_y_deg": 89.0,
+   "when": "spring",
+   "scale": [
+    1.24,
+    1.24,
+    1.24
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    19.791,
+    -0.005,
+    -53.919
+   ],
+   "rotation_y_deg": 150.56,
+   "when": "spring",
+   "scale": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    18.838,
+    -0.005,
+    -56.891
+   ],
+   "rotation_y_deg": 15.84,
+   "when": "spring",
+   "scale": [
+    1.04,
+    1.04,
+    1.04
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -6.613,
+    -0.005,
+    -50.718
+   ],
+   "rotation_y_deg": 225.89,
+   "when": "spring",
+   "scale": [
+    1.17,
+    1.17,
+    1.17
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    9.639,
+    -0.005,
+    20.116
+   ],
+   "rotation_y_deg": 328.52,
+   "when": "spring",
+   "scale": [
+    1.24,
+    1.24,
+    1.24
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -7.634,
+    -0.005,
+    10.44
+   ],
+   "rotation_y_deg": 89.05,
+   "when": "spring",
+   "scale": [
+    0.87,
+    0.87,
+    0.87
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    15.099,
+    -0.005,
+    -47.066
+   ],
+   "rotation_y_deg": 272.99,
+   "when": "spring",
+   "scale": [
+    1.23,
+    1.23,
+    1.23
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    18.395,
+    -0.005,
+    -51.923
+   ],
+   "rotation_y_deg": 183.18,
+   "when": "spring",
+   "scale": [
+    1.26,
+    1.26,
+    1.26
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -18.9,
+    -0.005,
+    22.036
+   ],
+   "rotation_y_deg": 198.67,
+   "when": "spring",
+   "scale": [
+    0.95,
+    0.95,
+    0.95
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    19.603,
+    -0.005,
+    20.278
+   ],
+   "rotation_y_deg": 60.75,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -13.2,
+    -0.005,
+    21.399
+   ],
+   "rotation_y_deg": 231.51,
+   "when": "spring",
+   "scale": [
+    1.29,
+    1.29,
+    1.29
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -8.008,
+    -0.005,
+    22.889
+   ],
+   "rotation_y_deg": 326.22,
+   "when": "spring",
+   "scale": [
+    1.06,
+    1.06,
+    1.06
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -6.824,
+    -0.005,
+    -59.895
+   ],
+   "rotation_y_deg": 239.58,
+   "when": "spring",
+   "scale": [
+    1.31,
+    1.31,
+    1.31
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    21.224,
+    -0.005,
+    15.749
+   ],
+   "rotation_y_deg": 293.04,
+   "when": "spring",
+   "scale": [
+    1.13,
+    1.13,
+    1.13
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    4.688,
+    -0.005,
+    5.308
+   ],
+   "rotation_y_deg": 149.19,
+   "when": "spring",
+   "scale": [
+    1.09,
+    1.09,
+    1.09
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    4.908,
+    -0.005,
+    14.719
+   ],
+   "rotation_y_deg": 61.48,
+   "when": "spring",
+   "scale": [
+    0.9,
+    0.9,
+    0.9
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    5.378,
+    -0.005,
+    -52.97
+   ],
+   "rotation_y_deg": 246.16,
+   "when": "spring",
+   "scale": [
+    1.35,
+    1.35,
+    1.35
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    15.65,
+    -0.005,
+    20.413
+   ],
+   "rotation_y_deg": 196.94,
+   "when": "spring",
+   "scale": [
+    1.02,
+    1.02,
+    1.02
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    18.264,
+    -0.005,
+    20.704
+   ],
+   "rotation_y_deg": 126.68,
+   "when": "spring",
+   "scale": [
+    1.05,
+    1.05,
+    1.05
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    6.693,
+    -0.005,
+    8.043
+   ],
+   "rotation_y_deg": 289.06,
+   "when": "spring",
+   "scale": [
+    1.05,
+    1.05,
+    1.05
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    19.609,
+    -0.005,
+    20.704
+   ],
+   "rotation_y_deg": 345.33,
+   "when": "spring",
+   "scale": [
+    0.89,
+    0.89,
+    0.89
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -10.033,
+    -0.005,
+    -53.958
+   ],
+   "rotation_y_deg": 113.37,
+   "when": "spring",
+   "scale": [
+    1.09,
+    1.09,
+    1.09
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -13.176,
+    -0.005,
+    19.671
+   ],
+   "rotation_y_deg": 148.28,
+   "when": "spring",
+   "scale": [
+    1.27,
+    1.27,
+    1.27
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    18.984,
+    -0.005,
+    -54.761
+   ],
+   "rotation_y_deg": 297.94,
+   "when": "spring",
+   "scale": [
+    1.31,
+    1.31,
+    1.31
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    16.655,
+    -0.005,
+    -56.329
+   ],
+   "rotation_y_deg": 220.49,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    6.288,
+    -0.005,
+    27.198
+   ],
+   "rotation_y_deg": 206.82,
+   "when": "spring",
+   "scale": [
+    1.1,
+    1.1,
+    1.1
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -5.803,
+    -0.005,
+    -48.905
+   ],
+   "rotation_y_deg": 175.53,
+   "when": "spring",
+   "scale": [
+    0.95,
+    0.95,
+    0.95
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -8.26,
+    -0.005,
+    -52.106
+   ],
+   "rotation_y_deg": 255.38,
+   "when": "spring",
+   "scale": [
+    1.3,
+    1.3,
+    1.3
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -8.359,
+    -0.005,
+    10.429
+   ],
+   "rotation_y_deg": 36.88,
+   "when": "spring",
+   "scale": [
+    1.17,
+    1.17,
+    1.17
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    5.409,
+    -0.005,
+    13.673
+   ],
+   "rotation_y_deg": 133.67,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -23.526,
+    -0.005,
+    21.75
+   ],
+   "rotation_y_deg": 322.45,
+   "when": "spring",
+   "scale": [
+    1.33,
+    1.33,
+    1.33
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    17.472,
+    -0.005,
+    11.376
+   ],
+   "rotation_y_deg": 231.68,
+   "when": "spring",
+   "scale": [
+    0.91,
+    0.91,
+    0.91
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    19.239,
+    -0.005,
+    -51.893
+   ],
+   "rotation_y_deg": 331.46,
+   "when": "spring",
+   "scale": [
+    0.9,
+    0.9,
+    0.9
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -19.42,
+    -0.005,
+    -49.256
+   ],
+   "rotation_y_deg": 137.99,
+   "when": "spring",
+   "scale": [
+    1.26,
+    1.26,
+    1.26
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    18.246,
+    -0.005,
+    16.601
+   ],
+   "rotation_y_deg": 113.83,
+   "when": "spring",
+   "scale": [
+    0.95,
+    0.95,
+    0.95
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -5.047,
+    -0.005,
+    -59.144
+   ],
+   "rotation_y_deg": 341.97,
+   "when": "spring",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -12.608,
+    -0.005,
+    21.558
+   ],
+   "rotation_y_deg": 114.26,
+   "when": "spring",
+   "scale": [
+    1.02,
+    1.02,
+    1.02
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    19.022,
+    -0.005,
+    20.906
+   ],
+   "rotation_y_deg": 101.5,
+   "when": "spring",
+   "scale": [
+    0.87,
+    0.87,
+    0.87
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -15.988,
+    -0.005,
+    2.621
+   ],
+   "rotation_y_deg": 90.08,
+   "when": "spring",
+   "scale": [
+    1.34,
+    1.34,
+    1.34
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    10.605,
+    -0.005,
+    -49.536
+   ],
+   "rotation_y_deg": 28.53,
+   "when": "spring",
+   "scale": [
+    0.93,
+    0.93,
+    0.93
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -10.045,
+    -0.005,
+    20.537
+   ],
+   "rotation_y_deg": 72.0,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -11.727,
+    -0.005,
+    -53.228
+   ],
+   "rotation_y_deg": 189.45,
+   "when": "spring",
+   "scale": [
+    1.21,
+    1.21,
+    1.21
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    21.928,
+    -0.005,
+    17.24
+   ],
+   "rotation_y_deg": 301.78,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    15.92,
+    -0.005,
+    14.074
+   ],
+   "rotation_y_deg": 294.41,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    12.75,
+    -0.005,
+    25.784
+   ],
+   "rotation_y_deg": 101.59,
+   "when": "spring",
+   "scale": [
+    1.33,
+    1.33,
+    1.33
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    10.16,
+    -0.005,
+    18.485
+   ],
+   "rotation_y_deg": 24.98,
+   "when": "spring",
+   "scale": [
+    0.95,
+    0.95,
+    0.95
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -4.745,
+    -0.005,
+    -55.858
+   ],
+   "rotation_y_deg": 173.82,
+   "when": "spring",
+   "scale": [
+    0.95,
+    0.95,
+    0.95
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -13.389,
+    -0.005,
+    -48.049
+   ],
+   "rotation_y_deg": 196.61,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    9.197,
+    -0.005,
+    18.264
+   ],
+   "rotation_y_deg": 84.94,
+   "when": "spring",
+   "scale": [
+    1.33,
+    1.33,
+    1.33
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -16.718,
+    -0.005,
+    14.373
+   ],
+   "rotation_y_deg": 51.92,
+   "when": "spring",
+   "scale": [
+    1.3,
+    1.3,
+    1.3
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -17.702,
+    -0.005,
+    -46.123
+   ],
+   "rotation_y_deg": 64.05,
+   "when": "spring",
+   "scale": [
+    1.35,
+    1.35,
+    1.35
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    15.9,
+    -0.005,
+    22.021
+   ],
+   "rotation_y_deg": 242.86,
+   "when": "spring",
+   "scale": [
+    1.16,
+    1.16,
+    1.16
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    17.146,
+    -0.005,
+    -52.2
+   ],
+   "rotation_y_deg": 51.2,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    18.358,
+    -0.005,
+    27.85
+   ],
+   "rotation_y_deg": 273.41,
+   "when": "spring",
+   "scale": [
+    0.9,
+    0.9,
+    0.9
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -9.182,
+    -0.005,
+    5.793
+   ],
+   "rotation_y_deg": 68.26,
+   "when": "spring",
+   "scale": [
+    1.25,
+    1.25,
+    1.25
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    8.438,
+    -0.005,
+    18.522
+   ],
+   "rotation_y_deg": 314.93,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -9.194,
+    -0.005,
+    -46.578
+   ],
+   "rotation_y_deg": 345.88,
+   "when": "spring",
+   "scale": [
+    1.09,
+    1.09,
+    1.09
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    7.873,
+    -0.005,
+    -57.345
+   ],
+   "rotation_y_deg": 137.66,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    18.396,
+    -0.005,
+    -56.43
+   ],
+   "rotation_y_deg": 140.35,
+   "when": "spring",
+   "scale": [
+    1.34,
+    1.34,
+    1.34
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    9.015,
+    -0.005,
+    -54.074
+   ],
+   "rotation_y_deg": 101.08,
+   "when": "spring",
+   "scale": [
+    0.87,
+    0.87,
+    0.87
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -18.625,
+    -0.005,
+    -58.703
+   ],
+   "rotation_y_deg": 52.29,
+   "when": "spring",
+   "scale": [
+    0.87,
+    0.87,
+    0.87
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    8.668,
+    -0.005,
+    -55.007
+   ],
+   "rotation_y_deg": 126.87,
+   "when": "spring",
+   "scale": [
+    1.3,
+    1.3,
+    1.3
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    17.445,
+    -0.005,
+    15.103
+   ],
+   "rotation_y_deg": 27.71,
+   "when": "spring",
+   "scale": [
+    0.91,
+    0.91,
+    0.91
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -15.188,
+    -0.005,
+    16.7
+   ],
+   "rotation_y_deg": 338.15,
+   "when": "spring",
+   "scale": [
+    1.35,
+    1.35,
+    1.35
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -12.181,
+    -0.005,
+    23.366
+   ],
+   "rotation_y_deg": 352.77,
+   "when": "spring",
+   "scale": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    18.54,
+    -0.005,
+    -58.643
+   ],
+   "rotation_y_deg": 127.57,
+   "when": "spring",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    9.988,
+    -0.005,
+    -49.186
+   ],
+   "rotation_y_deg": 174.63,
+   "when": "spring",
+   "scale": [
+    1.19,
+    1.19,
+    1.19
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -15.271,
+    -0.005,
+    -50.538
+   ],
+   "rotation_y_deg": 112.78,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    20.082,
+    -0.005,
+    18.984
+   ],
+   "rotation_y_deg": 124.33,
+   "when": "spring",
+   "scale": [
+    1.21,
+    1.21,
+    1.21
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -4.619,
+    -0.005,
+    -50.58
+   ],
+   "rotation_y_deg": 281.5,
+   "when": "spring",
+   "scale": [
+    1.11,
+    1.11,
+    1.11
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    6.089,
+    -0.005,
+    22.408
+   ],
+   "rotation_y_deg": 167.06,
+   "when": "spring",
+   "scale": [
+    1.1,
+    1.1,
+    1.1
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -9.495,
+    -0.005,
+    19.435
+   ],
+   "rotation_y_deg": 159.22,
+   "when": "spring",
+   "scale": [
+    1.09,
+    1.09,
+    1.09
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    7.476,
+    -0.005,
+    24.685
+   ],
+   "rotation_y_deg": 299.87,
+   "when": "spring",
+   "scale": [
+    0.91,
+    0.91,
+    0.91
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    7.418,
+    -0.005,
+    28.349
+   ],
+   "rotation_y_deg": 213.95,
+   "when": "spring",
+   "scale": [
+    1.31,
+    1.31,
+    1.31
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    6.287,
+    -0.005,
+    28.978
+   ],
+   "rotation_y_deg": 305.4,
+   "when": "spring",
+   "scale": [
+    0.9,
+    0.9,
+    0.9
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -17.303,
+    -0.005,
+    20.031
+   ],
+   "rotation_y_deg": 346.84,
+   "when": "spring",
+   "scale": [
+    1.26,
+    1.26,
+    1.26
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    15.009,
+    -0.005,
+    24.712
+   ],
+   "rotation_y_deg": 60.45,
+   "when": "spring",
+   "scale": [
+    0.95,
+    0.95,
+    0.95
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    10.111,
+    -0.005,
+    17.646
+   ],
+   "rotation_y_deg": 72.85,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    15.397,
+    -0.005,
+    12.275
+   ],
+   "rotation_y_deg": 352.21,
+   "when": "spring",
+   "scale": [
+    1.03,
+    1.03,
+    1.03
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    18.741,
+    -0.005,
+    20.388
+   ],
+   "rotation_y_deg": 314.17,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -16.256,
+    -0.005,
+    22.19
+   ],
+   "rotation_y_deg": 5.01,
+   "when": "spring",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -14.334,
+    -0.005,
+    -55.34
+   ],
+   "rotation_y_deg": 285.84,
+   "when": "spring",
+   "scale": [
+    1.35,
+    1.35,
+    1.35
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -8.363,
+    -0.005,
+    -57.412
+   ],
+   "rotation_y_deg": 246.77,
+   "when": "spring",
+   "scale": [
+    1.09,
+    1.09,
+    1.09
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -15.584,
+    -0.005,
+    20.355
+   ],
+   "rotation_y_deg": 275.77,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -8.021,
+    -0.005,
+    -51.713
+   ],
+   "rotation_y_deg": 194.54,
+   "when": "spring",
+   "scale": [
+    1.04,
+    1.04,
+    1.04
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    15.281,
+    -0.005,
+    18.031
+   ],
+   "rotation_y_deg": 52.68,
+   "when": "spring",
+   "scale": [
+    1.13,
+    1.13,
+    1.13
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -8.21,
+    -0.005,
+    10.227
+   ],
+   "rotation_y_deg": 116.34,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -5.741,
+    -0.005,
+    -46.709
+   ],
+   "rotation_y_deg": 134.46,
+   "when": "spring",
+   "scale": [
+    0.97,
+    0.97,
+    0.97
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    23.535,
+    -0.005,
+    25.299
+   ],
+   "rotation_y_deg": 129.04,
+   "when": "spring",
+   "scale": [
+    1.13,
+    1.13,
+    1.13
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    18.482,
+    -0.005,
+    15.036
+   ],
+   "rotation_y_deg": 352.98,
+   "when": "spring",
+   "scale": [
+    1.31,
+    1.31,
+    1.31
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -9.409,
+    -0.005,
+    -53.114
+   ],
+   "rotation_y_deg": 310.39,
+   "when": "spring",
+   "scale": [
+    1.26,
+    1.26,
+    1.26
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    13.103,
+    -0.005,
+    17.902
+   ],
+   "rotation_y_deg": 103.25,
+   "when": "spring",
+   "scale": [
+    1.34,
+    1.34,
+    1.34
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    4.549,
+    -0.005,
+    22.507
+   ],
+   "rotation_y_deg": 97.11,
+   "when": "spring",
+   "scale": [
+    0.87,
+    0.87,
+    0.87
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    12.773,
+    -0.005,
+    23.49
+   ],
+   "rotation_y_deg": 180.29,
+   "when": "spring",
+   "scale": [
+    1.2,
+    1.2,
+    1.2
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    18.273,
+    -0.005,
+    -58.102
+   ],
+   "rotation_y_deg": 122.76,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -10.028,
+    -0.005,
+    -59.292
+   ],
+   "rotation_y_deg": 101.66,
+   "when": "spring",
+   "scale": [
+    1.33,
+    1.33,
+    1.33
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -19.285,
+    -0.005,
+    1.205
+   ],
+   "rotation_y_deg": 163.05,
+   "when": "spring",
+   "scale": [
+    1.06,
+    1.06,
+    1.06
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    22.582,
+    -0.005,
+    19.847
+   ],
+   "rotation_y_deg": 191.32,
+   "when": "spring",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    15.115,
+    -0.005,
+    -58.119
+   ],
+   "rotation_y_deg": 355.15,
+   "when": "spring",
+   "scale": [
+    1.09,
+    1.09,
+    1.09
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    13.618,
+    -0.005,
+    -47.022
+   ],
+   "rotation_y_deg": 158.96,
+   "when": "spring",
+   "scale": [
+    1.14,
+    1.14,
+    1.14
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -8.164,
+    -0.005,
+    -55.19
+   ],
+   "rotation_y_deg": 24.94,
+   "when": "spring",
+   "scale": [
+    1.03,
+    1.03,
+    1.03
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -5.092,
+    -0.005,
+    -47.94
+   ],
+   "rotation_y_deg": 305.09,
+   "when": "spring",
+   "scale": [
+    1.23,
+    1.23,
+    1.23
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    19.088,
+    -0.005,
+    22.275
+   ],
+   "rotation_y_deg": 21.37,
+   "when": "spring",
+   "scale": [
+    1.27,
+    1.27,
+    1.27
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    4.492,
+    -0.005,
+    4.765
+   ],
+   "rotation_y_deg": 138.25,
+   "when": "spring",
+   "scale": [
+    1.34,
+    1.34,
+    1.34
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -11.401,
+    -0.005,
+    -54.09
+   ],
+   "rotation_y_deg": 131.98,
+   "when": "spring",
+   "scale": [
+    0.92,
+    0.92,
+    0.92
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    9.954,
+    -0.005,
+    21.966
+   ],
+   "rotation_y_deg": 197.53,
+   "when": "spring",
+   "scale": [
+    1.29,
+    1.29,
+    1.29
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -13.577,
+    -0.005,
+    -57.472
+   ],
+   "rotation_y_deg": 155.19,
+   "when": "spring",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    15.515,
+    -0.005,
+    -54.863
+   ],
+   "rotation_y_deg": 256.09,
+   "when": "spring"
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -17.704,
+    -0.005,
+    -53.56
+   ],
+   "rotation_y_deg": 108.22,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -20.601,
+    -0.005,
+    0.943
+   ],
+   "rotation_y_deg": 143.64,
+   "when": "spring"
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    6.525,
+    -0.005,
+    9.342
+   ],
+   "rotation_y_deg": 234.62,
+   "when": "spring",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    4.163,
+    -0.005,
+    8.873
+   ],
+   "rotation_y_deg": 210.39,
+   "when": "spring",
+   "scale": [
+    0.88,
+    0.88,
+    0.88
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -9.79,
+    -0.005,
+    1.066
+   ],
+   "rotation_y_deg": 79.17,
+   "when": "spring"
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -15.989,
+    -0.005,
+    0.939
+   ],
+   "rotation_y_deg": 221.29,
+   "when": "spring",
+   "scale": [
+    0.88,
+    0.88,
+    0.88
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    7.503,
+    -0.005,
+    -58.68
+   ],
+   "rotation_y_deg": 29.36,
+   "when": "spring",
+   "scale": [
+    0.98,
+    0.98,
+    0.98
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    7.128,
+    -0.005,
+    24.337
+   ],
+   "rotation_y_deg": 101.87,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -15.599,
+    -0.005,
+    -48.97
+   ],
+   "rotation_y_deg": 193.97,
+   "when": "spring",
+   "scale": [
+    1.31,
+    1.31,
+    1.31
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    22.645,
+    -0.005,
+    19.508
+   ],
+   "rotation_y_deg": 192.37,
+   "when": "spring",
+   "scale": [
+    1.21,
+    1.21,
+    1.21
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -18.631,
+    -0.005,
+    21.368
+   ],
+   "rotation_y_deg": 298.23,
+   "when": "spring",
+   "scale": [
+    1.26,
+    1.26,
+    1.26
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    10.764,
+    -0.005,
+    16.406
+   ],
+   "rotation_y_deg": 328.7,
+   "when": "spring",
+   "scale": [
+    1.04,
+    1.04,
+    1.04
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -4.492,
+    -0.005,
+    -51.708
+   ],
+   "rotation_y_deg": 245.68,
+   "when": "spring",
+   "scale": [
+    0.87,
+    0.87,
+    0.87
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    4.291,
+    -0.005,
+    4.905
+   ],
+   "rotation_y_deg": 316.79,
+   "when": "spring",
+   "scale": [
+    1.01,
+    1.01,
+    1.01
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    21.986,
+    -0.005,
+    18.01
+   ],
+   "rotation_y_deg": 171.13,
+   "when": "spring",
+   "scale": [
+    1.29,
+    1.29,
+    1.29
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    11.63,
+    -0.005,
+    -48.75
+   ],
+   "rotation_y_deg": 103.23,
+   "when": "spring",
+   "scale": [
+    0.9,
+    0.9,
+    0.9
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    19.041,
+    -0.005,
+    -59.521
+   ],
+   "rotation_y_deg": 296.49,
+   "when": "spring",
+   "scale": [
+    1.13,
+    1.13,
+    1.13
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -11.74,
+    -0.005,
+    23.241
+   ],
+   "rotation_y_deg": 30.54,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    8.554,
+    -0.005,
+    13.334
+   ],
+   "rotation_y_deg": 126.46,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -5.144,
+    -0.005,
+    -57.555
+   ],
+   "rotation_y_deg": 299.67,
+   "when": "spring",
+   "scale": [
+    0.9,
+    0.9,
+    0.9
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -8.257,
+    -0.005,
+    -48.301
+   ],
+   "rotation_y_deg": 98.7,
+   "when": "spring",
+   "scale": [
+    1.01,
+    1.01,
+    1.01
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    22.455,
+    -0.005,
+    20.442
+   ],
+   "rotation_y_deg": 184.22,
+   "when": "spring",
+   "scale": [
+    1.04,
+    1.04,
+    1.04
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    9.243,
+    -0.005,
+    17.546
+   ],
+   "rotation_y_deg": 226.32,
+   "when": "spring",
+   "scale": [
+    1.16,
+    1.16,
+    1.16
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -10.309,
+    -0.005,
+    -50.051
+   ],
+   "rotation_y_deg": 157.04,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -19.633,
+    -0.005,
+    -53.463
+   ],
+   "rotation_y_deg": 352.48,
+   "when": "spring",
+   "scale": [
+    1.18,
+    1.18,
+    1.18
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -9.163,
+    -0.005,
+    -58.641
+   ],
+   "rotation_y_deg": 30.08,
+   "when": "spring",
+   "scale": [
+    1.04,
+    1.04,
+    1.04
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -6.958,
+    -0.005,
+    18.922
+   ],
+   "rotation_y_deg": 271.29,
+   "when": "spring",
+   "scale": [
+    1.35,
+    1.35,
+    1.35
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    17.956,
+    -0.005,
+    -53.701
+   ],
+   "rotation_y_deg": 23.76,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    15.726,
+    -0.005,
+    -55.328
+   ],
+   "rotation_y_deg": 172.78,
+   "when": "spring",
+   "scale": [
+    1.03,
+    1.03,
+    1.03
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    5.68,
+    -0.005,
+    -52.035
+   ],
+   "rotation_y_deg": 321.99,
+   "when": "spring",
+   "scale": [
+    1.25,
+    1.25,
+    1.25
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    5.11,
+    -0.005,
+    11.105
+   ],
+   "rotation_y_deg": 119.37,
+   "when": "spring",
+   "scale": [
+    1.03,
+    1.03,
+    1.03
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    15.628,
+    -0.005,
+    15.175
+   ],
+   "rotation_y_deg": 209.83,
+   "when": "spring",
+   "scale": [
+    1.29,
+    1.29,
+    1.29
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    -4.462,
+    -0.005,
+    12.925
+   ],
+   "rotation_y_deg": 72.7,
+   "when": "spring",
+   "scale": [
+    1.02,
+    1.02,
+    1.02
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    12.276,
+    -0.005,
+    26.717
+   ],
+   "rotation_y_deg": 31.84,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    19.731,
+    -0.005,
+    23.028
+   ],
+   "rotation_y_deg": 9.56,
+   "when": "spring",
+   "scale": [
+    1.31,
+    1.31,
+    1.31
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -18.199,
+    -0.005,
+    -59.664
+   ],
+   "rotation_y_deg": 188.54,
+   "when": "spring",
+   "scale": [
+    1.12,
+    1.12,
+    1.12
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_flowers",
+   "position": [
+    7.188,
+    -0.005,
+    -47.494
+   ],
+   "rotation_y_deg": 30.7,
+   "when": "spring",
+   "scale": [
+    0.93,
+    0.93,
+    0.93
+   ]
+  },
+  {
+   "asset": "heron_bridge_tuft_grass",
+   "position": [
+    -10.153,
+    -0.005,
+    -51.015
+   ],
+   "rotation_y_deg": 168.76,
+   "when": "spring",
+   "scale": [
+    1.27,
+    1.27,
+    1.27
    ]
   },
   {
@@ -3234,22 +6497,61 @@
   },
   {
    "center": [
-    8.4,
-    0.75,
-    0.45
+    5.875,
+    0.55,
+    0.34
    ],
    "size": [
-    0.2,
-    1.5,
-    0.2
+    4.85,
+    1.1,
+    0.16
    ],
    "yaw_deg": 0.0
   },
   {
    "center": [
-    9.6,
+    14.025,
+    0.55,
+    0.34
+   ],
+   "size": [
+    7.95,
+    1.1,
+    0.16
+   ],
+   "yaw_deg": 0.0
+  },
+  {
+   "center": [
+    8.3,
     0.75,
-    0.45
+    0.36
+   ],
+   "size": [
+    0.24,
+    1.5,
+    0.24
+   ],
+   "yaw_deg": 0.0
+  },
+  {
+   "center": [
+    10.05,
+    0.75,
+    0.36
+   ],
+   "size": [
+    0.24,
+    1.5,
+    0.24
+   ],
+   "yaw_deg": 0.0
+  },
+  {
+   "center": [
+    3.85,
+    0.75,
+    1.0
    ],
    "size": [
     0.2,
@@ -4993,9 +8295,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 158564,
+  "instanced_triangles": 163555,
   "limit_triangles": 300000,
-  "total_bytes": 6647352,
+  "total_bytes": 6675908,
   "limit_total_bytes": 8388608
  }
 }

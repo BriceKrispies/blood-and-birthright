@@ -682,8 +682,15 @@ impl App {
                 m.speaking && !self.waiting && !sitting && !at_table
             })
             .and_then(|m| staging::talk(*m, aspect, |at, dir, far| self.place.clear(at, dir, far)));
+        let speaker = marks.iter().find(|m| m.speaking).map(|m| m.at);
+        self.cast.unseen = talk
+            .as_ref()
+            .zip(speaker)
+            .is_some_and(|(c, s)| staging::covers(c, s, self.game.walker.at));
         if let Some(camera) = &talk {
             staging::make_room(&mut marks, camera);
+        } else if !sitting && matches!(scene_of, Stage::Street) {
+            staging::clear_the_lens(&mut marks, self.game.walker.camera().eye, self.game.walker.at);
         }
         self.cast.draw(
             &mut g.renderer,

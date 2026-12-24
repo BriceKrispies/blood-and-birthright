@@ -20,44 +20,74 @@
  "assets": {
   "goldacre_1": {
    "file": "assets/environment/goldacre_1.glb",
-   "triangles": 45288,
-   "bytes": 2586620,
+   "triangles": 44296,
+   "bytes": 2350892,
    "instances": 1
   },
-  "goldacre_autumn_later_1": {
-   "file": "assets/environment/goldacre_autumn_later_1.glb",
-   "triangles": 970,
-   "bytes": 60308,
-   "instances": 2
+  "goldacre_autumn_1": {
+   "file": "assets/environment/goldacre_autumn_1.glb",
+   "triangles": 1532,
+   "bytes": 106476,
+   "instances": 1
+  },
+  "goldacre_autumn_winter_later_1": {
+   "file": "assets/environment/goldacre_autumn_winter_later_1.glb",
+   "triangles": 1790,
+   "bytes": 178496,
+   "instances": 3
   },
   "goldacre_sack": {
    "file": "assets/environment/goldacre_sack.glb",
    "triangles": 194,
-   "bytes": 23604,
-   "instances": 94
+   "bytes": 21740,
+   "instances": 141
+  },
+  "goldacre_spring_1": {
+   "file": "assets/environment/goldacre_spring_1.glb",
+   "triangles": 1790,
+   "bytes": 84824,
+   "instances": 1
+  },
+  "goldacre_spring_autumn_later_1": {
+   "file": "assets/environment/goldacre_spring_autumn_later_1.glb",
+   "triangles": 970,
+   "bytes": 58456,
+   "instances": 3
   },
   "goldacre_stook": {
    "file": "assets/environment/goldacre_stook.glb",
    "triangles": 552,
-   "bytes": 134608,
+   "bytes": 119844,
    "instances": 230
   },
   "goldacre_store_empty": {
    "file": "assets/environment/goldacre_store_empty.glb",
    "triangles": 584,
-   "bytes": 159620,
+   "bytes": 141612,
    "instances": 1
   },
   "goldacre_store_full": {
    "file": "assets/environment/goldacre_store_full.glb",
    "triangles": 13276,
-   "bytes": 736044,
+   "bytes": 722216,
    "instances": 1
+  },
+  "goldacre_tuft_flowers": {
+   "file": "assets/environment/goldacre_tuft_flowers.glb",
+   "triangles": 20,
+   "bytes": 37984,
+   "instances": 120
+  },
+  "goldacre_tuft_grass": {
+   "file": "assets/environment/goldacre_tuft_grass.glb",
+   "triangles": 20,
+   "bytes": 37984,
+   "instances": 365
   },
   "goldacre_winter_1": {
    "file": "assets/environment/goldacre_winter_1.glb",
-   "triangles": 6831,
-   "bytes": 381452,
+   "triangles": 9602,
+   "bytes": 556696,
    "instances": 1
   },
   "grove": {
@@ -1686,7 +1716,7 @@
    "rotation_y_deg": 15.77
   },
   {
-   "asset": "goldacre_autumn_later_1",
+   "asset": "goldacre_autumn_1",
    "position": [
     0.0,
     0.0,
@@ -1696,7 +1726,67 @@
    "when": "autumn"
   },
   {
-   "asset": "goldacre_autumn_later_1",
+   "asset": "goldacre_autumn_winter_later_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_autumn_winter_later_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "asset": "goldacre_autumn_winter_later_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_spring_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_spring_autumn_later_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_spring_autumn_later_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_spring_autumn_later_1",
    "position": [
     0.0,
     0.0,
@@ -1723,6 +1813,16 @@
     -15.9
    ],
    "rotation_y_deg": 285.6,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    8.68,
+    0.02,
+    -15.9
+   ],
+   "rotation_y_deg": 285.6,
    "when": "autumn"
   },
   {
@@ -1743,6 +1843,16 @@
     -15.9
    ],
    "rotation_y_deg": 295.9,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.23,
+    0.02,
+    -15.9
+   ],
+   "rotation_y_deg": 295.9,
    "when": "autumn"
   },
   {
@@ -1763,6 +1873,16 @@
     -15.9
    ],
    "rotation_y_deg": 174.61,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.78,
+    0.02,
+    -15.9
+   ],
+   "rotation_y_deg": 174.61,
    "when": "autumn"
   },
   {
@@ -1783,6 +1903,16 @@
     -15.9
    ],
    "rotation_y_deg": 94.18,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    10.33,
+    0.02,
+    -15.9
+   ],
+   "rotation_y_deg": 94.18,
    "when": "autumn"
   },
   {
@@ -1803,6 +1933,16 @@
     -15.4
    ],
    "rotation_y_deg": 0.16,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    8.82,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 0.16,
    "when": "autumn"
   },
   {
@@ -1823,6 +1963,16 @@
     -15.4
    ],
    "rotation_y_deg": 238.61,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.37,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 238.61,
    "when": "autumn"
   },
   {
@@ -1843,6 +1993,16 @@
     -15.4
    ],
    "rotation_y_deg": 169.29,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.92,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 169.29,
    "when": "autumn"
   },
   {
@@ -1863,6 +2023,16 @@
     -15.4
    ],
    "rotation_y_deg": 273.5,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    10.47,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 273.5,
    "when": "autumn"
   },
   {
@@ -1883,6 +2053,16 @@
     -15.9
    ],
    "rotation_y_deg": 134.34,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    8.68,
+    0.48,
+    -15.9
+   ],
+   "rotation_y_deg": 134.34,
    "when": "autumn"
   },
   {
@@ -1903,6 +2083,16 @@
     -15.9
    ],
    "rotation_y_deg": 277.25,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.23,
+    0.48,
+    -15.9
+   ],
+   "rotation_y_deg": 277.25,
    "when": "autumn"
   },
   {
@@ -1923,6 +2113,16 @@
     -15.9
    ],
    "rotation_y_deg": 98.17,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.78,
+    0.48,
+    -15.9
+   ],
+   "rotation_y_deg": 98.17,
    "when": "autumn"
   },
   {
@@ -1943,6 +2143,16 @@
     -15.9
    ],
    "rotation_y_deg": 288.69,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    10.33,
+    0.48,
+    -15.9
+   ],
+   "rotation_y_deg": 288.69,
    "when": "autumn"
   },
   {
@@ -1963,6 +2173,16 @@
     -15.4
    ],
    "rotation_y_deg": 262.74,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    8.82,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 262.74,
    "when": "autumn"
   },
   {
@@ -1983,6 +2203,16 @@
     -15.4
    ],
    "rotation_y_deg": 149.04,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.37,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 149.04,
    "when": "autumn"
   },
   {
@@ -2003,6 +2233,16 @@
     -15.7
    ],
    "rotation_y_deg": 193.79,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.58,
+    0.02,
+    -15.7
+   ],
+   "rotation_y_deg": 193.79,
    "when": "autumn"
   },
   {
@@ -2023,6 +2263,16 @@
     -15.7
    ],
    "rotation_y_deg": 245.54,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.13,
+    0.02,
+    -15.7
+   ],
+   "rotation_y_deg": 245.54,
    "when": "autumn"
   },
   {
@@ -2043,6 +2293,16 @@
     -15.7
    ],
    "rotation_y_deg": 69.47,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.68,
+    0.02,
+    -15.7
+   ],
+   "rotation_y_deg": 69.47,
    "when": "autumn"
   },
   {
@@ -2063,6 +2323,16 @@
     -15.7
    ],
    "rotation_y_deg": 199.3,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.23,
+    0.02,
+    -15.7
+   ],
+   "rotation_y_deg": 199.3,
    "when": "autumn"
   },
   {
@@ -2083,6 +2353,16 @@
     -15.2
    ],
    "rotation_y_deg": 289.84,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.72,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 289.84,
    "when": "autumn"
   },
   {
@@ -2103,6 +2383,16 @@
     -15.2
    ],
    "rotation_y_deg": 95.59,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.27,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 95.59,
    "when": "autumn"
   },
   {
@@ -2123,6 +2413,16 @@
     -15.2
    ],
    "rotation_y_deg": 289.21,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.82,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 289.21,
    "when": "autumn"
   },
   {
@@ -2143,6 +2443,16 @@
     -15.2
    ],
    "rotation_y_deg": 246.85,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.37,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 246.85,
    "when": "autumn"
   },
   {
@@ -2163,6 +2473,16 @@
     -15.7
    ],
    "rotation_y_deg": 303.94,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.58,
+    0.48,
+    -15.7
+   ],
+   "rotation_y_deg": 303.94,
    "when": "autumn"
   },
   {
@@ -2183,6 +2503,16 @@
     -15.7
    ],
    "rotation_y_deg": 120.81,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.13,
+    0.48,
+    -15.7
+   ],
+   "rotation_y_deg": 120.81,
    "when": "autumn"
   },
   {
@@ -2203,6 +2533,16 @@
     -15.7
    ],
    "rotation_y_deg": 33.53,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.68,
+    0.48,
+    -15.7
+   ],
+   "rotation_y_deg": 33.53,
    "when": "autumn"
   },
   {
@@ -2223,6 +2563,16 @@
     -15.7
    ],
    "rotation_y_deg": 288.1,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.23,
+    0.48,
+    -15.7
+   ],
+   "rotation_y_deg": 288.1,
    "when": "autumn"
   },
   {
@@ -2243,6 +2593,16 @@
     -15.2
    ],
    "rotation_y_deg": 289.72,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.72,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 289.72,
    "when": "autumn"
   },
   {
@@ -2263,6 +2623,16 @@
     -15.2
    ],
    "rotation_y_deg": 160.28,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.27,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 160.28,
    "when": "autumn"
   },
   {
@@ -2283,6 +2653,16 @@
     -15.2
    ],
    "rotation_y_deg": 33.76,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.82,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 33.76,
    "when": "autumn"
   },
   {
@@ -2303,6 +2683,16 @@
     -15.2
    ],
    "rotation_y_deg": 70.98,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.37,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 70.98,
    "when": "autumn"
   },
   {
@@ -2323,6 +2713,16 @@
     -10.3
    ],
    "rotation_y_deg": 228.57,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.78,
+    0.02,
+    -10.3
+   ],
+   "rotation_y_deg": 228.57,
    "when": "autumn"
   },
   {
@@ -2343,6 +2743,16 @@
     -10.3
    ],
    "rotation_y_deg": 104.83,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.33,
+    0.02,
+    -10.3
+   ],
+   "rotation_y_deg": 104.83,
    "when": "autumn"
   },
   {
@@ -2363,6 +2773,16 @@
     -10.3
    ],
    "rotation_y_deg": 342.49,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.88,
+    0.02,
+    -10.3
+   ],
+   "rotation_y_deg": 342.49,
    "when": "autumn"
   },
   {
@@ -2383,6 +2803,16 @@
     -10.3
    ],
    "rotation_y_deg": 211.89,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.43,
+    0.02,
+    -10.3
+   ],
+   "rotation_y_deg": 211.89,
    "when": "autumn"
   },
   {
@@ -2403,6 +2833,16 @@
     -9.8
    ],
    "rotation_y_deg": 72.31,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.92,
+    0.02,
+    -9.8
+   ],
+   "rotation_y_deg": 72.31,
    "when": "autumn"
   },
   {
@@ -2423,6 +2863,16 @@
     -9.8
    ],
    "rotation_y_deg": 235.95,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.47,
+    0.02,
+    -9.8
+   ],
+   "rotation_y_deg": 235.95,
    "when": "autumn"
   },
   {
@@ -2443,6 +2893,16 @@
     -9.8
    ],
    "rotation_y_deg": 129.74,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.02,
+    0.02,
+    -9.8
+   ],
+   "rotation_y_deg": 129.74,
    "when": "autumn"
   },
   {
@@ -2463,6 +2923,16 @@
     -9.8
    ],
    "rotation_y_deg": 335.79,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.57,
+    0.02,
+    -9.8
+   ],
+   "rotation_y_deg": 335.79,
    "when": "autumn"
   },
   {
@@ -2483,6 +2953,16 @@
     -16.3
    ],
    "rotation_y_deg": 327.42,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    12.38,
+    0.02,
+    -16.3
+   ],
+   "rotation_y_deg": 327.42,
    "when": "autumn"
   },
   {
@@ -2503,6 +2983,16 @@
     -16.3
    ],
    "rotation_y_deg": 185.27,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    12.93,
+    0.02,
+    -16.3
+   ],
+   "rotation_y_deg": 185.27,
    "when": "autumn"
   },
   {
@@ -2523,6 +3013,16 @@
     -16.3
    ],
    "rotation_y_deg": 232.05,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    13.48,
+    0.02,
+    -16.3
+   ],
+   "rotation_y_deg": 232.05,
    "when": "autumn"
   },
   {
@@ -2543,6 +3043,16 @@
     -16.3
    ],
    "rotation_y_deg": 251.25,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    14.03,
+    0.02,
+    -16.3
+   ],
+   "rotation_y_deg": 251.25,
    "when": "autumn"
   },
   {
@@ -2563,6 +3073,16 @@
     -15.8
    ],
    "rotation_y_deg": 289.98,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    12.52,
+    0.02,
+    -15.8
+   ],
+   "rotation_y_deg": 289.98,
    "when": "autumn"
   },
   {
@@ -2583,6 +3103,16 @@
     -15.8
    ],
    "rotation_y_deg": 351.5,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    13.07,
+    0.02,
+    -15.8
+   ],
+   "rotation_y_deg": 351.5,
    "when": "autumn"
   },
   {
@@ -2603,6 +3133,16 @@
     -15.8
    ],
    "rotation_y_deg": 10.23,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    13.62,
+    0.02,
+    -15.8
+   ],
+   "rotation_y_deg": 10.23,
    "when": "autumn"
   },
   {
@@ -2623,6 +3163,16 @@
     -15.8
    ],
    "rotation_y_deg": 130.1,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    14.17,
+    0.02,
+    -15.8
+   ],
+   "rotation_y_deg": 130.1,
    "when": "autumn"
   },
   {
@@ -2643,6 +3193,16 @@
     -16.3
    ],
    "rotation_y_deg": 216.63,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    12.38,
+    0.48,
+    -16.3
+   ],
+   "rotation_y_deg": 216.63,
    "when": "autumn"
   },
   {
@@ -2656,6 +3216,3681 @@
    "when": "later"
   },
   {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    3.898,
+    0.0,
+    6.848
+   ],
+   "rotation_y_deg": 286.27,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    5.268,
+    0.0,
+    6.884
+   ],
+   "rotation_y_deg": 10.44,
+   "when": "spring",
+   "scale": [
+    0.72,
+    0.72,
+    0.72
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    6.74,
+    0.0,
+    6.83
+   ],
+   "rotation_y_deg": 324.32,
+   "when": "spring",
+   "scale": [
+    0.63,
+    0.63,
+    0.63
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    7.974,
+    0.0,
+    6.749
+   ],
+   "rotation_y_deg": 195.75,
+   "when": "spring",
+   "scale": [
+    0.74,
+    0.74,
+    0.74
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    8.981,
+    0.0,
+    6.743
+   ],
+   "rotation_y_deg": 100.61,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    10.364,
+    0.0,
+    6.732
+   ],
+   "rotation_y_deg": 286.97,
+   "when": "spring",
+   "scale": [
+    0.63,
+    0.63,
+    0.63
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    11.673,
+    0.0,
+    6.725
+   ],
+   "rotation_y_deg": 0.64,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    12.777,
+    0.0,
+    6.743
+   ],
+   "rotation_y_deg": 353.67,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    13.922,
+    0.0,
+    6.892
+   ],
+   "rotation_y_deg": 194.12,
+   "when": "spring",
+   "scale": [
+    0.77,
+    0.77,
+    0.77
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    15.024,
+    0.0,
+    6.888
+   ],
+   "rotation_y_deg": 248.63,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    16.471,
+    0.0,
+    6.76
+   ],
+   "rotation_y_deg": 130.03,
+   "when": "spring",
+   "scale": [
+    0.64,
+    0.64,
+    0.64
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    17.544,
+    0.0,
+    6.713
+   ],
+   "rotation_y_deg": 108.49,
+   "when": "spring",
+   "scale": [
+    0.75,
+    0.75,
+    0.75
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    18.546,
+    0.0,
+    6.836
+   ],
+   "rotation_y_deg": 121.64,
+   "when": "spring",
+   "scale": [
+    0.68,
+    0.68,
+    0.68
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    19.955,
+    0.0,
+    6.796
+   ],
+   "rotation_y_deg": 113.69,
+   "when": "spring",
+   "scale": [
+    0.72,
+    0.72,
+    0.72
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    21.307,
+    0.0,
+    6.711
+   ],
+   "rotation_y_deg": 351.04,
+   "when": "spring",
+   "scale": [
+    0.61,
+    0.61,
+    0.61
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    22.682,
+    0.0,
+    6.869
+   ],
+   "rotation_y_deg": 6.5,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    23.865,
+    0.0,
+    6.816
+   ],
+   "rotation_y_deg": 3.27,
+   "when": "spring",
+   "scale": [
+    0.61,
+    0.61,
+    0.61
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    24.956,
+    0.0,
+    6.891
+   ],
+   "rotation_y_deg": 70.75,
+   "when": "spring",
+   "scale": [
+    0.79,
+    0.79,
+    0.79
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    26.421,
+    0.0,
+    6.888
+   ],
+   "rotation_y_deg": 123.98,
+   "when": "spring",
+   "scale": [
+    0.69,
+    0.69,
+    0.69
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    4.02,
+    0.0,
+    8.622
+   ],
+   "rotation_y_deg": 269.42,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    5.45,
+    0.0,
+    8.607
+   ],
+   "rotation_y_deg": 340.49,
+   "when": "spring",
+   "scale": [
+    0.62,
+    0.62,
+    0.62
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    6.621,
+    0.0,
+    8.722
+   ],
+   "rotation_y_deg": 330.51,
+   "when": "spring",
+   "scale": [
+    0.68,
+    0.68,
+    0.68
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    8.083,
+    0.0,
+    8.709
+   ],
+   "rotation_y_deg": 112.48,
+   "when": "spring",
+   "scale": [
+    0.68,
+    0.68,
+    0.68
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    9.172,
+    0.0,
+    8.616
+   ],
+   "rotation_y_deg": 53.59,
+   "when": "spring",
+   "scale": [
+    0.77,
+    0.77,
+    0.77
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    10.67,
+    0.0,
+    8.632
+   ],
+   "rotation_y_deg": 17.48,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    11.937,
+    0.0,
+    8.681
+   ],
+   "rotation_y_deg": 85.44,
+   "when": "spring",
+   "scale": [
+    0.75,
+    0.75,
+    0.75
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    13.35,
+    0.0,
+    8.691
+   ],
+   "rotation_y_deg": 151.83,
+   "when": "spring",
+   "scale": [
+    0.61,
+    0.61,
+    0.61
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    14.808,
+    0.0,
+    8.607
+   ],
+   "rotation_y_deg": 177.68,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    15.873,
+    0.0,
+    8.746
+   ],
+   "rotation_y_deg": 341.93,
+   "when": "spring",
+   "scale": [
+    0.76,
+    0.76,
+    0.76
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    17.267,
+    0.0,
+    8.621
+   ],
+   "rotation_y_deg": 156.44,
+   "when": "spring",
+   "scale": [
+    0.64,
+    0.64,
+    0.64
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    18.69,
+    0.0,
+    8.659
+   ],
+   "rotation_y_deg": 163.14,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    20.116,
+    0.0,
+    8.795
+   ],
+   "rotation_y_deg": 163.27,
+   "when": "spring",
+   "scale": [
+    0.72,
+    0.72,
+    0.72
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    21.48,
+    0.0,
+    8.696
+   ],
+   "rotation_y_deg": 104.77,
+   "when": "spring",
+   "scale": [
+    0.7,
+    0.7,
+    0.7
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    22.554,
+    0.0,
+    8.675
+   ],
+   "rotation_y_deg": 355.82,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    23.867,
+    0.0,
+    8.7
+   ],
+   "rotation_y_deg": 121.85,
+   "when": "spring",
+   "scale": [
+    0.62,
+    0.62,
+    0.62
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    25.003,
+    0.0,
+    8.756
+   ],
+   "rotation_y_deg": 312.26,
+   "when": "spring",
+   "scale": [
+    0.69,
+    0.69,
+    0.69
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    26.396,
+    0.0,
+    8.755
+   ],
+   "rotation_y_deg": 250.05,
+   "when": "spring",
+   "scale": [
+    0.77,
+    0.77,
+    0.77
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    3.691,
+    0.0,
+    10.641
+   ],
+   "rotation_y_deg": 101.11,
+   "when": "spring",
+   "scale": [
+    0.72,
+    0.72,
+    0.72
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    5.076,
+    0.0,
+    10.638
+   ],
+   "rotation_y_deg": 105.79,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    6.4,
+    0.0,
+    10.616
+   ],
+   "rotation_y_deg": 4.17,
+   "when": "spring",
+   "scale": [
+    0.74,
+    0.74,
+    0.74
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    7.526,
+    0.0,
+    10.634
+   ],
+   "rotation_y_deg": 166.66,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    8.85,
+    0.0,
+    10.66
+   ],
+   "rotation_y_deg": 125.24,
+   "when": "spring",
+   "scale": [
+    0.76,
+    0.76,
+    0.76
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    10.218,
+    0.0,
+    10.666
+   ],
+   "rotation_y_deg": 126.02,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    11.653,
+    0.0,
+    10.638
+   ],
+   "rotation_y_deg": 351.4,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    12.912,
+    0.0,
+    10.606
+   ],
+   "rotation_y_deg": 59.82,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    14.381,
+    0.0,
+    10.595
+   ],
+   "rotation_y_deg": 248.91,
+   "when": "spring",
+   "scale": [
+    0.78,
+    0.78,
+    0.78
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    15.746,
+    0.0,
+    10.534
+   ],
+   "rotation_y_deg": 280.93,
+   "when": "spring",
+   "scale": [
+    0.75,
+    0.75,
+    0.75
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    17.079,
+    0.0,
+    10.584
+   ],
+   "rotation_y_deg": 224.55,
+   "when": "spring",
+   "scale": [
+    0.79,
+    0.79,
+    0.79
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    18.398,
+    0.0,
+    10.644
+   ],
+   "rotation_y_deg": 9.94,
+   "when": "spring",
+   "scale": [
+    0.64,
+    0.64,
+    0.64
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    19.618,
+    0.0,
+    10.63
+   ],
+   "rotation_y_deg": 78.85,
+   "when": "spring",
+   "scale": [
+    0.77,
+    0.77,
+    0.77
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    20.934,
+    0.0,
+    10.508
+   ],
+   "rotation_y_deg": 169.77,
+   "when": "spring",
+   "scale": [
+    0.66,
+    0.66,
+    0.66
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    21.961,
+    0.0,
+    10.527
+   ],
+   "rotation_y_deg": 114.25,
+   "when": "spring",
+   "scale": [
+    0.65,
+    0.65,
+    0.65
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    23.057,
+    0.0,
+    10.507
+   ],
+   "rotation_y_deg": 167.52,
+   "when": "spring",
+   "scale": [
+    0.7,
+    0.7,
+    0.7
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    24.363,
+    0.0,
+    10.618
+   ],
+   "rotation_y_deg": 85.62,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    25.363,
+    0.0,
+    10.581
+   ],
+   "rotation_y_deg": 100.27,
+   "when": "spring",
+   "scale": [
+    0.7,
+    0.7,
+    0.7
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    26.421,
+    0.0,
+    10.666
+   ],
+   "rotation_y_deg": 134.6,
+   "when": "spring",
+   "scale": [
+    0.61,
+    0.61,
+    0.61
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    3.476,
+    0.0,
+    12.509
+   ],
+   "rotation_y_deg": 122.17,
+   "when": "spring",
+   "scale": [
+    0.75,
+    0.75,
+    0.75
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    4.955,
+    0.0,
+    12.564
+   ],
+   "rotation_y_deg": 150.88,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    6.276,
+    0.0,
+    12.474
+   ],
+   "rotation_y_deg": 51.16,
+   "when": "spring",
+   "scale": [
+    0.75,
+    0.75,
+    0.75
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    7.558,
+    0.0,
+    12.591
+   ],
+   "rotation_y_deg": 348.48,
+   "when": "spring",
+   "scale": [
+    0.75,
+    0.75,
+    0.75
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    8.734,
+    0.0,
+    12.579
+   ],
+   "rotation_y_deg": 0.34,
+   "when": "spring",
+   "scale": [
+    0.63,
+    0.63,
+    0.63
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    10.017,
+    0.0,
+    12.523
+   ],
+   "rotation_y_deg": 50.65,
+   "when": "spring",
+   "scale": [
+    0.76,
+    0.76,
+    0.76
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    11.462,
+    0.0,
+    12.475
+   ],
+   "rotation_y_deg": 155.41,
+   "when": "spring",
+   "scale": [
+    0.66,
+    0.66,
+    0.66
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    12.608,
+    0.0,
+    12.594
+   ],
+   "rotation_y_deg": 136.72,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    14.065,
+    0.0,
+    12.519
+   ],
+   "rotation_y_deg": 93.54,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    15.313,
+    0.0,
+    12.483
+   ],
+   "rotation_y_deg": 114.89,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    16.559,
+    0.0,
+    12.457
+   ],
+   "rotation_y_deg": 171.7,
+   "when": "spring",
+   "scale": [
+    0.63,
+    0.63,
+    0.63
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    17.87,
+    0.0,
+    12.489
+   ],
+   "rotation_y_deg": 105.52,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    19.283,
+    0.0,
+    12.403
+   ],
+   "rotation_y_deg": 191.72,
+   "when": "spring",
+   "scale": [
+    0.67,
+    0.67,
+    0.67
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    20.751,
+    0.0,
+    12.556
+   ],
+   "rotation_y_deg": 88.44,
+   "when": "spring",
+   "scale": [
+    0.67,
+    0.67,
+    0.67
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    21.828,
+    0.0,
+    12.598
+   ],
+   "rotation_y_deg": 105.55,
+   "when": "spring",
+   "scale": [
+    0.75,
+    0.75,
+    0.75
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    23.065,
+    0.0,
+    12.529
+   ],
+   "rotation_y_deg": 217.39,
+   "when": "spring",
+   "scale": [
+    0.79,
+    0.79,
+    0.79
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    24.125,
+    0.0,
+    12.552
+   ],
+   "rotation_y_deg": 108.25,
+   "when": "spring",
+   "scale": [
+    0.73,
+    0.73,
+    0.73
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    25.293,
+    0.0,
+    12.459
+   ],
+   "rotation_y_deg": 190.75,
+   "when": "spring",
+   "scale": [
+    0.72,
+    0.72,
+    0.72
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    26.473,
+    0.0,
+    12.549
+   ],
+   "rotation_y_deg": 212.69,
+   "when": "spring",
+   "scale": [
+    0.61,
+    0.61,
+    0.61
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    3.764,
+    0.0,
+    14.483
+   ],
+   "rotation_y_deg": 319.66,
+   "when": "spring",
+   "scale": [
+    0.74,
+    0.74,
+    0.74
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    4.772,
+    0.0,
+    14.456
+   ],
+   "rotation_y_deg": 153.98,
+   "when": "spring",
+   "scale": [
+    0.74,
+    0.74,
+    0.74
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    6.126,
+    0.0,
+    14.426
+   ],
+   "rotation_y_deg": 173.48,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    7.319,
+    0.0,
+    14.378
+   ],
+   "rotation_y_deg": 306.68,
+   "when": "spring",
+   "scale": [
+    0.65,
+    0.65,
+    0.65
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    8.467,
+    0.0,
+    14.466
+   ],
+   "rotation_y_deg": 23.78,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    9.814,
+    0.0,
+    14.387
+   ],
+   "rotation_y_deg": 103.09,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    11.269,
+    0.0,
+    14.329
+   ],
+   "rotation_y_deg": 172.23,
+   "when": "spring",
+   "scale": [
+    0.74,
+    0.74,
+    0.74
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    12.518,
+    0.0,
+    14.366
+   ],
+   "rotation_y_deg": 55.27,
+   "when": "spring",
+   "scale": [
+    0.75,
+    0.75,
+    0.75
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    13.924,
+    0.0,
+    14.314
+   ],
+   "rotation_y_deg": 82.81,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    15.32,
+    0.0,
+    14.433
+   ],
+   "rotation_y_deg": 9.2,
+   "when": "spring",
+   "scale": [
+    0.78,
+    0.78,
+    0.78
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    16.809,
+    0.0,
+    14.5
+   ],
+   "rotation_y_deg": 252.45,
+   "when": "spring",
+   "scale": [
+    0.61,
+    0.61,
+    0.61
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    18.23,
+    0.0,
+    14.344
+   ],
+   "rotation_y_deg": 232.47,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    19.587,
+    0.0,
+    14.327
+   ],
+   "rotation_y_deg": 105.3,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    20.662,
+    0.0,
+    14.422
+   ],
+   "rotation_y_deg": 149.02,
+   "when": "spring",
+   "scale": [
+    0.64,
+    0.64,
+    0.64
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    21.973,
+    0.0,
+    14.309
+   ],
+   "rotation_y_deg": 38.96,
+   "when": "spring",
+   "scale": [
+    0.69,
+    0.69,
+    0.69
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    23.009,
+    0.0,
+    14.312
+   ],
+   "rotation_y_deg": 207.09,
+   "when": "spring",
+   "scale": [
+    0.79,
+    0.79,
+    0.79
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    24.448,
+    0.0,
+    14.327
+   ],
+   "rotation_y_deg": 155.4,
+   "when": "spring",
+   "scale": [
+    0.68,
+    0.68,
+    0.68
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    25.748,
+    0.0,
+    14.398
+   ],
+   "rotation_y_deg": 337.87,
+   "when": "spring",
+   "scale": [
+    0.69,
+    0.69,
+    0.69
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    3.958,
+    0.0,
+    16.23
+   ],
+   "rotation_y_deg": 227.28,
+   "when": "spring",
+   "scale": [
+    0.73,
+    0.73,
+    0.73
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    5.413,
+    0.0,
+    16.311
+   ],
+   "rotation_y_deg": 223.52,
+   "when": "spring",
+   "scale": [
+    0.67,
+    0.67,
+    0.67
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    6.689,
+    0.0,
+    16.251
+   ],
+   "rotation_y_deg": 270.21,
+   "when": "spring",
+   "scale": [
+    0.73,
+    0.73,
+    0.73
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    7.756,
+    0.0,
+    16.247
+   ],
+   "rotation_y_deg": 133.64,
+   "when": "spring",
+   "scale": [
+    0.78,
+    0.78,
+    0.78
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    8.845,
+    0.0,
+    16.343
+   ],
+   "rotation_y_deg": 235.8,
+   "when": "spring",
+   "scale": [
+    0.62,
+    0.62,
+    0.62
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    10.179,
+    0.0,
+    16.218
+   ],
+   "rotation_y_deg": 44.92,
+   "when": "spring",
+   "scale": [
+    0.75,
+    0.75,
+    0.75
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    11.299,
+    0.0,
+    16.375
+   ],
+   "rotation_y_deg": 172.97,
+   "when": "spring",
+   "scale": [
+    0.68,
+    0.68,
+    0.68
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    12.697,
+    0.0,
+    16.206
+   ],
+   "rotation_y_deg": 261.0,
+   "when": "spring",
+   "scale": [
+    0.61,
+    0.61,
+    0.61
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    13.772,
+    0.0,
+    16.39
+   ],
+   "rotation_y_deg": 245.2,
+   "when": "spring",
+   "scale": [
+    0.66,
+    0.66,
+    0.66
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    14.83,
+    0.0,
+    16.395
+   ],
+   "rotation_y_deg": 239.42,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    15.9,
+    0.0,
+    16.325
+   ],
+   "rotation_y_deg": 127.55,
+   "when": "spring",
+   "scale": [
+    0.66,
+    0.66,
+    0.66
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    17.067,
+    0.0,
+    16.323
+   ],
+   "rotation_y_deg": 125.52,
+   "when": "spring",
+   "scale": [
+    0.7,
+    0.7,
+    0.7
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    18.135,
+    0.0,
+    16.366
+   ],
+   "rotation_y_deg": 233.24,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    19.352,
+    0.0,
+    16.37
+   ],
+   "rotation_y_deg": 186.3,
+   "when": "spring",
+   "scale": [
+    0.75,
+    0.75,
+    0.75
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    20.638,
+    0.0,
+    16.348
+   ],
+   "rotation_y_deg": 142.38,
+   "when": "spring",
+   "scale": [
+    0.62,
+    0.62,
+    0.62
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    21.655,
+    0.0,
+    16.24
+   ],
+   "rotation_y_deg": 14.2,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    22.896,
+    0.0,
+    16.352
+   ],
+   "rotation_y_deg": 0.16,
+   "when": "spring",
+   "scale": [
+    0.72,
+    0.72,
+    0.72
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    24.34,
+    0.0,
+    16.324
+   ],
+   "rotation_y_deg": 154.31,
+   "when": "spring",
+   "scale": [
+    0.72,
+    0.72,
+    0.72
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    25.39,
+    0.0,
+    16.231
+   ],
+   "rotation_y_deg": 57.25,
+   "when": "spring",
+   "scale": [
+    0.69,
+    0.69,
+    0.69
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    26.583,
+    0.0,
+    16.376
+   ],
+   "rotation_y_deg": 54.76,
+   "when": "spring",
+   "scale": [
+    0.66,
+    0.66,
+    0.66
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    3.529,
+    0.0,
+    18.157
+   ],
+   "rotation_y_deg": 84.66,
+   "when": "spring",
+   "scale": [
+    0.72,
+    0.72,
+    0.72
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    4.545,
+    0.0,
+    18.285
+   ],
+   "rotation_y_deg": 132.83,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    5.889,
+    0.0,
+    18.235
+   ],
+   "rotation_y_deg": 169.82,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    6.948,
+    0.0,
+    18.234
+   ],
+   "rotation_y_deg": 104.8,
+   "when": "spring",
+   "scale": [
+    0.77,
+    0.77,
+    0.77
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    8.313,
+    0.0,
+    18.133
+   ],
+   "rotation_y_deg": 72.37,
+   "when": "spring",
+   "scale": [
+    0.61,
+    0.61,
+    0.61
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    9.428,
+    0.0,
+    18.116
+   ],
+   "rotation_y_deg": 144.39,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    10.61,
+    0.0,
+    18.162
+   ],
+   "rotation_y_deg": 168.49,
+   "when": "spring",
+   "scale": [
+    0.67,
+    0.67,
+    0.67
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    11.976,
+    0.0,
+    18.244
+   ],
+   "rotation_y_deg": 58.81,
+   "when": "spring",
+   "scale": [
+    0.66,
+    0.66,
+    0.66
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    13.312,
+    0.0,
+    18.288
+   ],
+   "rotation_y_deg": 232.51,
+   "when": "spring",
+   "scale": [
+    0.71,
+    0.71,
+    0.71
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    14.8,
+    0.0,
+    18.101
+   ],
+   "rotation_y_deg": 21.91,
+   "when": "spring",
+   "scale": [
+    0.79,
+    0.79,
+    0.79
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    16.005,
+    0.0,
+    18.109
+   ],
+   "rotation_y_deg": 197.43,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    17.265,
+    0.0,
+    18.17
+   ],
+   "rotation_y_deg": 33.77,
+   "when": "spring",
+   "scale": [
+    0.62,
+    0.62,
+    0.62
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    18.714,
+    0.0,
+    18.198
+   ],
+   "rotation_y_deg": 336.87,
+   "when": "spring",
+   "scale": [
+    0.61,
+    0.61,
+    0.61
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    19.836,
+    0.0,
+    18.11
+   ],
+   "rotation_y_deg": 143.03,
+   "when": "spring",
+   "scale": [
+    0.62,
+    0.62,
+    0.62
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    20.963,
+    0.0,
+    18.181
+   ],
+   "rotation_y_deg": 110.14,
+   "when": "spring",
+   "scale": [
+    0.61,
+    0.61,
+    0.61
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    21.982,
+    0.0,
+    18.294
+   ],
+   "rotation_y_deg": 64.58,
+   "when": "spring",
+   "scale": [
+    0.73,
+    0.73,
+    0.73
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    23.183,
+    0.0,
+    18.206
+   ],
+   "rotation_y_deg": 30.37,
+   "when": "spring",
+   "scale": [
+    0.68,
+    0.68,
+    0.68
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    24.237,
+    0.0,
+    18.208
+   ],
+   "rotation_y_deg": 331.67,
+   "when": "spring",
+   "scale": [
+    0.75,
+    0.75,
+    0.75
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    25.666,
+    0.0,
+    18.143
+   ],
+   "rotation_y_deg": 6.27,
+   "when": "spring",
+   "scale": [
+    0.73,
+    0.73,
+    0.73
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    3.857,
+    0.0,
+    20.075
+   ],
+   "rotation_y_deg": 225.04,
+   "when": "spring",
+   "scale": [
+    0.78,
+    0.78,
+    0.78
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    5.314,
+    0.0,
+    20.062
+   ],
+   "rotation_y_deg": 161.66,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    6.426,
+    0.0,
+    20.023
+   ],
+   "rotation_y_deg": 112.22,
+   "when": "spring",
+   "scale": [
+    0.62,
+    0.62,
+    0.62
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    7.812,
+    0.0,
+    20.164
+   ],
+   "rotation_y_deg": 112.64,
+   "when": "spring",
+   "scale": [
+    0.63,
+    0.63,
+    0.63
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    8.853,
+    0.0,
+    20.049
+   ],
+   "rotation_y_deg": 30.36,
+   "when": "spring",
+   "scale": [
+    0.71,
+    0.71,
+    0.71
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    10.141,
+    0.0,
+    20.049
+   ],
+   "rotation_y_deg": 22.12,
+   "when": "spring",
+   "scale": [
+    0.78,
+    0.78,
+    0.78
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    11.165,
+    0.0,
+    20.04
+   ],
+   "rotation_y_deg": 102.97,
+   "when": "spring",
+   "scale": [
+    0.69,
+    0.69,
+    0.69
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    12.215,
+    0.0,
+    20.084
+   ],
+   "rotation_y_deg": 113.01,
+   "when": "spring",
+   "scale": [
+    0.79,
+    0.79,
+    0.79
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    13.493,
+    0.0,
+    20.179
+   ],
+   "rotation_y_deg": 235.48,
+   "when": "spring",
+   "scale": [
+    0.79,
+    0.79,
+    0.79
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    14.78,
+    0.0,
+    20.088
+   ],
+   "rotation_y_deg": 294.05,
+   "when": "spring",
+   "scale": [
+    0.76,
+    0.76,
+    0.76
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    16.257,
+    0.0,
+    20.146
+   ],
+   "rotation_y_deg": 252.42,
+   "when": "spring",
+   "scale": [
+    0.67,
+    0.67,
+    0.67
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    17.663,
+    0.0,
+    20.076
+   ],
+   "rotation_y_deg": 46.89,
+   "when": "spring",
+   "scale": [
+    0.62,
+    0.62,
+    0.62
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    18.748,
+    0.0,
+    20.053
+   ],
+   "rotation_y_deg": 243.32,
+   "when": "spring",
+   "scale": [
+    0.67,
+    0.67,
+    0.67
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    19.78,
+    0.0,
+    20.153
+   ],
+   "rotation_y_deg": 200.6,
+   "when": "spring",
+   "scale": [
+    0.61,
+    0.61,
+    0.61
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    20.805,
+    0.0,
+    20.026
+   ],
+   "rotation_y_deg": 128.57,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    22.28,
+    0.0,
+    20.122
+   ],
+   "rotation_y_deg": 83.19,
+   "when": "spring",
+   "scale": [
+    0.71,
+    0.71,
+    0.71
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    23.461,
+    0.0,
+    20.066
+   ],
+   "rotation_y_deg": 4.48,
+   "when": "spring",
+   "scale": [
+    0.75,
+    0.75,
+    0.75
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    24.874,
+    0.0,
+    20.145
+   ],
+   "rotation_y_deg": 34.31,
+   "when": "spring",
+   "scale": [
+    0.73,
+    0.73,
+    0.73
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    25.96,
+    0.0,
+    20.142
+   ],
+   "rotation_y_deg": 160.64,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    3.495,
+    0.0,
+    21.963
+   ],
+   "rotation_y_deg": 329.4,
+   "when": "spring",
+   "scale": [
+    0.72,
+    0.72,
+    0.72
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    4.712,
+    0.0,
+    21.988
+   ],
+   "rotation_y_deg": 276.3,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    5.978,
+    0.0,
+    22.094
+   ],
+   "rotation_y_deg": 214.57,
+   "when": "spring",
+   "scale": [
+    0.63,
+    0.63,
+    0.63
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    7.385,
+    0.0,
+    21.984
+   ],
+   "rotation_y_deg": 18.83,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    8.402,
+    0.0,
+    22.015
+   ],
+   "rotation_y_deg": 173.52,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    9.598,
+    0.0,
+    21.943
+   ],
+   "rotation_y_deg": 99.74,
+   "when": "spring",
+   "scale": [
+    0.65,
+    0.65,
+    0.65
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    10.879,
+    0.0,
+    21.971
+   ],
+   "rotation_y_deg": 270.39,
+   "when": "spring",
+   "scale": [
+    0.66,
+    0.66,
+    0.66
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    12.055,
+    0.0,
+    21.95
+   ],
+   "rotation_y_deg": 353.67,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    13.48,
+    0.0,
+    22.024
+   ],
+   "rotation_y_deg": 144.31,
+   "when": "spring",
+   "scale": [
+    0.64,
+    0.64,
+    0.64
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    14.896,
+    0.0,
+    21.998
+   ],
+   "rotation_y_deg": 13.59,
+   "when": "spring",
+   "scale": [
+    0.64,
+    0.64,
+    0.64
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    15.945,
+    0.0,
+    22.044
+   ],
+   "rotation_y_deg": 324.07,
+   "when": "spring",
+   "scale": [
+    0.65,
+    0.65,
+    0.65
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    17.344,
+    0.0,
+    21.965
+   ],
+   "rotation_y_deg": 245.85,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    18.655,
+    0.0,
+    22.06
+   ],
+   "rotation_y_deg": 135.52,
+   "when": "spring",
+   "scale": [
+    0.6,
+    0.6,
+    0.6
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    19.911,
+    0.0,
+    22.017
+   ],
+   "rotation_y_deg": 66.51,
+   "when": "spring",
+   "scale": [
+    0.7,
+    0.7,
+    0.7
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    21.07,
+    0.0,
+    21.905
+   ],
+   "rotation_y_deg": 112.35,
+   "when": "spring",
+   "scale": [
+    0.7,
+    0.7,
+    0.7
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    22.308,
+    0.0,
+    22.041
+   ],
+   "rotation_y_deg": 143.68,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    23.715,
+    0.0,
+    22.085
+   ],
+   "rotation_y_deg": 249.41,
+   "when": "spring",
+   "scale": [
+    0.77,
+    0.77,
+    0.77
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    24.984,
+    0.0,
+    22.06
+   ],
+   "rotation_y_deg": 130.61,
+   "when": "spring",
+   "scale": [
+    0.75,
+    0.75,
+    0.75
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    26.324,
+    0.0,
+    22.004
+   ],
+   "rotation_y_deg": 102.3,
+   "when": "spring",
+   "scale": [
+    0.62,
+    0.62,
+    0.62
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    3.685,
+    0.0,
+    23.916
+   ],
+   "rotation_y_deg": 273.46,
+   "when": "spring",
+   "scale": [
+    0.78,
+    0.78,
+    0.78
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    4.838,
+    0.0,
+    23.986
+   ],
+   "rotation_y_deg": 98.86,
+   "when": "spring",
+   "scale": [
+    0.78,
+    0.78,
+    0.78
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    5.874,
+    0.0,
+    23.951
+   ],
+   "rotation_y_deg": 241.18,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    7.323,
+    0.0,
+    23.938
+   ],
+   "rotation_y_deg": 301.77,
+   "when": "spring",
+   "scale": [
+    0.78,
+    0.78,
+    0.78
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    8.628,
+    0.0,
+    23.842
+   ],
+   "rotation_y_deg": 186.01,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    9.748,
+    0.0,
+    23.995
+   ],
+   "rotation_y_deg": 195.82,
+   "when": "spring",
+   "scale": [
+    0.7,
+    0.7,
+    0.7
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    10.749,
+    0.0,
+    23.878
+   ],
+   "rotation_y_deg": 64.13,
+   "when": "spring",
+   "scale": [
+    0.76,
+    0.76,
+    0.76
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    12.199,
+    0.0,
+    23.982
+   ],
+   "rotation_y_deg": 220.87,
+   "when": "spring",
+   "scale": [
+    0.7,
+    0.7,
+    0.7
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    13.253,
+    0.0,
+    23.938
+   ],
+   "rotation_y_deg": 199.23,
+   "when": "spring",
+   "scale": [
+    0.78,
+    0.78,
+    0.78
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    14.44,
+    0.0,
+    23.977
+   ],
+   "rotation_y_deg": 76.57,
+   "when": "spring",
+   "scale": [
+    0.68,
+    0.68,
+    0.68
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    15.574,
+    0.0,
+    23.924
+   ],
+   "rotation_y_deg": 323.01,
+   "when": "spring",
+   "scale": [
+    0.64,
+    0.64,
+    0.64
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    16.891,
+    0.0,
+    23.953
+   ],
+   "rotation_y_deg": 80.87,
+   "when": "spring",
+   "scale": [
+    0.62,
+    0.62,
+    0.62
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    18.174,
+    0.0,
+    23.966
+   ],
+   "rotation_y_deg": 316.29,
+   "when": "spring",
+   "scale": [
+    0.78,
+    0.78,
+    0.78
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    19.382,
+    0.0,
+    23.885
+   ],
+   "rotation_y_deg": 190.36,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    20.533,
+    0.0,
+    23.856
+   ],
+   "rotation_y_deg": 217.93,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    21.627,
+    0.0,
+    23.806
+   ],
+   "rotation_y_deg": 41.61,
+   "when": "spring",
+   "scale": [
+    0.74,
+    0.74,
+    0.74
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    22.929,
+    0.0,
+    23.837
+   ],
+   "rotation_y_deg": 68.5,
+   "when": "spring",
+   "scale": [
+    0.75,
+    0.75,
+    0.75
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    24.252,
+    0.0,
+    23.938
+   ],
+   "rotation_y_deg": 262.41,
+   "when": "spring",
+   "scale": [
+    0.62,
+    0.62,
+    0.62
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    25.494,
+    0.0,
+    23.967
+   ],
+   "rotation_y_deg": 344.6,
+   "when": "spring",
+   "scale": [
+    0.68,
+    0.68,
+    0.68
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    3.916,
+    0.0,
+    25.885
+   ],
+   "rotation_y_deg": 82.46,
+   "when": "spring",
+   "scale": [
+    0.77,
+    0.77,
+    0.77
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    5.337,
+    0.0,
+    25.795
+   ],
+   "rotation_y_deg": 36.29,
+   "when": "spring",
+   "scale": [
+    0.65,
+    0.65,
+    0.65
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    6.415,
+    0.0,
+    25.719
+   ],
+   "rotation_y_deg": 54.7,
+   "when": "spring",
+   "scale": [
+    0.75,
+    0.75,
+    0.75
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    7.467,
+    0.0,
+    25.852
+   ],
+   "rotation_y_deg": 265.04,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    8.869,
+    0.0,
+    25.843
+   ],
+   "rotation_y_deg": 332.67,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    10.182,
+    0.0,
+    25.893
+   ],
+   "rotation_y_deg": 37.2,
+   "when": "spring",
+   "scale": [
+    0.63,
+    0.63,
+    0.63
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    11.214,
+    0.0,
+    25.741
+   ],
+   "rotation_y_deg": 134.8,
+   "when": "spring",
+   "scale": [
+    0.71,
+    0.71,
+    0.71
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    12.554,
+    0.0,
+    25.849
+   ],
+   "rotation_y_deg": 30.16,
+   "when": "spring",
+   "scale": [
+    0.7,
+    0.7,
+    0.7
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    13.826,
+    0.0,
+    25.775
+   ],
+   "rotation_y_deg": 42.32,
+   "when": "spring",
+   "scale": [
+    0.75,
+    0.75,
+    0.75
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    15.013,
+    0.0,
+    25.837
+   ],
+   "rotation_y_deg": 178.38,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    16.486,
+    0.0,
+    25.714
+   ],
+   "rotation_y_deg": 273.53,
+   "when": "spring",
+   "scale": [
+    0.78,
+    0.78,
+    0.78
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    17.634,
+    0.0,
+    25.723
+   ],
+   "rotation_y_deg": 172.44,
+   "when": "spring",
+   "scale": [
+    0.69,
+    0.69,
+    0.69
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    19.002,
+    0.0,
+    25.884
+   ],
+   "rotation_y_deg": 137.55,
+   "when": "spring",
+   "scale": [
+    0.67,
+    0.67,
+    0.67
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    20.252,
+    0.0,
+    25.839
+   ],
+   "rotation_y_deg": 284.04,
+   "when": "spring",
+   "scale": [
+    0.74,
+    0.74,
+    0.74
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    21.4,
+    0.0,
+    25.767
+   ],
+   "rotation_y_deg": 305.28,
+   "when": "spring",
+   "scale": [
+    0.73,
+    0.73,
+    0.73
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    22.425,
+    0.0,
+    25.784
+   ],
+   "rotation_y_deg": 85.62,
+   "when": "spring",
+   "scale": [
+    0.77,
+    0.77,
+    0.77
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    23.461,
+    0.0,
+    25.754
+   ],
+   "rotation_y_deg": 34.57,
+   "when": "spring",
+   "scale": [
+    0.72,
+    0.72,
+    0.72
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    24.954,
+    0.0,
+    25.808
+   ],
+   "rotation_y_deg": 139.06,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    26.0,
+    0.0,
+    25.771
+   ],
+   "rotation_y_deg": 291.88,
+   "when": "spring",
+   "scale": [
+    0.6,
+    0.6,
+    0.6
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    3.689,
+    0.0,
+    27.603
+   ],
+   "rotation_y_deg": 90.31,
+   "when": "spring",
+   "scale": [
+    0.71,
+    0.71,
+    0.71
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    4.88,
+    0.0,
+    27.703
+   ],
+   "rotation_y_deg": 19.13,
+   "when": "spring",
+   "scale": [
+    0.65,
+    0.65,
+    0.65
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    6.367,
+    0.0,
+    27.689
+   ],
+   "rotation_y_deg": 169.88,
+   "when": "spring",
+   "scale": [
+    0.62,
+    0.62,
+    0.62
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    7.507,
+    0.0,
+    27.791
+   ],
+   "rotation_y_deg": 247.34,
+   "when": "spring",
+   "scale": [
+    0.73,
+    0.73,
+    0.73
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    8.533,
+    0.0,
+    27.679
+   ],
+   "rotation_y_deg": 280.24,
+   "when": "spring",
+   "scale": [
+    0.71,
+    0.71,
+    0.71
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    9.83,
+    0.0,
+    27.78
+   ],
+   "rotation_y_deg": 232.25,
+   "when": "spring",
+   "scale": [
+    0.76,
+    0.76,
+    0.76
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    10.848,
+    0.0,
+    27.605
+   ],
+   "rotation_y_deg": 277.04,
+   "when": "spring",
+   "scale": [
+    0.7,
+    0.7,
+    0.7
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    12.285,
+    0.0,
+    27.765
+   ],
+   "rotation_y_deg": 329.53,
+   "when": "spring",
+   "scale": [
+    0.69,
+    0.69,
+    0.69
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    13.785,
+    0.0,
+    27.751
+   ],
+   "rotation_y_deg": 321.04,
+   "when": "spring",
+   "scale": [
+    0.64,
+    0.64,
+    0.64
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    15.175,
+    0.0,
+    27.684
+   ],
+   "rotation_y_deg": 349.95,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    16.284,
+    0.0,
+    27.684
+   ],
+   "rotation_y_deg": 97.53,
+   "when": "spring",
+   "scale": [
+    0.72,
+    0.72,
+    0.72
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    17.427,
+    0.0,
+    27.733
+   ],
+   "rotation_y_deg": 44.4,
+   "when": "spring",
+   "scale": [
+    0.64,
+    0.64,
+    0.64
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    18.656,
+    0.0,
+    27.615
+   ],
+   "rotation_y_deg": 137.22,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    20.098,
+    0.0,
+    27.639
+   ],
+   "rotation_y_deg": 6.65,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    21.579,
+    0.0,
+    27.72
+   ],
+   "rotation_y_deg": 49.08,
+   "when": "spring",
+   "scale": [
+    0.66,
+    0.66,
+    0.66
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    23.039,
+    0.0,
+    27.788
+   ],
+   "rotation_y_deg": 11.2,
+   "when": "spring",
+   "scale": [
+    0.65,
+    0.65,
+    0.65
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    24.253,
+    0.0,
+    27.653
+   ],
+   "rotation_y_deg": 271.4,
+   "when": "spring",
+   "scale": [
+    0.69,
+    0.69,
+    0.69
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    25.641,
+    0.0,
+    27.63
+   ],
+   "rotation_y_deg": 186.6,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    3.472,
+    0.0,
+    29.522
+   ],
+   "rotation_y_deg": 231.66,
+   "when": "spring",
+   "scale": [
+    0.69,
+    0.69,
+    0.69
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    4.656,
+    0.0,
+    29.596
+   ],
+   "rotation_y_deg": 209.41,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    5.777,
+    0.0,
+    29.614
+   ],
+   "rotation_y_deg": 94.7,
+   "when": "spring",
+   "scale": [
+    0.74,
+    0.74,
+    0.74
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    7.143,
+    0.0,
+    29.527
+   ],
+   "rotation_y_deg": 173.22,
+   "when": "spring",
+   "scale": [
+    0.78,
+    0.78,
+    0.78
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    8.147,
+    0.0,
+    29.654
+   ],
+   "rotation_y_deg": 150.79,
+   "when": "spring",
+   "scale": [
+    0.73,
+    0.73,
+    0.73
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    9.452,
+    0.0,
+    29.659
+   ],
+   "rotation_y_deg": 20.18,
+   "when": "spring",
+   "scale": [
+    0.73,
+    0.73,
+    0.73
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    10.471,
+    0.0,
+    29.577
+   ],
+   "rotation_y_deg": 124.47,
+   "when": "spring",
+   "scale": [
+    0.61,
+    0.61,
+    0.61
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    11.62,
+    0.0,
+    29.59
+   ],
+   "rotation_y_deg": 235.76,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    12.805,
+    0.0,
+    29.606
+   ],
+   "rotation_y_deg": 256.74,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    14.28,
+    0.0,
+    29.698
+   ],
+   "rotation_y_deg": 108.64,
+   "when": "spring",
+   "scale": [
+    0.64,
+    0.64,
+    0.64
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    15.746,
+    0.0,
+    29.515
+   ],
+   "rotation_y_deg": 161.54,
+   "when": "spring",
+   "scale": [
+    0.78,
+    0.78,
+    0.78
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    17.01,
+    0.0,
+    29.578
+   ],
+   "rotation_y_deg": 332.82,
+   "when": "spring",
+   "scale": [
+    0.67,
+    0.67,
+    0.67
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    18.286,
+    0.0,
+    29.666
+   ],
+   "rotation_y_deg": 49.68,
+   "when": "spring",
+   "scale": [
+    0.69,
+    0.69,
+    0.69
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    19.533,
+    0.0,
+    29.613
+   ],
+   "rotation_y_deg": 74.65,
+   "when": "spring",
+   "scale": [
+    0.71,
+    0.71,
+    0.71
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    20.563,
+    0.0,
+    29.518
+   ],
+   "rotation_y_deg": 123.16,
+   "when": "spring",
+   "scale": [
+    0.64,
+    0.64,
+    0.64
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    22.047,
+    0.0,
+    29.553
+   ],
+   "rotation_y_deg": 99.27,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    23.418,
+    0.0,
+    29.552
+   ],
+   "rotation_y_deg": 298.5,
+   "when": "spring",
+   "scale": [
+    0.76,
+    0.76,
+    0.76
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    24.612,
+    0.0,
+    29.626
+   ],
+   "rotation_y_deg": 88.46,
+   "when": "spring",
+   "scale": [
+    0.67,
+    0.67,
+    0.67
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    26.05,
+    0.0,
+    29.588
+   ],
+   "rotation_y_deg": 323.02,
+   "when": "spring",
+   "scale": [
+    0.64,
+    0.64,
+    0.64
+   ]
+  },
+  {
    "asset": "goldacre_stook",
    "position": [
     6.465,
@@ -4954,6 +9189,3586 @@
    ],
    "rotation_y_deg": 174.66,
    "when": "later"
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -31.121,
+    0.0,
+    26.116
+   ],
+   "rotation_y_deg": 159.35,
+   "when": "spring",
+   "scale": [
+    1.06,
+    1.06,
+    1.06
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -12.497,
+    0.0,
+    25.224
+   ],
+   "rotation_y_deg": 30.73,
+   "when": "spring",
+   "scale": [
+    0.95,
+    0.95,
+    0.95
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    23.721,
+    0.0,
+    -4.811
+   ],
+   "rotation_y_deg": 343.71,
+   "when": "spring",
+   "scale": [
+    1.18,
+    1.18,
+    1.18
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -18.849,
+    0.0,
+    5.644
+   ],
+   "rotation_y_deg": 182.81,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -25.62,
+    0.0,
+    -10.38
+   ],
+   "rotation_y_deg": 141.38,
+   "when": "spring",
+   "scale": [
+    1.23,
+    1.23,
+    1.23
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    0.574,
+    0.0,
+    16.521
+   ],
+   "rotation_y_deg": 156.49,
+   "when": "spring",
+   "scale": [
+    1.13,
+    1.13,
+    1.13
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -2.883,
+    0.0,
+    -14.2
+   ],
+   "rotation_y_deg": 324.85,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -22.326,
+    0.0,
+    -20.913
+   ],
+   "rotation_y_deg": 228.91,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -37.487,
+    0.0,
+    -9.226
+   ],
+   "rotation_y_deg": 8.57,
+   "when": "spring",
+   "scale": [
+    1.22,
+    1.22,
+    1.22
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -29.531,
+    0.0,
+    -5.535
+   ],
+   "rotation_y_deg": 148.77,
+   "when": "spring",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -33.529,
+    0.0,
+    13.892
+   ],
+   "rotation_y_deg": 297.25,
+   "when": "spring",
+   "scale": [
+    1.3,
+    1.3,
+    1.3
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    1.288,
+    0.0,
+    12.841
+   ],
+   "rotation_y_deg": 136.27,
+   "when": "spring",
+   "scale": [
+    1.35,
+    1.35,
+    1.35
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -29.275,
+    0.0,
+    -5.061
+   ],
+   "rotation_y_deg": 272.25,
+   "when": "spring",
+   "scale": [
+    1.29,
+    1.29,
+    1.29
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -21.187,
+    0.0,
+    -13.861
+   ],
+   "rotation_y_deg": 53.36,
+   "when": "spring",
+   "scale": [
+    1.23,
+    1.23,
+    1.23
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -17.261,
+    0.0,
+    8.552
+   ],
+   "rotation_y_deg": 151.97,
+   "when": "spring",
+   "scale": [
+    1.33,
+    1.33,
+    1.33
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -6.34,
+    0.0,
+    -4.443
+   ],
+   "rotation_y_deg": 357.9,
+   "when": "spring",
+   "scale": [
+    0.92,
+    0.92,
+    0.92
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -2.263,
+    0.0,
+    2.557
+   ],
+   "rotation_y_deg": 151.71,
+   "when": "spring",
+   "scale": [
+    0.95,
+    0.95,
+    0.95
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -12.045,
+    0.0,
+    13.529
+   ],
+   "rotation_y_deg": 169.14,
+   "when": "spring",
+   "scale": [
+    0.96,
+    0.96,
+    0.96
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    2.278,
+    0.0,
+    -19.88
+   ],
+   "rotation_y_deg": 239.94,
+   "when": "spring",
+   "scale": [
+    0.87,
+    0.87,
+    0.87
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -29.861,
+    0.0,
+    -19.097
+   ],
+   "rotation_y_deg": 60.92,
+   "when": "spring",
+   "scale": [
+    1.05,
+    1.05,
+    1.05
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -35.606,
+    0.0,
+    8.926
+   ],
+   "rotation_y_deg": 26.61,
+   "when": "spring",
+   "scale": [
+    1.01,
+    1.01,
+    1.01
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -24.645,
+    0.0,
+    -12.135
+   ],
+   "rotation_y_deg": 323.07,
+   "when": "spring",
+   "scale": [
+    1.29,
+    1.29,
+    1.29
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -37.642,
+    0.0,
+    17.787
+   ],
+   "rotation_y_deg": 70.75,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -28.695,
+    0.0,
+    -2.781
+   ],
+   "rotation_y_deg": 298.18,
+   "when": "spring",
+   "scale": [
+    1.33,
+    1.33,
+    1.33
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -10.784,
+    0.0,
+    17.005
+   ],
+   "rotation_y_deg": 215.61,
+   "when": "spring",
+   "scale": [
+    0.87,
+    0.87,
+    0.87
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -39.56,
+    0.0,
+    27.29
+   ],
+   "rotation_y_deg": 85.16,
+   "when": "spring",
+   "scale": [
+    1.31,
+    1.31,
+    1.31
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -16.119,
+    0.0,
+    8.931
+   ],
+   "rotation_y_deg": 337.52,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -35.92,
+    0.0,
+    26.21
+   ],
+   "rotation_y_deg": 66.53,
+   "when": "spring",
+   "scale": [
+    1.04,
+    1.04,
+    1.04
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -16.939,
+    0.0,
+    -5.477
+   ],
+   "rotation_y_deg": 96.01,
+   "when": "spring",
+   "scale": [
+    1.21,
+    1.21,
+    1.21
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -23.732,
+    0.0,
+    -13.705
+   ],
+   "rotation_y_deg": 134.26,
+   "when": "spring",
+   "scale": [
+    1.23,
+    1.23,
+    1.23
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    25.925,
+    0.0,
+    -4.304
+   ],
+   "rotation_y_deg": 54.71,
+   "when": "spring",
+   "scale": [
+    1.09,
+    1.09,
+    1.09
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    2.614,
+    0.0,
+    5.143
+   ],
+   "rotation_y_deg": 350.99,
+   "when": "spring",
+   "scale": [
+    1.19,
+    1.19,
+    1.19
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -19.117,
+    0.0,
+    8.104
+   ],
+   "rotation_y_deg": 32.42,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -34.532,
+    0.0,
+    1.088
+   ],
+   "rotation_y_deg": 231.66,
+   "when": "spring",
+   "scale": [
+    1.01,
+    1.01,
+    1.01
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    0.566,
+    0.0,
+    -19.397
+   ],
+   "rotation_y_deg": 132.73,
+   "when": "spring",
+   "scale": [
+    1.06,
+    1.06,
+    1.06
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -1.686,
+    0.0,
+    -14.602
+   ],
+   "rotation_y_deg": 209.41,
+   "when": "spring",
+   "scale": [
+    1.33,
+    1.33,
+    1.33
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -38.72,
+    0.0,
+    1.728
+   ],
+   "rotation_y_deg": 86.73,
+   "when": "spring",
+   "scale": [
+    1.11,
+    1.11,
+    1.11
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -1.503,
+    0.0,
+    -6.554
+   ],
+   "rotation_y_deg": 94.7,
+   "when": "spring",
+   "scale": [
+    1.1,
+    1.1,
+    1.1
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    2.98,
+    0.0,
+    20.76
+   ],
+   "rotation_y_deg": 263.32,
+   "when": "spring",
+   "scale": [
+    0.87,
+    0.87,
+    0.87
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -34.558,
+    0.0,
+    4.408
+   ],
+   "rotation_y_deg": 173.22,
+   "when": "spring",
+   "scale": [
+    1.19,
+    1.19,
+    1.19
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    14.018,
+    0.0,
+    -2.944
+   ],
+   "rotation_y_deg": 2.93,
+   "when": "spring",
+   "scale": [
+    1.22,
+    1.22,
+    1.22
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -21.751,
+    0.0,
+    -2.527
+   ],
+   "rotation_y_deg": 150.79,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -28.482,
+    0.0,
+    11.348
+   ],
+   "rotation_y_deg": 219.78,
+   "when": "spring",
+   "scale": [
+    1.24,
+    1.24,
+    1.24
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -16.184,
+    0.0,
+    -16.632
+   ],
+   "rotation_y_deg": 20.18,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    18.272,
+    0.0,
+    1.976
+   ],
+   "rotation_y_deg": 13.78,
+   "when": "spring",
+   "scale": [
+    1.01,
+    1.01,
+    1.01
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -5.57,
+    0.0,
+    -7.238
+   ],
+   "rotation_y_deg": 124.47,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    1.421,
+    0.0,
+    10.835
+   ],
+   "rotation_y_deg": 107.19,
+   "when": "spring",
+   "scale": [
+    1.05,
+    1.05,
+    1.05
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -25.664,
+    0.0,
+    5.803
+   ],
+   "rotation_y_deg": 235.76,
+   "when": "spring",
+   "scale": [
+    1.31,
+    1.31,
+    1.31
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -32.231,
+    0.0,
+    19.881
+   ],
+   "rotation_y_deg": 133.36,
+   "when": "spring",
+   "scale": [
+    1.09,
+    1.09,
+    1.09
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -35.799,
+    0.0,
+    22.144
+   ],
+   "rotation_y_deg": 256.74,
+   "when": "spring",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -31.74,
+    0.0,
+    28.806
+   ],
+   "rotation_y_deg": 341.88,
+   "when": "spring",
+   "scale": [
+    1.34,
+    1.34,
+    1.34
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -33.782,
+    0.0,
+    6.467
+   ],
+   "rotation_y_deg": 108.64,
+   "when": "spring",
+   "scale": [
+    0.89,
+    0.89,
+    0.89
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -1.738,
+    0.0,
+    24.932
+   ],
+   "rotation_y_deg": 335.48,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    6.952,
+    0.0,
+    2.194
+   ],
+   "rotation_y_deg": 161.54,
+   "when": "spring",
+   "scale": [
+    1.2,
+    1.2,
+    1.2
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    3.635,
+    0.0,
+    -4.32
+   ],
+   "rotation_y_deg": 190.35,
+   "when": "spring",
+   "scale": [
+    1.01,
+    1.01,
+    1.01
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -7.147,
+    0.0,
+    -10.267
+   ],
+   "rotation_y_deg": 332.82,
+   "when": "spring",
+   "scale": [
+    0.96,
+    0.96,
+    0.96
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    17.51,
+    0.0,
+    -5.56
+   ],
+   "rotation_y_deg": 198.62,
+   "when": "spring",
+   "scale": [
+    1.26,
+    1.26,
+    1.26
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -19.439,
+    0.0,
+    -18.347
+   ],
+   "rotation_y_deg": 49.68,
+   "when": "spring",
+   "scale": [
+    0.99,
+    0.99,
+    0.99
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -16.797,
+    0.0,
+    -12.104
+   ],
+   "rotation_y_deg": 177.94,
+   "when": "spring",
+   "scale": [
+    1.11,
+    1.11,
+    1.11
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -24.966,
+    0.0,
+    1.801
+   ],
+   "rotation_y_deg": 74.65,
+   "when": "spring",
+   "scale": [
+    1.05,
+    1.05,
+    1.05
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    0.192,
+    0.0,
+    -20.968
+   ],
+   "rotation_y_deg": 21.54,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -17.923,
+    0.0,
+    -0.908
+   ],
+   "rotation_y_deg": 123.16,
+   "when": "spring",
+   "scale": [
+    0.88,
+    0.88,
+    0.88
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -1.89,
+    0.0,
+    -2.68
+   ],
+   "rotation_y_deg": 348.31,
+   "when": "spring",
+   "scale": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -8.207,
+    0.0,
+    -16.354
+   ],
+   "rotation_y_deg": 99.27,
+   "when": "spring",
+   "scale": [
+    1.23,
+    1.23,
+    1.23
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -16.158,
+    0.0,
+    7.464
+   ],
+   "rotation_y_deg": 266.82,
+   "when": "spring",
+   "scale": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -30.178,
+    0.0,
+    0.955
+   ],
+   "rotation_y_deg": 298.5,
+   "when": "spring",
+   "scale": [
+    1.14,
+    1.14,
+    1.14
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -32.292,
+    0.0,
+    -1.528
+   ],
+   "rotation_y_deg": 139.9,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -28.384,
+    0.0,
+    10.43
+   ],
+   "rotation_y_deg": 88.46,
+   "when": "spring",
+   "scale": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -0.089,
+    0.0,
+    -20.954
+   ],
+   "rotation_y_deg": 315.55,
+   "when": "spring",
+   "scale": [
+    1.04,
+    1.04,
+    1.04
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -9.591,
+    0.0,
+    9.143
+   ],
+   "rotation_y_deg": 323.02,
+   "when": "spring",
+   "scale": [
+    0.9,
+    0.9,
+    0.9
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -13.481,
+    0.0,
+    -9.91
+   ],
+   "rotation_y_deg": 49.43,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    2.201,
+    0.0,
+    -2.391
+   ],
+   "rotation_y_deg": 266.3,
+   "when": "spring",
+   "scale": [
+    1.11,
+    1.11,
+    1.11
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -29.035,
+    0.0,
+    9.79
+   ],
+   "rotation_y_deg": 3.47,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    2.448,
+    0.0,
+    3.319
+   ],
+   "rotation_y_deg": 296.66,
+   "when": "spring",
+   "scale": [
+    1.07,
+    1.07,
+    1.07
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -16.745,
+    0.0,
+    27.23
+   ],
+   "rotation_y_deg": 313.67,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -17.694,
+    0.0,
+    2.37
+   ],
+   "rotation_y_deg": 211.99,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -10.556,
+    0.0,
+    -7.584
+   ],
+   "rotation_y_deg": 259.6,
+   "when": "spring",
+   "scale": [
+    1.14,
+    1.14,
+    1.14
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -30.617,
+    0.0,
+    -7.717
+   ],
+   "rotation_y_deg": 220.34,
+   "when": "spring",
+   "scale": [
+    0.92,
+    0.92,
+    0.92
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -21.512,
+    0.0,
+    27.452
+   ],
+   "rotation_y_deg": 341.65,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    16.889,
+    0.0,
+    1.806
+   ],
+   "rotation_y_deg": 23.05,
+   "when": "spring",
+   "scale": [
+    1.18,
+    1.18,
+    1.18
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -3.948,
+    0.0,
+    -6.266
+   ],
+   "rotation_y_deg": 33.41,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -16.252,
+    0.0,
+    -6.456
+   ],
+   "rotation_y_deg": 165.71,
+   "when": "spring",
+   "scale": [
+    1.16,
+    1.16,
+    1.16
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -32.91,
+    0.0,
+    -18.179
+   ],
+   "rotation_y_deg": 321.14,
+   "when": "spring",
+   "scale": [
+    1.2,
+    1.2,
+    1.2
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -12.787,
+    0.0,
+    23.912
+   ],
+   "rotation_y_deg": 24.97,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -33.453,
+    0.0,
+    -19.272
+   ],
+   "rotation_y_deg": 303.71,
+   "when": "spring",
+   "scale": [
+    0.87,
+    0.87,
+    0.87
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -34.867,
+    0.0,
+    8.782
+   ],
+   "rotation_y_deg": 271.62,
+   "when": "spring",
+   "scale": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    17.541,
+    0.0,
+    -0.94
+   ],
+   "rotation_y_deg": 107.51,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -35.374,
+    0.0,
+    -0.407
+   ],
+   "rotation_y_deg": 272.96,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -37.642,
+    0.0,
+    -5.178
+   ],
+   "rotation_y_deg": 324.71,
+   "when": "spring",
+   "scale": [
+    1.06,
+    1.06,
+    1.06
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -39.207,
+    0.0,
+    21.814
+   ],
+   "rotation_y_deg": 55.95,
+   "when": "spring",
+   "scale": [
+    0.92,
+    0.92,
+    0.92
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    12.955,
+    0.0,
+    -2.993
+   ],
+   "rotation_y_deg": 94.81,
+   "when": "spring",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -29.072,
+    0.0,
+    -12.866
+   ],
+   "rotation_y_deg": 73.89,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -21.548,
+    0.0,
+    7.707
+   ],
+   "rotation_y_deg": 126.99,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -39.179,
+    0.0,
+    -8.499
+   ],
+   "rotation_y_deg": 153.07,
+   "when": "spring",
+   "scale": [
+    1.14,
+    1.14,
+    1.14
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -30.499,
+    0.0,
+    13.18
+   ],
+   "rotation_y_deg": 234.22,
+   "when": "spring",
+   "scale": [
+    0.9,
+    0.9,
+    0.9
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -31.585,
+    0.0,
+    -17.555
+   ],
+   "rotation_y_deg": 49.97,
+   "when": "spring",
+   "scale": [
+    1.07,
+    1.07,
+    1.07
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -37.369,
+    0.0,
+    12.287
+   ],
+   "rotation_y_deg": 247.39,
+   "when": "spring",
+   "scale": [
+    1.05,
+    1.05,
+    1.05
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -31.451,
+    0.0,
+    -13.269
+   ],
+   "rotation_y_deg": 206.38,
+   "when": "spring",
+   "scale": [
+    1.3,
+    1.3,
+    1.3
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    0.622,
+    0.0,
+    -13.663
+   ],
+   "rotation_y_deg": 52.22,
+   "when": "spring",
+   "scale": [
+    0.95,
+    0.95,
+    0.95
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -13.996,
+    0.0,
+    -13.102
+   ],
+   "rotation_y_deg": 177.75,
+   "when": "spring",
+   "scale": [
+    1.09,
+    1.09,
+    1.09
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -24.737,
+    0.0,
+    -15.697
+   ],
+   "rotation_y_deg": 324.07,
+   "when": "spring",
+   "scale": [
+    1.11,
+    1.11,
+    1.11
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -23.912,
+    0.0,
+    -18.179
+   ],
+   "rotation_y_deg": 238.46,
+   "when": "spring",
+   "scale": [
+    1.03,
+    1.03,
+    1.03
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -13.482,
+    0.0,
+    -5.586
+   ],
+   "rotation_y_deg": 282.34,
+   "when": "spring",
+   "scale": [
+    1.26,
+    1.26,
+    1.26
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -11.802,
+    0.0,
+    24.988
+   ],
+   "rotation_y_deg": 105.7,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -24.383,
+    0.0,
+    13.168
+   ],
+   "rotation_y_deg": 93.31,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -33.341,
+    0.0,
+    11.044
+   ],
+   "rotation_y_deg": 320.29,
+   "when": "spring",
+   "scale": [
+    0.95,
+    0.95,
+    0.95
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -10.001,
+    0.0,
+    -8.545
+   ],
+   "rotation_y_deg": 226.58,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -33.796,
+    0.0,
+    -13.311
+   ],
+   "rotation_y_deg": 344.24,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -15.235,
+    0.0,
+    15.101
+   ],
+   "rotation_y_deg": 277.16,
+   "when": "spring",
+   "scale": [
+    0.99,
+    0.99,
+    0.99
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -6.629,
+    0.0,
+    -16.532
+   ],
+   "rotation_y_deg": 37.06,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -8.775,
+    0.0,
+    -9.309
+   ],
+   "rotation_y_deg": 303.96,
+   "when": "spring",
+   "scale": [
+    1.12,
+    1.12,
+    1.12
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -34.234,
+    0.0,
+    -3.836
+   ],
+   "rotation_y_deg": 17.94,
+   "when": "spring",
+   "scale": [
+    1.33,
+    1.33,
+    1.33
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -39.646,
+    0.0,
+    16.25
+   ],
+   "rotation_y_deg": 138.29,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -21.627,
+    0.0,
+    25.65
+   ],
+   "rotation_y_deg": 260.64,
+   "when": "spring",
+   "scale": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    8.131,
+    0.0,
+    -4.781
+   ],
+   "rotation_y_deg": 147.01,
+   "when": "spring",
+   "scale": [
+    0.98,
+    0.98,
+    0.98
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -32.019,
+    0.0,
+    21.03
+   ],
+   "rotation_y_deg": 34.53,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -16.335,
+    0.0,
+    9.074
+   ],
+   "rotation_y_deg": 258.07,
+   "when": "spring",
+   "scale": [
+    1.03,
+    1.03,
+    1.03
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -14.813,
+    0.0,
+    -14.315
+   ],
+   "rotation_y_deg": 313.08,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -32.225,
+    0.0,
+    20.225
+   ],
+   "rotation_y_deg": 108.51,
+   "when": "spring",
+   "scale": [
+    0.9,
+    0.9,
+    0.9
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -1.304,
+    0.0,
+    4.357
+   ],
+   "rotation_y_deg": 339.63,
+   "when": "spring",
+   "scale": [
+    1.23,
+    1.23,
+    1.23
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -9.376,
+    0.0,
+    15.268
+   ],
+   "rotation_y_deg": 322.68,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -23.187,
+    0.0,
+    -19.375
+   ],
+   "rotation_y_deg": 37.5,
+   "when": "spring",
+   "scale": [
+    1.03,
+    1.03,
+    1.03
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -24.856,
+    0.0,
+    22.574
+   ],
+   "rotation_y_deg": 81.43,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -3.95,
+    0.0,
+    -20.978
+   ],
+   "rotation_y_deg": 203.39,
+   "when": "spring",
+   "scale": [
+    0.96,
+    0.96,
+    0.96
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -0.196,
+    0.0,
+    9.354
+   ],
+   "rotation_y_deg": 38.83,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -12.498,
+    0.0,
+    -16.112
+   ],
+   "rotation_y_deg": 335.94,
+   "when": "spring",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -21.388,
+    0.0,
+    -2.643
+   ],
+   "rotation_y_deg": 167.8,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -0.47,
+    0.0,
+    -13.546
+   ],
+   "rotation_y_deg": 276.73,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -17.954,
+    0.0,
+    -13.085
+   ],
+   "rotation_y_deg": 193.46,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -19.18,
+    0.0,
+    2.62
+   ],
+   "rotation_y_deg": 355.4,
+   "when": "spring",
+   "scale": [
+    1.1,
+    1.1,
+    1.1
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    0.811,
+    0.0,
+    -2.921
+   ],
+   "rotation_y_deg": 157.49,
+   "when": "spring",
+   "scale": [
+    0.95,
+    0.95,
+    0.95
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -31.747,
+    0.0,
+    13.691
+   ],
+   "rotation_y_deg": 198.34,
+   "when": "spring",
+   "scale": [
+    1.34,
+    1.34,
+    1.34
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    1.417,
+    0.0,
+    -15.222
+   ],
+   "rotation_y_deg": 154.03,
+   "when": "spring",
+   "scale": [
+    0.92,
+    0.92,
+    0.92
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    9.695,
+    0.0,
+    1.082
+   ],
+   "rotation_y_deg": 185.28,
+   "when": "spring",
+   "scale": [
+    1.31,
+    1.31,
+    1.31
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    6.754,
+    0.0,
+    -3.889
+   ],
+   "rotation_y_deg": 137.44,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -19.316,
+    0.0,
+    -17.168
+   ],
+   "rotation_y_deg": 330.74,
+   "when": "spring",
+   "scale": [
+    0.98,
+    0.98,
+    0.98
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    2.234,
+    0.0,
+    -3.152
+   ],
+   "rotation_y_deg": 291.92,
+   "when": "spring",
+   "scale": [
+    1.09,
+    1.09,
+    1.09
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -12.427,
+    0.0,
+    -7.126
+   ],
+   "rotation_y_deg": 50.21,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    19.512,
+    0.0,
+    -4.285
+   ],
+   "rotation_y_deg": 338.04,
+   "when": "spring",
+   "scale": [
+    1.06,
+    1.06,
+    1.06
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    12.905,
+    0.0,
+    4.242
+   ],
+   "rotation_y_deg": 159.54,
+   "when": "spring",
+   "scale": [
+    1.3,
+    1.3,
+    1.3
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -24.235,
+    0.0,
+    17.184
+   ],
+   "rotation_y_deg": 206.63,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -24.696,
+    0.0,
+    5.872
+   ],
+   "rotation_y_deg": 102.29,
+   "when": "spring",
+   "scale": [
+    1.21,
+    1.21,
+    1.21
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -33.773,
+    0.0,
+    -2.499
+   ],
+   "rotation_y_deg": 92.24,
+   "when": "spring",
+   "scale": [
+    1.06,
+    1.06,
+    1.06
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -23.935,
+    0.0,
+    23.041
+   ],
+   "rotation_y_deg": 273.07,
+   "when": "spring",
+   "scale": [
+    1.13,
+    1.13,
+    1.13
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    1.136,
+    0.0,
+    -18.366
+   ],
+   "rotation_y_deg": 48.31,
+   "when": "spring",
+   "scale": [
+    0.91,
+    0.91,
+    0.91
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -24.537,
+    0.0,
+    -1.531
+   ],
+   "rotation_y_deg": 250.2,
+   "when": "spring",
+   "scale": [
+    1.2,
+    1.2,
+    1.2
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -18.593,
+    0.0,
+    -1.034
+   ],
+   "rotation_y_deg": 36.94,
+   "when": "spring",
+   "scale": [
+    1.35,
+    1.35,
+    1.35
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -24.511,
+    0.0,
+    -19.157
+   ],
+   "rotation_y_deg": 48.02,
+   "when": "spring",
+   "scale": [
+    0.89,
+    0.89,
+    0.89
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -37.847,
+    0.0,
+    5.431
+   ],
+   "rotation_y_deg": 32.3,
+   "when": "spring",
+   "scale": [
+    1.05,
+    1.05,
+    1.05
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -10.592,
+    0.0,
+    -16.866
+   ],
+   "rotation_y_deg": 223.07,
+   "when": "spring",
+   "scale": [
+    1.27,
+    1.27,
+    1.27
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -22.869,
+    0.0,
+    5.555
+   ],
+   "rotation_y_deg": 58.74,
+   "when": "spring",
+   "scale": [
+    1.18,
+    1.18,
+    1.18
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -32.821,
+    0.0,
+    22.838
+   ],
+   "rotation_y_deg": 37.88,
+   "when": "spring",
+   "scale": [
+    1.12,
+    1.12,
+    1.12
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -25.495,
+    0.0,
+    5.442
+   ],
+   "rotation_y_deg": 90.68,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -12.978,
+    0.0,
+    19.494
+   ],
+   "rotation_y_deg": 18.9,
+   "when": "spring",
+   "scale": [
+    1.2,
+    1.2,
+    1.2
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -22.645,
+    0.0,
+    -5.726
+   ],
+   "rotation_y_deg": 44.02,
+   "when": "spring",
+   "scale": [
+    1.22,
+    1.22,
+    1.22
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -22.235,
+    0.0,
+    -16.983
+   ],
+   "rotation_y_deg": 121.13,
+   "when": "spring",
+   "scale": [
+    1.13,
+    1.13,
+    1.13
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -23.555,
+    0.0,
+    0.004
+   ],
+   "rotation_y_deg": 230.07,
+   "when": "spring",
+   "scale": [
+    1.07,
+    1.07,
+    1.07
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -18.884,
+    0.0,
+    -17.989
+   ],
+   "rotation_y_deg": 314.53,
+   "when": "spring",
+   "scale": [
+    1.31,
+    1.31,
+    1.31
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    4.105,
+    0.0,
+    -3.902
+   ],
+   "rotation_y_deg": 101.55,
+   "when": "spring",
+   "scale": [
+    0.98,
+    0.98,
+    0.98
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -15.161,
+    0.0,
+    -16.172
+   ],
+   "rotation_y_deg": 315.7,
+   "when": "spring",
+   "scale": [
+    0.87,
+    0.87,
+    0.87
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -16.896,
+    0.0,
+    15.864
+   ],
+   "rotation_y_deg": 151.22,
+   "when": "spring",
+   "scale": [
+    1.03,
+    1.03,
+    1.03
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -0.013,
+    0.0,
+    11.051
+   ],
+   "rotation_y_deg": 351.5,
+   "when": "spring",
+   "scale": [
+    0.87,
+    0.87,
+    0.87
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -33.103,
+    0.0,
+    2.109
+   ],
+   "rotation_y_deg": 235.82,
+   "when": "spring",
+   "scale": [
+    1.22,
+    1.22,
+    1.22
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -32.134,
+    0.0,
+    27.738
+   ],
+   "rotation_y_deg": 262.19,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    19.127,
+    0.0,
+    -3.189
+   ],
+   "rotation_y_deg": 339.71,
+   "when": "spring",
+   "scale": [
+    0.97,
+    0.97,
+    0.97
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -35.411,
+    0.0,
+    -13.488
+   ],
+   "rotation_y_deg": 307.1,
+   "when": "spring",
+   "scale": [
+    1.16,
+    1.16,
+    1.16
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -21.088,
+    0.0,
+    -8.133
+   ],
+   "rotation_y_deg": 151.49,
+   "when": "spring",
+   "scale": [
+    1.26,
+    1.26,
+    1.26
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    9.567,
+    0.0,
+    -5.333
+   ],
+   "rotation_y_deg": 243.28,
+   "when": "spring",
+   "scale": [
+    0.99,
+    0.99,
+    0.99
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -33.313,
+    0.0,
+    -18.626
+   ],
+   "rotation_y_deg": 263.46,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -22.227,
+    0.0,
+    -3.5
+   ],
+   "rotation_y_deg": 256.16,
+   "when": "spring",
+   "scale": [
+    1.14,
+    1.14,
+    1.14
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -28.609,
+    0.0,
+    10.6
+   ],
+   "rotation_y_deg": 286.57,
+   "when": "spring",
+   "scale": [
+    0.89,
+    0.89,
+    0.89
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -25.639,
+    0.0,
+    7.637
+   ],
+   "rotation_y_deg": 178.03,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -31.278,
+    0.0,
+    -15.235
+   ],
+   "rotation_y_deg": 284.69,
+   "when": "spring",
+   "scale": [
+    1.22,
+    1.22,
+    1.22
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -21.035,
+    0.0,
+    13.762
+   ],
+   "rotation_y_deg": 301.36,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    1.218,
+    0.0,
+    17.944
+   ],
+   "rotation_y_deg": 192.68,
+   "when": "spring",
+   "scale": [
+    1.06,
+    1.06,
+    1.06
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -16.805,
+    0.0,
+    23.835
+   ],
+   "rotation_y_deg": 43.02,
+   "when": "spring",
+   "scale": [
+    0.91,
+    0.91,
+    0.91
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -28.764,
+    0.0,
+    6.63
+   ],
+   "rotation_y_deg": 350.77,
+   "when": "spring",
+   "scale": [
+    1.27,
+    1.27,
+    1.27
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -32.848,
+    0.0,
+    -14.822
+   ],
+   "rotation_y_deg": 85.74,
+   "when": "spring",
+   "scale": [
+    1.26,
+    1.26,
+    1.26
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -34.967,
+    0.0,
+    -17.384
+   ],
+   "rotation_y_deg": 234.36,
+   "when": "spring",
+   "scale": [
+    1.01,
+    1.01,
+    1.01
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -39.606,
+    0.0,
+    8.85
+   ],
+   "rotation_y_deg": 232.1,
+   "when": "spring",
+   "scale": [
+    0.93,
+    0.93,
+    0.93
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -0.428,
+    0.0,
+    -1.757
+   ],
+   "rotation_y_deg": 98.55,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -17.966,
+    0.0,
+    -11.143
+   ],
+   "rotation_y_deg": 236.39,
+   "when": "spring",
+   "scale": [
+    1.12,
+    1.12,
+    1.12
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -15.647,
+    0.0,
+    15.803
+   ],
+   "rotation_y_deg": 267.63,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -15.799,
+    0.0,
+    -8.836
+   ],
+   "rotation_y_deg": 156.55,
+   "when": "spring",
+   "scale": [
+    0.97,
+    0.97,
+    0.97
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -29.917,
+    0.0,
+    22.492
+   ],
+   "rotation_y_deg": 264.71,
+   "when": "spring",
+   "scale": [
+    1.01,
+    1.01,
+    1.01
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -14.375,
+    0.0,
+    -13.99
+   ],
+   "rotation_y_deg": 214.83,
+   "when": "spring",
+   "scale": [
+    1.22,
+    1.22,
+    1.22
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -34.119,
+    0.0,
+    -18.113
+   ],
+   "rotation_y_deg": 160.03,
+   "when": "spring",
+   "scale": [
+    1.18,
+    1.18,
+    1.18
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -23.137,
+    0.0,
+    14.167
+   ],
+   "rotation_y_deg": 22.16,
+   "when": "spring",
+   "scale": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -37.608,
+    0.0,
+    19.852
+   ],
+   "rotation_y_deg": 302.63,
+   "when": "spring",
+   "scale": [
+    0.88,
+    0.88,
+    0.88
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -2.789,
+    0.0,
+    -2.555
+   ],
+   "rotation_y_deg": 20.46,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -14.716,
+    0.0,
+    -5.455
+   ],
+   "rotation_y_deg": 275.79,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -16.95,
+    0.0,
+    -2.241
+   ],
+   "rotation_y_deg": 164.91,
+   "when": "spring",
+   "scale": [
+    1.04,
+    1.04,
+    1.04
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -30.214,
+    0.0,
+    26.194
+   ],
+   "rotation_y_deg": 289.05,
+   "when": "spring",
+   "scale": [
+    1.06,
+    1.06,
+    1.06
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    18.414,
+    0.0,
+    -0.364
+   ],
+   "rotation_y_deg": 187.84,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -35.646,
+    0.0,
+    9.678
+   ],
+   "rotation_y_deg": 286.3,
+   "when": "spring",
+   "scale": [
+    1.22,
+    1.22,
+    1.22
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    15.011,
+    0.0,
+    -3.016
+   ],
+   "rotation_y_deg": 224.46,
+   "when": "spring",
+   "scale": [
+    1.26,
+    1.26,
+    1.26
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -23.469,
+    0.0,
+    -3.563
+   ],
+   "rotation_y_deg": 221.06,
+   "when": "spring",
+   "scale": [
+    1.19,
+    1.19,
+    1.19
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    0.947,
+    0.0,
+    -7.545
+   ],
+   "rotation_y_deg": 306.35,
+   "when": "spring",
+   "scale": [
+    1.14,
+    1.14,
+    1.14
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    4.657,
+    0.0,
+    1.911
+   ],
+   "rotation_y_deg": 7.3,
+   "when": "spring",
+   "scale": [
+    1.29,
+    1.29,
+    1.29
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    25.009,
+    0.0,
+    3.42
+   ],
+   "rotation_y_deg": 356.23,
+   "when": "spring",
+   "scale": [
+    0.91,
+    0.91,
+    0.91
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    22.28,
+    0.0,
+    1.755
+   ],
+   "rotation_y_deg": 23.79,
+   "when": "spring",
+   "scale": [
+    0.99,
+    0.99,
+    0.99
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -19.946,
+    0.0,
+    4.318
+   ],
+   "rotation_y_deg": 36.05,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -37.131,
+    0.0,
+    28.733
+   ],
+   "rotation_y_deg": 32.11,
+   "when": "spring",
+   "scale": [
+    0.92,
+    0.92,
+    0.92
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -14.591,
+    0.0,
+    -20.855
+   ],
+   "rotation_y_deg": 1.19,
+   "when": "spring",
+   "scale": [
+    1.04,
+    1.04,
+    1.04
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -20.834,
+    0.0,
+    11.002
+   ],
+   "rotation_y_deg": 108.0,
+   "when": "spring",
+   "scale": [
+    1.2,
+    1.2,
+    1.2
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -29.078,
+    0.0,
+    10.676
+   ],
+   "rotation_y_deg": 139.95,
+   "when": "spring",
+   "scale": [
+    0.89,
+    0.89,
+    0.89
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -22.842,
+    0.0,
+    12.751
+   ],
+   "rotation_y_deg": 343.22,
+   "when": "spring",
+   "scale": [
+    1.29,
+    1.29,
+    1.29
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -37.448,
+    0.0,
+    -4.721
+   ],
+   "rotation_y_deg": 248.12,
+   "when": "spring",
+   "scale": [
+    0.92,
+    0.92,
+    0.92
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -24.182,
+    0.0,
+    6.729
+   ],
+   "rotation_y_deg": 144.94,
+   "when": "spring",
+   "scale": [
+    1.05,
+    1.05,
+    1.05
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -29.457,
+    0.0,
+    16.402
+   ],
+   "rotation_y_deg": 147.14,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -36.372,
+    0.0,
+    -5.963
+   ],
+   "rotation_y_deg": 164.05,
+   "when": "spring",
+   "scale": [
+    1.22,
+    1.22,
+    1.22
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    2.03,
+    0.0,
+    -11.826
+   ],
+   "rotation_y_deg": 249.64,
+   "when": "spring",
+   "scale": [
+    1.27,
+    1.27,
+    1.27
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -22.648,
+    0.0,
+    6.566
+   ],
+   "rotation_y_deg": 245.86,
+   "when": "spring",
+   "scale": [
+    1.22,
+    1.22,
+    1.22
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -20.668,
+    0.0,
+    -11.676
+   ],
+   "rotation_y_deg": 313.46,
+   "when": "spring",
+   "scale": [
+    1.3,
+    1.3,
+    1.3
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    4.412,
+    0.0,
+    -0.911
+   ],
+   "rotation_y_deg": 285.5,
+   "when": "spring",
+   "scale": [
+    1.03,
+    1.03,
+    1.03
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -28.513,
+    0.0,
+    -4.078
+   ],
+   "rotation_y_deg": 237.51,
+   "when": "spring",
+   "scale": [
+    1.16,
+    1.16,
+    1.16
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -32.258,
+    0.0,
+    26.336
+   ],
+   "rotation_y_deg": 317.78,
+   "when": "spring",
+   "scale": [
+    1.19,
+    1.19,
+    1.19
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -23.077,
+    0.0,
+    -11.517
+   ],
+   "rotation_y_deg": 159.63,
+   "when": "spring",
+   "scale": [
+    0.9,
+    0.9,
+    0.9
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -23.308,
+    0.0,
+    -13.554
+   ],
+   "rotation_y_deg": 117.89,
+   "when": "spring",
+   "scale": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -22.958,
+    0.0,
+    16.145
+   ],
+   "rotation_y_deg": 245.49,
+   "when": "spring",
+   "scale": [
+    1.22,
+    1.22,
+    1.22
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -30.204,
+    0.0,
+    20.186
+   ],
+   "rotation_y_deg": 69.15,
+   "when": "spring",
+   "scale": [
+    1.09,
+    1.09,
+    1.09
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    24.254,
+    0.0,
+    4.047
+   ],
+   "rotation_y_deg": 302.5,
+   "when": "spring"
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    1.988,
+    0.0,
+    -15.937
+   ],
+   "rotation_y_deg": 34.09,
+   "when": "spring",
+   "scale": [
+    1.13,
+    1.13,
+    1.13
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -24.131,
+    0.0,
+    -10.886
+   ],
+   "rotation_y_deg": 130.46,
+   "when": "spring",
+   "scale": [
+    0.88,
+    0.88,
+    0.88
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -12.698,
+    0.0,
+    12.345
+   ],
+   "rotation_y_deg": 103.69,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -38.995,
+    0.0,
+    0.162
+   ],
+   "rotation_y_deg": 53.6,
+   "when": "spring",
+   "scale": [
+    1.03,
+    1.03,
+    1.03
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -15.12,
+    0.0,
+    -15.24
+   ],
+   "rotation_y_deg": 37.78,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -15.142,
+    0.0,
+    12.502
+   ],
+   "rotation_y_deg": 197.99,
+   "when": "spring",
+   "scale": [
+    1.33,
+    1.33,
+    1.33
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    1.918,
+    0.0,
+    25.306
+   ],
+   "rotation_y_deg": 300.24,
+   "when": "spring",
+   "scale": [
+    0.98,
+    0.98,
+    0.98
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -22.611,
+    0.0,
+    2.472
+   ],
+   "rotation_y_deg": 332.81,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -17.573,
+    0.0,
+    3.439
+   ],
+   "rotation_y_deg": 54.15,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -16.229,
+    0.0,
+    20.553
+   ],
+   "rotation_y_deg": 21.05,
+   "when": "spring",
+   "scale": [
+    1.13,
+    1.13,
+    1.13
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -24.539,
+    0.0,
+    -0.383
+   ],
+   "rotation_y_deg": 272.51,
+   "when": "spring",
+   "scale": [
+    1.06,
+    1.06,
+    1.06
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -6.68,
+    0.0,
+    -17.405
+   ],
+   "rotation_y_deg": 289.2,
+   "when": "spring",
+   "scale": [
+    1.05,
+    1.05,
+    1.05
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -23.215,
+    0.0,
+    2.4
+   ],
+   "rotation_y_deg": 330.74,
+   "when": "spring",
+   "scale": [
+    1.13,
+    1.13,
+    1.13
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -33.504,
+    0.0,
+    -0.686
+   ],
+   "rotation_y_deg": 193.3,
+   "when": "spring",
+   "scale": [
+    0.89,
+    0.89,
+    0.89
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -38.898,
+    0.0,
+    -2.212
+   ],
+   "rotation_y_deg": 153.54,
+   "when": "spring",
+   "scale": [
+    1.04,
+    1.04,
+    1.04
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -39.939,
+    0.0,
+    18.296
+   ],
+   "rotation_y_deg": 296.21,
+   "when": "spring",
+   "scale": [
+    0.93,
+    0.93,
+    0.93
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_flowers",
+   "position": [
+    -25.524,
+    0.0,
+    -8.708
+   ],
+   "rotation_y_deg": 106.08,
+   "when": "spring",
+   "scale": [
+    1.25,
+    1.25,
+    1.25
+   ]
+  },
+  {
+   "asset": "goldacre_tuft_grass",
+   "position": [
+    -19.661,
+    0.0,
+    26.741
+   ],
+   "rotation_y_deg": 25.53,
+   "when": "spring",
+   "scale": [
+    1.1,
+    1.1,
+    1.1
+   ]
   },
   {
    "asset": "goldacre_store_full",
@@ -7940,9 +15755,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 151484,
+  "instanced_triangles": 153814,
   "limit_triangles": 300000,
-  "total_bytes": 4294580,
+  "total_bytes": 4366308,
   "limit_total_bytes": 8388608
  }
 }
