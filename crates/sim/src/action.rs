@@ -1,5 +1,6 @@
 //! What a person, player or not, can try to do. The same rules validate everyone.
 use crate::geo::Spot;
+use crate::world::council::CouncilMove;
 use crate::world::dialogue::Topic;
 use crate::world::electors::Office;
 use crate::world::promises::{Pledge, Term};
@@ -29,7 +30,7 @@ pub enum Action {
     WaitUntil {
         at: Time,
     },
-    /// A conversation, ten to twenty minutes of the day. Its topic is recorded for both people.
+    /// A conversation, a quarter of an hour. Its topic is recorded for both people.
     Talk {
         with: PersonId,
         topic: Topic,
@@ -61,12 +62,18 @@ pub enum Action {
     Accuse {
         subject: Subject,
     },
+    /// Beran's own answer. He chooses it himself; the player cannot.
     Respond {
         response: Response,
     },
-    /// Speak in the council chamber just before the sitting, optionally presenting an object to the chamber.
-    Address {
-        with: Option<ItemId>,
+    /// One step of the council sitting. See [`crate::world::council::view`] for what can be done now.
+    Council {
+        step: CouncilMove,
+    },
+    /// Send a rider to ask someone to come, or to bring something.
+    SendMessenger {
+        to: PersonId,
+        topic: Topic,
     },
     Promise {
         to: PersonId,
@@ -96,6 +103,10 @@ pub enum Action {
     ArrangeMarriage {
         a: PersonId,
         b: PersonId,
+    },
+    /// Put terms to the company before settling. Its master answers for himself.
+    Negotiate {
+        option: CharterOption,
     },
     SettleCharter {
         option: CharterOption,

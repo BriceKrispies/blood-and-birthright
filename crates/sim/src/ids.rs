@@ -31,6 +31,8 @@ pub mod person {
     pub const CLERK: PersonId = PersonId(15);
     /// Wat Brand, the Crownmarket miller.
     pub const MILLER: PersonId = PersonId(16);
+    /// Beran's nephew, master of Holt & Sons. He presses the bridge claim against Hugh.
+    pub const PIERS: PersonId = PersonId(17);
     pub const FIRST_RESIDENT: u16 = 100;
 }
 /// The five holdings.
@@ -53,4 +55,15 @@ pub mod item {
     pub const GUILD_REGISTER: ItemId = ItemId(5);
     /// The four pieces of evidence about the toll account, in the order of the brief.
     pub const EVIDENCE: [ItemId; 4] = [FERRY_BOOK, MASON_TALLY, SEALED_ORDER, GUILD_REGISTER];
+}
+
+/// The holding's name as the town says it.
+pub fn place_name(p: PlaceId) -> &'static str {
+    match p {
+        place::CROWNMARKET => "Crownmarket",
+        place::VALE_KEEP => "Vale Keep",
+        place::HERON_BRIDGE => "Heron Bridge",
+        place::GOLDACRE => "Goldacre",
+        _ => "Oakwood",
+    }
 }

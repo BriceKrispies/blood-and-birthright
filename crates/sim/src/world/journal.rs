@@ -1,10 +1,12 @@
-//! The Journal and the endings. Both are built from events only, and only from what the reader knows.
+//! The Journal. It is built from events only, and only from what the reader knows.
+use super::Stance;
 use super::World;
-use super::dialogue::YSABEL_LETTER_TEXT;
+use super::council::{Answer, Theme};
+use super::dialogue::{Topic, YSABEL_LETTER_TEXT};
 use super::electors::Candidate;
-use super::promises::Status;
+use super::promises::Term;
 use super::succession::{CharterOption, Ending, Inheritance, Milestone};
-use super::toll::{Claim, Fact, Link, Subject};
+use super::toll::{Claim, Fact, Response, Subject, link_text};
 use crate::ids::item;
 use crate::{Event, EventId, EventKind, ItemId, PersonId, Time};
 
@@ -15,7 +17,7 @@ pub struct JournalEntry {
     pub event: EventId,
 }
 
-fn item_name(object: ItemId) -> &'static str {
+pub fn item_name(object: ItemId) -> &'static str {
     match object {
         item::YSABEL_LETTER => "Ysabel's letter",
         item::FERRY_BOOK => "the ferryman's duplicate book",
@@ -28,10 +30,12 @@ fn item_name(object: ItemId) -> &'static str {
 
 fn fact_text(fact: Fact) -> &'static str {
     match fact {
-        Fact::Gap => "for every ten silver collected, six reached the treasury",
-        Fact::RepairsDone => "three flood repairs were paid for and the stone delivered",
-        Fact::OrderSealed => "Aldren authorised three payments from the toll fund in private",
-        Fact::CompanyPaid => "a fourth payment went to Holt & Sons for carriage never delivered",
+        Fact::Gap => "of each ten silver, six to the treasury, three to a heron purse, one to H. & S.",
+        Fact::RepairsDone => {
+            "three sums bought three piers, carted by the yard itself; there was no fourth load"
+        }
+        Fact::OrderSealed => "Aldren ordered three parts in ten held back for the piers, and nothing more",
+        Fact::CompanyPaid => "Holt & Sons belongs to Beran's nephew and never held a cart licence",
     }
 }
 
@@ -39,283 +43,52 @@ fn claim_text(claim: Claim) -> &'static str {
     match claim {
         Claim::None => "unknown",
         Claim::Suspected => "suspected",
-        Claim::Accused => "accused",
+        Claim::Accused => "made in public",
         Claim::Proven => "proven",
     }
 }
 
-fn link_text(link: Link) -> &'static str {
-    match link {
-        Link::BeranDiverted => "the gap in the book is the fourth payment to Holt & Sons",
-        Link::AldrenAuthorised => "the three orders are the three repairs in the tally",
-    }
-}
-
-fn candidate_text(c: Candidate) -> &'static str {
+pub(crate) fn candidate_text(c: Candidate) -> &'static str {
     match c {
         Candidate::Edric => "Edric",
         Candidate::Rolf => "Rolf",
     }
 }
 
-fn ending_title(ending: Ending) -> &'static str {
-    match ending {
-        Ending::LedgerKept => "The Ledger Kept",
-        Ending::BridgeBought => "The Bridge Bought",
-        Ending::HoltCharter => "The Holt Charter",
-        Ending::LongOpposition => "The Long Opposition",
+fn stance_text(s: Stance) -> &'static str {
+    match s {
+        Stance::Supports => "for Edric",
+        Stance::Undecided => "undecided",
+        Stance::Opposes => "against Edric",
     }
 }
 
-impl World {
-    fn name(&self, who: PersonId) -> &str {
-        &self.people[&who].name
-    }
-
-    /// One line for the Journal, with the people and places named.
-    pub fn describe(&self, e: &Event) -> String {
-        use EventKind::*;
-        match &e.kind {
-            Funeral { of } => format!("The funeral of {}.", self.name(*of)),
-            DemandMade { by } => format!("{} named his price for the vote.", self.name(*by)),
-            VoteCalled { at } => format!("The council was called to sit on {}.", at.date()),
-            LetterOffered { .. } => "Ysabel offered her sealed letter.".into(),
-            LetterDeclined { by, .. } => format!("{} declined the letter.", self.name(*by)),
-            ItemGiven { .. } => "Ysabel's letter passed into Edric's hand.".into(),
-            LetterRead { .. } => format!("Edric read Ysabel's letter:\n\n{YSABEL_LETTER_TEXT}"),
-            Travelled { to } => format!("Edric went to {}.", to.name()),
-            Waited { until } => format!("Time passed until {}.", until.date()),
-            Talked { with, .. } => format!("Edric spoke with {}.", self.name(*with)),
-            Persuaded { who, .. } => format!(
-                "{} agreed to open the family's stores and archive.",
-                self.name(*who)
-            ),
-            Obtained { item, from, fee, .. } => format!(
-                "Edric took {} from {}{}.",
-                item_name(*item),
-                self.name(*from),
-                if fee.0 > 0 { " for a fee" } else { "" }
-            ),
-            Inspected { item, fact, .. } => format!("Read {}: {}.", item_name(*item), fact_text(*fact)),
-            Compared { a, b, link, .. } => match link {
-                Some(link) => format!(
-                    "Set {} beside {}: {}.",
-                    item_name(*a),
-                    item_name(*b),
-                    link_text(*link)
-                ),
-                None => format!(
-                    "Set {} beside {}: they do not connect.",
-                    item_name(*a),
-                    item_name(*b)
-                ),
-            },
-            Presented { item, to, .. } => format!("Showed {} to {}.", item_name(*item), self.name(*to)),
-            Concealed { item, .. } => format!("Edric put {} away.", item_name(*item)),
-            Accused { subject, .. } => format!("Edric accused {} in public.", subject_name(*subject)),
-            ClaimChanged { subject, claim } => {
-                format!(
-                    "The charge against {} is {}.",
-                    subject_name(*subject),
-                    claim_text(*claim)
-                )
-            }
-            Suspected { subject } => format!("Edric suspects {}.", subject_name(*subject)),
-            Responded { by, response } => format!(
-                "{} answered the charge: {}.",
-                self.name(*by),
-                match response {
-                    super::toll::Response::Deny => "a denial",
-                    super::toll::Response::Repay => "sixty gold repaid",
-                    super::toll::Response::BlameAldren => "the order was Aldren's",
-                }
-            ),
-            Addressed { with, .. } => match with {
-                Some(object) => format!("Edric addressed the chamber and showed {}.", item_name(*object)),
-                None => "Edric addressed the chamber.".into(),
-            },
-            Promised {
-                maker, to, term, due, ..
-            } => format!(
-                "{} promised {} {} by {}.",
-                self.name(*maker),
-                self.name(*to),
-                term_text(term),
-                due.date()
-            ),
-            PromiseDue { .. } => "A promise fell due.".into(),
-            PromiseKept { .. } => "A promise was kept.".into(),
-            PromiseBroken { .. } => "A promise was broken.".into(),
-            PromiseRevisited { by, .. } => {
-                format!("{} asked for the promise to be answered again.", self.name(*by))
-            }
-            Endowed {
-                what, gold, measures, ..
-            } => format!(
-                "Endowed {:?}: {} gold{}.",
-                what,
-                gold.whole_gold(),
-                if *measures > 0 {
-                    format!(", {measures} measures")
-                } else {
-                    String::new()
-                }
-            ),
-            TollsEnacted { honest, .. } => format!(
-                "The tolls were reopened{}.",
-                if *honest { " without the skim" } else { "" }
-            ),
-            ShipmentDelayed { .. } => "A grain cart was held at the toll.".into(),
-            MillerComplained { .. } => "The Crownmarket miller complained of late grain.".into(),
-            Famine { measures } => format!("Famine at Goldacre: {measures} measures short."),
-            Appointed { by, to, office } => {
-                format!("{} made {} {:?}.", self.name(*by), self.name(*to), office)
-            }
-            ProxyGiven { by, to } => format!("{} named {} as proxy.", self.name(*by), self.name(*to)),
-            VoteCast {
-                by,
-                candidate,
-                proxy_of,
-                reasons,
-            } => {
-                let by_proxy = proxy_of
-                    .map(|o| format!(" for {}", self.name(o)))
-                    .unwrap_or_default();
-                let why: Vec<&str> = reasons.iter().map(|r| r.text.as_str()).collect();
-                format!(
-                    "{} voted for {}{}: {}",
-                    self.name(*by),
-                    candidate_text(*candidate),
-                    by_proxy,
-                    why.join(" ")
-                )
-            }
-            Absent { who } => format!("{} was absent, and named no proxy.", self.name(*who)),
-            CouncilResult {
-                elected, edric, rolf, ..
-            } => match elected {
-                Some(c) => format!(
-                    "The council voted {edric} for Edric and {rolf} for Rolf. {} is elected Warden.",
-                    candidate_text(*c)
-                ),
-                None => format!(
-                    "The council voted {edric} for Edric and {rolf} for Rolf. No majority; adjourned."
-                ),
-            },
-            MindChanged { who, to } => format!("{} now stands for {}.", self.name(*who), candidate_text(*to)),
-            Milestone { which } => milestone_text(*which).into(),
-            Census { year, deaths } => format!("The census of {year}: {deaths} died in the town."),
-            Married { a, b, dowry } => format!(
-                "{} married {}, with a dowry of {} gold.",
-                self.name(*a),
-                self.name(*b),
-                dowry.whole_gold()
-            ),
-            DecisionOpened { id } => format!("A decision waits: {}.", self.decision_title(id.0)),
-            DecisionMade { id, .. } => format!("Decided: {}.", self.decision_title(id.0)),
-            DecisionLapsed { id } => format!("Left unanswered: {}.", self.decision_title(id.0)),
-            Death { of } => format!("{} died.", self.name(*of)),
-            OfficeLapsed { was } => format!("The wardenship lapsed with the death of {}.", self.name(*was)),
-            Inherited { to, what, .. } => {
-                format!("{} inherited {}.", self.name(*to), inheritance_text(*what))
-            }
-            CharterSettled { option, .. } => format!("The bridge charter: {}.", charter_text(*option)),
-            Ended { ending } => ending_title(*ending).into(),
-        }
-    }
-
-    fn decision_title(&self, id: u16) -> String {
-        self.decisions
-            .get(&super::succession::DecisionId(id))
-            .map(|d| d.title.clone())
-            .unwrap_or_default()
-    }
-
-    /// The Journal of one person: every event they know of, oldest first, with what they learned.
-    pub fn journal(&self, who: PersonId) -> Vec<JournalEntry> {
-        self.known_to(who)
-            .map(|e| JournalEntry {
-                at: e.at,
-                text: self.describe(e),
-                event: e.id,
-            })
-            .collect()
-    }
-
-    /// The ending, as paragraphs drawn from this run. Empty until the campaign has ended.
-    pub fn ending_text(&self) -> Vec<String> {
-        let Some(ending) = self.ending else {
-            return Vec::new();
-        };
-        let mut lines = vec![ending_title(ending).to_string()];
-        let result = self.history.iter().find_map(|e| match e.kind {
-            EventKind::CouncilResult {
-                edric, rolf, elected, ..
-            } => Some((e.at, edric, rolf, elected)),
-            _ => None,
-        });
-        if let Some((at, edric, rolf, elected)) = result {
-            lines.push(format!(
-                "On {} the council voted {edric} for Edric and {rolf} for Rolf, and {} took the wardenship.",
-                at.date(),
-                elected.map(candidate_text).unwrap_or("no one")
-            ));
-        }
-        let changed: Vec<String> = self
-            .history
-            .iter()
-            .filter(|e| matches!(e.kind, EventKind::MindChanged { .. }))
-            .take(3)
-            .map(|e| self.describe(e))
-            .collect();
-        if !changed.is_empty() {
-            lines.push(format!("Minds changed: {}", changed.join(" ")));
-        }
-        for subject in [Subject::Beran, Subject::Aldren] {
-            if self.toll.claim(subject) == Claim::Proven {
-                lines.push(format!(
-                    "The ledger was proven against {} by audit.",
-                    subject_name(subject)
-                ));
-            }
-        }
-        let kept = self
-            .promises
-            .values()
-            .filter(|p| p.status == Status::Kept)
-            .count();
-        let broken = self
-            .promises
-            .values()
-            .filter(|p| p.status == Status::Broken)
-            .count();
-        lines.push(format!(
-            "Of the promises made, {kept} were kept and {broken} broken."
-        ));
-        if let Some(charter) = self
-            .history
-            .iter()
-            .rev()
-            .find(|e| matches!(e.kind, EventKind::CharterSettled { .. }))
-        {
-            lines.push(format!("Hugh settled the bridge: {}.", self.describe(charter)));
-        }
-        lines
-    }
-}
-
-fn subject_name(s: Subject) -> &'static str {
+pub(crate) fn subject_name(s: Subject) -> &'static str {
     match s {
         Subject::Beran => "Beran Holt",
         Subject::Aldren => "Aldren Vale",
     }
 }
 
+pub(crate) fn ending_title(ending: Ending) -> &'static str {
+    match ending {
+        Ending::LedgerKept => "The Ledger Kept",
+        Ending::BridgeBought => "The Bridge Bought",
+        Ending::HoltCharter => "The Holt Charter",
+        Ending::LongOpposition => "The Long Opposition",
+        Ending::SharedBridge => "The Guild's Half",
+        Ending::FreeBridge => "The Open Bridge",
+    }
+}
+
 fn milestone_text(m: Milestone) -> &'static str {
     match m {
         Milestone::Winter1462 => "Winter came to the Vale.",
-        Milestone::Lent1463 => "Lent began.",
+        Milestone::Lent1463 => "Lady Day, and the ground to be sown.",
+        Milestone::Years1465 => "Midsummer 1465. The people who remember are getting old.",
+        Milestone::Years1468 => "Michaelmas 1468. There are new wagons in the town.",
         Milestone::HughAdult => "Hugh Vale came of age.",
+        Milestone::Years1473 => "The wet spring of 1473.",
         Milestone::EdricDies => "Edric Vale died.",
     }
 }
@@ -326,25 +99,322 @@ fn inheritance_text(what: Inheritance) -> &'static str {
         Inheritance::Property => "the property and the treasury",
         Inheritance::Debts => "the debts and promises",
         Inheritance::Records => "the records and what Edric knew",
-        Inheritance::Evidence => "the evidence Edric held",
+        Inheritance::Evidence => "the papers Edric held",
         Inheritance::Reputation => "the family's name",
     }
 }
 
-fn charter_text(option: CharterOption) -> &'static str {
+pub(crate) fn charter_text(option: CharterOption) -> &'static str {
     match option {
         CharterOption::RenewToHolt => "renewed to Holt & Sons",
         CharterOption::ReturnToCrown => "taken back for the Crown",
         CharterOption::BuyOut => "bought out",
+        CharterOption::SharedLease => "shared with the guild",
+        CharterOption::FreeBridge => "freed of its toll",
     }
 }
 
-fn term_text(term: &super::promises::Term) -> &'static str {
-    use super::promises::Term;
+fn term_text(term: &Term) -> &'static str {
     match term {
         Term::RestoreTolls => "the tolls restored",
         Term::OpenAudit => "the books opened to audit",
         Term::GrainReserve { .. } => "a grain reserve at Goldacre",
-        Term::ChapelRepair { .. } => "the Oakwood chapel mended",
+        Term::ChapelRepair { .. } => "the Oakwood chapel roofed",
+        Term::GuildLiberties => "no toll on guild carts and an open count",
+        Term::KeepSilence => "silence about the nephew's account",
+    }
+}
+
+fn theme_text(t: Theme) -> &'static str {
+    match t {
+        Theme::Continuity => "carrying on his father's work",
+        Theme::Grain => "bread for the winter",
+        Theme::Trade => "the bridge and its trade",
+        Theme::Candour => "an honest account",
+    }
+}
+
+fn answer_text(a: Answer) -> &'static str {
+    match a {
+        Answer::Admit => "admitted what he did not yet know",
+        Answer::Stand => "stood by his father",
+        Answer::Pledge => "answered with a promise",
+        Answer::Refute => "answered from the papers",
+        Answer::Silence => "gave no answer",
+    }
+}
+
+impl World {
+    pub(crate) fn name(&self, who: PersonId) -> &str {
+        &self.people[&who].name
+    }
+
+    fn decision_title(&self, id: super::succession::DecisionId) -> String {
+        self.decisions
+            .get(&id)
+            .map(|d| d.title.clone())
+            .unwrap_or_default()
+    }
+
+    fn promise_text(&self, id: super::promises::PromiseId) -> (String, &'static str) {
+        match self.promises.get(&id) {
+            Some(p) => (self.name(p.to).to_string(), term_text(&p.term)),
+            None => ("someone".into(), "something"),
+        }
+    }
+
+    /// One line for the Journal, with the people and places named.
+    pub fn describe(&self, e: &Event) -> String {
+        use EventKind::*;
+        let player = self.name(self.player).to_string();
+        let who_acted = |who: &PersonId| self.name(*who).to_string();
+        match &e.kind {
+            Funeral { of } => format!("The funeral of {}.", self.name(*of)),
+            DemandMade { by } => format!("{} named his price for the vote.", self.name(*by)),
+            VoteCalled { at } => format!("The council was called to sit on {}.", at.date()),
+            LetterOffered { .. } => "Ysabel offered her sealed letter.".into(),
+            LetterDeclined { by, .. } => format!("{} would not take the letter.", self.name(*by)),
+            ItemGiven { .. } => "Ysabel's letter changed hands.".into(),
+            LetterRead { .. } => format!("Ysabel's letter:\n\n{YSABEL_LETTER_TEXT}"),
+            Travelled { to } => format!("Went to {}.", to.name()),
+            Waited { until } => format!("Time passed until {}.", until.date()),
+            Talked { with, topic } => match topic {
+                Topic::Stance => format!("Asked {} where things stood.", self.name(*with)),
+                _ => format!("Spoke with {}.", self.name(*with)),
+            },
+            Persuaded { who, .. } => format!(
+                "{} agreed to open the family's stores and archive.",
+                self.name(*who)
+            ),
+            Obtained { item, from, fee, .. } => format!(
+                "Had {} from {}{}.",
+                item_name(*item),
+                self.name(*from),
+                if fee.0 > 0 {
+                    format!(", for {} gold", fee.whole_gold())
+                } else {
+                    String::new()
+                }
+            ),
+            Inspected { item, fact, .. } => format!("Read {}: {}.", item_name(*item), fact_text(*fact)),
+            Compared { a, b, link, .. } => match link {
+                Some(link) => format!(
+                    "Set {} beside {}: {}.",
+                    item_name(*a),
+                    item_name(*b),
+                    link_text(*link)
+                ),
+                None => format!(
+                    "Set {} beside {}: nothing joins them.",
+                    item_name(*a),
+                    item_name(*b)
+                ),
+            },
+            Presented { item, to, .. } => format!("Showed {} to {}.", item_name(*item), self.name(*to)),
+            Concealed { item, .. } => format!("{} was put away.", item_name(*item)),
+            Accused { by, subject } => {
+                format!("{} accused {} in public.", who_acted(by), subject_name(*subject))
+            }
+            ClaimChanged { subject, claim } => format!(
+                "The charge against {} is {}.",
+                subject_name(*subject),
+                claim_text(*claim)
+            ),
+            Suspected { subject } => format!("There is cause to suspect {}.", subject_name(*subject)),
+            Responded { by, response } => match response {
+                Response::Deny => format!("{} denied it.", self.name(*by)),
+                Response::Repay => format!("{} paid back sixty gold.", self.name(*by)),
+                Response::BlameAldren => format!("{} said the order was Aldren's.", self.name(*by)),
+                Response::AskSilence => {
+                    format!("{} asked, alone, for the matter to be left.", self.name(*by))
+                }
+            },
+            Addressed { with, .. } => match with {
+                Some(object) => format!("Laid {} on the council table.", item_name(*object)),
+                None => "Addressed the chamber.".into(),
+            },
+            Promised {
+                maker, to, term, due, ..
+            } => format!(
+                "{} promised {}: {}, by {}.",
+                self.name(*maker),
+                self.name(*to),
+                term_text(term),
+                due.date()
+            ),
+            PromiseDue { id } => {
+                let (to, what) = self.promise_text(*id);
+                format!("The promise to {to} of {what} fell due.")
+            }
+            PromiseKept { id } => {
+                let (to, what) = self.promise_text(*id);
+                format!("The promise to {to} of {what} was kept.")
+            }
+            PromiseBroken { id } => {
+                let (to, what) = self.promise_text(*id);
+                format!("The promise to {to} of {what} was broken.")
+            }
+            PromiseRevisited { by, .. } => {
+                format!("{} asked again about the grain.", self.name(*by))
+            }
+            Endowed {
+                what, gold, measures, ..
+            } => match what {
+                super::promises::Pledge::GrainReserve => format!(
+                    "Locked {measures} measures away at Goldacre, for {} gold.",
+                    gold.whole_gold()
+                ),
+                _ => format!("Paid {} gold to roof the chapel.", gold.whole_gold()),
+            },
+            TollsEnacted { honest, .. } => format!(
+                "The tolls were reopened{}.",
+                if *honest {
+                    " with an open count"
+                } else {
+                    " on the old arrangement"
+                }
+            ),
+            ShipmentDelayed { .. } => "A grain cart was held at the toll.".into(),
+            MillerComplained { .. } => "The Crownmarket miller complained of late grain.".into(),
+            Famine { measures } => format!("Goldacre went {measures} measures short and hungry."),
+            Appointed { by, to, office } => {
+                if *by == crate::ids::person::ROLF {
+                    format!(
+                        "Rolf pledged {} the office of {}.",
+                        self.name(*to),
+                        office.title()
+                    )
+                } else {
+                    format!("{} made {} {}.", self.name(*by), self.name(*to), office.title())
+                }
+            }
+            ProxyGiven { by, to } => format!(
+                "{} will not attend; {} will speak for {}.",
+                self.name(*by),
+                self.name(*to),
+                self.people[by].pronoun.object()
+            ),
+            VoteCast {
+                by,
+                candidate,
+                proxy_of,
+                reasons,
+            } => {
+                let for_other = proxy_of
+                    .map(|o| format!(", speaking for {}", self.name(o)))
+                    .unwrap_or_default();
+                let why: Vec<&str> = reasons.iter().map(|r| r.text.as_str()).collect();
+                format!(
+                    "{}{} named {}. {}",
+                    self.name(*by),
+                    for_other,
+                    candidate_text(*candidate),
+                    why.join(" ")
+                )
+            }
+            Absent { who } => {
+                let p = &self.people[who];
+                format!(
+                    "{}'s chair was empty, and nobody spoke for {}.",
+                    p.name,
+                    p.pronoun.object()
+                )
+            }
+            CouncilResult {
+                elected, edric, rolf, ..
+            } => match elected {
+                Some(c) => format!(
+                    "The council gave {edric} votes to Edric and {rolf} to Rolf. {} is Warden.",
+                    candidate_text(*c)
+                ),
+                None => format!(
+                    "The council gave {edric} votes to Edric and {rolf} to Rolf. Neither has four; it adjourns a week."
+                ),
+            },
+            MindChanged { who, to, because } => {
+                format!("{} is now {}. {because}", self.name(*who), stance_text(*to))
+            }
+            Milestone { which } => milestone_text(*which).into(),
+            Census { year, deaths } => format!("The census of {year}: {deaths} died in the valley."),
+            Married { a, b, dowry } => format!(
+                "{} married {}, with a dowry of {} gold.",
+                self.name(*a),
+                self.name(*b),
+                dowry.whole_gold()
+            ),
+            DecisionOpened { id } => format!("Waiting on the house: {}.", self.decision_title(*id)),
+            DecisionMade { id, option } => self
+                .decisions
+                .get(id)
+                .map(|d| format!("{}: {}", d.title, d.choices[usize::from(*option)].label))
+                .unwrap_or_default(),
+            DecisionLapsed { id } => format!("Left unanswered: {}.", self.decision_title(*id)),
+            Death { of } => format!("{} died.", self.name(*of)),
+            OfficeLapsed { was } => format!("The wardenship lapsed with the death of {}.", self.name(*was)),
+            Inherited { to, what, .. } => {
+                format!("{} inherited {}.", self.name(*to), inheritance_text(*what))
+            }
+            CharterSettled { option, .. } => format!("The bridge was {}.", charter_text(*option)),
+            Ended { ending } => ending_title(*ending).into(),
+            LeaningLearned { who, leaning } => {
+                format!("{} said {}.", self.name(*who), stance_text(*leaning))
+            }
+            Rumour { from, of } => format!(
+                "Word from {}: {}",
+                self.name(*from),
+                self.describe(&self.history[of.0 as usize])
+            ),
+            MessengerSent { to, .. } => format!("Sent a rider to {}.", self.name(*to)),
+            MessengerArrived { from, about } => {
+                if about.is_empty() {
+                    format!("{} agreed to come.", self.name(*from))
+                } else if *from != crate::ids::person::HERALD {
+                    format!("{} sent the rider back alone.", self.name(*from))
+                } else {
+                    let news: Vec<String> = about
+                        .iter()
+                        .map(|id| self.describe(&self.history[id.0 as usize]))
+                        .collect();
+                    format!("A rider from town, with news. {}", news.join(" "))
+                }
+            }
+            SessionOpened { .. } => "The council sat.".into(),
+            Spoke { theme, .. } => format!("{player} spoke to the table of {}.", theme_text(*theme)),
+            Challenged { by } => format!("{} challenged the house.", self.name(*by)),
+            Answered { answer, .. } => format!("{player} {}.", answer_text(*answer)),
+            InnocentHarmed { who } => format!(
+                "{} paid for a charge that could not be made good.",
+                self.name(*who)
+            ),
+            Testimony { by } => format!(
+                "{} told what {} saw.",
+                self.name(*by),
+                self.people[by].pronoun.subject()
+            ),
+            TermsAnswered { accepted, price, .. } => format!(
+                "Piers Holt {} the terms; his price stands at {} gold.",
+                if *accepted { "would take" } else { "would not take" },
+                price.whole_gold()
+            ),
+            TownMood {
+                holding, delta, why, ..
+            } => format!(
+                "{} {} over {why}.",
+                crate::ids::place_name(*holding),
+                if *delta > 0 { "took heart" } else { "grumbled" }
+            ),
+            ItemLost { item } => format!("{} was lost.", item_name(*item)),
+        }
+    }
+
+    /// The Journal of one person: every event they know of, oldest first.
+    pub fn journal(&self, who: PersonId) -> Vec<JournalEntry> {
+        self.known_to(who)
+            .map(|e| JournalEntry {
+                at: e.at,
+                text: self.describe(e),
+                event: e.id,
+            })
+            .collect()
     }
 }
