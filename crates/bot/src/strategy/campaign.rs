@@ -84,6 +84,8 @@ enum Screen {
     Title,
     Confirm,
     News,
+    /// The page that says what went by while time passed.
+    Meanwhile,
     Heir,
     Ending,
     Credits,
@@ -100,6 +102,8 @@ fn classify(s: &Seen) -> Option<Screen> {
         Screen::Confirm
     } else if s.has("Send the rider") {
         Screen::News
+    } else if s.has("Go out into") {
+        Screen::Meanwhile
     } else if s.has("Take up the house") {
         Screen::Heir
     } else if s.has("Return to title") {
@@ -159,6 +163,10 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, w: &mut Witnessed) -> Res<
             }
             press(ctx, seen, "send the rider away", "Send the rider", None)
         }
+        Screen::Meanwhile => {
+            ctx.ev.event("meanwhile_page", json!({"read": text(seen)}))?;
+            press(ctx, seen, "go out into the new season", "Go out into", None)
+        }
         Screen::Heir => {
             w.heir = true;
             ctx.ev.event("heir_page", json!({"read": text(seen)}))?;
@@ -193,6 +201,8 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, w: &mut Witnessed) -> Res<
         {
             press(ctx, seen, "look at the Vale lands", "Estates", Some("m"))
         }
+        // A matter that can be settled here is offered on a card in the street.
+        Screen::Street if seen.has("Hear it") => press(ctx, seen, "hear the matter", "Hear it", Some("e")),
         // Everything else goes through the Errands.
         Screen::Street => press(ctx, seen, "open the errands", "Errands", Some("q")),
         Screen::Estates => estates(ctx, seen, w),
@@ -247,7 +257,7 @@ fn choices(seen: &Seen) -> Vec<Rect> {
         let fresh = out.is_empty() || l.rect.y > bottom + height / 40;
         bottom = bottom.max(l.rect.y + l.rect.h);
         let lower = l.text.to_lowercase();
-        if fresh && !lower.contains("go there") && !lower.contains("next matter") {
+        if fresh && !lower.contains("ride to") && !lower.contains("next matter") {
             out.push(l.rect);
         }
     }
@@ -290,8 +300,8 @@ fn estates(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
 
 fn affairs(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
     if seen.has("To be settled at") {
-        if seen.has("Go there") {
-            return press(ctx, seen, "go where the matter is", "Go there", None);
+        if seen.has("Ride to") {
+            return press(ctx, seen, "ride to where the matter is", "Ride to", None);
         }
         let offered = choices(seen);
         let Some(&at) = offered.get(w.choice) else {
