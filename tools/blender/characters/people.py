@@ -121,7 +121,7 @@ PRINCIPALS = {
     "elinor": principal(False, 30, 1.65, dict(body=(0.07, 0.13, 0.28), legs=(0.1, 0.1, 0.1), length="floor", edge=(0.70, 0.62, 0.45),
                         chain=True), (0.30, 0.22, 0.12), style="crown", skin=(0.83, 0.63, 0.52), details=ELINOR_FACE, stance="folded"),
     "hugh_child": principal(True, 9, 1.33, dict(body=(0.07, 0.13, 0.26), legs=(0.11, 0.09, 0.08), length="thigh", edge=(0.66, 0.47, 0.22)),
-                            (0.17, 0.11, 0.06), style="short", stubble=0.0, skin=(0.80, 0.60, 0.48), iris=(0.20, 0.17, 0.12), details=HUGH_FACE),
+                            (0.25, 0.165, 0.075), style="short", stubble=0.0, skin=(0.80, 0.60, 0.48), iris=(0.20, 0.17, 0.12), details=HUGH_FACE),
 }
 
 def heir(age, hair, clips=(), lines=0.0, **body):
@@ -132,7 +132,7 @@ def heir(age, hair, clips=(), lines=0.0, **body):
     return d
 
 HEIRS = {
-    "hugh": heir(23, (0.17, 0.105, 0.055), details=HUGH_FACE, height=1.81, muscle=0.58),
+    "hugh": dict(heir(23, (0.25, 0.165, 0.075), details=HUGH_FACE, height=1.79, muscle=0.55), hair="hugh", style="hugh"),
     "edric_old": heir(55, (0.36, 0.34, 0.32), lines=1.0, height=1.81, weight=0.6, muscle=0.55),
 }
 

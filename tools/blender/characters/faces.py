@@ -93,4 +93,13 @@ FACE = {
     "townswoman_young": dict(age=20, brow=brow("arched", 0.0020, 0.35, 0.2), iris=(0.19, 0.30, 0.24), skin=(0.85, 0.65, 0.52), freckles=0.5, details={
         "head/head-triangular": 0.8, "chin/chin-width-decr": 0.7, "nose/nose-scale-vert-decr": 0.6, "nose/nose-point-up": 0.55,
         "eyes/*-eye-scale-incr": 0.5, "eyes/*-eye-trans-in": 0.2, "mouth/mouth-scale-horiz-decr": 0.4, "mouth/mouth-upperlip-volume-incr": 0.4}),
+    # --- the heir: his father's jaw and low brows, his mother's eyes, nose and mouth -------------------
+    "hugh": dict(age=23, brow=brow("heavy", 0.0038, 0.5, 0.45, 260), iris=(0.20, 0.29, 0.36), skin=(0.78, 0.58, 0.46), stubble=0.55, details={
+        "head/head-square": 0.35, "head/head-oval": 0.2, "chin/chin-width-incr": 0.45, "chin/chin-prominent-incr": 0.45,
+        "chin/chin-cleft-incr": 0.6, "cheek/*-cheek-bones-incr": 0.5, "nose/nose-point-up": 0.55, "nose/nose-width1-decr": 0.3,
+        "nose/nose-curve-concave": 0.35, "eyes/*-eye-scale-incr": 0.5, "eyes/*-eye-trans-out": 0.3, "eyebrows/eyebrows-trans-down": 0.5,
+        "mouth/mouth-lowerlip-volume-incr": 0.45, "mouth/mouth-scale-horiz-incr": 0.3, "neck/neck-scale-horiz-incr": 0.3}),
+    "hugh_child": dict(age=9, brow=brow("soft", 0.0026, 0.35, 0.3, 160), iris=(0.20, 0.29, 0.36), skin=(0.83, 0.63, 0.51), freckles=0.3, details={
+        "head/head-round": 0.4, "nose/nose-point-up": 0.6, "nose/nose-width1-decr": 0.2, "eyes/*-eye-scale-incr": 0.45,
+        "eyes/*-eye-trans-out": 0.3, "chin/chin-cleft-incr": 0.5, "mouth/mouth-lowerlip-volume-incr": 0.4, "cheek/*-cheek-volume-incr": 0.3}),
 }

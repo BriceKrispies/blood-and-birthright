@@ -394,6 +394,49 @@ def ysabel(b, colour, out, name):
     pearls = scene.obj(f"{name}_pearls", pv, pf, [[(0.5, 0.5)] * len(f) for f in pf], pearl, head_weights(np.array(pv)))
     return [obj, pearls]
 
+def hugh(b, colour, out, name):
+    """Straight, brushed back from the brow and tied at the nape, the tail falling over the collar."""
+    rng = np.random.RandomState(31)
+    mat = texture(out, name, colour, seed=8, sheen=0.34)
+    sc = Scalp(b)
+    eye = b.L["eyes"]
+    tie = sc.near(np.array([0.0, eye[1] + 0.22, eye[2] - 0.055]))[0] + np.array([0, 0.016, 0])
+    s = Strips()
+    s.cap(b, lambda p: 0.006 + 0.006 * paint.smooth(0.02, 0.09, p[2] - eye[2]), 0.3)
+    def comb(p):
+        front = paint.smooth(0.08, 0.02, p[1] - eye[1]) * paint.smooth(0.02, 0.07, p[2] - eye[2])
+        back = norm(tie - p + np.array([0, 0.02, 0]))
+        up = np.array([0.35 if p[0] > 0.01 else -0.35, 0.8, 0.45])
+        return norm(back * (1 - front) + norm(up) * front)
+    for count, width, high, length in ((70, 0.040, 0.010, 0.085), (60, 0.030, 0.016, 0.075)):
+        for root in sc.sample(count, rng):
+            near = min(1.0, np.linalg.norm(root - tie) / length)
+            lift = lambda t, root=root, high=high: 0.004 + high * np.sin(np.pi * (0.12 + 0.7 * t)) * (1.0 + 0.5 * paint.smooth(0.06, 0.10, root[2] - eye[2]))
+            pts, nr = sculpted(sc, root, length * max(0.4, near), 6, comb, lift, rng, gravity=0.04, wave=0.10)
+            s.clump(pts, nr, width, 0.005, rng, taper=0.45)
+    for k in range(18):         # the tail
+        a = TAU * k / 18
+        spread = np.array([np.cos(a) * 0.020, 0.010 * np.sin(a), 0.0])
+        pts = np.array([tie + spread * np.sin(np.pi * (0.15 + 0.7 * t)) + np.array([0.008 * np.sin(k + t * 5), 0.028 * np.sin(np.pi * t * 0.7), -(0.13 + 0.035 * (k % 3) / 2) * t]) for t in np.linspace(0, 1, 8)])
+        nr = np.array([norm(np.array([np.cos(a), 1.0, 0.1]))] * len(pts))
+        s.clump(pts, nr, 0.022, 0.004, rng, taper=0.7)
+    for side in (-1, 1):        # a loose lock at each temple
+        start = sc.near(np.array([side * 0.045, eye[1] - 0.005, eye[2] + 0.07]))[0]
+        for k in range(3):
+            pts = np.array([sc.near(start + np.array([side * (0.030 * t + 0.003 * k), 0.045 * t, -0.085 * t ** 1.5]))[0] for t in np.linspace(0, 1, 8)])
+            nr = np.array([sc.near(p)[1] for p in pts])
+            s.clump(pts + nr * 0.009, nr, 0.014, 0.003, rng, taper=0.7)
+    obj = s.object(f"{name}_hair", mat, head_weights)
+    ring = [tie + np.array([np.cos(a) * 0.021, 0.004, np.sin(a) * 0.011]) for a in np.linspace(0, TAU, 17)]
+    pv, pf = [], []
+    ico = icosphere()
+    for c in ring:
+        base = len(pv)
+        pv += [c + v * 0.0075 for v in ico[0]]
+        pf += [[base + i for i in f] for f in ico[1]]
+    ribbon = scene.material(f"{name}_ribbon_velvet", color=(0.05, 0.13, 0.35), rough=0.7)
+    return [obj, scene.obj(f"{name}_ribbon", pv, pf, [[(0.5, 0.5)] * len(f) for f in pf], ribbon, head_weights(np.array(pv)))]
+
 def folk(b, colour, out, name, style="short", beard=0.0):
     """Lighter hair for townsfolk: a textured cap, a few clumps, and a bun for women."""
     rng = np.random.RandomState(7)

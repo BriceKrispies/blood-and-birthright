@@ -42,7 +42,7 @@ def build(name):
     pre = anim.Actor(rig.Skeleton(dict(b.bones)))
     P["held"] = {s: pre.solve_wrap(s, r) for s, (_, r) in P.get("hold", {}).items()}
     P["palm"] = {s: pre.palm[s].copy() for s in "lr"}
-    cloth_objs, cloth_bones, sockets, skin_faces = mod.outfit(b, work, P) if P["outfit"] == "folk" else mod.outfit(b, work)
+    cloth_objs, cloth_bones, sockets, skin_faces = mod.outfit(b, work, P) if P["outfit"] in ("folk", "edric") else mod.outfit(b, work)
     face = skin.Skin(b, skin_faces, P["look"], work, name, P.get("skin_size", 1024)).objs
     face += skin.teeth(b, work, name)
     face += skin.lashes(b, P["look"], work, name, P.get("lash", 1.0))
