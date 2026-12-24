@@ -463,7 +463,7 @@ impl<'a> Cx<'a> {
         let one = self.text.measure(&s, &style, None).x;
         let w = (one + 30.0).min(most);
         let tall = self.text.measure(&s, &style, Some(w - 24.0)).y + 12.0;
-        let top = r.min.y + if phone { 4.0 } else { 56.0 };
+        let top = r.min.y + 4.0;
         let plate = Rect::new(r.center().x - w * 0.5, top, w, tall);
         self.list.rect(plate, theme::PANEL_LO.alpha(0.95));
         ornament::gold_frame(self.list, plate, 7.0, theme::GOLD);
