@@ -193,7 +193,9 @@ pub enum Season {
     #[default]
     Autumn,
     Winter,
-    /// The years as Hugh.
+    /// March to August.
+    Spring,
+    /// The years as Hugh, which open in spring.
     Later,
 }
 impl Season {
@@ -201,8 +203,14 @@ impl Season {
         match w.now.date().month {
             _ if w.player == person::HUGH_VALE => Season::Later,
             12 | 1 | 2 => Season::Winter,
+            3..=8 => Season::Spring,
             _ => Season::Autumn,
         }
+    }
+
+    /// Whether something meant for `part` is there now.
+    fn has(self, part: Season) -> bool {
+        self == part || (self, part) == (Season::Later, Season::Spring)
     }
 }
 
@@ -249,7 +257,7 @@ pub struct Scene {
 impl Scene {
     pub fn parse(json: &[u8], season: Season) -> Result<Scene, String> {
         let mut f: File = serde_json::from_slice(json).map_err(|e| e.to_string())?;
-        let now = |when: Option<Season>| when.is_none_or(|w| w == season);
+        let now = |when: Option<Season>| when.is_none_or(|w| season.has(w));
         f.instances.retain(|x| now(x.when));
         f.collision_boxes.retain(|x| now(x.when));
         f.walkable_areas.retain(|x| now(x.when));
@@ -353,6 +361,10 @@ mod tests {
         assert_eq!(s.place.height(Vec3::new(0.0, 0.5, 0.0)), Some(0.5));
         let winter = Scene::parse(make("pier").as_bytes(), Season::Winter).unwrap();
         assert_eq!(winter.models[0].1.len(), 3);
+        // Hugh takes the house in spring, so what is there in spring is there for him.
+        let spring = make("pier").replace("winter", "spring");
+        let hugh = Scene::parse(spring.as_bytes(), Season::Later).unwrap();
+        assert_eq!(hugh.models[0].1.len(), 3);
         // Turned half round in the file is straight ahead, toward -Z, for the walker.
         assert!(
             s.layout.spots[&Spot::Archive].arrive.yaw.sin().abs() < 1e-5
