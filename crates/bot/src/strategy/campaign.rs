@@ -18,7 +18,7 @@ use crate::perceive::ocr;
 use serde_json::json;
 
 /// More screens than any route needs: beyond this the run is going round in circles.
-const MOST_ACTIONS: u32 = 260;
+const MOST_ACTIONS: u32 = 420;
 
 pub use goals::{BARGAIN, DEFEAT, FAMILY};
 
@@ -125,6 +125,10 @@ enum Screen {
     /// The page that says what went by while time passed.
     Meanwhile,
     Heir,
+    /// A scene told line by line: the company's claim, the table, the last words.
+    Told,
+    /// The terms of the charter, one of which Hugh seals.
+    Seal,
     /// The list of people, here or elsewhere.
     People,
     Travel,
@@ -145,6 +149,41 @@ enum Screen {
     Street,
 }
 
+/// The headings of the scenes that are heard one line at a time.
+const SCENES: [&str; 6] = [
+    "At the table",
+    "company's claim",
+    "remembers",
+    "Holt's answer",
+    "Sealed",
+    "The house passes",
+];
+
+/// Takes a scene's one button. It stands at the lower right; the plate at the top can say "go on" as well.
+fn told(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
+    if !w.spoke_with_holt && seen.has("company's claim") {
+        w.spoke_with_holt = true;
+        ctx.ev.event("heard_holt", json!({"read": text(seen)}))?;
+        ctx.moment("Piers Holt lays his claim to Heron Bridge", 1, &seen.frame)?;
+    }
+    if seen.has("Read the terms") {
+        ctx.moment("Hugh sits down to the charter", 1, &seen.frame)?;
+    }
+    let below = Area {
+        x0: 45,
+        y0: 35,
+        x1: 100,
+        y1: 100,
+    };
+    for label in ["Read the terms", "See the bridge", "Back to the table", "Go on"] {
+        if let Some(at) = seen.find_in(label, below) {
+            act(ctx, seen, "hear the scene on", label, at, Act::Tap)?;
+            return settle(ctx, seen, signature);
+        }
+    }
+    Err("a scene is being told with no button to go on".into())
+}
+
 fn classify(s: &Seen) -> Option<Screen> {
     Some(if s.has("No, stay") {
         Screen::Confirm
@@ -156,6 +195,14 @@ fn classify(s: &Seen) -> Option<Screen> {
         Screen::Meanwhile
     } else if s.has("Take up the house") {
         Screen::Heir
+    } else if s.has("Read the terms")
+        || s.has("See the bridge")
+        || s.has("Back to the table")
+        || (s.has("Go on") && SCENES.iter().any(|t| s.has(t)))
+    {
+        Screen::Told
+    } else if s.has("The seal") && s.has("renew the company") {
+        Screen::Seal
     } else if s.has("Return to title") {
         Screen::Ending
     } else if s.has("Alegreya") || s.has("MakeHuman") {
@@ -293,6 +340,17 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, route: &Route, w: &mut Wit
             ctx.ev.event("credits_shown", json!({"read": text(seen)}))?;
             press(ctx, seen, "close the credits", "Close", None)
         }
+        Screen::Told => told(ctx, seen, w),
+        Screen::Seal => {
+            w.settle_tries += 1;
+            if w.settle_tries > 6 {
+                return Err("the company's lease could not be sealed".into());
+            }
+            ctx.moment("The seal: what becomes of Heron Bridge", 1, &seen.frame)?;
+            press(ctx, seen, "seal the lease", "renew the company", None)?;
+            ctx.moment_later("The bridge settled: the company's lease sealed", 1);
+            Ok(())
+        }
         Screen::Errands => press(ctx, seen, "open the affairs of the house", "Affairs", None),
         // The map of the Vale lands is read before the vote and again once it is lost.
         Screen::Street
@@ -320,6 +378,9 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, route: &Route, w: &mut Wit
         }
         Screen::Street if seen.has("Hear his claim") => {
             press(ctx, seen, "hear the claim", "Hear his claim", Some("e"))
+        }
+        Screen::Street if seen.has("Sit down to it") => {
+            press(ctx, seen, "sit down to the charter", "Sit down to it", Some("e"))
         }
         // A matter that can be settled here is offered on a card in the street.
         Screen::Street if seen.has("Hear it") => press(ctx, seen, "hear the matter", "Hear it", Some("e")),
@@ -548,20 +609,21 @@ fn affairs(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
             w.walk_to_holt = ctx.has_keys();
             return press(ctx, seen, "go to the tollhouse", "Go to the tollhouse", None);
         }
-        // The page says so itself while the claim is unheard.
-        if seen.has("Hear the company") || seen.has("Hear him out") {
-            w.spoke_with_holt = false;
+        if seen.has("Sit down to the charter") {
+            return press(
+                ctx,
+                seen,
+                "sit down to the charter",
+                "Sit down to the charter",
+                None,
+            );
         }
-        if !w.spoke_with_holt && seen.has("Speak with Piers Holt") {
-            return press(ctx, seen, "hear Piers Holt", "Speak with Piers Holt", None);
-        }
+        // At the tollhouse with the claim unheard, the card in the street asks for it.
         w.settle_tries += 1;
-        if w.settle_tries > 2 {
-            return Err("the company's lease could not be sealed".into());
+        if w.settle_tries > 6 {
+            return Err("the company's claim could not be heard or answered".into());
         }
-        press(ctx, seen, "settle the bridge", "renew the company", None)?;
-        ctx.moment_later("The bridge settled: the company's lease sealed", 1);
-        return Ok(());
+        return press(ctx, seen, "leave the page", "Leave", Some("Escape"));
     }
     // Any other section (promises, family): the time comes next.
     press(ctx, seen, "turn to the time", "Time", None)
