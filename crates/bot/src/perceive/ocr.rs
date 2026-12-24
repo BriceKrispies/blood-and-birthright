@@ -69,6 +69,9 @@ pub struct Line {
     pub rect: Rect,
     pub light: bool,
     pub parts: u32,
+    /// The line without its first shape, when that stands apart: it may be an icon or a key cap, which spoils the
+    /// reading of the word beside it.
+    pub rest: Option<Rect>,
 }
 
 /// Mean of a square window round every pixel, from a summed-area table.
@@ -169,7 +172,7 @@ fn join_lines(mut shapes: Vec<Rect>, light: bool) -> Vec<Line> {
             let (hi, lo) = (a.h.max(s.h), a.h.min(s.h));
             let like = hi * 10 <= lo * 24 && overlap * 2 >= lo as i64;
             if like
-                && gap <= (hi as i64 * 7 / 10).max(5)
+                && gap <= (lo as i64 * 8 / 10).max(5)
                 && gap > -(hi as i64)
                 && best.is_none_or(|b| gap < b.1)
             {
@@ -177,7 +180,12 @@ fn join_lines(mut shapes: Vec<Rect>, light: bool) -> Vec<Line> {
             }
         }
         match best {
-            Some((i, _)) => {
+            Some((i, gap)) => {
+                if lines[i].rest.is_none() && lines[i].parts <= 4 && gap >= 6 {
+                    lines[i].rest = Some(s);
+                } else if let Some(rest) = lines[i].rest {
+                    lines[i].rest = Some(rest.union(&s));
+                }
                 lines[i].rect = lines[i].rect.union(&s);
                 lines[i].parts += 1;
                 ends[i] = s;
@@ -187,6 +195,7 @@ fn join_lines(mut shapes: Vec<Rect>, light: bool) -> Vec<Line> {
                     rect: s,
                     light,
                     parts: 1,
+                    rest: None,
                 });
                 ends.push(s);
             }
@@ -213,7 +222,19 @@ pub fn find_lines(gray: &[u8], w: usize, h: usize) -> Vec<Line> {
                 if light { d > STEP } else { d < -STEP }
             })
             .collect();
-        lines.extend(join_lines(letter_shapes(&mask, w, h), light));
+        for line in join_lines(letter_shapes(&mask, w, h), light) {
+            if let Some(rest) = line.rest
+                && rest.h >= 8
+                && rest.w * 10 >= rest.h * 12
+            {
+                lines.push(Line {
+                    rect: rest,
+                    rest: None,
+                    ..line
+                });
+            }
+            lines.push(line);
+        }
     }
     lines.sort_by_key(|l| (l.rect.y + l.rect.h / 2, l.rect.x));
     lines
@@ -436,30 +457,44 @@ fn token_matches(seen: &str, want: &str) -> bool {
     want.chars().count() >= 4 && distance(seen, want) <= allowed
 }
 
-/// Finds the phrase as consecutive words (reading order, case and punctuation ignored). Returns the union of the
-/// matched boxes and the lowest confidence among them.
+/// Finds the phrase as consecutive words of one line (case and punctuation ignored), also when tesseract has run
+/// two words together or split one. Returns the union of the matched boxes and the lowest confidence among them.
 pub fn find_phrase(words: &[Word], phrase: &str) -> Option<(Rect, f32)> {
     let want: Vec<String> = phrase
         .split_whitespace()
         .map(fold)
         .filter(|t| !t.is_empty())
         .collect();
-    if want.is_empty() || words.len() < want.len() {
+    if want.is_empty() {
         return None;
     }
-    for start in 0..=words.len() - want.len() {
-        let window = &words[start..start + want.len()];
-        if window
-            .iter()
-            .zip(&want)
-            .all(|(w, t)| token_matches(&fold(&w.text), t))
-        {
-            let rect = window
-                .iter()
-                .skip(1)
-                .fold(window[0].rect, |r, w| r.union(&w.rect));
-            let conf = window.iter().map(|w| w.conf).fold(f32::MAX, f32::min);
-            return Some((rect, conf));
+    let joined: String = want.concat();
+    for start in 0..words.len() {
+        let line = words[start].line;
+        let mut read = String::new();
+        for (n, w) in words[start..].iter().enumerate() {
+            if w.line != line {
+                break;
+            }
+            read.push_str(&fold(&w.text));
+            let each = n + 1 == want.len()
+                && words[start..=start + n]
+                    .iter()
+                    .zip(&want)
+                    .all(|(w, t)| token_matches(&fold(&w.text), t));
+            // Stray marks of punctuation add nothing to `read`, so the first word must itself carry letters.
+            if each || (read == joined && !fold(&words[start].text).is_empty()) {
+                let window = &words[start..=start + n];
+                let rect = window
+                    .iter()
+                    .skip(1)
+                    .fold(window[0].rect, |r, w| r.union(&w.rect));
+                let conf = window.iter().map(|w| w.conf).fold(f32::MAX, f32::min);
+                return Some((rect, conf));
+            }
+            if read.len() > joined.len() {
+                break;
+            }
         }
     }
     None
@@ -518,6 +553,18 @@ mod tests {
         let short_misread = vec![w("Tabe", 0), w("the", 30), w("letter", 60)];
         assert!(find_phrase(&short_misread, "take the letter").is_none());
         assert!(find_phrase(&words, "journal").is_none());
+    }
+
+    #[test]
+    fn phrase_stays_on_one_line_and_allows_run_together_words() {
+        let mut close = w("Close", 500);
+        let mut journal = w("Journal", 300);
+        journal.line = 1;
+        assert!(find_phrase(&[close.clone(), journal.clone()], "close journal").is_none());
+        close.line = 1;
+        journal.line = 1;
+        assert!(find_phrase(&[close, journal], "close journal").is_some());
+        assert!(find_phrase(&[w("Yes,", 0), w("goon", 40)], "Yes, go on").is_some());
     }
 
     #[test]

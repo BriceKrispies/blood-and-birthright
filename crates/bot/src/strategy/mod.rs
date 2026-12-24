@@ -1,6 +1,7 @@
 //! Scenarios are state machines over what the bot sees on screen. The shared context captures frames, records
 //! them, and enforces the watchdogs: memory, focus and the run's own deadline.
 
+pub mod campaign;
 pub mod opening;
 pub mod pilot;
 pub mod runs;
@@ -163,9 +164,12 @@ pub fn by_name(name: &str) -> Option<Box<dyn Scenario>> {
         "investigation" => Some(Box::new(runs::Skeleton("investigation"))),
         "bargain" => Some(Box::new(runs::Skeleton("bargain"))),
         "family" => Some(Box::new(runs::Skeleton("family"))),
-        "defeat" => Some(Box::new(runs::Skeleton("defeat"))),
+        "defeat" => Some(Box::new(campaign::Defeat)),
         _ => None,
     }
 }
+
+/// Scenarios with a strategy behind them. The rest report that they are not implemented.
+pub const IMPLEMENTED: &[&str] = &["opening", "defeat"];
 
 pub const SCENARIOS: &[&str] = &["opening", "investigation", "bargain", "family", "defeat"];

@@ -18,6 +18,8 @@ pub const PATIENCE: Duration = Duration::from_secs(480);
 /// An input is only repeated after this long with the target still unchanged, and never before [`RETRY_LOOKS`].
 const RETRY_AFTER: Duration = Duration::from_secs(45);
 const RETRY_LOOKS: u32 = 4;
+/// How long [`settle`] waits for a change before it hands the decision back.
+const SETTLE_AFTER: Duration = Duration::from_secs(90);
 const RETRIES: u32 = 2;
 const POLL: Duration = Duration::from_millis(400);
 
@@ -182,6 +184,48 @@ fn send(ctx: &mut Ctx, act: Act, at: Rect) -> Res<()> {
             let p = at.center();
             ctx.ev.event("input", json!({"tap": [p.x, p.y]}))?;
             ctx.human.tap(ctx.backend, p)
+        }
+    }
+}
+
+/// Reads, then acts on a place already found: the decision is logged with its picture.
+pub fn act(ctx: &mut Ctx, seen: &Seen, why: &str, target: &str, at: Rect, how: Act) -> Res<()> {
+    ctx.ev.event("stage", json!({"name": why}))?;
+    ctx.human.reaction();
+    ctx.human.reading(seen.words.len().min(14));
+    ctx.log_decision(
+        why,
+        &seen.frame,
+        json!({"target": target, "at": [at.x, at.y, at.w, at.h]}),
+    )?;
+    send(ctx, how, at)
+}
+
+/// Waits until the screen says something else than `before` did, as `signature` sees it. An unchanged screen is not
+/// an error here: the caller decides what to try next.
+pub fn settle(ctx: &mut Ctx, before: &Seen, signature: fn(&Seen) -> String) -> Res<()> {
+    let was = signature(before);
+    let sent = Instant::now();
+    let mut looks = 0;
+    loop {
+        std::thread::sleep(POLL);
+        let seen = ctx.see()?;
+        looks += 1;
+        // A picture with hardly a word on it is one in between, such as the dark between two places.
+        let now = signature(&seen);
+        if now != was && now.len() > 12 {
+            ctx.ev.event(
+                "confirmed",
+                json!({"after_ms": sent.elapsed().as_millis() as u64}),
+            )?;
+            return Ok(());
+        }
+        if looks >= RETRY_LOOKS && sent.elapsed() > SETTLE_AFTER {
+            ctx.ev.event(
+                "unchanged",
+                json!({"after_ms": sent.elapsed().as_millis() as u64}),
+            )?;
+            return Ok(());
         }
     }
 }
