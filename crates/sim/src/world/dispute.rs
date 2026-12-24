@@ -836,8 +836,14 @@ impl World {
         if let Some(who) = self.teller() {
             let mut from: Vec<EventId> = c.witnesses.iter().flat_map(|p| self.told(*p)).collect();
             from.extend(self.proven(Subject::Beran));
+            // What the house says depends on what Hugh has done since last at the table, so a return is not the same talk.
             let text = if c.proof {
                 "You have enough to set before the Crown, if that is your mind."
+            } else if !c.witnesses.is_empty() {
+                "You have asked, and they have answered. The Crown wants a witness it can hear, and more than their word."
+            } else if c.negotiated {
+                from.extend(heard);
+                "You have heard his price. The Crown would still not hear this yet."
             } else {
                 from.extend(heard);
                 "Seal nothing you cannot stand on. The Crown would not hear this yet."
@@ -1171,12 +1177,12 @@ pub fn terms(w: &World, option: CharterOption) -> (String, String) {
         up.push("the broken promise on the tolls");
     }
     let mut price = if down.is_empty() {
-        "His price. Nothing you have shown brings it down".to_string()
+        "His price. Nothing you have shown brings it down.".to_string()
     } else {
-        format!("His price, brought down by {}", listed(&down))
+        format!("His price, brought down by {}.", listed(&down))
     };
     if !up.is_empty() {
-        price += &format!(", and put up by {}", listed(&up));
+        price += &format!(" It is put up by {}.", listed(&up));
     }
     let treasury = w.treasury.whole_gold();
     match option {
@@ -1189,7 +1195,7 @@ pub fn terms(w: &World, option: CharterOption) -> (String, String) {
             "The house gives up the bridge to the Crown's count.".into(),
         ),
         CharterOption::BuyOut => (
-            format!("{price}."),
+            price,
             format!("{} gold. The chest holds {treasury}.", c.price.whole_gold()),
         ),
         CharterOption::SharedLease => (
