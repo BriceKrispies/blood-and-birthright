@@ -276,7 +276,7 @@ impl<'a> Cx<'a> {
                 theme::PANEL_LO,
                 theme::PANEL_LO,
                 theme::GOLD_DARK.alpha(0.7),
-                theme::INK_MUTED,
+                theme::INK,
             )
         } else {
             (theme::PANEL_HI, theme::PANEL_LO, theme::GOLD, theme::INK)
@@ -303,14 +303,16 @@ impl<'a> Cx<'a> {
             theme::DISABLED_INK
         } else if b.primary {
             theme::INK_DARK
-        } else if b.tab == Some(false) {
-            theme::INK_MUTED
         } else {
             theme::GOLD_LIGHT
         };
         // A greyed control says why under its label, where the frame is tall enough to hold both.
         let inner = draw_r.inset(8.0);
-        match b.reason.filter(|_| !b.enabled && inner.h() >= 52.0) {
+        // A frame with no words of its own has them written by its caller, the reason among them.
+        match b
+            .reason
+            .filter(|_| !b.enabled && !label.is_empty() && inner.h() >= 52.0)
+        {
             Some(why) => {
                 let (top, foot) = inner.split_top(inner.h() * 0.55);
                 self.prompt(top, b.icon, b.key, label, face, ink, gold);

@@ -32,9 +32,9 @@ fn electors(cx: &Cx<'_>) -> Vec<PersonId> {
 /// Seal face, emblem and word for a known or unknown stance.
 fn seal(stance: Option<Stance>) -> (Color, Sym, &'static str) {
     match stance {
-        Some(Stance::Supports) => (Color::hex(0x4f7f2c), Sym::Check, "Supports your claim"),
+        Some(Stance::Supports) => (Color::hex(0x4f7f2c), Sym::Check, "Means to name you"),
         Some(Stance::Undecided) => (Color::hex(0xb47c1e), Sym::Question, "Undecided"),
-        Some(Stance::Opposes) => (theme::SEAL_RED, Sym::Cross, "Opposes your claim"),
+        Some(Stance::Opposes) => (theme::SEAL_RED, Sym::Cross, "Means to name Rolf"),
         None => (Color::hex(0x5d6068), Sym::Question, "Not known to you"),
     }
 }
@@ -111,7 +111,7 @@ fn header(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
     let [s, u, o, unknown] = tally(cx);
     let secured = match cx.world.warden {
         Some(w) => format!("{} is Warden", common::short_name(cx, w)),
-        None => format!("{s} pledged, {VOTES_NEEDED} needed"),
+        None => format!("{s} for Edric, {VOTES_NEEDED} needed"),
     };
     let sh = sub.size * 1.3;
     let line = if past(cx) {
@@ -137,7 +137,7 @@ fn header(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
     if !phone && cx.world.warden.is_none() && !past(cx) {
         let d = cx.world.vote_at.date();
         let when = format!(
-            "The herald: the council sits at noon on {} {}. Four of seven elect the Warden.",
+            "The Warden's office is the council's to give, not blood's: four of seven, at noon on {} {}.",
             d.day,
             bb_sim::calendar::MONTHS[(d.month - 1) as usize]
         );

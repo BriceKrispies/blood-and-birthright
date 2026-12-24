@@ -8,12 +8,14 @@ use super::super::theme;
 use super::super::widgets::{Btn, Cx};
 use super::super::{Layout, Tap};
 use super::{common, kit};
+use bb_sim::ids::item;
 use bb_sim::world::council::{
     CouncilMove, Ground, ROLL, Seat, Stage, VOTES_NEEDED, herald_cry, proxy_line, reaction, view, vote_line,
 };
 use bb_sim::world::electors::{Candidate, profile};
 use bb_sim::world::journal::item_name;
-use bb_sim::{Action, Event, EventId, EventKind, PersonId, Stance};
+use bb_sim::world::toll::{Link, link_items};
+use bb_sim::{Action, Event, EventId, EventKind, ItemId, PersonId, Stance};
 use glam::Vec2;
 
 /// How long a vote's words are on the screen before its seal and the count change.
@@ -474,6 +476,11 @@ pub fn draw(cx: &mut Cx<'_>) {
         let name = &w.people[who].name;
         said.push((format!("{name}: \u{201c}{words}\u{201d}"), spoken));
     }
+    if v.stage == Stage::Evidence
+        && let Some(note) = papers(w, &events)
+    {
+        said.push((note, beneath));
+    }
     // Changes of mind since the last word was spoken.
     let since = events
         .iter()
@@ -692,6 +699,52 @@ fn answer_note(a: bb_sim::world::council::Answer) -> &'static str {
         Answer::Refute => "Answer with what your papers show.",
         Answer::Silence => "Let it pass.",
     }
+}
+
+/// What the house's own papers are worth at the table, while evidence is asked for: why the letter is not
+/// offered, what would agree with what lies there, and where such a thing is kept, as far as the player can know.
+fn papers(w: &bb_sim::World, events: &[&Event]) -> Option<String> {
+    let held = |i: ItemId| w.holder.get(&i) == Some(&w.player) && !w.toll.concealed.contains(&i);
+    let laid: Vec<ItemId> = events
+        .iter()
+        .filter_map(|e| match e.kind {
+            EventKind::Addressed { with, .. } => with,
+            _ => None,
+        })
+        .collect();
+    let mut out = Vec::new();
+    if held(item::YSABEL_LETTER) {
+        out.push("Ysabel's letter stays with you: it says where to look, and proves no sum.".to_string());
+    }
+    // Only pieces that have been read tell what would bear them out.
+    let lies = |i| laid.contains(&i) && w.toll.inspected.contains(&i);
+    let backed = |i| {
+        Link::ALL.into_iter().any(|l| {
+            let (a, b) = link_items(l);
+            (a == i && (held(b) || laid.contains(&b))) || (b == i && (held(a) || laid.contains(&a)))
+        })
+    };
+    if lies(item::FERRY_BOOK) && !backed(item::FERRY_BOOK) {
+        out.push(
+            "A second paper to agree with the book: the guild's register of firms, kept by the guild clerk, \
+             or the mason's tally at Oakwood."
+                .to_string(),
+        );
+    } else if lies(item::MASON_TALLY) && !backed(item::MASON_TALLY) {
+        out.push("A second paper to agree with the tally: the guild's register of firms.".to_string());
+    } else if let Some(second) = item::EVIDENCE.into_iter().find(|&b| {
+        held(b)
+            && !laid.contains(&b)
+            && Link::ALL.into_iter().any(|l| {
+                let (x, y) = link_items(l);
+                (x == b && laid.contains(&y)) || (y == b && laid.contains(&x))
+            })
+    }) {
+        let mut name = item_name(second).to_string();
+        name[..1].make_ascii_uppercase();
+        out.push(format!("{name} bears on what lies there."));
+    }
+    (!out.is_empty()).then(|| out.join(" "))
 }
 
 /// After the last name: what the council decided in large words, then why each said so.

@@ -411,9 +411,9 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     if cx.world.council.contains_key(&p) && cx.world.player == EDRIC {
         let stance = common::known(cx, p);
         let (word, col, sym) = match stance {
-            Some(Stance::Supports) => ("Supports your claim", theme::POSITIVE, Some(Sym::Check)),
+            Some(Stance::Supports) => ("Means to name you", theme::POSITIVE, Some(Sym::Check)),
             Some(Stance::Undecided) => ("Undecided", theme::GOLD_LIGHT, Some(Sym::Question)),
-            Some(Stance::Opposes) => ("Opposes your claim", theme::NEGATIVE, Some(Sym::Cross)),
+            Some(Stance::Opposes) => ("Means to name Rolf", theme::NEGATIVE, Some(Sym::Cross)),
             None => ("Has not told you", theme::INK_MUTED, None),
         };
         let lh = cx.t(if phone { 18.0 } else { 22.0 });
