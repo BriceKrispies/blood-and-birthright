@@ -1,21 +1,65 @@
 //! Child processes the bot starts. Each runs in its own process group, so clean-up and memory accounting touch
 //! only what this bot launched.
+//!
+//! `Drop` does not run when the bot is killed, so each child also has a watchdog: a shell that holds one end of a
+//! pipe from the bot. The pipe closes however the bot ends, and the watchdog then stops the child's process group
+//! and anything else still carrying the child's environment tag (Chromium's crash handlers leave the group).
 
 use crate::Res;
-use std::process::{Child, Command};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
+
+/// Marks a child, and whatever it starts, as belonging to one `Group`.
+const TAG: &str = "BB_BOT_CHILD";
+
+/// Waits for the pipe to close, then ends the group `$1` and every process whose environment holds `$2`.
+const WATCHDOG: &str = r#"
+read -r _
+if kill -0 -- "-$1" 2>/dev/null; then
+    sleep 1
+    kill -TERM -- "-$1" 2>/dev/null
+    sleep 3
+    kill -KILL -- "-$1" 2>/dev/null
+fi
+for f in /proc/[0-9]*/environ; do
+    if grep -qzxF -- "$2" "$f" 2>/dev/null; then
+        p=${f%/environ}
+        kill -KILL "${p#/proc/}" 2>/dev/null
+    fi
+done
+"#;
 
 pub struct Group {
     pub child: Child,
+    watchdog: Child,
 }
 
 impl Group {
     /// Starts `cmd` as the leader of a new process group.
     pub fn spawn(name: &str, mut cmd: Command) -> Res<Group> {
         use std::os::unix::process::CommandExt;
-        cmd.process_group(0);
-        let child = cmd.spawn().map_err(|e| format!("could not start {name}: {e}"))?;
-        Ok(Group { child })
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let tag = format!("{}.{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+        cmd.env(TAG, &tag).process_group(0);
+        let mut child = cmd.spawn().map_err(|e| format!("could not start {name}: {e}"))?;
+        // The watchdog has a group of its own, so whatever ends the bot's group leaves it to do its work.
+        let watchdog = Command::new("bash")
+            .args(["-c", WATCHDOG, "bb-bot-watchdog", &child.id().to_string()])
+            .arg(format!("{TAG}={tag}"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .process_group(0)
+            .spawn();
+        match watchdog {
+            Ok(watchdog) => Ok(Group { child, watchdog }),
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                Err(format!("could not guard {name}: {e}").into())
+            }
+        }
     }
 
     pub fn pgid(&self) -> u32 {
@@ -25,9 +69,7 @@ impl Group {
     /// Terminates the whole group, politely first.
     pub fn stop(&mut self) {
         let pgid = self.pgid();
-        let _ = Command::new("kill")
-            .args(["-TERM", "--", &format!("-{pgid}")])
-            .status();
+        signal_group("-TERM", pgid);
         let until = Instant::now() + Duration::from_millis(1500);
         while Instant::now() < until {
             if matches!(self.child.try_wait(), Ok(Some(_))) && !group_alive(pgid) {
@@ -35,9 +77,7 @@ impl Group {
             }
             std::thread::sleep(Duration::from_millis(50));
         }
-        let _ = Command::new("kill")
-            .args(["-KILL", "--", &format!("-{pgid}")])
-            .status();
+        signal_group("-KILL", pgid);
         let _ = self.child.wait();
     }
 }
@@ -45,7 +85,17 @@ impl Group {
 impl Drop for Group {
     fn drop(&mut self) {
         self.stop();
+        // Closing the pipe lets the watchdog sweep up anything that left the group, and end.
+        drop(self.watchdog.stdin.take());
+        let _ = self.watchdog.wait();
     }
+}
+
+fn signal_group(signal: &str, pgid: u32) {
+    let _ = Command::new("kill")
+        .args([signal, "--", &format!("-{pgid}")])
+        .stderr(Stdio::null())
+        .status();
 }
 
 /// True while any process has this process-group id.
@@ -96,4 +146,44 @@ pub fn resident_kb(pgids: &[u32]) -> Res<u64> {
         }
     }
     Ok(total)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tagged(pgid: u32) -> usize {
+        let environ = std::fs::read(format!("/proc/{pgid}/environ")).unwrap_or_default();
+        let Some(tag) = environ.split(|b| *b == 0).find(|v| v.starts_with(TAG.as_bytes())) else {
+            return 0;
+        };
+        std::fs::read_dir("/proc")
+            .unwrap()
+            .flatten()
+            .filter_map(|e| std::fs::read(e.path().join("environ")).ok())
+            .filter(|env| env.split(|b| *b == 0).any(|v| v == tag))
+            .count()
+    }
+
+    #[test]
+    fn closing_the_bots_end_of_the_pipe_ends_the_child_and_its_escapees() {
+        let mut cmd = Command::new("sh");
+        cmd.args(["-c", "setsid sleep 60 & sleep 60"]);
+        let mut g = Group::spawn("sleeper", cmd).unwrap();
+        let pgid = g.pgid();
+        let until = Instant::now() + Duration::from_secs(10);
+        while tagged(pgid) < 3 && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert_eq!(tagged(pgid), 3, "the shell and both sleeps are running");
+        // All the operating system does for a killed bot is close its end of the pipe.
+        drop(g.watchdog.stdin.take());
+        g.watchdog.wait().unwrap();
+        let _ = g.child.wait();
+        let until = Instant::now() + Duration::from_secs(10);
+        while group_alive(pgid) && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(!group_alive(pgid));
+    }
 }
