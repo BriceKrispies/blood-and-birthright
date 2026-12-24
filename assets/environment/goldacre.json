@@ -86,8 +86,8 @@
   },
   "goldacre_winter_1": {
    "file": "assets/environment/goldacre_winter_1.glb",
-   "triangles": 6795,
-   "bytes": 383828,
+   "triangles": 9565,
+   "bytes": 567884,
    "instances": 1
   },
   "grove": {
@@ -15783,7 +15783,7 @@
  "budget": {
   "instanced_triangles": 153738,
   "limit_triangles": 300000,
-  "total_bytes": 3834652,
+  "total_bytes": 4018708,
   "limit_total_bytes": 8388608
  }
 }

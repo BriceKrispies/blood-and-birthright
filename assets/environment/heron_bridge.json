@@ -8066,20 +8066,20 @@
   "FerryLanding": {
    "arrive": {
     "position": [
-     6.8,
+     6.6,
      0.0,
-     1.4
+     3.4
     ],
-    "yaw_deg": 114.8
+    "yaw_deg": 129.2
    },
    "stand": [
     {
      "position": [
-      9.4,
+      9.6,
       0.0,
-      2.5
+      0.95
      ],
-     "yaw_deg": 247.1
+     "yaw_deg": 309.2
     },
     {
      "position": [

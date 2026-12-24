@@ -62,8 +62,8 @@
   },
   "oakwood_winter_1": {
    "file": "assets/environment/oakwood_winter_1.glb",
-   "triangles": 7993,
-   "bytes": 468912,
+   "triangles": 10732,
+   "bytes": 651988,
    "instances": 1
   },
   "tree_a": {
@@ -9708,11 +9708,11 @@
   "Chapel": {
    "arrive": {
     "position": [
+     0.8,
      0.0,
-     0.0,
-     -13.6
+     -7.2
     ],
-    "yaw_deg": 180.0
+    "yaw_deg": 182.7
    },
    "stand": [
     {
@@ -9827,9 +9827,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 162310,
+  "instanced_triangles": 165049,
   "limit_triangles": 300000,
-  "total_bytes": 4447508,
+  "total_bytes": 4630584,
   "limit_total_bytes": 8388608
  }
 }

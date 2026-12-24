@@ -13,7 +13,7 @@ use bb_game::{
     street::Walker,
     ui::screens::people,
 };
-use bb_sim::{Action, PersonId, World, ids::person::EDRIC};
+use bb_sim::{Action, PersonId, Spot, World, ids::person::EDRIC};
 use glam::Vec3;
 use std::f32::consts::PI;
 
@@ -59,6 +59,19 @@ fn main() {
         world.player_spot = *layout.spots.keys().next().expect("a spot");
     }
     let mut walker = Walker::opening();
+    // `SPOT=Mill` looks as the player does on arriving there, `FROM=Lanes` by the way from another place.
+    let named = |name: &str| -> Option<Spot> {
+        let v = std::env::var(name).ok()?;
+        Some(serde_json::from_str(&format!("\"{v}\"")).expect("the name of a spot"))
+    };
+    if let Some(spot) = named("SPOT") {
+        world.player_spot = spot;
+        let post = layout.arrival(named("FROM"), spot).expect("a spot of this place");
+        walker = Walker::arriving(post.at, post.yaw);
+        if let Some(yaw) = people::greeting(&world, &layout, post.at) {
+            walker = Walker::arriving(post.at, yaw);
+        }
+    }
     let speaker = std::env::var("SIT")
         .ok()
         .map(|s| PersonId(s.parse().expect("a person's number")));
