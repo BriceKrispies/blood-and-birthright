@@ -30,6 +30,11 @@ Root manifests, `docs/PROGRESS.md` and everything else belong to the coordinator
 - Metres. In glTF: +Y up, characters face +Z (Blender -Y), feet at the origin.
 - Baked shade lives in vertex colours. Snow settles where the colour is above 0.85 and never below 0.62, so floors under a
   roof stay at 0.6 or less and open ground at 0.9 or more. Leaf materials have `leaf`, `leaves` or `canopy` in their name.
+- In models built where they stand, vertex alpha is the height above the ground, 5 cm a step from 1 m below it; on window panes
+  it decides whether the room is lit after dark. A `water` material carries a map of its banks (`env_high.py`).
+  Red is the distance to stone, green where a pier meets the current, blue the nearness of a hull; foam lies at stone only.
+- A material that names a kind of surface in `crates/game/src/render/surface.rs` gets that surface's grain and wear from the
+  renderer. A new kind of wall, wood or cloth needs a line there.
 - PBR metallic-roughness. Embedded textures are power-of-two JPEG, or PNG when alpha is needed, at most 1024 per side
   for phones, 2048 for a hero's face or costume. No Draco or meshopt compression.
 - Characters: at most 35k triangles for a hero, 23k for any other named person, 18k for a townsperson, 4k for a crowd LOD
