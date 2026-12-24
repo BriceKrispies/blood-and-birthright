@@ -6,8 +6,7 @@ licences. Put licence texts in the package and names in the credits.
 
 | File in repository | Original URL | Author | Exact licence | Attribution text | Changes made | Used in |
 | --- | --- | --- | --- | --- | --- | --- |
-
-No third-party assets yet.
+| `assets/fonts/Alegreya_*.ttf` | https://github.com/huertatipografica/Alegreya, taken from npm `@expo-google-fonts/alegreya` 0.4.2 | The Alegreya Project Authors | SIL Open Font License 1.1, in `assets/fonts/Alegreya-OFL.txt` | Copyright 2011 The Alegreya Project Authors | none | all text |
 
 `references/*.png` are concept images generated with an AI image tool and supplied by the owner. They are
 visual targets only. The game never ships them, or crops of them.

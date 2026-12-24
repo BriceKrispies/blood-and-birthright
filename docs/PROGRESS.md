@@ -6,23 +6,27 @@ here, with the reason). Record facts, never estimates of duration.
 
 ## Now
 
-- **State:** documents only. No code, no assets, nothing playable.
-- **Launch command:** none yet.
+- **State:** foundation. Simulation contracts, renderer, input, walking and app shell exist as code. Nothing playable yet.
+- **Launch command:** desktop `cargo run -p bb-game`; phone `scripts/build-web.sh`, then serve `dist/web`.
 - **Evidence:** none yet.
-- **Blockers:** none known. The build environment has not been examined.
+- **Blockers:** the network allows no texture, sound or image library (see Environment).
 
 ## Next task
 
-1. Examine and script the environment (`docs/KICKOFF.md`, "First steps") and record it below.
-2. Create the Cargo workspace with these boundaries agreed first: stable identities, validated actions, event
-   history, save versions, asset paths, and one input layer that takes touch, mouse and keyboard.
-3. In parallel from there: simulation core, renderer on desktop and in mobile Chrome, Blender-to-GLB pipeline with the
-   opening's three characters, and the external bot launching the game and seeing its window.
-4. Integrate them into the opening encounter, playable by touch and by keyboard, through its first consequence.
+1. Finish the parallel work agreed in `docs/CONTRACTS.md`: simulation core, renderer on desktop and in mobile Chrome,
+   characters, opening set, interface, external bot. Merge each when its own checks pass.
+2. Integrate them into the opening encounter, playable by touch and by keyboard, through its first consequence.
 
 ## Environment
 
-Not examined.
+`scripts/setup.sh` prepares a fresh machine. Found on the cloud machine:
+
+- Ubuntu 24.04, 4 cores, 15 GB memory, no GPU, no `/dev/kvm`, no `/dev/uinput`.
+- Rust 1.97. Blender 5.3.1 as the `bpy` module from PyPI. Vulkan only through llvmpipe, a software driver, so no
+  frame time measured here says anything about a real phone or desktop.
+- Chromium 159 with touch emulation. WebGPU and WebGL2 both work in it through SwiftShader, also software.
+- Reachable: crates.io, PyPI, npm, Ubuntu packages, GitHub. Refused by the network policy: Poly Haven, ambientCG,
+  OpenGameArt, Freesound, Wikimedia Commons, archive.org.
 
 ## Requirements
 
@@ -39,10 +43,10 @@ Not examined.
 | 4 | Three or more endings with causes from the run | not started | |
 | 5 | Simulation, about 200 residents, economy | not started | |
 | 5 | Knowledge, promises, event history | not started | |
-| 5 | Saves, autosaves, recovery | not started | |
-| 6 | Renderer | not started | |
+| 5 | Saves, autosaves, recovery | in progress | round trip and damaged files tested in `crates/sim/tests`; no autosave |
+| 6 | Renderer | in progress | see `crates/game/src/render` |
 | 6 | Title, settings, menus, rebinding, accessibility | not started | |
-| 6 | Locomotion, camera, staging | not started | |
+| 6 | Locomotion, camera, staging | in progress | `crates/game/src/street.rs` |
 | 6 | Street HUD and five interfaces | not started | |
 | 7 | Research, asset licences, Blender pipeline | not started | |
 | 7 | Principal cast, resemblance, portraits | not started | |

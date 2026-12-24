@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Blood &amp; Birthright</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0e1a23">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  html, body { margin: 0; height: 100%; background: #0e1a23; overflow: hidden; overscroll-behavior: none; }
+  #game { position: fixed; inset: 0; width: 100vw; height: 100dvh; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #notice { position: fixed; inset: auto 0 45%; text-align: center; color: #f3dcbf; font: italic 20px Georgia, serif; pointer-events: none; }
+</style>
+<canvas id="game" tabindex="0"></canvas>
+<p id="notice"></p>
+<script type="module">
+  import init from "./blood_and_birthright.js";
+  init().catch(e => { document.getElementById("notice").textContent = "The game could not start: " + e; });
+</script>
+</html>

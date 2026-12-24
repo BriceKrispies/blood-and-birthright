@@ -7,3 +7,4 @@
 __pycache__/
 # The original hand-off archive; its contents are committed unpacked.
 /Blood-and-Birthright-Claude.zip
+/.claude/worktrees/

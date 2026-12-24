@@ -1,0 +1,9 @@
+{
+  "name": "Blood & Birthright",
+  "short_name": "Birthright",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "start_url": ".",
+  "background_color": "#0e1a23",
+  "theme_color": "#0e1a23"
+}

@@ -1,1 +1,8 @@
-
+//! The game shell: window, input, camera, movement and rendering around `bb_sim::World`.
+pub mod anim;
+pub mod app;
+pub mod asset;
+pub mod files;
+pub mod input;
+pub mod render;
+pub mod street;
