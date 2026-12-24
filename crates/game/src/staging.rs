@@ -107,26 +107,6 @@ pub fn talk(m: Mark, aspect: f32, place: &Place) -> Option<Camera> {
     })
 }
 
-/// How far the player may walk from where they talked before the one they talked with is no longer kept out of the way.
-pub const TALK_REACH: f32 = 6.0;
-
-/// Leaves out the one who has just talked with the player, while they stand in the way ahead of the player: they have
-/// said what they had to say and do not stay between the walker and where they go.
-pub fn clear_the_way(marks: &mut Vec<Mark>, who: PersonId, player: Vec3, ahead: Vec3) {
-    marks.retain(|m| {
-        if m.who != who {
-            return true;
-        }
-        let to = m.at.with_y(0.0) - player.with_y(0.0);
-        let along = to.dot(ahead);
-        let aside = (to - ahead * along).length();
-        !(0.0 < along && along < WAY_AHEAD && aside < WAY_WIDTH)
-    });
-}
-/// How far ahead, and how far to either side, the way the player walks is kept clear of the one they talked with.
-const WAY_AHEAD: f32 = 3.0;
-const WAY_WIDTH: f32 = 1.0;
-
 /// Leaves out whoever stands nearer to the camera than the one who speaks, for they would fill the picture.
 pub fn make_room(marks: &mut Vec<Mark>, camera: &Camera) {
     let away = |m: &Mark| (m.at - camera.eye).with_y(0.0).length();
@@ -547,25 +527,6 @@ mod tests {
             c.eye.z > -0.5 || c.eye.x > 0.0,
             "the first look was through the wall: {}",
             c.eye
-        );
-    }
-
-    /// Someone who has just talked with the player is kept out of the way ahead, and is not kept out of the way behind.
-    #[test]
-    fn the_one_talked_with_is_out_of_the_way_only_ahead() {
-        let mark = |who: u16, x: f32, z: f32| Mark {
-            who: PersonId(who),
-            at: Vec3::new(x, 0.0, z),
-            yaw: 0.0,
-            seated: false,
-            speaking: false,
-            voting: false,
-        };
-        let mut marks = vec![mark(7, 0.2, -1.5), mark(7, 0.2, 1.0), mark(8, 0.0, -1.0)];
-        clear_the_way(&mut marks, PersonId(7), Vec3::ZERO, Vec3::NEG_Z);
-        assert_eq!(
-            marks.iter().map(|m| (m.who.0, m.at.z)).collect::<Vec<_>>(),
-            [(7, 1.0), (8, -1.0)]
         );
     }
 }
