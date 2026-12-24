@@ -68,6 +68,18 @@ const LATER: [(PersonId, &str); 14] = [
     (PIERS, "characters/piers.glb"),
 ];
 const EDRIC_OLD: &str = "characters/edric_old.glb";
+/// Someone where they stand, with the years gone by since their body was made: 0 not at all, 1 to white hair.
+fn aged(place: Mat4, world: &World, who: PersonId) -> Instance {
+    let year = world.now.date().year;
+    let mut person = Instance::at(place);
+    if let Some(p) = world.people.get(&who) {
+        let age = year - p.born;
+        let grey = if who == EDRIC && age >= GREY { GREY } else { 36 };
+        person.tint.w = ((year - 1462).min(age - grey) as f32 / 22.0).clamp(0.0, 1.0);
+    }
+    person
+}
+
 /// The age from which Edric shows his years, and that at which Hugh is grown.
 const GREY: i32 = 45;
 const GROWN: i32 = 16;
@@ -278,7 +290,7 @@ impl Cast {
                     sheet = held;
                 }
             }
-            r.place(batch, &[Instance::at(place)]);
+            r.place(batch, &[aged(place, world, m.who)]);
             r.pose(batch, &pose.palette(model));
             face(r, batch, model, own, worry);
         }
@@ -328,7 +340,7 @@ impl Cast {
                 }
             }
             let shown = if unseen { nowhere() } else { place };
-            r.place(batch, &[Instance::at(shown)]);
+            r.place(batch, &[aged(shown, world, world.player)]);
             r.pose(batch, &pose.palette(model));
             face(r, batch, model, seconds, 0.0);
         }

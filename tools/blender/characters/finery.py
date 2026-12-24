@@ -1,7 +1,7 @@
 """What tells the great apart: patterned cloth, fur, linked chains, the veil, the pearl net and plate."""
 import numpy as np
 from mathutils import Vector
-import cloth, motifs, paint, scene, fit as F
+import cards, cloth, motifs, paint, scene, fit as F
 from edric import mitred, steel
 
 TAU = 2 * np.pi
@@ -47,24 +47,28 @@ def fur(colour):
         return col, 0.96, 0.0, hair * 6 + tuft * 4
     return f
 
-def tufts(path, out, down, rng, n=60, length=0.028):
-    """Loose locks along an edge of fur so that the edge is broken: cards as (quad corners)."""
-    path = np.asarray(path)
-    s = np.linspace(0, 1, n) * (len(path) - 1)
-    quads = []
-    for k in s:
-        i = min(int(k), len(path) - 2)
-        p = path[i] + (path[i + 1] - path[i]) * (k - i)
-        o = cloth.norm(out(p))
-        d = cloth.norm(down + o * 0.35 + (rng.rand(3) - 0.5) * 0.9)
-        side = cloth.norm(np.cross(d, o))
-        w = 0.008 + 0.006 * rng.rand()
-        tip = p + d * length * (0.6 + 0.8 * rng.rand()) + o * 0.004
-        root = p - d * 0.008 + o * 0.002
-        quads.append([root - side * w, root + side * w, tip + side * w * 0.15, tip - side * w * 0.15])
-    return quads
+def pelt(K, grid, colour, rng, n, closed=False, length=0.034):
+    """Overlapping locks of fur lying down a grid of cloth, rows running from the top edge to the lower one."""
+    rows, cols = grid.shape[:2]
+    base = cards.linear(colour) * 2.6 + 0.004
+    order = sorted(((rows - 1) * rng.rand(), rng.rand() * (cols if closed else cols - 1)) for _ in range(n))
+    centre = grid.mean((0, 1))
+    for r, c in reversed(order):
+        def at(r_, c_):
+            r_ = min(max(r_, 0.0), rows - 1.001)
+            i, j = int(r_), int(c_) % cols
+            fr, fc, k = r_ - i, c_ - int(c_), (j + 1) % cols if closed else min(j + 1, cols - 1)
+            return (grid[i, j] * (1 - fc) + grid[i, k] * fc) * (1 - fr) + (grid[i + 1, j] * (1 - fc) + grid[i + 1, k] * fc) * fr
+        p = at(r, c)
+        down, side = cloth.norm(at(r + 0.5, c) - at(r - 0.5, c)), cloth.norm(at(r, c + 0.5) - at(r, c - 0.5))
+        out = cloth.norm(np.cross(down, side))
+        out = out if out @ (p - centre * [1, 1, 1] + [0, 0, 0.12]) > 0 else -out
+        go = cloth.norm(down + side * 0.45 * (rng.rand() - 0.5) * 2 + out * 0.10)
+        ln = length * (0.7 + 0.6 * rng.rand())
+        pts = [p + out * 0.0005, p + go * ln + out * (0.003 + 0.006 * rng.rand()) - np.array([0, 0, 0.003])]
+        K.add(pts, [out, cloth.norm(out + go * 0.4)], 0.021 * (0.8 + 0.5 * rng.rand()), base * (0.8 + 0.9 * rng.rand()), rng, kind=cards.FULL + cards.SPLIT, taper=0.4, root=0.55, tip=1.7, flat=True)
 
-def links(A, path, normals, weights, rect, painter, pitch=0.033):
+def links(A, path, normals, weights, rect, painter, pitch=0.036):
     """A chain of separate links along a path, lying turn and turn about."""
     path = np.asarray(path)
     seg = np.linalg.norm(np.diff(path, axis=0), axis=1)
@@ -74,12 +78,12 @@ def links(A, path, normals, weights, rect, painter, pitch=0.033):
         t = cloth.norm(np.array([np.interp(d + 0.01, at, path[:, c]) - np.interp(d - 0.01, at, path[:, c]) for c in range(3)]))
         n = cloth.norm(np.array([np.interp(d, at, normals[:, c]) for c in range(3)]))
         side = cloth.norm(np.cross(t, n))
-        across = side if k % 2 == 0 else cloth.norm(side * 0.35 + n)
-        lift = n * (0.001 if k % 2 == 0 else 0.004)
-        ring = [p + lift + t * np.cos(a) * 0.0150 + across * np.sin(a) * 0.0105 for a in np.linspace(0, TAU, 6)]
-        A.add(f"link_{k}", F.sweep(np.array(ring), 0.0030, 3, ref=tuple(n)), rect, painter, weights)
+        across = side if k % 2 == 0 else cloth.norm(side * 0.8 + n * 0.45)
+        lift = n * (0.0005 if k % 2 == 0 else 0.002)
+        ring = [p + lift + t * np.cos(a) * 0.0165 + across * np.sin(a) * 0.0105 for a in np.linspace(0, TAU, 10)]
+        A.add(f"link_{k}", F.sweep(np.array(ring), 0.0034, 3, ref=tuple(n)), rect, painter, weights)
 
-def collar_path(tree, centre, front=-0.62, side=0.98, back=0.72, lift=0.008, n=72):
+def collar_path(tree, centre, front=-0.62, side=0.98, back=0.72, lift=0.007, n=72):
     """A closed loop lying on the shoulders: round the nape and down across the breast."""
     pts, nrms = [], []
     for t in np.linspace(0, TAU, n):
@@ -93,9 +97,17 @@ def collar_path(tree, centre, front=-0.62, side=0.98, back=0.72, lift=0.008, n=7
     pts = np.array(pts)
     for _ in range(3):
         pts[1:-1] = (pts[:-2] + pts[2:] + 2 * pts[1:-1]) / 4
+    for i, p in enumerate(pts):       # smoothing cuts corners: lay it back on the cloth
+        d = cloth.norm(p - centre)
+        hit = tree.ray_cast(Vector(centre + d * 0.6), Vector(-d), 0.6)
+        if hit[0] is not None:
+            pts[i] = centre + d * (0.6 - hit[3] + lift)
+            n = np.array(hit[1]) * (1 if np.array(hit[1]) @ d > 0 else -1)
+            nrms[i] = cloth.norm(n + d * 0.5)
+    pts[-1] = pts[0]
     return pts, np.array(nrms)
 
-def plate(colour=(0.27, 0.29, 0.33)):
+def plate(colour=(0.36, 0.335, 0.30)):
     """Worked steel: a middle ridge, rolled edges, rivets and the wear of years."""
     def f(q):
         P = q["P"].reshape(-1, 3)
@@ -135,7 +147,7 @@ def pearl_net(name, shell, centre, weights):
                 continue
             p = shell[j, i] + cloth.norm(shell[j, i] - centre) * 0.002
             base = len(pv)
-            pv += [p + v * 0.0040 for v in PEARL_V]
+            pv += [p + v * 0.0034 for v in PEARL_V]
             pf += [[base + k for k in f] for f in PEARL_F]
     for turn in (1, -1):
         for start in range(0, nt - 1, 2):

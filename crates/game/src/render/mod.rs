@@ -197,7 +197,8 @@ struct FrameData {
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct Instance {
     pub transform: Mat4,
-    /// Colour multiplier, and in `w` how far soft vertices move in the wind, in metres.
+    /// Colour multiplier, and in `w` how far soft vertices move in the wind, in metres; on a
+    /// person, how far they have aged since they were painted, 0 to 1.
     pub tint: Vec4,
 }
 impl Instance {
@@ -568,6 +569,9 @@ impl Renderer {
                         match x.surface {
                             Surface::Water => 1.0,
                             _ if ["leaf", "leaves", "canopy"].iter().any(|n| x.name.contains(n)) => 2.0,
+                            _ if x.name.ends_with("_skin") => 3.0,
+                            _ if ["_hair", "_beard", "_lashes"].iter().any(|n| x.name.ends_with(n)) => 4.0,
+                            _ if x.name.ends_with("_eyes") => 5.0,
                             _ => 0.0,
                         },
                         cloth as u32 as f32,

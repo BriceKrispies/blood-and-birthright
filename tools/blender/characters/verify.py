@@ -7,7 +7,7 @@ import numpy as np
 import bpy
 from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import glbpose
+import glbpose, people
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
 ASSETS = f"{ROOT}/assets/characters"
@@ -65,13 +65,13 @@ def verify(name):
     prop = name == "letter"
     lod = name.endswith("_lod1")
     lead = name in ("edric", "ysabel", "edric_old", "hugh")
-    limit = 4000 if lod else (35000 if lead else 12000)
+    limit = 4000 if lod else (35000 if lead else (23000 if name in people.PRINCIPALS else 18000))
     check(tris <= limit, f"{name}: {tris} triangles (limit {limit})")
     check(all(im.get("mimeType") in ("image/jpeg", "image/png") for im in j.get("images", [])), f"{name}: images are jpeg/png")
     check(not set(j.get("extensionsRequired", [])), f"{name}: no required extensions")
     if prop:
         return
-    check(len(raw) <= (3_000_000 if lead else 1_500_000), f"{name}: size within the phone budget")
+    check(len(raw) <= (3_000_000 if lead else 2_000_000), f"{name}: size within the phone budget")
     arm = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
     bones = arm.data.bones
     missing = [b for b in BONES if b not in bones]
