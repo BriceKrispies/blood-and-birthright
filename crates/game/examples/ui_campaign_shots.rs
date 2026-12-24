@@ -5,7 +5,7 @@
 //!
 //! Usage: `cargo run -p bb-game --example ui_campaign_shots -- <out> [background.png [scenes]]`
 use bb_game::app::Campaign;
-use bb_game::scene::Scene;
+use bb_game::scene::{Scene, Season};
 use bb_game::store::{Memory, Store};
 use bb_game::street::Walker;
 use bb_game::ui::input::{Phase, PointerEvent};
@@ -183,6 +183,9 @@ impl Shooter<'_> {
         self.shot("01-title");
         self.press("title-new");
         self.shot("02-street-offer");
+        self.press("hud-journal");
+        self.shot("02b-journal-new");
+        self.frame_back();
         self.press("card-second");
         self.shot("03-talk-ysabel");
         self.act(Action::TakeOfferedItem {
@@ -366,7 +369,7 @@ impl Shooter<'_> {
             let Ok(bytes) = std::fs::read(format!("{dir}/{file}.json")) else {
                 continue;
             };
-            let scene = Scene::parse(&bytes).expect("a scene");
+            let scene = Scene::parse(&bytes, Season::of(&self.game.world)).expect("a scene");
             self.game.world.player_spot = spot;
             self.game.plan = Plan::new(Some(&scene.place), &scene.layout);
             (self.game.layout, self.game.props) = (scene.layout, scene.props);
@@ -388,6 +391,19 @@ impl Shooter<'_> {
         // Walking from one spot to another names it.
         self.game.world.player_spot = Spot::Archive;
         self.shot("44-entered");
+        // Rents as a holding's own entries, once winter has begun.
+        self.game.world.advance(75 * 24 * 60);
+        self.ui = Ui::new();
+        self.ui.enter_game();
+        self.frame(Vec::new());
+        self.press("minimap");
+        let goldacre = format!("place-{}", bb_sim::ids::place::GOLDACRE.0);
+        self.press(&goldacre);
+        self.shot("50-goldacre");
+        self.press("est-receipts");
+        self.shot("51-goldacre-receipts");
+        self.press("book-treasury");
+        self.shot("52-treasury-winter");
     }
 
     /// The remaining years, answering whatever must be answered with its last choice.

@@ -93,6 +93,7 @@ mod tests {
             position: [0.0, 0.8, 0.0],
             rotation_y_deg: 0.0,
             file: String::new(),
+            when: None,
         }];
         assert_eq!(
             object_near(&props, Vec3::new(1.4, 0.0, 0.0)),

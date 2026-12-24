@@ -996,6 +996,8 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     // Both open the page where the choice is made and each refusal says why.
     let book = if bridge {
         receipts::TOLLS
+    } else if receipts::has_book(cx.world, pl) {
+        receipts::HOLDING
     } else {
         receipts::TREASURY
     };

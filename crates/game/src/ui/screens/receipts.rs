@@ -1,5 +1,6 @@
 //! The household book: the dated entries behind the totals, from the simulation's ledger, with the sum they
 //! come to set against what the house holds.
+use super::super::data;
 use super::super::draw::{Color, Rect};
 use super::super::text::{Align, Face, TextStyle};
 use super::super::theme;
@@ -10,10 +11,13 @@ use bb_sim::ids::item;
 use bb_sim::world::economy::{
     Account, Entry, MEMO_COLLECTED, MEMO_COSTS, MEMO_DIVERTED, MEMO_RECEIVED, MEMO_REPAIRS,
 };
-use bb_sim::{EventKind, Money, Time, World};
+use bb_sim::world::journal::item_name;
+use bb_sim::{EventKind, Money, PlaceId, Time, World};
 
 pub const TREASURY: usize = 0;
 pub const TOLLS: usize = 1;
+/// What one holding has paid in, the one chosen on the Estates map.
+pub const HOLDING: usize = 2;
 
 pub struct Line {
     pub at: Time,
@@ -32,8 +36,35 @@ pub fn knows_the_skim(w: &World) -> bool {
     })
 }
 
-fn words(memo: &str) -> String {
-    match memo {
+/// Whether the household has anything to set down under this holding.
+pub fn has_book(w: &World, place: PlaceId) -> bool {
+    w.income.get(&place).is_some_and(|m| m.0 != 0) || w.ledger.entries.iter().any(|e| e.place == Some(place))
+}
+
+/// What a decision or a fee was for, where the character knows of the event it came from.
+fn cause_of(w: &World, e: &Entry) -> Option<String> {
+    let cause = &w.history[e.cause?.0 as usize];
+    if !cause.known_by.contains(&w.player) {
+        return None;
+    }
+    match &cause.kind {
+        EventKind::DecisionMade { .. } if e.memo == "decision" => Some(w.describe(cause)),
+        EventKind::Obtained { from, item, .. } if e.memo == "fee" => {
+            Some(format!("Fee to {} for {}", w.people[from].name, item_name(*item)))
+        }
+        _ => None,
+    }
+}
+
+fn words(w: &World, e: &Entry) -> String {
+    if let Some(what) = cause_of(w, e) {
+        return what;
+    }
+    // Saves from before the holding was recorded name none.
+    if let ("holding income", Some(p)) = (e.memo.as_str(), e.place) {
+        return format!("Rents from {}", data::place_name(p));
+    }
+    match e.memo.as_str() {
         "opening" => "In the chest on 14 October",
         "holding income" => "Receipts from the holdings",
         "household upkeep" => "Household upkeep",
@@ -68,11 +99,11 @@ pub fn gold(m: Money) -> String {
     }
 }
 
-/// The entries of one account book, the newest first.
-pub fn lines(w: &World, book: usize) -> Vec<Line> {
+/// The entries of one account book, the newest first. `place` is only read for the holding's book.
+pub fn lines(w: &World, book: usize, place: Option<PlaceId>) -> Vec<Line> {
     let line = |e: &Entry, amount: Money| Line {
         at: e.at,
-        what: words(&e.memo),
+        what: words(w, e),
         amount,
     };
     let skim = knows_the_skim(w);
@@ -81,7 +112,9 @@ pub fn lines(w: &World, book: usize) -> Vec<Line> {
         .entries
         .iter()
         .filter_map(|e| {
-            if book == TREASURY {
+            if book == HOLDING {
+                (place.is_some() && e.place == place && e.to == Account::Treasury).then(|| line(e, e.amount))
+            } else if book == TREASURY {
                 if e.to == Account::Treasury {
                     Some(line(e, e.amount))
                 } else {
@@ -100,9 +133,25 @@ pub fn lines(w: &World, book: usize) -> Vec<Line> {
 }
 
 /// What the entries come to, in words that can be checked against them.
-pub fn reckoning(w: &World, book: usize) -> String {
-    let lines = lines(w, book);
-    if book == TREASURY {
+pub fn reckoning(w: &World, book: usize, place: Option<PlaceId>) -> String {
+    let lines = lines(w, book, place);
+    if book == HOLDING {
+        let name = place.map_or("this holding", data::place_name);
+        let paid: Money = lines.iter().map(|l| l.amount).sum();
+        let mut note = if lines.is_empty() {
+            format!("Nothing has yet been entered from {name}.")
+        } else {
+            format!("{} paid in from {name}.", gold(paid))
+        };
+        let memos = |f: &dyn Fn(&Entry) -> bool| w.ledger.entries.iter().any(f);
+        if memos(&|e| e.memo == "the year's rents and receipts") {
+            note.push_str(" The later years are entered for all holdings together.");
+        }
+        if memos(&|e| e.memo == "holding income" && e.place.is_none()) {
+            note.push_str(" Some older entries name no holding.");
+        }
+        note
+    } else if book == TREASURY {
         let came: Money = lines.iter().map(|l| l.amount).filter(|m| m.0 > 0).sum();
         let went: Money = lines.iter().map(|l| l.amount).filter(|m| m.0 < 0).sum();
         let check = if came + went == w.treasury {
@@ -136,49 +185,65 @@ pub fn reckoning(w: &World, book: usize) -> String {
 pub fn draw(cx: &mut Cx<'_>) {
     let phone = cx.layout == Layout::Phone;
     let body = kit::frame(cx, "The household book", Some(("Close", Tap::Pop)));
-    let book = cx.sel.section.min(TOLLS);
-    let half = (body.w() - 8.0) * 0.5;
-    for (i, (key, label)) in [("book-treasury", "Treasury"), ("book-tolls", "Bridge tolls")]
-        .into_iter()
-        .enumerate()
-    {
-        let r = Rect::new(body.min.x + i as f32 * (half + 8.0), body.min.y, half, 48.0);
+    let place = cx.sel.place.filter(|p| has_book(cx.world, *p));
+    let mut tabs = vec![("book-treasury", "Treasury"), ("book-tolls", "Bridge tolls")];
+    tabs.extend(place.map(|p| ("book-holding", data::place_name(p))));
+    let book = cx.sel.section.min(tabs.len() - 1);
+    let each = (body.w() - 8.0 * (tabs.len() - 1) as f32) / tabs.len() as f32;
+    for (i, (key, label)) in tabs.into_iter().enumerate() {
+        let r = Rect::new(body.min.x + i as f32 * (each + 8.0), body.min.y, each, 48.0);
         cx.button(key, r, label, Btn::tap(Tap::Section(i)).primary_if(i == book));
     }
-    let mut note = reckoning(cx.world, book);
-    if book == TREASURY {
-        note.push_str(" Rents are entered together, not holding by holding.");
-    }
+    let note = reckoning(cx.world, book, place);
     let ns = TextStyle::new(cx.t(16.0), Face::Italic, theme::INK);
     let note_h = cx.layout(&note, &ns, Some(body.w())).height;
     let foot = body.max.y - 48.0;
     let note_top = foot - note_h - 6.0;
     cx.paragraph(Rect::new(body.min.x, note_top, body.w(), note_h), &note, ns);
 
-    let all = lines(cx.world, book);
+    let all = lines(cx.world, book, place);
     let row_h = cx.t(16.0) * 1.45;
     let top = body.min.y + 56.0;
-    let rows = (((note_top - 4.0 - top) / row_h) as usize).max(1);
-    let pages = all.len().div_ceil(rows).max(1);
-    let page = cx.sel.leaf.min(pages - 1);
     let date_w = cx.t(if phone { 130.0 } else { 160.0 });
     let amount_w = cx.t(120.0);
+    let what_w = body.w() - date_w - amount_w - 16.0;
     let st = TextStyle::new(cx.t(16.0), Face::Regular, theme::INK);
-    for (i, l) in all.iter().skip(page * rows).take(rows).enumerate() {
-        let y = top + i as f32 * row_h;
-        if i % 2 == 0 {
+    // What an entry was for may take more than one line, so pages are filled by height.
+    let room = note_top - 4.0 - top;
+    let mut starts = vec![0];
+    let mut used = 0.0;
+    let heights: Vec<f32> = all
+        .iter()
+        .map(|l| (cx.layout(&l.what, &st, Some(what_w)).height + 4.0).max(row_h))
+        .collect();
+    for (i, h) in heights.iter().enumerate() {
+        if used + h > room && used > 0.0 {
+            starts.push(i);
+            used = 0.0;
+        }
+        used += h;
+    }
+    let pages = starts.len();
+    let page = cx.sel.leaf.min(pages - 1);
+    let end = starts.get(page + 1).copied().unwrap_or(all.len());
+    let mut y = top;
+    for (i, l) in all.iter().enumerate().take(end).skip(starts[page]) {
+        let h = heights[i];
+        if (i - starts[page]) % 2 == 0 {
             cx.list.rect(
-                Rect::new(body.min.x, y, body.w(), row_h),
+                Rect::new(body.min.x, y, body.w(), h),
                 Color::rgba(255, 255, 255, 12),
             );
         }
         let d = l.at.date();
         let date = format!("{} {} {}", d.day, &month(d.month)[..3], d.year);
         cx.label(Rect::new(body.min.x + 4.0, y, date_w, row_h), &date, st);
-        let what_w = body.w() - date_w - amount_w - 16.0;
-        let at = Rect::new(body.min.x + date_w + 8.0, y, what_w, row_h);
-        let ws = cx.fit(&l.what, st, at.w());
-        cx.label(at, &l.what, ws);
+        let at = Rect::new(body.min.x + date_w + 8.0, y, what_w, h);
+        if h > row_h {
+            cx.paragraph(Rect::new(at.min.x, y + 2.0, what_w, h), &l.what, st);
+        } else {
+            cx.label(at, &l.what, st);
+        }
         let color = if book == TREASURY && l.amount.0 < 0 {
             theme::INK_MUTED
         } else {
@@ -190,6 +255,7 @@ pub fn draw(cx: &mut Cx<'_>) {
             &gold(l.amount),
             amount,
         );
+        y += h;
     }
     if pages > 1 {
         let w = 150.0;
@@ -227,7 +293,7 @@ mod tests {
     #[test]
     fn the_entries_add_up_to_the_totals_and_the_skim_is_not_shown_before_it_is_known() {
         let mut w = World::new(1);
-        let sum = |w: &World| lines(w, TREASURY).iter().map(|l| l.amount).sum::<Money>();
+        let sum = |w: &World| lines(w, TREASURY, None).iter().map(|l| l.amount).sum::<Money>();
         assert_eq!(sum(&w), w.treasury);
         assert!(!knows_the_skim(&w));
         let letter = item::YSABEL_LETTER;
@@ -237,8 +303,32 @@ mod tests {
         w.apply(w.player, Action::ReadItem { item: letter }).unwrap();
         assert!(knows_the_skim(&w));
         w.advance(60 * 24 * 60);
-        assert!(lines(&w, TREASURY).len() > 1);
+        assert!(lines(&w, TREASURY, None).len() > 1);
         assert_eq!(sum(&w), w.treasury);
-        assert!(reckoning(&w, TREASURY).ends_with("agrees with the chest."));
+        assert!(reckoning(&w, TREASURY, None).ends_with("agrees with the chest."));
+        let mill = bb_sim::ids::place::GOLDACRE;
+        let rents = lines(&w, HOLDING, Some(mill));
+        assert!(!rents.is_empty());
+        assert!(rents.iter().all(|l| l.what == "Rents from Goldacre"));
+    }
+
+    #[test]
+    fn a_fee_says_what_it_bought_only_to_someone_who_knows_of_it() {
+        let mut w = World::new(1);
+        let to = bb_sim::Spot::Guildhall;
+        w.apply(w.player, Action::Travel { to }).unwrap();
+        let talk = Action::Talk {
+            with: bb_sim::ids::person::CLERK,
+            topic: bb_sim::world::dialogue::Topic::Ledger,
+        };
+        w.apply(w.player, talk).unwrap();
+        let item = item::GUILD_REGISTER;
+        w.apply(w.player, Action::Obtain { item }).unwrap();
+        let latest = |w: &World| lines(w, TREASURY, None)[0].what.clone();
+        assert!(latest(&w).starts_with("Fee to "), "{}", latest(&w));
+        let cause = w.ledger.entries.last().and_then(|e| e.cause).unwrap();
+        let me = w.player;
+        w.history[cause.0 as usize].known_by.remove(&me);
+        assert_eq!(latest(&w), "A fee paid");
     }
 }
