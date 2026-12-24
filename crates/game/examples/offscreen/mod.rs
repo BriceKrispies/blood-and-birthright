@@ -8,6 +8,11 @@ fn light() -> Light {
     match std::env::var("SEASON").as_deref() {
         Ok("winter") => Light::winter(),
         Ok("indoors") => Light::indoors(),
+        // The afternoon without leaves, for a plain wall.
+        Ok("bare") => Light {
+            snow: 0.01,
+            ..Light::afternoon()
+        },
         _ => Light::afternoon(),
     }
 }

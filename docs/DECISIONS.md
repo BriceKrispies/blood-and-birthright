@@ -27,3 +27,8 @@ Newest last. Each entry gives the decision, the reason, and who made it.
 
 - **Licence.** None is chosen, so default copyright applies to the code and art.
 - **Reference phone** for performance measurements.
+
+## Packages
+
+`scripts/package.sh` builds a Linux archive, a Windows archive and a static web folder. Each carries how to play, the
+asset credits and the notices of every linked library, which `scripts/notices.py` collects from the locked dependencies.

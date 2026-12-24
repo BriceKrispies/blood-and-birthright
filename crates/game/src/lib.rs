@@ -9,6 +9,7 @@ pub mod input;
 pub mod render;
 pub mod scene;
 pub mod soundscape;
+pub mod staging;
 pub mod store;
 pub mod street;
 pub mod ui;

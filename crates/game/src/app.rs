@@ -8,6 +8,7 @@ use crate::{
     render::{Instance, Light, Quality, Renderer},
     scene::{self, Layout, Scene, Season, Sky},
     soundscape::Soundscape,
+    staging,
     store::Store,
     street::{Place, Walker},
     ui::{self, StartKind, Ui, UiCommand, UiInput, Viewport, gpu::UiRenderer, screens::people},
@@ -374,6 +375,8 @@ struct App {
     mouse_held: bool,
 }
 
+/// The sheet of faces for the interface's portraits.
+const LIKENESSES: &str = "portraits.png";
 /// Heights of a standing adult's face and chest, in metres.
 const HEAD: f32 = 1.62;
 const CHEST: f32 = 1.25;
@@ -400,7 +403,9 @@ impl App {
         let Some(g) = &mut self.graphics else {
             return Ok(());
         };
-        if cast::FILES.contains(&path) {
+        if path == LIKENESSES {
+            self.ui.set_likenesses(&data)?;
+        } else if cast::owns(path) {
             self.cast.add(&mut g.renderer, path, Model::parse(&data)?);
         } else if path == self.scene {
             self.next = Some(Scene::parse(&data, self.season)?);
@@ -541,12 +546,24 @@ impl App {
             ui::Device::Keyboard
         };
         let Some(g) = &mut self.graphics else { return };
+        let sitting = self.ui.top() == ui::Screen::Sitting && self.sky == Sky::Indoors;
+        let speaking = if sitting {
+            staging::speaker(&self.game.world)
+        } else {
+            self.ui.sel.talk.filter(|_| self.ui.top() == ui::Screen::Dialogue)
+        };
+        if sitting && let Some(p) = self.game.layout.seats.get(7) {
+            // The house stands to be heard, before the table.
+            self.game.walker = Walker::arriving(p.at, p.yaw);
+        }
         let mut marks: Vec<Mark> = ui::screens::people::standing(&self.game.world, &self.game.layout)
             .into_iter()
             .map(|s| Mark {
                 who: s.who,
                 at: s.at,
                 yaw: s.yaw,
+                seated: s.seated,
+                speaking: speaking == Some(s.who),
             })
             .collect();
         marks.extend(cast::watch(self.scene));
@@ -564,6 +581,9 @@ impl App {
             &marks,
             seconds,
         );
+        let wanted = std::mem::take(&mut self.cast.wanted);
+        wanted.iter().for_each(|f| self.request(f));
+        let Some(g) = &mut self.graphics else { return };
         use wgpu::CurrentSurfaceTexture as T;
         let texture = match g.surface.get_current_texture() {
             T::Success(t) => t,
@@ -584,8 +604,23 @@ impl App {
             Sky::Indoors => Light::indoors(),
         };
         light.exposure *= 1.0 - self.veil;
-        g.renderer
-            .render(&view, &self.game.walker.camera(), &light, seconds);
+        let camera = if sitting {
+            let w = &self.game.walker;
+            let house = Mark {
+                who: self.game.world.player,
+                at: w.at,
+                yaw: w.yaw,
+                seated: false,
+                speaking: false,
+            };
+            let chairs = &self.game.layout.seats[..self.game.layout.seats.len().min(7)];
+            let table = chairs.iter().map(|p| p.at).sum::<Vec3>() / chairs.len().max(1) as f32;
+            let aspect = g.config.width as f32 / g.config.height.max(1) as f32;
+            staging::shot(&marks, house, speaking, table, aspect)
+        } else {
+            self.game.walker.camera()
+        };
+        g.renderer.render(&view, &camera, &light, seconds);
         let size = (g.config.width, g.config.height);
         self.game.point(&mut self.ui, viewport);
         let out = self.ui.frame(&self.ui_input, &self.game.world, viewport);
@@ -708,6 +743,7 @@ impl ApplicationHandler<Arrived> for App {
                     w.request_redraw();
                 }
                 cast::FILES.iter().for_each(|f| self.request(f));
+                self.request(LIKENESSES);
                 let proxy = self.proxy.clone();
                 let decode = async move {
                     let _ = proxy.send_event(Arrived::Sound(audio::load_clips().await));

@@ -27,6 +27,8 @@ pub struct Standing {
     pub at: Vec3,
     /// Facing, as the walker's: 0 toward -Z.
     pub yaw: f32,
+    /// In a chair at the council's table.
+    pub seated: bool,
 }
 
 /// The living people at a spot: the principals first, then townspeople. The player is not listed.
@@ -75,16 +77,34 @@ fn slot(n: usize) -> Vec3 {
 }
 
 /// The post of the `n`th person at a spot, where the place gives one. In the arcade the first two posts belong to the
-/// opening, which is staged by hand. At the council, seats come before the floor.
+/// opening, which is staged by hand.
 fn post(l: &Layout, spot: Spot, n: usize) -> Option<(Vec3, f32)> {
     let stand = &l.spots.get(&spot)?.stand;
     let post = match spot {
         Spot::Arcade if n == 0 => None,
         Spot::Arcade => stand.get(n - 1),
-        Spot::CouncilChamber => l.seats.iter().take(7).chain(stand).nth(n),
         _ => stand.get(n),
     }?;
     Some((post.at, post.yaw))
+}
+
+/// The chair of an elector, or of one who speaks for an elector who stayed away.
+fn chair(w: &World, l: &Layout, who: PersonId) -> Option<(Vec3, f32)> {
+    use bb_sim::world::{council::Seat, electors::ELECTORS};
+    let proxy = || {
+        let seats = &w.session.as_ref()?.seats;
+        seats
+            .iter()
+            .find(|(_, s)| *s == Seat::ByProxy(who))
+            .map(|(elector, _)| *elector)
+    };
+    let elector = ELECTORS
+        .contains(&who)
+        .then_some(who)
+        .or_else(proxy)
+        .filter(|_| w.player != who)?;
+    let n = ELECTORS.iter().position(|e| *e == elector)?;
+    l.seats.get(n).map(|p| (p.at, p.yaw))
 }
 
 /// Everyone to be seen: those at the player's spot, and those at the other spots of the same place.
@@ -92,7 +112,39 @@ pub fn standing(w: &World, l: &Layout) -> Vec<Standing> {
     if l.spots.contains_key(&w.player_spot) {
         let mut out = Vec::new();
         for &spot in l.spots.keys() {
-            for (n, who) in at_spot(w, spot).into_iter().enumerate() {
+            let mut floor = 0;
+            // The herald leaves his platform to call the names.
+            let calls = spot == Spot::CouncilChamber && w.session.is_some() && w.locate(HERALD) != spot;
+            if calls && let Some((at, yaw)) = post(l, spot, 7) {
+                let (who, seated) = (HERALD, false);
+                out.push(Standing {
+                    who,
+                    spot,
+                    at,
+                    yaw,
+                    seated,
+                });
+            }
+            if w.session.is_some() {
+                // The first post is where the house stands.
+                floor = 1;
+            }
+            for who in at_spot(w, spot) {
+                if spot == Spot::CouncilChamber
+                    && let Some((at, yaw)) = chair(w, l, who)
+                {
+                    let seated = true;
+                    out.push(Standing {
+                        who,
+                        spot,
+                        at,
+                        yaw,
+                        seated,
+                    });
+                    continue;
+                }
+                let n = floor;
+                floor += 1;
                 let first = spot == Spot::Arcade && n == 0;
                 let by_hand = first.then(|| (slot(0), std::f32::consts::PI + OFFERING_TURN));
                 // Without a post there is no room; the People screen still lists them.
@@ -100,7 +152,14 @@ pub fn standing(w: &World, l: &Layout) -> Vec<Standing> {
                 let heard = (who == HERALD && spot == Spot::Market)
                     .then_some((crate::cast::PLATFORM, std::f32::consts::PI + 0.4));
                 if let Some((at, yaw)) = by_hand.or(heard).or_else(|| post(l, spot, n)) {
-                    out.push(Standing { who, spot, at, yaw });
+                    let seated = false;
+                    out.push(Standing {
+                        who,
+                        spot,
+                        at,
+                        yaw,
+                        seated,
+                    });
                 }
             }
         }
@@ -114,6 +173,7 @@ pub fn standing(w: &World, l: &Layout) -> Vec<Standing> {
             spot: w.player_spot,
             at: slot(n),
             yaw: std::f32::consts::PI + if n == 0 { OFFERING_TURN } else { 0.0 },
+            seated: false,
         })
         .collect();
     if w.player_spot.place() == place::CROWNMARKET && w.player_spot != Spot::Market {
@@ -126,6 +186,7 @@ pub fn standing(w: &World, l: &Layout) -> Vec<Standing> {
                     spot: Spot::Market,
                     at: Vec3::new(-7.0 + 1.9 * (n % 8) as f32, -1.2, -5.0 - 2.2 * (n / 8) as f32),
                     yaw: 0.0,
+                    seated: false,
                 }),
         );
     }
@@ -249,4 +310,36 @@ pub fn away(cx: &Cx<'_>, who: PersonId) -> Vec<Opt> {
         opts.push(kit::act(cx, "Send a rider for the letter", send(Topic::Letter)));
     }
     opts
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scene::{Scene, Season};
+
+    #[test]
+    fn at_the_hour_of_the_vote_each_elector_in_town_has_a_chair_of_their_own() {
+        let file = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/environment/council.json"
+        );
+        let scene = Scene::parse(&std::fs::read(file).unwrap(), Season::Autumn).unwrap();
+        let mut w = World::new(1);
+        w.player_spot = Spot::CouncilChamber;
+        w.now = w.vote_at.plus_minutes(-30);
+        let all = standing(&w, &scene.layout);
+        let sat: Vec<_> = all.iter().filter(|s| s.seated).collect();
+        assert!(sat.len() >= 5, "only {} sit", sat.len());
+        for (i, a) in all.iter().enumerate() {
+            for b in &all[i + 1..] {
+                assert!(
+                    a.at.distance(b.at) > 0.6,
+                    "{:?} and {:?} share a place",
+                    a.who,
+                    b.who
+                );
+            }
+        }
+        assert!(sat.iter().all(|s| s.who != w.player));
+    }
 }
