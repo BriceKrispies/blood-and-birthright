@@ -153,9 +153,13 @@ fn column(seen: &Seen) -> u32 {
 /// The choice whose label and note together hold every one of `words`: its label's place, and all it says.
 fn choice(seen: &Seen, words: &[&str]) -> Option<(Rect, String)> {
     let (width, height) = (seen.frame.w, seen.frame.h);
+    // A talk's two tabs stand over its choices. What is read there, or between them and the first choice, is no
+    // part of it.
+    let top = seen.find_in("Other matters", Area::ALL).map_or(0, |r| r.y + r.h);
     let mut lines: Vec<_> = ocr::text_lines(&seen.words)
         .into_iter()
         .filter(|l| l.conf > 30.0 && l.rect.center().x as u32 * 100 > width * column(seen))
+        .filter(|l| l.rect.y >= top && l.text.chars().filter(|c| c.is_alphabetic()).count() >= 4)
         .collect();
     lines.sort_by_key(|l| l.rect.y);
     let mut blocks: Vec<(Rect, u32, String)> = Vec::new();
