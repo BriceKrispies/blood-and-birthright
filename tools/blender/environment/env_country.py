@@ -6,13 +6,42 @@ from env_common import MB, add, sub, mul, norm
 import env_place as E
 
 
+def verge(mb, line, outward, y, width=0.75):
+    """Crumbled earth along an edge `line` [(x, z)], reaching `width` to the side given by `outward` (one unit
+    vector (x, z) for each point), so that track and turf do not meet in a ruled line."""
+    run = 0.0
+    for i in range(len(line) - 1):
+        a, b = line[i], line[i + 1]
+        step = math.hypot(b[0] - a[0], b[1] - a[1])
+        pts, uvs = [], []
+        for p, o, u in ((a, outward[i], run), (b, outward[i + 1], run + step)):
+            pts.append((p[0] - o[0] * 0.04, y + 0.002, p[1] - o[1] * 0.04))
+            pts.append((p[0] + o[0] * width, y + 0.001, p[1] + o[1] * width))
+            uvs += [(u / 3.0, 0.02), (u / 3.0, 0.98)]
+        run += step
+        tris = [(0, 2, 3), (0, 3, 1)]
+        e, f = (pts[2][0] - pts[0][0], pts[2][2] - pts[0][2]), (pts[3][0] - pts[0][0], pts[3][2] - pts[0][2])
+        if e[1] * f[0] - e[0] * f[1] < 0:
+            tris = [(t[0], t[2], t[1]) for t in tris]
+        mb.mesh("verge", pts, tris, normals=[(0, 1, 0)] * 4, uvs=uvs)
+
+
+def verge_round(mb, x0, x1, z0, z1, y, width=0.75):
+    """A verge about a rectangle of bare ground."""
+    for a, b, o in (((x0, z0), (x1, z0), (0, -1)), ((x1, z0), (x1, z1), (1, 0)), ((x1, z1), (x0, z1), (0, 1)),
+                    ((x0, z1), (x0, z0), (-1, 0))):
+        n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 2.0))
+        verge(mb, [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n + 1)],
+              [o] * (n + 1), y, width)
+
+
 def road(mb, pts, width, y=0.008, key="dirt"):
     """A track through the turf following pts (x, z), its edges a little irregular."""
     left, right = [], []
     fine = []
     for i in range(len(pts) - 1):
         a, b = pts[i], pts[i + 1]
-        n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 2.0))
+        n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 1.4))
         fine += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n)]
     fine.append(pts[-1])
     for i, p in enumerate(fine):
@@ -30,6 +59,14 @@ def road(mb, pts, width, y=0.008, key="dirt"):
         if u[1] * v[0] - u[0] * v[1] < 0:
             q = q[::-1]
         mb.face(key, q)
+    if key == "dirt":
+        for side in (left, right):
+            out = []
+            for p, c in zip(side, fine):
+                dx, dz = p[0] - c[0], p[2] - c[1]
+                ln = math.hypot(dx, dz) or 1.0
+                out.append((dx / ln, dz / ln))
+            verge(mb, [(p[0], p[2]) for p in side], out, y)
 
 
 def hill(mb, x, z, r, h, key="meadow", tint=None, seg=22, seed=0):

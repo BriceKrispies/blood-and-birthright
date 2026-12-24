@@ -76,6 +76,7 @@ SPECS = {
     "dirt": _pbr("dirt", 3.0, 0.96),
     "meadow": _pbr("meadow", 3.2, 0.98),
     "field": _pbr("field", 4.0, 0.98),
+    "verge": dict(albedo="verge_alpha.png", alpha=True, roughness=0.96, tile=1.0),
     "glass": dict(albedo="glass_albedo.jpg", tile=(0.8, 1.6), roughness=0.3, glow=(0.20, 0.19, 0.16)),
     "inlay": _pbr("inlay", 3.4, 0.72),
     "flame": _flat((1.0, 0.62, 0.2, 1.0), 0.8, glow=(1.6, 0.75, 0.2)),

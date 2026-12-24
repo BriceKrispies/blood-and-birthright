@@ -18,7 +18,7 @@ CHANGE = 0.05        # how far the middle may differ from the ends before a tria
 # The winter shader lays snow on upward faces whose mean vertex colour is above 0.85 and never below 0.62.
 UNDER_ROOF = 0.58    # the most an upward face under a roof may keep
 OPEN_GROUND = 0.9    # the least open ground keeps, away from walls
-GROUND = {"meadow", "cobble", "dirt", "field", "grass", "flag"}
+GROUND = {"meadow", "cobble", "dirt", "field", "grass", "flag", "verge"}
 RAYS = 20
 # neither shade others nor are shaded: foliage, water, fire and things that shine by themselves
 LEFT_OUT = {"canopy", "leaves", "water", "flame", "ember"}
@@ -35,7 +35,7 @@ def _occluders(builders, placed):
     for mb, pos, deg in [(b, (0.0, 0.0, 0.0), 0.0) for b in builders] + list(placed):
         c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
         for key, p in mb.parts.items():
-            if key in LEFT_OUT:
+            if key in LEFT_OUT or key == "verge":
                 continue
             base = len(verts)
             verts.extend((x * c + z * s + pos[0], y + pos[1], -x * s + z * c + pos[2]) for x, y, z in p["pos"])
@@ -48,13 +48,13 @@ class _Field:
     def __init__(self, tree):
         self.tree, self.seen = tree, {}
 
-    def __call__(self, p, n):
-        k = (round(p[0] * 50), round(p[1] * 50), round(p[2] * 50), round(n[0] * 8), round(n[1] * 8), round(n[2] * 8))
+    def __call__(self, p, n, lift=0.015):
+        k = (lift, round(p[0] * 50), round(p[1] * 50), round(p[2] * 50), round(n[0] * 8), round(n[1] * 8), round(n[2] * 8))
         v = self.seen.get(k)
         if v is None:
             t = norm(cross(n, (0.0, 0.0, 1.0) if abs(n[2]) < 0.9 else (1.0, 0.0, 0.0)))
             b = cross(n, t)
-            o = Vector(add(p, mul(n, 0.015)))
+            o = Vector(add(p, mul(n, lift)))
             hidden = 0.0
             for x, y, z in _DIRS:
                 d = Vector((t[0] * x + b[0] * y + n[0] * z, t[1] * x + b[1] * y + n[1] * z,
@@ -116,7 +116,9 @@ def bake(builders, occluders=(), placed=(), near=None, budget=30000):
         if dot(face, add(add(tri[0][1], tri[1][1]), tri[2][1])) < 0:
             face = mul(face, -1.0)
         inset = [_inset(q, c) for q in p]
-        corner = [field(q, face) for q in inset]
+        # turf under a road or a floor a finger's breadth above it is not in shadow
+        lift = 0.12 if key[1] in GROUND and face[1] > 0.9 else 0.015
+        corner = [field(q, face, lift) for q in inset]
         up = face[1] > 0.45
         over = [_roofed(tree, q, roofs) for q in inset] if up else None
         edges = [length(sub(p[(i + 1) % 3], p[i])) for i in range(3)]
@@ -124,12 +126,13 @@ def bake(builders, occluders=(), placed=(), near=None, budget=30000):
         if edges[a] > MIN_EDGE and depth < 10:
             b, o = (a + 1) % 3, (a + 2) % 3
             half = _inset(mul(add(p[a], p[b]), 0.5), c)
-            mid, centre = field(half, face), field(c, face)
+            mid, centre = field(half, face, lift), field(c, face, lift)
             off = max(abs(mid - (corner[a] + corner[b]) / 2), abs(centre - sum(corner) / 3))
             worth = off - CHANGE
             if edges[a] > 2.6 and max(corner + [mid, centre]) > 0.06:
                 worth = max(worth, 0.02)
-            if up and len(set(over + [_roofed(tree, half, roofs), _roofed(tree, c, roofs)])) > 1:
+            within = [mul(add(add(q, q), c), 1.0 / 3.0) for q in p] + [mul(add(p[i], p[(i + 1) % 3]), 0.5) for i in range(3)]
+            if up and len(set(over + [_roofed(tree, q, roofs) for q in within + [half, c]])) > 1:
                 worth = max(worth, 0.12)  # the eaves' line must be a line, or snow creeps indoors
             if worth > 0:
                 count[0] += 1

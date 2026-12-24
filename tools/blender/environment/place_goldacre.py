@@ -147,6 +147,8 @@ def farms(P, mb):
         E.barrel(mb, x, 0.0, z)
         P.block(x, z, 0.7, 0.7, 0.0, 0.9)
     # the threshing floor with its flails
+    ring = [(math.cos(2 * math.pi * i / 24), math.sin(2 * math.pi * i / 24)) for i in range(25)]
+    R.verge(mb, [(-1.5 + 2.95 * c, 1.5 + 2.95 * s) for c, s in ring], ring, 0.014, 0.6)
     for i in range(24):
         a, b = 2 * math.pi * i / 24, 2 * math.pi * (i + 1) / 24
         mb.face("flag", [(-1.5, 0.02, 1.5), (-1.5 + 3.0 * math.cos(b), 0.02, 1.5 + 3.0 * math.sin(b)),
@@ -160,32 +162,45 @@ def farms(P, mb):
         E.beam(mb, "planks", (x, 0.07, z - 0.1), (x + math.sin(a) * 0.7, 0.07, z - math.cos(a) * 0.7), 0.035, caps=True)
 
 
+def sheaf(mb, foot, waist, head, spin):
+    """A round sheaf: thick at the butt, drawn in at the tie, spreading into a ragged head of ears."""
+    seg = 8
+    stations = [(foot, 0.14), (add(foot, mul(sub(waist, foot), 0.45)), 0.11), (waist, 0.065),
+                (add(waist, mul(sub(head, waist), 0.55)), 0.105), (head, 0.15)]
+    verts, normals, uvs = [], [], []
+    for k, (p, r) in enumerate(stations):
+        for i in range(seg + 1):
+            a = 2 * math.pi * i / seg + spin
+            jag = (0.07 if i % 2 else -0.02) if k == len(stations) - 1 else 0.0
+            verts.append((p[0] + r * math.cos(a), p[1] + jag, p[2] + r * math.sin(a)))
+            normals.append((math.cos(a), 0.15, math.sin(a)))
+            uvs.append((i / seg * 0.6, p[1] / 1.2))
+    crown = len(verts)
+    verts.append((head[0], head[1] + 0.1, head[2]))
+    normals.append((0.0, 1.0, 0.0))
+    uvs.append((0.3, (head[1] + 0.15) / 1.2))
+    tris = []
+    for k in range(len(stations) - 1):
+        for i in range(seg):
+            p, q = k * (seg + 1) + i, k * (seg + 1) + i + 1
+            tris += [(p, q + seg + 1, q), (p, p + seg + 1, q + seg + 1)]
+    last = (len(stations) - 1) * (seg + 1)
+    tris += [(last + i, crown, last + i + 1) for i in range(seg)]
+    mb.mesh("thatch", verts, tris, normals=[norm(n) for n in normals], uvs=uvs)
+
+
 def stook_asset(P):
-    """Six sheaves leaned together, each tied at the waist, ears outward at the top."""
+    """Sheaves leaned together about an upright one, each tied at the waist."""
     mb = P.asset("stook")
+    sheaf(mb, (0.0, 0.0, 0.0), (0.0, 0.68, 0.0), (0.0, 1.12, 0.0), 0.2)
     for k in range(6):
         a = 2 * math.pi * k / 6
-        foot = (0.34 * math.cos(a), 0.0, 0.34 * math.sin(a))
-        waist = (0.14 * math.cos(a), 0.62, 0.14 * math.sin(a))
-        head = (0.07 * math.cos(a + 0.5), 1.0, 0.07 * math.sin(a + 0.5))
-        for p, q, r0, r1 in ((foot, waist, 0.15, 0.07), (waist, head, 0.07, 0.16)):
-            d = norm(sub(q, p))
-            u = norm((-d[2], 0.0, d[0])) if abs(d[0]) + abs(d[2]) > 1e-3 else (1, 0, 0)
-            v = (d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0])
-            ring = [(math.cos(2 * math.pi * i / 6), math.sin(2 * math.pi * i / 6)) for i in range(7)]
-            for i in range(6):
-                quad = [add(p, add(mul(u, ring[i][0] * r0), mul(v, ring[i][1] * r0))),
-                        add(p, add(mul(u, ring[i + 1][0] * r0), mul(v, ring[i + 1][1] * r0))),
-                        add(q, add(mul(u, ring[i + 1][0] * r1), mul(v, ring[i + 1][1] * r1))),
-                        add(q, add(mul(u, ring[i][0] * r1), mul(v, ring[i][1] * r1)))]
-                mb.face("thatch", quad[::-1], uvs=None)
-        tip = (head[0] * 1.5, 1.18, head[2] * 1.5)
-        for i in range(6):
-            p0 = add(head, (0.16 * math.cos(2 * math.pi * i / 6), 0.0, 0.16 * math.sin(2 * math.pi * i / 6)))
-            p1 = add(head, (0.16 * math.cos(2 * math.pi * (i + 1) / 6), 0.0, 0.16 * math.sin(2 * math.pi * (i + 1) / 6)))
-            mb.face("thatch", [p0, tip, p1])
-        mb.sweep("planks", [sub(waist, (0.06, 0, 0)), add(waist, (0.06, 0, 0))],
-                 [(-0.02, -0.075), (0.02, -0.075), (0.02, 0.075), (-0.02, 0.075)], (0, 1, 0))
+        foot = (0.36 * math.cos(a), 0.0, 0.36 * math.sin(a))
+        waist = (0.15 * math.cos(a), 0.62, 0.15 * math.sin(a))
+        head = (0.17 * math.cos(a + 0.3), 0.98, 0.17 * math.sin(a + 0.3))
+        sheaf(mb, foot, waist, head, k * 0.7)
+        mb.sweep("planks", [sub(waist, (0.055, 0, 0)), add(waist, (0.055, 0, 0))],
+                 [(-0.02, -0.07), (0.02, -0.07), (0.02, 0.07), (-0.02, 0.07)], (0, 1, 0))
     return mb
 
 

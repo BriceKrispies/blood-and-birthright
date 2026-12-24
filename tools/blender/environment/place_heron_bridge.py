@@ -7,6 +7,7 @@ import random
 from env_common import MB, add, sub, mul, norm, cross
 import env_place as E
 import env_hill as H
+import env_country as R
 
 SKY = "open"
 WATER = -4.2
@@ -241,6 +242,12 @@ def river_banks(P, mb):
     E.floor(mb, "dirt", -21.0, -HALF, 6.4, 9.4, 0.006, 1.5)
     E.floor(mb, "dirt", -16.0, -11.0, 9.4, 15.0, 0.006, 1.5)
     E.floor(mb, "dirt", -HALF, HALF, -130.0, SPAN1, 0.004, 3.0)
+    for x, side in ((-HALF, -1), (HALF, 1)):
+        for z0, z1 in ((15.0 if side < 0 else 9.0, 40.0), (-130.0, SPAN1 - 0.2)):
+            zs = [z0 + (z1 - z0) * k / 30 for k in range(31)]
+            R.verge(mb, [(x, z) for z in zs], [(side, 0)] * 31, 0.004)
+    R.verge_round(mb, -21.0, -HALF, 6.4, 9.4, 0.005)
+    R.verge_round(mb, -16.0, -11.0, 9.4, 15.0, 0.005)
     mb.shade = None
     P.walk(-HALF - 0.05, HALF + 0.05, 0.0, 20.0, 0.0, "road")
     P.walk(-26.0, -HALF, 0.55, 20.0, 0.0, "bank")

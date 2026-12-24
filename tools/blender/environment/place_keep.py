@@ -6,6 +6,7 @@ import random
 
 from env_common import MB, add, sub, mul, norm
 import env_place as E
+import env_country as R
 from env_arcade import hang
 
 SKY = "open"
@@ -307,6 +308,10 @@ def court(P, mb):
     mb.shade = None
     E.floor(mb, "dirt", -1.8, 1.8, 17.8, 60.0, 0.006, 3.0)
     E.floor(mb, "dirt", -60.0, -15.4, 5.9, 7.5, 0.006, 3.0)
+    for x, side in ((-1.8, -1), (1.8, 1)):
+        R.verge(mb, [(x, 17.8 + 1.4 * k) for k in range(31)], [(side, 0)] * 31, 0.006)
+    for z, side in ((5.9, -1), (7.5, 1)):
+        R.verge(mb, [(-15.4 - 1.5 * k, z) for k in range(31)], [(0, side)] * 31, 0.006)
     E.fingerpost(P, mb, -12.9, 4.4, (-90.0,))
     # well
     wx, wz = -6.5, 4.5

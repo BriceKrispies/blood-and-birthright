@@ -20,26 +20,26 @@
  "assets": {
   "grove": {
    "file": "assets/environment/grove.glb",
-   "triangles": 108,
-   "bytes": 97808,
+   "triangles": 144,
+   "bytes": 96732,
    "instances": 300
   },
   "oakwood_1": {
    "file": "assets/environment/oakwood_1.glb",
-   "triangles": 62434,
-   "bytes": 3144152,
+   "triangles": 62834,
+   "bytes": 3316656,
    "instances": 1
   },
   "oakwood_great_oak": {
    "file": "assets/environment/oakwood_great_oak.glb",
-   "triangles": 1912,
-   "bytes": 222608,
+   "triangles": 2632,
+   "bytes": 219372,
    "instances": 1
   },
   "tree_a": {
    "file": "assets/environment/tree_a.glb",
-   "triangles": 744,
-   "bytes": 141392,
+   "triangles": 884,
+   "bytes": 133648,
    "instances": 46
   }
  },
@@ -5843,10 +5843,11 @@
    "triangles": 248
   }
  ],
+ "moving": [],
  "budget": {
-  "instanced_triangles": 131218,
+  "instanced_triangles": 149578,
   "limit_triangles": 300000,
-  "total_bytes": 3648972,
+  "total_bytes": 3809720,
   "limit_total_bytes": 8388608
  }
 }

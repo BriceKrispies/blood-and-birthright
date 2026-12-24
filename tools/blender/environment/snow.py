@@ -7,7 +7,7 @@ import struct
 
 ROOFED_MOST = 0.62   # under a roof nothing that looks up may be lighter than this
 OPEN_LEAST = 0.85    # open ground away from walls is lighter than this
-GROUND = {"meadow", "cobble", "dirt", "field", "grass", "flag"}
+GROUND = {"meadow", "cobble", "dirt", "field", "grass", "flag", "verge"}
 FOLIAGE = ("leaf", "leaves", "canopy")
 WALL_REACH = 1.6
 _FORMAT = {5121: ("B", 1), 5123: ("H", 2), 5125: ("I", 4), 5126: ("f", 4)}
@@ -80,14 +80,14 @@ def check(name, placed, areas, cache, failures):
                 walls.setdefault(c, []).append((min(xs), max(xs), min(zs), max(zs), min(q[1] for q in p),
                                                 max(q[1] for q in p)))
 
-    def covered(x, y, z):
+    def covered(x, y, z, top=1e9):
         for a, b, c in roof.get((math.floor(x), math.floor(z)), ()):
             d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2])
             if abs(d) < 1e-9:
                 continue
             u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d
             v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d
-            if u >= 0 and v >= 0 and u + v <= 1 and u * a[1] + v * b[1] + (1 - u - v) * c[1] > y + 0.25:
+            if u >= 0 and v >= 0 and u + v <= 1 and y + 0.25 < u * a[1] + v * b[1] + (1 - u - v) * c[1] < top:
                 return True
         return False
 
@@ -100,6 +100,10 @@ def check(name, placed, areas, cache, failures):
                         return True
         return False
 
+    def buried(x, y, z):
+        """Paving that runs on under a raised floor, where nothing can see it."""
+        return covered(x, y, z, y + 1.5)
+
     indoor = indoor_bad = ground = ground_bad = 0.0
     for material, p, up, mean in tris:
         if up < 0.7 or any(w in material for w in FOLIAGE):
@@ -109,7 +113,7 @@ def check(name, placed, areas, cache, failures):
         area = 0.5 * math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
         x, y, z = (sum(q[i] for q in p) / 3 for i in range(3))
         near = any(a["min"][0] - 8 < x < a["max"][0] + 8 and a["min"][1] - 8 < z < a["max"][1] + 8 for a in areas)
-        if area < 0.002 or not near:
+        if area < 0.002 or not near or material == "cobble" and buried(x, y, z):
             continue
         # covered from five points: clearly under a roof; from none: clearly in the open
         hits = sum(covered(x + dx, y, z + dz) for dx, dz in ((0, 0), (0.7, 0), (-0.7, 0), (0, 0.7), (0, -0.7)))

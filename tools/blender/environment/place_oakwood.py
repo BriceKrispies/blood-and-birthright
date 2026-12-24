@@ -34,13 +34,13 @@ def great_oak(P):
         crowns.append((tip, rng.uniform(2.0, 2.5)))
     crowns += [((0, 8.0, 0), 2.8), ((1.4, 7.4, -1.2), 2.2), ((-1.6, 7.0, 1.0), 2.2)]
     for centre, r in crowns:
-        for _ in range(74):
+        for _ in range(55):
             v, a, rr = rng.uniform(-0.8, 1), rng.uniform(0, 2 * math.pi), rng.random() ** 0.35
             flat = math.sqrt(1 - v * v)
             d = (flat * math.cos(a), v, flat * math.sin(a))
             p = add(centre, (d[0] * r * rr, d[1] * r * 0.7 * rr, d[2] * r * rr))
             k = 0.6 + 0.4 * (0.5 + 0.5 * v) * rr + rng.uniform(-0.07, 0.07)
-            N.clump(mb, p, 0.62 * rng.uniform(0.75, 1.2), norm(d), (k, k * 0.96, k * 0.8), rng)
+            N.clump(mb, p, 0.66 * rng.uniform(0.75, 1.2), norm(d), (k, k * 0.96, k * 0.8), rng)
     return mb
 
 
@@ -124,6 +124,7 @@ def timber_yard(P, mb):
     rng = random.Random(31)
     # the saw pit: a trunk on trestles over the trench, the long saw standing in its cut
     E.floor(mb, "dirt", 8.5, 25.0, -9.5, 9.5, 0.006, 3.0)
+    R.verge_round(mb, 8.5, 25.0, -9.5, 9.5, 0.006, 1.1)
     mb.box("paint", (14.5, 0.012, -3.5), 3.6, 0.006, 1.0, tint=(0.07, 0.05, 0.03))
     for z in (-4.12, -2.88):
         mb.box("oak", (14.5, 0.09, z), 4.0, 0.18, 0.22, bevel=0.03)
