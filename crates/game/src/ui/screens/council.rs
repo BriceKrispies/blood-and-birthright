@@ -5,15 +5,15 @@ use super::super::ornament::{self, Sym};
 use super::super::text::{Align, Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx, Icon};
-use super::super::{Layout, Screen, Tap};
+use super::super::{Ask, Layout, Screen, Tap};
 use super::hud::stance_colour;
 use super::{affairs, common, kit, people, talk};
 use bb_sim::Action;
 use bb_sim::ids::person::*;
 use bb_sim::world::council::VOTES_NEEDED;
 use bb_sim::world::dialogue::Topic;
-use bb_sim::world::electors::Candidate;
-use bb_sim::world::promises::Term;
+use bb_sim::world::electors::{self, Candidate, Firmness, Hold};
+use bb_sim::world::promises::{self, Term};
 use bb_sim::{EventKind, PersonId, Stance};
 use glam::Vec2;
 
@@ -51,6 +51,66 @@ fn tally(cx: &Cx<'_>) -> [usize; 4] {
         }] += 1;
     }
     n
+}
+
+/// The mark of a voice that is pledged and can still be bought: a coin, at the foot of the portrait or shield.
+pub fn coin(list: &mut super::super::draw::DrawList, c: Vec2, r: f32) {
+    list.circle(c, r + 1.0, theme::PANEL_LO);
+    list.circle(c, r, theme::GOLD_LIGHT);
+    list.ring(c, r * 0.66, (r * 0.18).max(0.8), theme::PANEL_LO);
+}
+
+/// What holds a courted elector, or what would, in one line.
+fn hold_line(cx: &Cx<'_>, who: PersonId) -> Option<String> {
+    let w = cx.world;
+    if w.council_done || w.player != EDRIC {
+        return None;
+    }
+    let p = w.people[&who].pronoun;
+    let (subject, object) = (capital(p.subject()), p.object());
+    match electors::firmness(w, who) {
+        Some(Firmness::Bound(Hold::Promise)) => {
+            return Some(format!("Your promise holds {object} against Rolf."));
+        }
+        Some(Firmness::Bound(Hold::Office)) => {
+            return Some(format!("The office you gave holds {object} against Rolf."));
+        }
+        _ => {}
+    }
+    if electors::bound(w, who).is_some() {
+        return None;
+    }
+    let (oath, chair) = match who {
+        SIR_HUGH => ("guild rights", "the Guild Master's chair"),
+        OREN => ("a chapel roof", "your chaplaincy"),
+        MAUD => ("a grain reserve", ""),
+        _ => return None,
+    };
+    let (may_swear, may_seat) = electors::answers_to_rolf(w, who);
+    let answer = match (may_swear, may_seat) {
+        (true, true) => format!("Promise {oath} or give {chair}."),
+        (true, false) => format!("Promise {oath}."),
+        (false, true) => format!("Give {chair}."),
+        (false, false) => String::new(),
+    };
+    let said = if electors::courted(w, who) {
+        if matches!(electors::firmness(w, who), Some(Firmness::Loose { .. })) {
+            format!("Rolf has made {object} an offer. {subject} may not stand by you.")
+        } else {
+            format!("Rolf has made {object} an offer.")
+        }
+    } else if electors::firmness(w, who).is_some() {
+        format!("Nothing binds {object}: Rolf may buy {object}.")
+    } else {
+        return None;
+    };
+    Some(format!("{said} {answer}").trim_end().to_string())
+}
+
+fn capital(word: &str) -> String {
+    let mut s = word.to_string();
+    s[..1].make_ascii_uppercase();
+    s
 }
 
 pub fn draw(cx: &mut Cx<'_>, content: Rect) {
@@ -109,8 +169,10 @@ fn header(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
     cx.label(Rect::new(r.min.x, y, r.w(), th), name, title);
     y += th;
     let [s, u, o, unknown] = tally(cx);
+    let loose = electors::loose(cx.world);
     let secured = match cx.world.warden {
         Some(w) => format!("{} is Warden", common::short_name(cx, w)),
+        None if loose > 0 => format!("{s} pledged ({loose} not bound), {VOTES_NEEDED} needed"),
         None => format!("{s} pledged, {VOTES_NEEDED} needed"),
     };
     let sh = sub.size * 1.3;
@@ -248,6 +310,9 @@ fn seat(cx: &mut Cx<'_>, who: PersonId, p: Vec2, pr: f32, lw: f32, phone: bool) 
         seal(common::known(cx, who))
     };
     ornament::wax_seal(cx.list, p + Vec2::new(pr * 0.82, pr * 0.7), pr * 0.36, face, sym);
+    if matches!(electors::firmness(cx.world, who), Some(Firmness::Loose { .. })) {
+        coin(cx.list, p + Vec2::new(-pr * 0.82, pr * 0.7), pr * 0.3);
+    }
     let st = TextStyle::new(cx.t(if phone { 14.0 } else { 17.0 }), Face::Medium, theme::IVORY)
         .align(Align::Center);
     cx.label(Rect::new(p.x - lw * 0.5, p.y + pr + 2.0, lw, name_h), &name, st);
@@ -264,6 +329,11 @@ fn footer(cx: &mut Cx<'_>, r: Rect) {
     if unknown > 0 {
         items.push((None, format!("{unknown} Not known")));
     }
+    let loose = electors::loose(cx.world);
+    let coin_at = (loose > 0).then(|| {
+        items.push((None, format!("{loose} Not bound")));
+        items.len() - 1
+    });
     let w = (r.w() / items.len() as f32).min(200.0);
     let x0 = r.center().x - w * items.len() as f32 * 0.5;
     ornament::divider(cx.list, r.min.x + 4.0, x0 - 8.0, r.center().y, theme::GOLD);
@@ -276,8 +346,12 @@ fn footer(cx: &mut Cx<'_>, r: Rect) {
     );
     for (i, (stance, text)) in items.into_iter().enumerate() {
         let x = x0 + w * i as f32;
-        let (face, sym, _) = seal(stance);
-        ornament::wax_seal(cx.list, Vec2::new(x + 28.0, r.center().y), 13.0, face, sym);
+        if coin_at == Some(i) {
+            coin(cx.list, Vec2::new(x + 28.0, r.center().y), 11.0);
+        } else {
+            let (face, sym, _) = seal(stance);
+            ornament::wax_seal(cx.list, Vec2::new(x + 28.0, r.center().y), 13.0, face, sym);
+        }
         let st = TextStyle::new(cx.t(17.0), Face::Regular, theme::IVORY);
         cx.label(Rect::new(x + 48.0, r.min.y, w - 50.0, r.h()), &text, st);
     }
@@ -286,7 +360,7 @@ fn footer(cx: &mut Cx<'_>, r: Rect) {
 /// What the player has heard about why this elector stands where they do, and what has been promised.
 fn notes(cx: &Cx<'_>, who: PersonId) -> Vec<String> {
     let me = cx.world.player;
-    let mut out = Vec::new();
+    let mut out: Vec<String> = hold_line(cx, who).into_iter().collect();
     let reason = cx
         .world
         .known_to(me)
@@ -396,6 +470,11 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     y += 7.0;
 
     let (face, sym, word) = seal(stance);
+    let word = match electors::firmness(cx.world, p) {
+        Some(Firmness::Loose { .. }) => "Pledged, not bound",
+        Some(Firmness::Bound(_)) => "Pledged and bound",
+        None => word,
+    };
     let sr = if phone { 11.0 } else { 19.0 };
     let tx = r.min.x + sr * 2.0 + if phone { 8.0 } else { 20.0 };
     ornament::wax_seal(cx.list, Vec2::new(tx - sr - 6.0, y + sr + 2.0), sr, face, sym);
@@ -429,7 +508,13 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
         Some(term) => {
             let label = promise_words(term);
             let o = kit::act(cx, label, Action::Promise { to: p, term });
-            let b = Btn::tap(o.tap).icon(Icon::Waves);
+            // The card has no room for the price, so it is put before the word is given.
+            let tap = if o.enabled {
+                asked(promises::price(cx.world, term), o.tap)
+            } else {
+                o.tap
+            };
+            let b = Btn::tap(tap).icon(Icon::Waves);
             let b = if o.enabled { b } else { b.disabled(&o.note) };
             cx.button("council-promise", first, label, b);
         }
@@ -469,6 +554,21 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
                 cx.button("council-audience", second, "Request an audience", b);
             }
         }
+    }
+}
+
+/// The same tap, with the price read out first. A question already asked takes the price into it.
+fn asked(price: String, tap: Tap) -> Tap {
+    match tap {
+        Tap::Ask(mut ask) => {
+            ask.lines.insert(0, price);
+            Tap::Ask(ask)
+        }
+        yes => Tap::Ask(Box::new(Ask {
+            title: "Give your word?".into(),
+            lines: vec![price],
+            yes,
+        })),
     }
 }
 

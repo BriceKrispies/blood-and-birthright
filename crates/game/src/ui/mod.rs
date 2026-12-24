@@ -890,6 +890,11 @@ impl Ui {
                 {
                     rider = Some(e.id);
                 }
+                // Word of an offer goes to the head of the strip: it can still be answered.
+                EventKind::Approached { .. } => {
+                    let line = screens::words::news_line(world, e);
+                    fresh_news.splice(0..0, line);
+                }
                 _ => fresh_news.extend(screens::words::news_line(world, e)),
             }
         }
@@ -915,7 +920,7 @@ impl Ui {
                 Some((id, option)) => {
                     changes.extend(screens::words::changed_by(world, id, option));
                     if !changes.is_empty() {
-                        fresh_news.insert(0, changes.join(" "));
+                        fresh_news.insert(0, changes.join("\n"));
                     }
                 }
                 None => fresh_news.extend(changes),

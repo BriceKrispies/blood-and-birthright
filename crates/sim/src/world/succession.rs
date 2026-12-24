@@ -135,6 +135,9 @@ pub struct Choice {
     pub cost: String,
     /// How the family chronicle remembers it.
     pub tale: String,
+    /// An order or a postponement, which a rider can carry. The rest is done face to face.
+    #[serde(default)]
+    pub rider: bool,
     pub needs: Vec<Need>,
     pub effects: Vec<Effect>,
 }
@@ -287,7 +290,7 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
                 .choices
                 .get(usize::from(*option))
                 .ok_or(Refusal::Requires("No such choice."))?;
-            if w.player_spot != decision.at {
+            if w.player_spot != decision.at && !choice.rider {
                 return Err(Refusal::Requires(
                     "This has to be settled in person, where it is.",
                 ));
@@ -341,16 +344,26 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
         // Time has already passed. Edric may have died on the way, so the record is the new head's.
         Action::AdvanceTo { to } => {
             let who = w.player;
+            // The account of the months has told him how each holding took them: no rider tells it again.
+            for e in &mut w.history {
+                if matches!(e.kind, EventKind::TownMood { .. }) {
+                    e.known_by.insert(who);
+                }
+            }
             w.record(EventKind::Waited { until: to.time() }, &[who], &[], &[who])
         }
         Action::Decide { id, option } => {
             let effects = w.decisions[&id].choices[option as usize].effects.clone();
+            let came = (w.player_spot == w.decisions[&id].at).then(|| w.player_spot.place());
             let now = w.now;
             let d = w.decisions.get_mut(&id).expect("checked before performing");
             d.answer = Some(option);
             d.answered = Some(now);
             let event = w.record(EventKind::DecisionMade { id, option }, &[actor], &[], &[actor]);
             apply_effects(w, &effects, event);
+            if let Some(holding) = came {
+                came_in_person(w, holding, event);
+            }
             event
         }
         Action::ArrangeMarriage { a, b } => {
@@ -365,6 +378,18 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
         }
         _ => unreachable!("succession performs only milestones, decisions and marriages"),
     }
+}
+
+/// The ride is worth taking: the holding sees who came.
+fn came_in_person(w: &mut World, holding: PlaceId, cause: EventId) {
+    let delta = IN_PERSON_MOOD;
+    apply_effects(w, &[Effect::Mood { holding, delta }], cause);
+    let kind = EventKind::TownMood {
+        holding,
+        delta,
+        why: "the lord coming in person".into(),
+    };
+    w.record_in(holding, kind, &[], &[cause], &[w.player]);
 }
 
 /// A wedding is talked of, and the house is asked to more tables.
@@ -536,10 +561,21 @@ fn choice(label: &str, cost: &str, tale: &str, needs: Vec<Need>, effects: Vec<Ef
         label: label.into(),
         cost: cost.into(),
         tale: tale.into(),
+        rider: false,
         needs,
         effects,
     }
 }
+
+impl Choice {
+    fn by_rider(mut self) -> Self {
+        self.rider = true;
+        self
+    }
+}
+
+/// What the people of a holding think of a lord who comes himself to settle their matter.
+pub const IN_PERSON_MOOD: i32 = 4;
 
 fn likes(who: PersonId, delta: i32) -> Effect {
     Effect::Opinion { who, delta }
@@ -703,7 +739,8 @@ fn warden_winter(w: &mut World) {
                     bridge.wait[2],
                     vec![],
                     vec![Effect::Influence(-8), likes(BERAN, -10)],
-                ),
+                )
+                .by_rider(),
             ],
         },
     );
@@ -756,7 +793,8 @@ fn warden_winter(w: &mut World) {
                     "The masons were told their account was being looked into.",
                     vec![],
                     vec![likes(MASON, -20), mood(OAKWOOD, -5)],
-                ),
+                )
+                .by_rider(),
             ],
         },
     );
@@ -802,14 +840,16 @@ fn warden_winter(w: &mut World) {
                         mood(CROWNMARKET, 12),
                         likes(MAUD, 10),
                     ],
-                ),
+                )
+                .by_rider(),
                 choice(
                     "Take the Goldacre share for the town.",
                     "Twenty gold to the treasury. Your mother's tenants go short.",
                     "He took Goldacre's share for the town, and Goldacre ate turnips.",
                     vec![],
                     vec![Effect::Earn(gold(20)), mood(GOLDACRE, -25), likes(MAUD, -30)],
-                ),
+                )
+                .by_rider(),
             ],
         },
     );
@@ -844,7 +884,8 @@ fn opposition_winter(w: &mut World) {
                     "Out of office, he paid his tenants' levy from his own chest.",
                     vec![Need::Funds(gold(40))],
                     vec![Effect::Spend(gold(40)), mood(GOLDACRE, 25), likes(MAUD, 20)],
-                ),
+                )
+                .by_rider(),
                 choice(
                     "Hide the grain in the old malt cellars.",
                     "No coin, but 10 standing. If it is talked of, Rolf will have the law of it.",
@@ -863,7 +904,8 @@ fn opposition_winter(w: &mut World) {
                     "He let the farms pay Rolf's levy.",
                     vec![],
                     vec![Effect::Grain(-120), mood(GOLDACRE, -25), likes(MAUD, -25)],
-                ),
+                )
+                .by_rider(),
             ],
         },
     );
@@ -919,7 +961,8 @@ fn opposition_winter(w: &mut World) {
                     "He kept his head down and let Rolf have the town.",
                     vec![],
                     vec![Effect::Influence(-5)],
-                ),
+                )
+                .by_rider(),
             ],
         },
     );
@@ -966,7 +1009,8 @@ fn opposition_winter(w: &mut World) {
                         },
                         mood(OAKWOOD, -10),
                     ],
-                ),
+                )
+                .by_rider(),
                 choice(
                     "Refuse the note to their faces.",
                     "Costs 12 standing in town. They will keep the note.",
@@ -1044,14 +1088,16 @@ pub(crate) fn milestone(w: &mut World, m: Milestone) {
                             mood(GOLDACRE, -20),
                             likes(MAUD, -20),
                         ],
-                    ),
+                    )
+                    .by_rider(),
                     choice(
                         "Sow as last year.",
                         "Nothing changes.",
                         "The farms were sown as they had always been.",
                         vec![],
                         vec![],
-                    ),
+                    )
+                    .by_rider(),
                 ],
             },
         ),
@@ -1114,7 +1160,8 @@ pub(crate) fn milestone(w: &mut World, m: Milestone) {
                         "The ferryman was left to his grandson.",
                         vec![],
                         vec![likes(FERRYMAN, -10)],
-                    ),
+                    )
+                    .by_rider(),
                 ],
             },
         ),

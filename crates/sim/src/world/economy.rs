@@ -344,7 +344,8 @@ pub(crate) fn winter_stores(w: &mut World) {
             EventKind::Famine { measures: famine },
             &[],
             &[],
-            &[person::MAUD],
+            // The head of the house hears it with the winter, not again from each place he rides to.
+            &[person::MAUD, w.player],
         );
         super::residents::react_town(w, super::residents::Trigger::Famine, id);
     }

@@ -494,7 +494,10 @@ pub fn draw(cx: &mut Cx<'_>) {
         let note = match step {
             CouncilMove::Speak(t) => format!("Speak of {}.", theme_name(*t)),
             CouncilMove::Show(i) => format!("Everyone here will have seen {}.", item_name(*i)),
-            CouncilMove::Answer(a) => answer_note(*a).to_string(),
+            CouncilMove::Answer(a) => match bb_sim::world::council::pledge_price(w) {
+                Some(price) if *a == bb_sim::world::council::Answer::Pledge => price,
+                _ => answer_note(*a).to_string(),
+            },
             _ => String::new(),
         };
         let action = Action::Council { step: *step };

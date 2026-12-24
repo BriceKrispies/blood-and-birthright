@@ -11,6 +11,10 @@ use crate::ids::{item, person};
 use crate::{EventId, EventKind, ItemId, PersonId};
 use serde::{Deserialize, Serialize};
 
+/// Elinor's price for the keys: it is her good name that answers for a son going through his father's chest in
+/// election week, and the house's standing that pays for it.
+pub const FAMILY_PRICE: i32 = 10;
+
 /// Ysabel's letter as it appears in the Journal. It is preserved word for word from the brief.
 pub const YSABEL_LETTER_TEXT: &str = "Brother,\n\nI found Father's toll ledger. For every ten silver pieces collected at Heron Bridge, only six reached our treasury.\n\nBeran signed every page.\n\nThe ferryman has the other book. Speak to him before the vote.\n\nYsabel";
 
@@ -312,6 +316,11 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
         if w.people[who].opinion < 40 {
             return Err(Refusal::Requires("She is not yet willing to hear it."));
         }
+        if w.influence < FAMILY_PRICE {
+            return Err(Refusal::Requires(
+                "Her price is 10 influence, and the house has not so much.",
+            ));
+        }
     }
     Ok(())
 }
@@ -453,6 +462,7 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
         }
         Action::Persuade { who, topic } => {
             w.flags.insert(Flag::FamilyAgreed);
+            w.influence -= FAMILY_PRICE;
             let id = w.record(
                 EventKind::Persuaded { who, topic },
                 &[actor, who],
