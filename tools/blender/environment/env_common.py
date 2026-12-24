@@ -1,0 +1,551 @@
+"""Shared mesh builder and GLB writer for the Crownmarket environment kit.
+
+Everything is authored in glTF space: +Y up, metres, +X right, -Z away from the opening camera. The builder
+keeps its own vertex lists and writes the GLB itself, so that UVs, normals and vertex colours reach the game
+exactly as made here. Texture coordinates are projected in the same space as the positions.
+
+Vertex colour multiplies the texture in the game's shader. It carries weathering, block-to-block variation
+and soft shading; alpha is left at 1 (fixed in the wind).
+"""
+import io
+import json
+import math
+import os
+import random
+import struct
+import zlib
+
+import numpy as np
+import bpy  # noqa: F401  (makes mathutils importable)
+from mathutils import Vector
+from mathutils.geometry import tessellate_polygon
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+TEX_DIR = os.path.join(ROOT, "art", "environment", "textures")
+ASSET_DIR = os.path.join(ROOT, "assets", "environment")
+PREVIEW_DIR = os.path.join(ROOT, "art", "environment", "previews")
+
+
+def _pbr(tex, tile, rough=0.85, **kw):
+    return dict(albedo=tex + "_albedo.jpg", normal=tex + "_normal.jpg", tile=tile, roughness=rough, **kw)
+
+
+def _flat(color, rough=0.8, **kw):
+    return dict(color=color, roughness=rough, tile=1.0, **kw)
+
+
+# Material registry. `tile` is the size in metres of one repeat of the texture (a pair for non-square).
+# `glow` is light the surface gives off by itself; a little of it stands for the warm light bouncing
+# about inside the arcade, which the game's sky-and-ground ambient does not know about.
+SPECS = {
+    "stone": _pbr("stone", 2.4, 0.9),
+    "stone_in": _pbr("stone", 2.4, 0.9, glow=(0.030, 0.019, 0.009)),
+    "vault": _pbr("plaster", 2.0, 0.92, glow=(0.026, 0.019, 0.012)),
+    "stone_old": _pbr("stone_old", 2.4, 0.9),
+    "trim": _pbr("trim", 1.6, 0.8),
+    "trim_in": _pbr("trim", 1.6, 0.8, glow=(0.030, 0.019, 0.009)),
+    "floor": _pbr("paving", 2.4, 0.85, glow=(0.022, 0.014, 0.007)),
+    "cobble": _pbr("cobble", 2.0, 0.75),
+    "castle": _pbr("castle", 8.0, 0.9),
+    "rock": _pbr("rock", 14.0, 0.92),
+    "grass": _pbr("grass", 9.0, 0.95),
+    "plaster": _pbr("plaster", 2.0, 0.92),
+    "timber": _pbr("timber", 1.2, 0.72),
+    "roof": _pbr("roof", 1.6, 0.8),
+    "slate": _pbr("slate", 1.8, 0.7),
+    "stripe": _pbr("stripe", 1.6, 0.9, double_sided=True),
+    "cloth": _pbr("cloth", 0.8, 0.92, double_sided=True),
+    "window": _pbr("window", (0.6, 0.9), 0.25),
+    "glow_window": dict(albedo="window_warm_albedo.jpg", tile=(0.7, 1.4), roughness=0.3, glow=(0.22, 0.14, 0.06)),
+    "banner_lion": _pbr("banner_lion", (1.0, 2.0), 0.9, double_sided=True),
+    "banner_heron": _pbr("banner_heron", (1.0, 2.5), 0.85, double_sided=True),
+    "leaves": dict(albedo="leaf_single_alpha.png", alpha=True, double_sided=True, roughness=0.75, tile=1.0),
+    "canopy": dict(albedo="leaf_canopy_alpha.png", alpha=True, double_sided=True, roughness=0.85, tile=1.0),
+    "water": _flat((0.05, 0.10, 0.13, 1.0), 0.1),
+    "iron": _flat((0.035, 0.035, 0.04, 1.0), 0.45),
+    "steel": _flat((0.33, 0.34, 0.36, 1.0), 0.35),
+    "gold": _flat((0.55, 0.36, 0.08, 1.0), 0.35),
+    "paint": _flat((1.0, 1.0, 1.0, 1.0), 0.6),
+    "bark": _flat((0.085, 0.055, 0.035, 1.0), 0.95),
+    # the other places
+    "flag": _pbr("paving", 2.4, 0.85),
+    "planks": _pbr("planks", 2.0, 0.75),
+    "oak": _pbr("oak", 1.3, 0.62),
+    "thatch": _pbr("thatch", 1.6, 0.98),
+    "dirt": _pbr("dirt", 3.0, 0.96),
+    "meadow": _pbr("meadow", 3.2, 0.98),
+    "field": _pbr("field", 4.0, 0.98),
+    "glass": dict(albedo="glass_albedo.jpg", tile=(0.8, 1.6), roughness=0.3, glow=(0.20, 0.19, 0.16)),
+    "inlay": _pbr("inlay", 3.4, 0.72),
+    "flame": _flat((1.0, 0.62, 0.2, 1.0), 0.8, glow=(1.6, 0.75, 0.2)),
+    "ember": _flat((0.6, 0.14, 0.02, 1.0), 0.9, glow=(0.85, 0.20, 0.02)),
+}
+
+
+def rot_y(p, a):
+    c, s = math.cos(a), math.sin(a)
+    return (p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c)
+
+
+def add(a, b):
+    return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
+
+
+def sub(a, b):
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def mul(a, s):
+    return (a[0] * s, a[1] * s, a[2] * s)
+
+
+def dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def length(a):
+    return math.sqrt(dot(a, a))
+
+
+def norm(a):
+    ln = length(a)
+    return (a[0] / ln, a[1] / ln, a[2] / ln) if ln > 1e-12 else (0.0, 1.0, 0.0)
+
+
+def newell(pts):
+    n = [0.0, 0.0, 0.0]
+    for i in range(len(pts)):
+        a, b = pts[i], pts[(i + 1) % len(pts)]
+        n[0] += (a[1] - b[1]) * (a[2] + b[2])
+        n[1] += (a[2] - b[2]) * (a[0] + b[0])
+        n[2] += (a[0] - b[0]) * (a[1] + b[1])
+    return norm(tuple(n))
+
+
+def planar_uv(p, n, tile):
+    """Box-free planar mapping: u runs level along the face, v runs up its slope. No stretching at any yaw."""
+    tu, tv = tile if isinstance(tile, (tuple, list)) else (tile, tile)
+    if abs(n[1]) > 0.95:
+        return (p[0] / tu, p[2] / tv)
+    t = norm((n[2], 0.0, -n[0]))
+    b = cross(n, t)
+    return (dot(p, t) / tu, -dot(p, b) / tv)
+
+
+class MB:
+    """Mesh builder. Geometry accumulates per material and becomes one glTF primitive per material."""
+
+    def __init__(self, name, seed=None):
+        self.name = name
+        self.parts = {}
+        self.rng = random.Random(zlib.crc32((seed or name).encode()))
+        self.stack = []  # (yaw, translation)
+        self.tint = (1.0, 1.0, 1.0)
+        self.shade = None  # f(point, normal) -> multiplier
+
+    # ---- transforms ----------------------------------------------------------------------------
+    def push(self, pos=(0.0, 0.0, 0.0), ry=0.0):
+        self.stack.append((ry, pos))
+
+    def pop(self):
+        self.stack.pop()
+
+    def _xf(self, p, direction=False):
+        for ry, pos in reversed(self.stack):
+            if ry:
+                p = rot_y(p, ry)
+            if not direction:
+                p = add(p, pos)
+        return p
+
+    # ---- core ----------------------------------------------------------------------------------
+    def part(self, key):
+        if key not in self.parts:
+            self.parts[key] = dict(pos=[], nrm=[], uv=[], col=[], idx=[])
+        return self.parts[key]
+
+    def mesh(self, key, verts, tris, normals=None, uvs=None, tint=None):
+        """Add triangles. Flat shaded unless per-vertex normals are given. Coordinates are local."""
+        part = self.part(key)
+        tile = SPECS[key]["tile"]
+        base = tint or self.tint
+        world = [self._xf(v) for v in verts]
+
+        def colour(p, n):
+            k = self.shade(p, n) if self.shade else 1.0
+            return (min(1.0, base[0] * k), min(1.0, base[1] * k), min(1.0, base[2] * k))
+
+        if normals is None:
+            for t in tris:
+                p = [world[i] for i in t]
+                c = cross(sub(p[1], p[0]), sub(p[2], p[0]))
+                if length(c) < 1e-10:
+                    continue
+                n = norm(c)
+                start = len(part["pos"])
+                for k, i in enumerate(t):
+                    part["pos"].append(p[k])
+                    part["nrm"].append(n)
+                    part["uv"].append(uvs[i] if uvs else planar_uv(p[k], n, tile))
+                    part["col"].append(colour(p[k], n))
+                part["idx"].extend((start, start + 1, start + 2))
+        else:
+            start = len(part["pos"])
+            for i, p in enumerate(world):
+                n = norm(self._xf(normals[i], True))
+                part["pos"].append(p)
+                part["nrm"].append(n)
+                part["uv"].append(uvs[i] if uvs else planar_uv(p, n, tile))
+                part["col"].append(colour(p, n))
+            for t in tris:
+                part["idx"].extend(start + i for i in t)
+
+    def face(self, key, pts, **kw):
+        """A flat convex polygon, counter-clockwise seen from its front."""
+        self.mesh(key, list(pts), [(0, i, i + 1) for i in range(1, len(pts) - 1)], **kw)
+
+    def quad(self, key, a, b, c, d, **kw):
+        self.face(key, [a, b, c, d], **kw)
+
+    def poly(self, key, loops, normal, **kw):
+        """A flat polygon with holes (first loop outline, others holes), facing `normal`."""
+        flat = [p for loop in loops for p in loop]
+        tris = tessellate_polygon([[Vector(p) for p in loop] for loop in loops])
+        out = []
+        for t in tris:
+            a, b, c = (flat[i] for i in t)
+            if dot(cross(sub(b, a), sub(c, a)), normal) < 0:
+                t = (t[0], t[2], t[1])
+            out.append(tuple(t))
+        self.mesh(key, flat, out, **kw)
+
+    def extrude(self, key, loops, origin, xa, ya, depth, back=True, sides=True, front=True, side_key=None,
+                **kw):
+        """Extrude a 2D shape with holes. Loop points are (x, y) in the frame (xa, ya) at origin; the shape
+        is `depth` thick about that plane and its front faces cross(xa, ya)."""
+        n = norm(cross(xa, ya))
+
+        def at(p, off):
+            return (origin[0] + xa[0] * p[0] + ya[0] * p[1] + n[0] * off,
+                    origin[1] + xa[1] * p[0] + ya[1] * p[1] + n[1] * off,
+                    origin[2] + xa[2] * p[0] + ya[2] * p[1] + n[2] * off)
+
+        if front:
+            self.poly(key, [[at(p, depth / 2) for p in loop] for loop in loops], n, **kw)
+        if back:
+            self.poly(key, [[at(p, -depth / 2) for p in loop] for loop in loops], mul(n, -1), **kw)
+        if not sides:
+            return
+        for li, loop in enumerate(loops):
+            area = sum(loop[i][0] * loop[(i + 1) % len(loop)][1] - loop[(i + 1) % len(loop)][0] * loop[i][1]
+                       for i in range(len(loop)))
+            want_ccw = li == 0
+            if (area > 0) != want_ccw:
+                loop = loop[::-1]
+            for i in range(len(loop)):
+                a, b = loop[i], loop[(i + 1) % len(loop)]
+                self.quad(side_key or key, at(a, -depth / 2), at(b, -depth / 2), at(b, depth / 2), at(a, depth / 2), **kw)
+
+    def box(self, key, c, sx, sy, sz, ry=0.0, bevel=0.0, rz=0.0, rx=0.0, skip=(), **kw):
+        """A box centred at c, turned about its own centre by rz, then rx, then ry. `bevel` chamfers every
+        edge so that masonry catches the light. `skip` drops faces: 'x-', 'x+', 'y-', 'y+', 'z-', 'z+'."""
+        h = (sx / 2, sy / 2, sz / 2)
+        b = min(bevel, min(h) * 0.6)
+
+        def place(p):
+            x, y, z = p
+            if rz:
+                cs, sn = math.cos(rz), math.sin(rz)
+                x, y = x * cs - y * sn, x * sn + y * cs
+            if rx:
+                cs, sn = math.cos(rx), math.sin(rx)
+                y, z = y * cs - z * sn, y * sn + z * cs
+            return add(c, rot_y((x, y, z), ry))
+
+        def corner(sign, axis):
+            # the vertex of corner `sign` that lies on the face perpendicular to `axis`
+            return tuple(sign[i] * (h[i] - (0 if i == axis else b)) for i in range(3))
+
+        names = "xyz"
+        if key == "window" and sz < 0.1:
+            skip = tuple(skip) + ("x-", "x+", "y-", "y+")  # a pane: only its two faces can be seen
+        if b <= 0:
+            for axis in range(3):
+                u, v = (axis + 1) % 3, (axis + 2) % 3
+                for s in (-1, 1):
+                    if names[axis] + ("+" if s > 0 else "-") in skip:
+                        continue
+                    pts = []
+                    for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                        sg = [0, 0, 0]
+                        sg[axis], sg[u], sg[v] = s, su, sv
+                        pts.append(place(corner(sg, axis)))
+                    if s < 0:
+                        pts.reverse()
+                    self.face(key, pts, **kw)
+            return
+        tile = SPECS[key]["tile"]
+        verts, normals, uvs, index, tris = [], [], [], {}, []
+        centre = place((0, 0, 0))
+
+        def vert(sg, axis):
+            k = (sg, axis)
+            if k not in index:
+                index[k] = len(verts)
+                p = place(corner(sg, axis))
+                unit = tuple(float(sg[i]) if i == axis else 0.0 for i in range(3))
+                n = norm(sub(place(unit), centre))
+                verts.append(p)
+                normals.append(n)
+                uvs.append(planar_uv(self._xf(p), norm(self._xf(n, True)), tile))
+            return index[k]
+
+        def emit(ids, out):
+            for i in range(1, len(ids) - 1):
+                t = (ids[0], ids[i], ids[i + 1])
+                p0, p1, p2 = (verts[j] for j in t)
+                if dot(cross(sub(p1, p0), sub(p2, p0)), sub(out, centre)) < 0:
+                    t = (t[0], t[2], t[1])
+                tris.append(t)
+
+        def mid_of(sg):
+            return place(tuple(sg[i] * h[i] for i in range(3)))
+
+        for axis in range(3):
+            u, v = (axis + 1) % 3, (axis + 2) % 3
+            for s in (-1, 1):
+                if names[axis] + ("+" if s > 0 else "-") not in skip:
+                    ids = []
+                    for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                        sg = [0, 0, 0]
+                        sg[axis], sg[u], sg[v] = s, su, sv
+                        ids.append(vert(tuple(sg), axis))
+                    out = [0, 0, 0]
+                    out[axis] = s
+                    emit(ids, mid_of(out))
+            for su in (-1, 1):
+                for sv in (-1, 1):
+                    lo, hi = [0, 0, 0], [0, 0, 0]
+                    lo[axis], hi[axis] = -1, 1
+                    lo[u] = hi[u] = su
+                    lo[v] = hi[v] = sv
+                    out = [0, 0, 0]
+                    out[u], out[v] = su, sv
+                    emit([vert(tuple(lo), u), vert(tuple(hi), u), vert(tuple(hi), v), vert(tuple(lo), v)], mid_of(out))
+        for sx_ in (-1, 1):
+            for sy_ in (-1, 1):
+                for sz_ in (-1, 1):
+                    sg = (sx_, sy_, sz_)
+                    emit([vert(sg, 0), vert(sg, 1), vert(sg, 2)], mid_of(sg))
+        self.mesh(key, verts, tris, normals=normals, uvs=uvs, **kw)
+
+    def lathe(self, key, c, profile, seg=16, cap=True, smooth=True, scale=(1.0, 1.0), phase=0.0, **kw):
+        """Surface of revolution about +Y. profile is a list of (radius, height) from bottom to top."""
+        tile = SPECS[key]["tile"]
+        tu, tv = tile if isinstance(tile, (tuple, list)) else (tile, tile)
+        rref = max(r for r, _ in profile)
+        around = max(1.0, round(2 * math.pi * rref / tu))
+        run = 0.0
+        for i in range(len(profile) - 1):
+            (r0, h0), (r1, h1) = profile[i], profile[i + 1]
+            d = math.hypot(r1 - r0, h1 - h0)
+            if d < 1e-6:
+                continue
+            nr, ny = (h1 - h0) / d, -(r1 - r0) / d
+            verts, normals, uvs, tris = [], [], [], []
+            for k in range(seg + 1):
+                a = phase + 2 * math.pi * k / seg
+                if not smooth:
+                    break
+                ca, sa = math.cos(a), math.sin(a)
+                for r, h in ((r0, h0), (r1, h1)):
+                    verts.append((c[0] + ca * r * scale[0], c[1] + h, c[2] + sa * r * scale[1]))
+                    normals.append((ca * nr / scale[0], ny, sa * nr / scale[1]))
+                    uvs.append((around * (1 - k / seg), -(c[1] + run + (d if h == h1 else 0)) / tv))
+            if smooth:
+                for k in range(seg):
+                    a0, a1, b0, b1 = 2 * k, 2 * k + 1, 2 * k + 2, 2 * k + 3
+                    if r1 > 1e-5:
+                        tris.append((a0, a1, b1))
+                    if r0 > 1e-5:
+                        tris.append((a0, b1, b0))
+                self.mesh(key, verts, tris, normals=normals, uvs=uvs, **kw)
+            else:
+                for k in range(seg):
+                    a, b = phase + 2 * math.pi * k / seg, phase + 2 * math.pi * (k + 1) / seg
+                    p = [(c[0] + math.cos(t) * r * scale[0], c[1] + h, c[2] + math.sin(t) * r * scale[1])
+                         for t, r, h in ((a, r0, h0), (a, r1, h1), (b, r1, h1), (b, r0, h0))]
+                    if r1 < 1e-5:
+                        self.face(key, [p[0], p[1], p[3]], **kw)
+                    elif r0 < 1e-5:
+                        self.face(key, [p[0], p[1], p[2]], **kw)
+                    else:
+                        self.face(key, p, **kw)
+            run += d
+        if cap:
+            for (r, h), up in ((profile[0], False), (profile[-1], True)):
+                if r <= 1e-4:
+                    continue
+                ring = [(c[0] + math.cos(phase + 2 * math.pi * k / seg) * r * scale[0], c[1] + h,
+                         c[2] + math.sin(phase + 2 * math.pi * k / seg) * r * scale[1]) for k in range(seg)]
+                if up:
+                    ring.reverse()
+                self.face(key, ring, **kw)
+
+    def sweep(self, key, path, profile, up, closed_profile=True, smooth=False, caps=False, **kw):
+        """Sweep a 2D profile along a path. Profile (a, b): a along the side vector cross(up, tangent),
+        b along `up`. The profile is listed counter-clockwise in (a, b)."""
+        n, m = len(path), len(profile)
+        rings, along = [], [0.0]
+        for i in range(n):
+            t = norm(sub(path[min(i + 1, n - 1)], path[max(i - 1, 0)]))
+            side = norm(cross(up, t))
+            upv = norm(cross(t, side))
+            rings.append([add(path[i], add(mul(side, a), mul(upv, b))) for a, b in profile])
+            if i:
+                along.append(along[-1] + length(sub(path[i], path[i - 1])))
+        tile = SPECS[key]["tile"]
+        tu = tile[0] if isinstance(tile, (tuple, list)) else tile
+        around = [0.0]
+        for j in range(1, m + 1):
+            a, b = profile[j - 1], profile[j % m]
+            around.append(around[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+        tangents = [norm(sub(path[min(i + 1, n - 1)], path[max(i - 1, 0)])) for i in range(n)]
+        for j in range(m if closed_profile else m - 1):
+            j2 = (j + 1) % m
+            verts, normals, uvs, tris = [], [], [], []
+            for i in range(n):
+                edge = sub(rings[i][j2], rings[i][j])
+                nn = norm(cross(edge, tangents[i]))
+                verts += [rings[i][j], rings[i][j2]]
+                normals += [nn, nn]
+                uvs += [(along[i] / tu, around[j] / tu), (along[i] / tu, around[j + 1] / tu)]
+            for i in range(n - 1):
+                a, b, c, d = 2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1
+                tris += [(a, c, b), (a, d, c)]
+            self.mesh(key, verts, tris, normals=normals, uvs=uvs, **kw)
+        if caps:
+            self.face(key, rings[0], **kw)
+            self.face(key, rings[-1][::-1], **kw)
+
+    def card(self, key, c, right, up, uv_rect=(0, 0, 1, 1), tint=None):
+        """A textured rectangle for foliage: centre, half-width vector, half-height vector."""
+        u0, v0, u1, v1 = uv_rect
+        pts = [sub(sub(c, right), up), sub(add(c, right), up), add(add(c, right), up), add(sub(c, right), up)]
+        self.mesh(key, pts, [(0, 1, 2), (0, 2, 3)], uvs=[(u0, v1), (u1, v1), (u1, v0), (u0, v0)], tint=tint)
+
+    def triangles(self):
+        return sum(len(p["idx"]) // 3 for p in self.parts.values())
+
+    # ---- export --------------------------------------------------------------------------------
+    def export(self, name=None):
+        name = name or self.name
+        os.makedirs(ASSET_DIR, exist_ok=True)
+        write_glb(os.path.join(ASSET_DIR, name + ".glb"), name, self.parts)
+        return self.triangles()
+
+
+def write_glb(path, name, parts):
+    blob = bytearray()
+    views, accessors, images, textures, materials, prims = [], [], [], [], [], []
+    image_index = {}
+
+    def view(data, target=None):
+        while len(blob) % 4:
+            blob.append(0)
+        v = {"buffer": 0, "byteOffset": len(blob), "byteLength": len(data)}
+        if target:
+            v["target"] = target
+        blob.extend(data)
+        views.append(v)
+        return len(views) - 1
+
+    def accessor(arr, ctype, kind, target, **extra):
+        accessors.append(dict(bufferView=view(arr.tobytes(), target), componentType=ctype, count=len(arr),
+                              type=kind, **extra))
+        return len(accessors) - 1
+
+    def texture(file):
+        if file not in image_index:
+            with open(os.path.join(TEX_DIR, file), "rb") as f:
+                data = f.read()
+            images.append({"bufferView": view(data), "mimeType": "image/png" if file.endswith("png") else "image/jpeg",
+                           "name": file.rsplit(".", 1)[0]})
+            textures.append({"source": len(images) - 1, "sampler": 0})
+            image_index[file] = len(textures) - 1
+        return image_index[file]
+
+    chunks = []
+    for key in sorted(parts):
+        p = parts[key]
+        for at in range(0, len(p["idx"]), 3 * 21000):
+            used, local = np.unique(np.asarray(p["idx"][at:at + 3 * 21000]), return_inverse=True)
+            sub_part = {k: np.asarray(p[k])[used] for k in ("pos", "nrm", "uv", "col")}
+            sub_part["idx"] = local.ravel()
+            chunks.append((key, sub_part))
+    made = {}
+    for key, p in chunks:
+        spec = SPECS[key]
+        pbr = {"metallicFactor": 0.0, "roughnessFactor": spec.get("roughness", 1.0),
+               "baseColorFactor": list(spec.get("color", (1.0, 1.0, 1.0, 1.0)))}
+        m = {"name": key, "pbrMetallicRoughness": pbr}
+        if "albedo" in spec:
+            pbr["baseColorTexture"] = {"index": texture(spec["albedo"])}
+        if "normal" in spec:
+            m["normalTexture"] = {"index": texture(spec["normal"])}
+        if "orm" in spec:
+            pbr["metallicRoughnessTexture"] = {"index": texture(spec["orm"])}
+        if spec.get("alpha"):
+            m["alphaMode"] = "MASK"
+            m["alphaCutoff"] = 0.5
+        if spec.get("double_sided"):
+            m["doubleSided"] = True
+        if spec.get("glow"):
+            m["emissiveFactor"] = list(spec["glow"])
+        if key not in made:
+            made[key] = len(materials)
+            materials.append(m)
+
+        pos = np.asarray(p["pos"], dtype="<f4")
+        nrm = np.asarray(p["nrm"], dtype="<f4")
+        uv = np.asarray(p["uv"], dtype="<f4")
+        col = np.ones((len(pos), 4))
+        col[:, :3] = np.asarray(p["col"])
+        col = (np.clip(col, 0, 1) * 255 + 0.5).astype(np.uint8)
+        # Weld identical vertices: flat shading made three per triangle.
+        packed = np.concatenate([pos.view(np.uint8).reshape(len(pos), -1), nrm.view(np.uint8).reshape(len(pos), -1),
+                                 uv.view(np.uint8).reshape(len(pos), -1), col], axis=1)
+        rows = np.ascontiguousarray(packed).view(np.dtype((np.void, packed.shape[1]))).ravel()
+        _, first, inverse = np.unique(rows, return_index=True, return_inverse=True)
+        pos, nrm, uv, col = pos[first], nrm[first], uv[first], col[first]
+        idx = inverse.ravel()[np.asarray(p["idx"])]
+        attributes = {
+            "POSITION": accessor(pos, 5126, "VEC3", 34962, min=pos.min(0).tolist(), max=pos.max(0).tolist()),
+            "NORMAL": accessor(nrm, 5126, "VEC3", 34962),
+            "TEXCOORD_0": accessor(uv, 5126, "VEC2", 34962),
+            "COLOR_0": accessor(col, 5121, "VEC4", 34962, normalized=True),
+        }
+        indices = accessor(idx.astype("<u2"), 5123, "SCALAR", 34963)
+        prims.append({"attributes": attributes, "indices": indices, "material": made[key]})
+
+    while len(blob) % 4:
+        blob.append(0)
+    doc = {"asset": {"version": "2.0", "generator": "crownmarket kit"}, "scene": 0, "scenes": [{"nodes": [0]}],
+           "nodes": [{"mesh": 0, "name": name}], "meshes": [{"name": name, "primitives": prims}],
+           "materials": materials, "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(blob)}]}
+    if images:
+        doc["images"] = images
+        doc["textures"] = textures
+        doc["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}]
+    js = json.dumps(doc, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    total = 12 + 8 + len(js) + 8 + len(blob)
+    with open(path, "wb") as f:
+        f.write(struct.pack("<4sII", b"glTF", 2, total))
+        f.write(struct.pack("<II", len(js), 0x4E4F534A) + js)
+        f.write(struct.pack("<II", len(blob), 0x004E4942) + bytes(blob))

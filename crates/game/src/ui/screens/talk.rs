@@ -1,0 +1,314 @@
+//! A conversation with anyone: what they say, what can be said back and what that does, and the other matters
+//! that can be put to them. It can be left at any moment.
+use super::super::draw::Rect;
+use super::super::text::{Face, TextStyle};
+use super::super::theme;
+use super::super::widgets::{Btn, Cx};
+use super::super::{Layout, Tap};
+use super::kit::{self, Opt};
+use super::{people, satchel};
+use bb_sim::ids::{item, person::*};
+use bb_sim::world::dialogue::{Beat, Topic, lines_for};
+use bb_sim::world::electors::{ELECTORS, Office};
+use bb_sim::world::journal::item_name;
+use bb_sim::world::promises::Term;
+use bb_sim::{Action, Money, PersonId};
+use glam::Vec2;
+
+/// The person being spoken with: the one chosen, else whoever holds something out, else whoever is in reach.
+fn partner(cx: &Cx<'_>) -> PersonId {
+    cx.sel
+        .talk
+        .or_else(|| super::hud::pending_offer(cx).map(|(_, from)| from))
+        .or(cx.reach)
+        .unwrap_or(YSABEL)
+}
+
+pub fn draw(cx: &mut Cx<'_>) {
+    let w = cx.world;
+    let who = partner(cx);
+    let person = &w.people[&who];
+    let here = w.locate(who) == w.player_spot && person.alive;
+    let phone = cx.layout == Layout::Phone;
+    let area = kit::safe(cx).inset(if phone { 5.0 } else { 14.0 });
+
+    // The replies stand on the right; the speaker and their words at the lower left. The street shows above.
+    let right_w = (area.w() * if phone { 0.5 } else { 0.42 }).max(340.0);
+    let panel = Rect::new(area.max.x - right_w, area.min.y, right_w, area.h());
+    cx.panel(panel);
+    let inner = panel.inset(if phone { 8.0 } else { 14.0 });
+    cx.button(
+        "leave",
+        Rect::new(inner.max.x - 136.0, inner.min.y, 136.0, 48.0),
+        "Leave",
+        Btn::tap(Tap::Home).key("Esc"),
+    );
+    kit::heading(
+        cx,
+        Rect::new(inner.min.x, inner.min.y + 4.0, inner.w() - 144.0, 40.0),
+        "Speaking",
+    );
+    let mut right = Rect::new(inner.min.x, inner.min.y + 54.0, inner.w(), inner.h() - 54.0);
+    if !cx.sel.news.is_empty() {
+        kit::news(cx, Rect::new(right.min.x, right.max.y - 48.0, right.w(), 48.0));
+        right = Rect::new(right.min.x, right.min.y, right.w(), right.h() - 54.0);
+    }
+
+    let left_w = panel.min.x - area.min.x - 8.0;
+    let plate_h = (area.h() * if phone { 0.48 } else { 0.34 }).max(150.0);
+    let plate = Rect::new(area.min.x, area.max.y - plate_h, left_w, plate_h);
+    cx.plate(plate);
+    let br = if phone { 46.0 } else { 92.0 };
+    let bust = Vec2::new(plate.min.x + br + 10.0, plate.min.y - br * 0.45);
+    cx.list.circle(bust, br + 7.0, theme::PANEL_LO);
+    cx.list.ring(bust, br + 6.0, 2.0, theme::GOLD);
+    cx.portrait(who, bust, br);
+    // Their name and place beside the bust, above the words.
+    let name = person.name.clone();
+    let role = kit::role(w, who);
+    let ns = TextStyle::new(cx.t(if phone { 19.0 } else { 26.0 }), Face::Medium, theme::IVORY);
+    let rs = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Italic, theme::IVORY);
+    let x = bust.x + br + 16.0;
+    let nw = cx
+        .text
+        .measure(&name, &ns, None)
+        .x
+        .max(cx.text.measure(&role, &rs, None).x);
+    let tall = ns.size * 1.3 + rs.size * 1.3 + 8.0;
+    let tag = Rect::new(
+        x,
+        plate.min.y - tall - 6.0,
+        (nw + 24.0).min(plate.max.x - x),
+        tall,
+    );
+    cx.plate(tag);
+    cx.label(
+        Rect::new(x + 12.0, tag.min.y + 4.0, tag.w() - 16.0, ns.size * 1.3),
+        &name,
+        ns,
+    );
+    cx.label(
+        Rect::new(
+            x + 12.0,
+            tag.min.y + 4.0 + ns.size * 1.3,
+            tag.w() - 16.0,
+            rs.size * 1.3,
+        ),
+        &role,
+        rs,
+    );
+    let top = br * 0.55 + 12.0;
+    let words = Rect::new(
+        plate.min.x + 14.0,
+        plate.min.y + top,
+        plate.w() - 28.0,
+        plate.h() - top - 8.0,
+    );
+
+    let beats = lines_for(w, w.player, who);
+    let beat = beats.get(cx.sel.beat.min(beats.len().saturating_sub(1)));
+    let line = match (&cx.sel.answer, beat) {
+        (Some((said, answer)), _) => vec![format!("You: \u{201c}{said}\u{201d}"), quoted(answer)],
+        _ if !person.alive => vec![format!("{} is dead.", person.name)],
+        _ if !here => vec![format!("{} is not here.", person.name)],
+        (None, Some(b)) => vec![quoted(b.text)],
+        _ if who.0 >= FIRST_RESIDENT => vec![quoted(&w.resident_line(who))],
+        _ => vec![format!("{} has nothing new to say to you.", person.name)],
+    };
+    kit::text(cx, words, &line, theme::IVORY);
+
+    if !person.alive {
+        return;
+    }
+    if !here {
+        let opts = people::away(cx, who);
+        return kit::options(cx, right, opts, 1);
+    }
+    if cx.sel.answer.is_some() {
+        let mut opts = Vec::new();
+        // The letter may just have changed hands: offer to open it where it was handed over.
+        if satchel::unread(w) {
+            opts.extend(satchel::open_or_keep(cx));
+        }
+        let go_on = Opt::new("continue", "Go on talking", "", Tap::Beat(0));
+        opts.push(if opts.is_empty() { go_on.primary() } else { go_on });
+        return kit::options(cx, right, opts, 1);
+    }
+
+    // Two sections: what they are talking about, and what else can be put to them.
+    let matters = matters(cx, who);
+    let section = cx.sel.section;
+    let mut top = right.min.y;
+    if who.0 < FIRST_RESIDENT {
+        let half = (right.w() - 6.0) * 0.5;
+        for (i, (key, label)) in [("tab-say", "Reply"), ("tab-matters", "Other matters")]
+            .iter()
+            .enumerate()
+        {
+            let r = Rect::new(right.min.x + i as f32 * (half + 6.0), top, half, 48.0);
+            cx.button(key, r, label, Btn::tap(Tap::Section(i)).primary_if(i == section));
+        }
+        top += 54.0;
+    }
+    let list = Rect::new(right.min.x, top, right.w(), right.max.y - top);
+    let opts = if section == 1 {
+        matters
+    } else {
+        replies(cx, beat, beats.len())
+    };
+    kit::options(cx, list, opts, 1);
+}
+
+fn quoted(s: &str) -> String {
+    if s.starts_with('\'') || s.contains(" \u{2018}") || s.contains(". '") {
+        s.to_string()
+    } else {
+        format!("\u{201c}{s}\u{201d}")
+    }
+}
+
+fn replies(cx: &Cx<'_>, beat: Option<&Beat>, beats: usize) -> Vec<Opt> {
+    let mut opts = Vec::new();
+    for (i, reply) in beat.iter().flat_map(|b| b.replies.iter()).enumerate() {
+        let answered = Tap::Answer {
+            said: reply.text.to_string(),
+            answer: reply.answer.to_string(),
+        };
+        opts.push(match &reply.action {
+            Some(a) => {
+                let mut o = kit::act_then(cx, reply.text, a.clone(), vec![answered]);
+                if let (Action::Obtain { item }, false) = (a, o.enabled) {
+                    o.note = format!("{}: {}", item_name(*item), o.note);
+                }
+                o
+            }
+            None => Opt::new(format!("say-{i}"), reply.text, "Only talk.", answered),
+        });
+    }
+    if beats > 1 {
+        let next = (cx.sel.beat + 1) % beats;
+        opts.push(Opt::new(
+            "other-line",
+            "Something else on your mind?",
+            "",
+            Tap::Beat(next),
+        ));
+    }
+    opts
+}
+
+/// Everything else that concerns this person, whether or not their talk has come round to it.
+fn matters(cx: &Cx<'_>, who: PersonId) -> Vec<Opt> {
+    let w = cx.world;
+    let me = w.player;
+    let mut opts = Vec::new();
+    let talk = |topic| Action::Talk { with: who, topic };
+    let elector = ELECTORS.contains(&who) && !w.council_done;
+    for (&object, &to) in &w.offers {
+        if to == me && w.holder.get(&object) == Some(&who) {
+            let take = Action::TakeOfferedItem {
+                item: object,
+                from: who,
+            };
+            opts.push(kit::act(cx, format!("Take {}", item_name(object)), take).primary());
+            let decline = Action::DeclineOffer {
+                item: object,
+                from: who,
+            };
+            opts.push(kit::act(cx, "Not now, keep it", decline));
+        }
+    }
+    if who == YSABEL
+        && w.holder.get(&item::YSABEL_LETTER) == Some(&YSABEL)
+        && !w.offers.contains_key(&item::YSABEL_LETTER)
+    {
+        opts.push(kit::act(cx, "May I have your letter now?", talk(Topic::Letter)).primary());
+    }
+    if elector && who != ROLF {
+        let mut ask = kit::act(cx, "Where do you stand on the vote?", talk(Topic::Stance));
+        if let Some(k) = w.known_stance(me, who) {
+            ask.note = format!("{} Last heard: {}.", ask.note, stance_word(k.stance));
+        }
+        opts.push(ask);
+    }
+    for (&object, &holder) in &w.holder {
+        if holder == who && object != item::YSABEL_LETTER {
+            let get = Action::Obtain { item: object };
+            opts.push(kit::act(cx, format!("Ask for {}", item_name(object)), get));
+        }
+    }
+    for object in item::EVIDENCE {
+        if w.holder.get(&object) == Some(&me) && !w.toll.concealed.contains(&object) {
+            let show = Action::Present {
+                item: object,
+                to: who,
+            };
+            opts.push(kit::act(cx, format!("Show {}", item_name(object)), show));
+        }
+    }
+    if me == EDRIC {
+        for term in terms() {
+            if term.to_person() != who || w.promises.values().any(|p| p.term.pledge() == term.pledge()) {
+                continue;
+            }
+            let promise = Action::Promise { to: who, term };
+            opts.push(kit::act(
+                cx,
+                format!("Promise {}", kit::term_words(term)),
+                promise,
+            ));
+        }
+    }
+    if elector && who != ROLF && me == EDRIC {
+        for office in Office::ALL {
+            let appoint = Action::Appoint { to: who, office };
+            opts.push(kit::act(cx, format!("Make them {}", office.title()), appoint));
+        }
+    }
+    if who == ELINOR && me == EDRIC && !w.flags.contains(&bb_sim::world::dialogue::Flag::FamilyAgreed) {
+        let ask = Action::Persuade {
+            who,
+            topic: Topic::Archive,
+        };
+        opts.push(kit::act(cx, "Open the family archive to me", ask));
+        let grain = Action::Persuade {
+            who,
+            topic: Topic::Grain,
+        };
+        opts.push(kit::act(cx, "Stand with me on the grain stores", grain));
+    }
+    if opts.is_empty() {
+        opts.push(Opt::new(
+            "nothing",
+            "Nothing else to put to them",
+            "",
+            Tap::Section(0),
+        ));
+    }
+    opts
+}
+
+/// The bargains the house can offer.
+pub fn terms() -> [Term; 6] {
+    [
+        Term::RestoreTolls,
+        Term::OpenAudit,
+        Term::GrainReserve {
+            measures: 200,
+            gold: Money::gold(60),
+        },
+        Term::ChapelRepair {
+            gold: Money::gold(40),
+        },
+        Term::GuildLiberties,
+        Term::KeepSilence,
+    ]
+}
+
+pub fn stance_word(s: bb_sim::Stance) -> &'static str {
+    match s {
+        bb_sim::Stance::Supports => "for you",
+        bb_sim::Stance::Undecided => "undecided",
+        bb_sim::Stance::Opposes => "against you",
+    }
+}

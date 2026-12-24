@@ -1,0 +1,570 @@
+//! What the campaign's screens share: a framed page with a way out, a list of choices that says what each one
+//! costs or why it cannot be taken, long text by pages, and the warning before an appointment is missed.
+use super::super::draw::Rect;
+use super::super::ornament;
+use super::super::text::{Align, Face, TextStyle};
+use super::super::theme;
+use super::super::widgets::{Btn, Cx};
+use super::super::{Ask, Layout, Screen, Tap, UiCommand};
+use bb_sim::ids::person::*;
+use bb_sim::world::electors::OFFICE_INFLUENCE;
+use bb_sim::world::journal::item_name;
+use bb_sim::world::promises::{Status, Term};
+use bb_sim::world::succession::Milestone;
+use bb_sim::{Action, PersonId, Spot, Time, World};
+use glam::Vec2;
+
+/// The room inside the safe area.
+pub fn safe(cx: &Cx<'_>) -> Rect {
+    Rect::new(
+        cx.safe.left,
+        cx.safe.top,
+        cx.size.x - cx.safe.left - cx.safe.right,
+        cx.size.y - cx.safe.top - cx.safe.bottom,
+    )
+}
+
+/// A page over the street: its title on a plaque, a button that leaves it, what has just changed, and the
+/// room that is left.
+pub fn frame(cx: &mut Cx<'_>, title: &str, leave: Option<(&str, Tap)>) -> Rect {
+    let phone = cx.layout == Layout::Phone;
+    let full = Rect::new(0.0, 0.0, cx.size.x, cx.size.y);
+    cx.list.rect(full, theme::BACKDROP.alpha(0.6));
+    let area = safe(cx);
+    let r = if phone {
+        area.inset(5.0)
+    } else {
+        area.centered(area.w().min(1040.0), area.h().min(660.0))
+    };
+    cx.panel(r);
+    if !phone {
+        for (corner, dir) in [
+            (r.min, Vec2::new(1.0, 1.0)),
+            (Vec2::new(r.max.x, r.min.y), Vec2::new(-1.0, 1.0)),
+        ] {
+            ornament::corner_foliage(cx.list, corner - dir * 8.0, dir, 120.0);
+        }
+    }
+    let inner = r.inset(if phone { 9.0 } else { 20.0 });
+    let head = Rect::new(inner.min.x, inner.min.y, inner.w(), 48.0);
+    let mut room = head.w();
+    if let Some((label, tap)) = leave {
+        // Opened from a management screen, leaving goes back to it.
+        let deeper = tap == Tap::Home && cx.stack.len() > 2;
+        let tap = if deeper { Tap::Pop } else { tap };
+        let label = if deeper { "Back" } else { label };
+        let b = Rect::new(head.max.x - 136.0, head.min.y, 136.0, 48.0);
+        cx.button("leave", b, label, Btn::tap(tap).key("Esc"));
+        room -= 148.0;
+    }
+    heading(cx, Rect::new(head.min.x, head.min.y + 4.0, room, 40.0), title);
+    let mut body = Rect::new(
+        inner.min.x,
+        head.max.y + 6.0,
+        inner.w(),
+        inner.max.y - head.max.y - 6.0,
+    );
+    // Screens that already tell what happened do without the strip.
+    let tells = matches!(
+        cx.stack.last(),
+        Some(
+            Screen::Sitting
+                | Screen::News
+                | Screen::Heir
+                | Screen::Ending
+                | Screen::Credits
+                | Screen::Saves
+                | Screen::Confirm
+        )
+    );
+    if !cx.sel.news.is_empty() && !tells {
+        let h = if phone { 48.0 } else { 52.0 };
+        news(cx, Rect::new(body.min.x, body.max.y - h, body.w(), h));
+        body = Rect::new(body.min.x, body.min.y, body.w(), body.h() - h - 6.0);
+    }
+    body
+}
+
+/// A title in ink on a pointed gold plaque, as the management screens head their pages.
+pub fn heading(cx: &mut Cx<'_>, r: Rect, title: &str) {
+    let st = TextStyle::new(cx.t(20.0), Face::Medium, theme::INK_DARK).align(Align::Center);
+    let w = (cx.text.measure(title, &st, None).x + 76.0).min(r.w());
+    let plaque = Rect::new(r.min.x, r.min.y, w, r.h());
+    ornament::pointed_plaque(cx.list, plaque, theme::PLAQUE_HI, theme::GOLD_LIGHT);
+    cx.label(plaque.inset(4.0), title, st);
+    if r.max.x - plaque.max.x > 60.0 {
+        ornament::divider(cx.list, plaque.max.x + 10.0, r.max.x, r.center().y, theme::GOLD);
+    }
+}
+
+/// What has just changed, on one small framed strip: the weightiest first and a count of the rest. It fades,
+/// and tapping it opens the Journal.
+pub fn news(cx: &mut Cx<'_>, r: Rect) {
+    let alpha = cx.sel.news_alpha;
+    let Some(line) = cx.sel.news.first().cloned() else {
+        return;
+    };
+    if alpha <= 0.0 {
+        return;
+    }
+    cx.list.rect(r, theme::PANEL_LO.alpha(0.9 * alpha));
+    ornament::gold_frame(cx.list, r, 7.0, theme::GOLD.alpha(alpha));
+    let more = cx.sel.news.len() - 1;
+    let tail = if more > 0 { 44.0 } else { 0.0 };
+    let room = Rect::new(r.min.x + 12.0, r.min.y + 2.0, r.w() - 24.0 - tail, r.h() - 4.0);
+    let mut st = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Italic, theme::IVORY.alpha(alpha))
+        .align(Align::Center);
+    // Two lines if need be; smaller only when even that will not do.
+    while cx.layout(&line, &st, Some(room.w())).height > room.h() && st.size > 14.0 {
+        st.size -= 0.5;
+    }
+    let h = cx.layout(&line, &st, Some(room.w())).height.min(room.h());
+    let y = room.center().y - h * 0.5;
+    cx.list.push_clip(r);
+    cx.paragraph(Rect::new(room.min.x, y, room.w(), h), &line, st);
+    cx.list.pop_clip();
+    if more > 0 {
+        let st = TextStyle::new(cx.t(16.0), Face::Medium, theme::GOLD_LIGHT.alpha(alpha));
+        cx.label(
+            Rect::new(r.max.x - tail - 4.0, r.min.y, tail, r.h()),
+            &format!("+{more}"),
+            st,
+        );
+    }
+    cx.hot("news", r);
+    cx.hit(
+        "news",
+        r,
+        Tap::Seq(vec![Tap::Dismiss, Tap::Push(Screen::Journal)]),
+        true,
+    );
+}
+
+/// One thing that can be chosen.
+pub struct Opt {
+    pub key: String,
+    pub label: String,
+    /// What it costs or does, or why it cannot be done.
+    pub note: String,
+    pub tap: Tap,
+    pub enabled: bool,
+    pub primary: bool,
+}
+
+impl Opt {
+    pub fn new(key: impl Into<String>, label: impl Into<String>, note: impl Into<String>, tap: Tap) -> Self {
+        Opt {
+            key: key.into(),
+            label: label.into(),
+            note: note.into(),
+            tap,
+            enabled: true,
+            primary: false,
+        }
+    }
+    pub fn primary(mut self) -> Self {
+        self.primary = true;
+        self
+    }
+    pub fn refused(mut self, why: impl Into<String>) -> Self {
+        self.enabled = false;
+        self.note = why.into();
+        self
+    }
+}
+
+const GAP: f32 = 6.0;
+
+fn height_of(cx: &mut Cx<'_>, o: &Opt, w: f32) -> f32 {
+    let ls = TextStyle::new(cx.t(theme::BODY_DP), Face::Medium, theme::INK);
+    let ns = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Italic, theme::INK);
+    let mut h = cx.layout(&o.label, &ls, Some(w - 20.0)).height;
+    if !o.note.is_empty() {
+        h += cx.layout(&o.note, &ns, Some(w - 20.0)).height;
+    }
+    (h + 8.0).max(theme::MIN_TARGET_DP)
+}
+
+/// Draws the choices in `columns`, as many as fit, with a button for the rest. Nothing scrolls, so every
+/// choice is reached the same way by finger, mouse and keys.
+pub fn options(cx: &mut Cx<'_>, r: Rect, opts: Vec<Opt>, columns: usize) {
+    if opts.is_empty() {
+        return;
+    }
+    let cw = (r.w() - GAP * (columns as f32 - 1.0)) / columns as f32;
+    let heights: Vec<f32> = opts.iter().map(|o| height_of(cx, o, cw)).collect();
+    // Lay out into pages; try the whole height first and keep room for the turner only if needed.
+    let pages = |room: f32| {
+        let mut pages: Vec<Vec<(usize, Rect)>> = vec![Vec::new()];
+        let (mut col, mut y) = (0, 0.0);
+        for (i, h) in heights.iter().enumerate() {
+            if y + h > room && y > 0.0 {
+                col += 1;
+                y = 0.0;
+                if col == columns {
+                    col = 0;
+                    pages.push(Vec::new());
+                }
+            }
+            let x = r.min.x + col as f32 * (cw + GAP);
+            pages
+                .last_mut()
+                .expect("one page")
+                .push((i, Rect::new(x, r.min.y + y, cw, *h)));
+            y += h + GAP;
+        }
+        pages
+    };
+    let mut laid = pages(r.h());
+    if laid.len() > 1 {
+        laid = pages(r.h() - theme::MIN_TARGET_DP - GAP);
+    }
+    let page = cx.sel.page.min(laid.len() - 1);
+    for (i, rect) in &laid[page] {
+        option(cx, *rect, &opts[*i]);
+    }
+    if laid.len() > 1 {
+        let next = (page + 1) % laid.len();
+        let b = Rect::new(
+            r.min.x,
+            r.max.y - theme::MIN_TARGET_DP,
+            r.w(),
+            theme::MIN_TARGET_DP,
+        );
+        let label = format!("More choices ({} of {})", page + 1, laid.len());
+        cx.button("more", b, &label, Btn::tap(Tap::Page(next)));
+    }
+}
+
+/// One choice: its words, and under them what it costs or why not.
+fn option(cx: &mut Cx<'_>, r: Rect, o: &Opt) {
+    let mut b = Btn::tap(o.tap.clone()).primary_if(o.primary && o.enabled);
+    if !o.enabled {
+        b = b.disabled(&o.note);
+    }
+    cx.button(&o.key, r, "", b);
+    let (ink, soft) = if !o.enabled {
+        (theme::DISABLED_INK, theme::DISABLED_INK)
+    } else if o.primary {
+        (theme::INK_DARK, theme::INK_DARK)
+    } else {
+        (theme::INK, theme::INK_MUTED)
+    };
+    let ls = TextStyle::new(cx.t(theme::BODY_DP), Face::Medium, ink);
+    let ns = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Italic, soft);
+    let w = r.w() - 20.0;
+    let lh = cx.layout(&o.label, &ls, Some(w)).height;
+    let nh = if o.note.is_empty() {
+        0.0
+    } else {
+        cx.layout(&o.note, &ns, Some(w)).height
+    };
+    let y = r.min.y + ((r.h() - lh - nh) * 0.5).max(2.0);
+    cx.paragraph(Rect::new(r.min.x + 10.0, y, w, lh), &o.label, ls);
+    if nh > 0.0 {
+        cx.paragraph(Rect::new(r.min.x + 10.0, y + lh, w, nh), &o.note, ns);
+    }
+}
+
+/// Fills pages with paragraphs, breaking a long one between sentences so that no page is left mostly empty.
+pub(super) fn paginate(
+    cx: &mut Cx<'_>,
+    paras: &[String],
+    st: &TextStyle,
+    w: f32,
+    room: f32,
+) -> Vec<Vec<(String, f32)>> {
+    let mut pages: Vec<Vec<(String, f32)>> = vec![Vec::new()];
+    let mut used = 0.0;
+    for para in paras {
+        let mut piece = String::new();
+        let mut height = 0.0;
+        for sentence in para.split_inclusive(". ") {
+            let longer = format!("{piece}{sentence}");
+            let h = cx.layout(&longer, st, Some(w)).height + 8.0;
+            if used + h > room && (used > 0.0 || !piece.is_empty()) {
+                if !piece.is_empty() {
+                    pages
+                        .last_mut()
+                        .expect("one page")
+                        .push((std::mem::take(&mut piece), height));
+                }
+                pages.push(Vec::new());
+                used = 0.0;
+                piece = sentence.to_string();
+                height = cx.layout(&piece, st, Some(w)).height + 8.0;
+            } else {
+                piece = longer;
+                height = h;
+            }
+        }
+        if !piece.is_empty() {
+            used += height;
+            pages.last_mut().expect("one page").push((piece, height));
+        }
+    }
+    pages
+}
+
+/// Paragraphs, as many to a page as fit, with buttons to turn.
+pub fn text(cx: &mut Cx<'_>, r: Rect, paras: &[String], color: super::super::UiColor) {
+    let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Regular, color);
+    let mut pages = paginate(cx, paras, &st, r.w(), r.h());
+    let turner = theme::MIN_TARGET_DP + GAP;
+    if pages.len() > 1 {
+        pages = paginate(cx, paras, &st, r.w(), r.h() - turner);
+    }
+    let page = cx.sel.leaf.min(pages.len() - 1);
+    let mut y = r.min.y;
+    cx.list.push_clip(r);
+    for (piece, h) in &pages[page] {
+        cx.paragraph(Rect::new(r.min.x, y, r.w(), *h), piece, st);
+        y += h;
+    }
+    cx.list.pop_clip();
+    if pages.len() > 1 {
+        let y = r.max.y - theme::MIN_TARGET_DP;
+        let w = 150.0_f32.min((r.w() - 70.0) * 0.5);
+        let back = Btn::tap(Tap::Leaf(page.saturating_sub(1)));
+        let back = if page == 0 {
+            back.disabled("This is the first page.")
+        } else {
+            back
+        };
+        cx.button("text-prev", Rect::new(r.min.x, y, w, 48.0), "Previous", back);
+        let next = Btn::tap(Tap::Leaf(page + 1));
+        let next = if page + 1 == pages.len() {
+            next.disabled("This is the last page.")
+        } else {
+            next
+        };
+        cx.button("text-next", Rect::new(r.max.x - w, y, w, 48.0), "Next", next);
+        let count = format!("{} of {}", page + 1, pages.len());
+        let cs = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Italic, color).align(Align::Center);
+        cx.label(Rect::new(r.min.x + w, y, r.w() - 2.0 * w, 48.0), &count, cs);
+    }
+}
+
+pub fn clock(t: Time) -> String {
+    format!("{:02}:{:02}", t.hour(), t.minute_of_day() % 60)
+}
+
+pub fn when(t: Time) -> String {
+    let d = t.date();
+    format!(
+        "{} {}, {}",
+        d.day,
+        bb_sim::calendar::MONTHS[d.month as usize - 1],
+        clock(t)
+    )
+}
+
+/// A length of time as the player would say it.
+pub fn span(minutes: i64) -> String {
+    let n = |n: i64, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "s" });
+    match minutes {
+        0..60 => n(minutes, "minute"),
+        60..1440 if minutes % 60 == 0 => n(minutes / 60, "hour"),
+        60..1440 => format!("{} {}", n(minutes / 60, "hour"), n(minutes % 60, "minute")),
+        1440..86400 => n(minutes / 1440, "day"),
+        _ => n(minutes / 525960 + i64::from(minutes < 525960), "year"),
+    }
+}
+
+pub fn term_words(term: Term) -> String {
+    match term {
+        Term::RestoreTolls => "the river tolls restored".into(),
+        Term::OpenAudit => "the toll accounts opened to her".into(),
+        Term::GrainReserve { measures, gold } => format!(
+            "{measures} measures locked away at Goldacre for {} gold",
+            gold.whole_gold()
+        ),
+        Term::ChapelRepair { gold } => format!("Oakwood chapel roofed for {} gold", gold.whole_gold()),
+        Term::GuildLiberties => "no toll on guild carts, and an open count".into(),
+        Term::KeepSilence => "silence about his nephew's account".into(),
+    }
+}
+
+/// How the person is known: office or tie to the house for the principals, work for townspeople.
+pub fn role(w: &World, who: PersonId) -> String {
+    match who {
+        FERRYMAN => "Works the ferry at Heron Bridge".into(),
+        MASON => "Master mason of Oakwood".into(),
+        HERALD => "Herald of Crownmarket".into(),
+        CLERK => "Keeper of the guild register".into(),
+        MILLER => "Miller of Crownmarket".into(),
+        PIERS => "Master of Holt & Sons".into(),
+        _ if who.0 >= FIRST_RESIDENT => format!("{:?}", w.people[&who].trade),
+        _ => super::super::data::role(who, w.player).into(),
+    }
+}
+
+/// What the player would know an action does before doing it.
+pub fn consequence(w: &World, action: &Action) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    match action {
+        Action::TakeOfferedItem { .. } => parts.push("It becomes yours.".into()),
+        Action::DeclineOffer { .. } => parts.push("It stays where it is. You can ask later.".into()),
+        Action::Promise { term, .. } => parts.push(format!(
+            "A promise: {}, by {}. Breaking it costs standing.",
+            term_words(*term),
+            term.due().date()
+        )),
+        Action::Obtain { item } => match w.obtain_fee(w.player, *item) {
+            Some(fee) if fee.0 > 0 => parts.push(format!("Costs {} gold.", fee.whole_gold())),
+            _ => parts.push(format!("You get {}.", item_name(*item))),
+        },
+        Action::Appoint { to, office } => {
+            let (holding, stipend) = office.stipend();
+            parts.push(format!(
+                "Costs {OFFICE_INFLUENCE} influence and {} gold a month from {}. {}",
+                stipend.whole_gold(),
+                bb_sim::ids::place_name(holding),
+                office.offends(*to)
+            ));
+        }
+        Action::Present { .. } => parts.push("They will know what it says.".into()),
+        Action::Talk { .. } => {}
+        Action::Persuade { .. } => parts.push("The household's stores and archive open to you.".into()),
+        Action::Conceal { .. } => parts.push("Nobody can read it. Its absence may be noticed.".into()),
+        Action::SendMessenger { to, .. } => {
+            let ride = 2 * bb_sim::geo::news_minutes(w.player_spot.place(), w.locate(*to).place());
+            parts.push(format!("The rider is back in {}.", span(ride)));
+        }
+        Action::Negotiate { .. } => parts.push("He answers; nothing is bound yet.".into()),
+        _ => {}
+    }
+    let cost = w.cost(w.player, action);
+    if cost > 0 {
+        parts.push(format!("Takes {}.", span(cost)));
+    }
+    parts.join(" ")
+}
+
+/// Appointments that an action would run past: the vote, a decision's last day, a promise falling due.
+pub fn crossings(w: &World, action: &Action) -> Vec<String> {
+    let cost = w.cost(w.player, action);
+    let mut out = Vec::new();
+    if cost <= 0 {
+        return out;
+    }
+    let until = w.now.plus_minutes(cost);
+    let travel = match action {
+        Action::Travel { to } => Some(*to),
+        _ => None,
+    };
+    let at_table = travel.unwrap_or(w.player_spot) == Spot::CouncilChamber;
+    let passes = w.now < w.vote_at && until >= w.vote_at;
+    if !w.council_done
+        && passes
+        && (!at_table || until > w.vote_at || matches!(action, Action::AdvanceTo { .. }))
+    {
+        out.push(format!(
+            "The council votes at {}. This lasts until {}: you would not be there, and they will decide without you.",
+            when(w.vote_at),
+            when(until)
+        ));
+    }
+    if matches!(action, Action::Travel { .. } | Action::WaitUntil { .. }) && w.session.is_some() {
+        out.push("The council is sitting. Leave the table and they finish without you.".into());
+    }
+    for d in w.decisions.values() {
+        if d.answer.is_none() && d.deadline > w.now && d.deadline <= until {
+            out.push(format!("\u{201c}{}\u{201d} would go unanswered.", d.title));
+        }
+    }
+    for p in w.promises.values() {
+        let due = p.term.due();
+        if p.status == Status::Made && due > w.now && due <= until {
+            out.push(format!(
+                "Your promise to {} falls due on {}.",
+                w.people[&p.to].name,
+                due.date()
+            ));
+        }
+    }
+    out
+}
+
+/// The tap that does `action`, asking first if it would run past an appointment or cannot be taken back.
+pub fn tap(w: &World, action: &Action, then: Vec<Tap>) -> Tap {
+    let act = Tap::Cmd(UiCommand::Act {
+        actor: w.player,
+        action: action.clone(),
+    });
+    let mut all = then;
+    all.push(act);
+    let yes = Tap::Seq(all);
+    let mut lines = crossings(w, action);
+    let title = match action {
+        Action::Accuse { .. } => {
+            lines.push("Said in public, it cannot be unsaid.".into());
+            lines.push("A charge you cannot make good lands on someone who did nothing.".into());
+            "Accuse in public?"
+        }
+        Action::Conceal { .. } => {
+            lines.push("You will not be able to read it, show it or lay it before anyone again.".into());
+            "Put it away for good?"
+        }
+        Action::SettleCharter { .. } => {
+            lines.push("This binds the house. It is the last thing you will decide.".into());
+            "Set your seal to it?"
+        }
+        Action::AdvanceTo { .. } => {
+            lines.extend(pending(w));
+            "Let the time pass?"
+        }
+        _ if !lines.is_empty() => "Go on?",
+        _ => return yes,
+    };
+    Tap::Ask(Box::new(Ask {
+        title: title.into(),
+        lines,
+        yes,
+    }))
+}
+
+/// What is still open.
+pub fn pending(w: &World) -> Vec<String> {
+    let mut out: Vec<String> = w
+        .promises
+        .values()
+        .filter(|p| matches!(p.status, Status::Made | Status::Due))
+        .map(|p| format!("Still owed to {}: {}.", w.people[&p.to].name, term_words(p.term)))
+        .collect();
+    out.extend(
+        w.decisions
+            .values()
+            .filter(|d| d.answer.is_none())
+            .map(|d| format!("Waiting for your answer: {}.", d.title)),
+    );
+    out
+}
+
+/// A choice that performs `action`: enabled when the simulation allows it, with its cost or the reason not.
+pub fn act(cx: &Cx<'_>, label: impl Into<String>, action: Action) -> Opt {
+    act_then(cx, label, action, Vec::new())
+}
+
+/// As [`act`], doing these taps in the interface too.
+pub fn act_then(cx: &Cx<'_>, label: impl Into<String>, action: Action, then: Vec<Tap>) -> Opt {
+    let w = cx.world;
+    let note = consequence(w, &action);
+    let o = Opt::new(format!("act-{action:?}"), label, note, tap(w, &action, then));
+    match w.check(w.player, &action) {
+        Ok(()) => o,
+        Err(why) => o.refused(why.to_string()),
+    }
+}
+
+pub fn milestone_name(m: Milestone) -> &'static str {
+    match m {
+        Milestone::Winter1462 => "Winter, 1462",
+        Milestone::Lent1463 => "Lady Day, 1463",
+        Milestone::Years1465 => "Midsummer, 1465",
+        Milestone::Years1468 => "Michaelmas, 1468",
+        Milestone::HughAdult => "Hugh comes of age, 1471",
+        Milestone::Years1473 => "The wet spring of 1473",
+        Milestone::EdricDies => "The end of Edric's life, 1476",
+    }
+}

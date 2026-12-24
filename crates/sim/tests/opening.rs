@@ -71,3 +71,18 @@ fn a_save_round_trips_and_bad_files_are_refused() {
         Err(save::LoadError::FromNewerGame(999))
     );
 }
+
+#[test]
+fn an_older_save_keeps_its_clock_money_and_deaths() {
+    let mut w = World::new(9);
+    w.advance(600);
+    let mut old: serde_json::Value = serde_json::from_slice(&save::save(&w)).expect("json");
+    old["version"] = 2.into();
+    old["world"]["influence"] = 31.into();
+    old["world"]["people"]["3"]["alive"] = false.into();
+    let loaded = save::load(&serde_json::to_vec(&old).expect("json")).expect("version 2 loads");
+    assert_eq!((loaded.now, loaded.influence), (w.now, 31));
+    assert_eq!(loaded.treasury, w.treasury);
+    assert!(loaded.reconciles());
+    assert!(!loaded.people[&bb_sim::ids::person::MAUD].alive);
+}

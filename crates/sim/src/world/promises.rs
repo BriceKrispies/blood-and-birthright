@@ -1,7 +1,8 @@
-//! Promises. A promise is made, then falls due, then is kept or broken. A broken promise leaves a debt that the
-//! other party remembers, and it reaches the electors who hear of it.
+//! Promises. A promise is made, falls due, and is then kept or broken. A broken promise costs influence, sours
+//! the person it was made to, and is remembered by whoever hears of it.
 use super::World;
 use super::schedule::Happening;
+use super::toll::Subject;
 use crate::action::{Action, Refusal};
 use crate::ids::person;
 use crate::{EventId, EventKind, Money, PersonId, Time};
@@ -21,6 +22,10 @@ pub enum Pledge {
     GrainReserve,
     /// Oren's chapel: the repair is paid at Oakwood.
     Chapel,
+    /// Sir Hugh's guild: its carts pay no toll.
+    GuildLiberties,
+    /// Beran's quiet settlement: his nephew's account is never charged.
+    Silence,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +34,8 @@ pub enum Term {
     OpenAudit,
     GrainReserve { measures: i32, gold: Money },
     ChapelRepair { gold: Money },
+    GuildLiberties,
+    KeepSilence,
 }
 
 impl Term {
@@ -38,16 +45,19 @@ impl Term {
             Term::OpenAudit => Pledge::Audit,
             Term::GrainReserve { .. } => Pledge::GrainReserve,
             Term::ChapelRepair { .. } => Pledge::Chapel,
+            Term::GuildLiberties => Pledge::GuildLiberties,
+            Term::KeepSilence => Pledge::Silence,
         }
     }
 
     /// The person the promise is made to.
     pub fn to_person(&self) -> PersonId {
         match self {
-            Term::RestoreTolls => person::BERAN,
+            Term::RestoreTolls | Term::KeepSilence => person::BERAN,
             Term::OpenAudit => person::AGNES,
             Term::GrainReserve { .. } => person::MAUD,
             Term::ChapelRepair { .. } => person::OREN,
+            Term::GuildLiberties => person::SIR_HUGH,
         }
     }
 
@@ -57,6 +67,8 @@ impl Term {
             Term::OpenAudit => Time::at(1462, 10, 17, 12, 0),
             Term::GrainReserve { .. } => Time::at(1462, 12, 1, 0, 0),
             Term::ChapelRepair { .. } => Time::at(1463, 3, 25, 0, 0),
+            Term::GuildLiberties => Time::at(1463, 2, 1, 0, 0),
+            Term::KeepSilence => Time::at(1463, 3, 1, 0, 0),
         }
     }
 }
@@ -92,14 +104,25 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
     if term.to_person() != *to {
         return Err(Refusal::Requires("That promise is not made to this person."));
     }
-    if w.promises
-        .values()
-        .any(|p| p.term.pledge() == term.pledge() && p.to == *to && open(p))
-    {
-        return Err(Refusal::Requires("This promise is already made."));
+    if actor != person::EDRIC {
+        return Err(Refusal::Requires("That bargain died with your father."));
+    }
+    if w.promises.values().any(|p| p.term.pledge() == term.pledge()) {
+        return Err(Refusal::Requires("This promise has already been given."));
+    }
+    if !w.people[to].alive {
+        return Err(Refusal::Dead);
     }
     if w.locate(*to) != w.player_spot {
         return Err(Refusal::NotTogether);
+    }
+    if *term == Term::KeepSilence {
+        if w.toll.response != Some(super::toll::Response::AskSilence) {
+            return Err(Refusal::Requires("He has not asked for silence."));
+        }
+        if w.toll.claim(Subject::Beran) >= super::toll::Claim::Accused {
+            return Err(Refusal::Requires("It is too late for silence."));
+        }
     }
     Ok(())
 }
@@ -116,10 +139,9 @@ pub fn open_term(w: &World, pledge: Pledge) -> Option<Term> {
         .map(|p| p.term)
 }
 
-pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId {
-    let Action::Promise { to, term } = action else {
-        unreachable!("promises performs only promises")
-    };
+/// Records a new promise. A toll bargain does not stay private: Beran lets it be known.
+pub(crate) fn make(w: &mut World, actor: PersonId, term: Term) -> EventId {
+    let to = term.to_person();
     let id = PromiseId(w.next_promise);
     w.next_promise += 1;
     w.promises.insert(
@@ -132,9 +154,9 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
             status: Status::Made,
         },
     );
-    let due = term.due();
+    let due = term.due().max(w.now.plus_days(1));
     w.schedule_at(due, Happening::PromiseDue { id, stage: 0 });
-    w.record(
+    let event = w.record(
         EventKind::Promised {
             id,
             maker: actor,
@@ -145,23 +167,81 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
         &[actor, to],
         &[],
         &[actor, to],
-    )
+    );
+    if term == Term::RestoreTolls {
+        let at = w.now.plus_minutes(6 * 60);
+        for listener in [person::SIR_HUGH, person::YSABEL, person::MAUD, person::AGNES] {
+            w.schedule_at(
+                at,
+                Happening::Rumour {
+                    from: person::BERAN,
+                    of: event,
+                    to: listener,
+                },
+            );
+        }
+    }
+    event
 }
 
-/// The promise falls due, and a week later it is broken if it still has not been kept.
+pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId {
+    let Action::Promise { term, .. } = action else {
+        unreachable!("promises performs only promises")
+    };
+    make(w, actor, term)
+}
+
+/// Settles a promise one way or the other. A quiet bargain stays between the two of them.
+fn settle(w: &mut World, id: PromiseId, kept: bool, cause: Option<EventId>) {
+    let Some(p) = w.promises.get_mut(&id) else {
+        return;
+    };
+    p.status = if kept { Status::Kept } else { Status::Broken };
+    let (maker, to, silent) = (p.maker, p.to, p.term == Term::KeepSilence);
+    if !kept {
+        w.influence -= 10;
+        if let Some(person) = w.people.get_mut(&to) {
+            person.opinion = (person.opinion - 25).max(-100);
+        }
+    }
+    let kind = if kept {
+        EventKind::PromiseKept { id }
+    } else {
+        EventKind::PromiseBroken { id }
+    };
+    let causes: Vec<EventId> = cause.into_iter().collect();
+    let parties = [maker, to];
+    if silent {
+        let place = w.locate(to).place();
+        w.record_quietly(place, kind, &parties, &causes, &parties);
+    } else {
+        w.record(kind, &parties, &causes, &parties);
+    }
+}
+
+/// The promise falls due, and a week later it is broken if it still has not been kept. Two kinds keep
+/// themselves: silence that was held, and guild carts that were never charged a skimmed toll.
 pub(crate) fn due(w: &mut World, id: PromiseId, stage: u8) {
     let Some(promise) = w.promises.get(&id).cloned() else {
         return;
     };
+    let held = match promise.term {
+        Term::KeepSilence => true,
+        Term::GuildLiberties => !w.tolls_active || !w.skimmed,
+        _ => false,
+    };
     let parties = [promise.maker, promise.to];
     if stage == 0 && promise.status == Status::Made {
+        if held {
+            settle(w, id, true, None);
+            return;
+        }
         w.promises.get_mut(&id).expect("just read").status = Status::Due;
         w.record(EventKind::PromiseDue { id }, &parties, &[], &parties);
         let week = w.now.plus_days(7);
         w.schedule_at(week, Happening::PromiseDue { id, stage: 1 });
     } else if stage == 1 && promise.status == Status::Due {
-        w.promises.get_mut(&id).expect("just read").status = Status::Broken;
-        w.record(EventKind::PromiseBroken { id }, &parties, &[], &parties);
+        settle(w, id, false, None);
     }
 }
 
@@ -171,11 +251,25 @@ pub(crate) fn fulfil(w: &mut World, pledge: Pledge, cause: Option<EventId>) {
         .promises
         .iter()
         .find(|(_, p)| p.term.pledge() == pledge && open(p))
-        .map(|(id, p)| (*id, p.maker, p.to));
-    let Some((id, maker, to)) = found else { return };
-    w.promises.get_mut(&id).expect("just found").status = Status::Kept;
-    let causes: Vec<EventId> = cause.into_iter().collect();
-    w.record(EventKind::PromiseKept { id }, &[maker, to], &causes, &[maker, to]);
+        .map(|(id, _)| *id);
+    if let Some(id) = found {
+        settle(w, id, true, cause);
+    }
+}
+
+/// Charging Beran in public, or proving it, breaks a bargain of silence.
+pub(crate) fn break_silence(w: &mut World, subject: Subject) {
+    if subject != Subject::Beran {
+        return;
+    }
+    let found = w
+        .promises
+        .iter()
+        .find(|(_, p)| p.term == Term::KeepSilence && p.status != Status::Broken)
+        .map(|(id, _)| *id);
+    if let Some(id) = found {
+        settle(w, id, false, None);
+    }
 }
 
 /// Maud hears that grain was held at the toll: she asks the house to answer for her reserve.
@@ -187,15 +281,18 @@ pub(crate) fn revisit_grain(w: &mut World, event: EventId) {
     if !is_complaint {
         return;
     }
-    let open_grain = w
+    let Some(id) = w
         .promises
         .iter()
         .find(|(_, p)| p.term.pledge() == Pledge::GrainReserve && open(p))
-        .map(|(id, _)| *id);
-    let Some(id) = open_grain else { return };
-    let already = w.history.iter().any(|e| {
-        matches!(e.kind, EventKind::PromiseRevisited { id: i, .. } if i == id) && e.causes.contains(&event)
-    });
+        .map(|(id, _)| *id)
+    else {
+        return;
+    };
+    let already = w
+        .history
+        .iter()
+        .any(|e| matches!(e.kind, EventKind::PromiseRevisited { id: i, .. } if i == id));
     if already {
         return;
     }
@@ -203,6 +300,6 @@ pub(crate) fn revisit_grain(w: &mut World, event: EventId) {
         EventKind::PromiseRevisited { id, by: person::MAUD },
         &[person::MAUD],
         &[event],
-        &[person::MAUD, person::EDRIC],
+        &[person::MAUD, w.player],
     );
 }

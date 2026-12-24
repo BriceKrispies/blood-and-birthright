@@ -15,8 +15,10 @@ pub enum Account {
     Treasury,
     TollBooth,
     TollCosts,
-    /// The Holt company, which Beran's relative runs.
+    /// The Holt company, which Beran's nephew runs.
     Holt,
+    /// The private repair purse for the bridge piers.
+    Repairs,
     /// Money tied up for the Goldacre grain reserve until it is spent.
     Reserve,
     Purse(PersonId),
@@ -30,6 +32,9 @@ pub struct Entry {
     pub amount: Money,
     pub memo: String,
     pub cause: Option<EventId>,
+    /// The holding that paid or was paid for, where one did.
+    #[serde(default)]
+    pub place: Option<PlaceId>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -69,7 +74,10 @@ pub struct TollTotals {
     /// What the bridge is expected to bring in each month at full traffic. A forecast, not money.
     pub projected_month: Money,
     pub collected: Money,
+    /// Paid to the Holt company for nothing.
     pub diverted: Money,
+    /// Held back for the bridge piers, as Aldren's order has it.
+    pub repairs: Money,
     pub costs: Money,
     pub received: Money,
 }
@@ -86,11 +94,12 @@ pub const TOLL_PROJECTED_MONTH: Money = Money::gold(18);
 const TOLL_DAY: Money = Money(144);
 const TOLL_COSTS_DAY: Money = Money(12);
 const UPKEEP_MONTH: Money = Money::gold(30);
-/// Grain eaten by the tenants and the town each winter, in measures.
-const WINTER_NEED: i32 = 400;
+/// Grain eaten by the tenants and the town this winter, in measures. The stores alone do not cover it.
+const WINTER_NEED: i32 = 700;
 
 pub const MEMO_COLLECTED: &str = "toll collected";
 pub const MEMO_DIVERTED: &str = "toll diverted";
+pub const MEMO_REPAIRS: &str = "toll held for repairs";
 pub const MEMO_COSTS: &str = "toll costs";
 pub const MEMO_RECEIVED: &str = "toll received";
 
@@ -120,7 +129,16 @@ impl World {
             amount,
             memo: memo.into(),
             cause,
+            place: None,
         });
+    }
+
+    /// Completes the latest entry with what only becomes known after it: the event it belongs to, or the holding.
+    pub(crate) fn note_entry(&mut self, cause: Option<EventId>, place: Option<PlaceId>) {
+        if let Some(e) = self.ledger.entries.last_mut() {
+            e.cause = e.cause.or(cause);
+            e.place = e.place.or(place);
+        }
     }
 
     /// The treasury agrees with the ledger, and the toll booth holds nothing between cycles.
@@ -134,6 +152,7 @@ impl World {
             projected_month: TOLL_PROJECTED_MONTH,
             collected: self.ledger.total(MEMO_COLLECTED),
             diverted: self.ledger.total(MEMO_DIVERTED),
+            repairs: self.ledger.total(MEMO_REPAIRS),
             costs: self.ledger.total(MEMO_COSTS),
             received: self.ledger.total(MEMO_RECEIVED),
         }
@@ -161,34 +180,33 @@ pub(crate) fn open(w: &mut World) {
     );
 }
 
-/// The daily toll cycle. Only the cart traffic that pays the toll goes through the booth, so the money
-/// leaves the booth in full on the same day.
+/// The daily toll cycle. Under the old arrangement three in ten are held for the piers and one goes to Holt &
+/// Sons. A sworn liberty for the guild's carts takes a quarter off the takings.
 pub(crate) fn collect_tolls(w: &mut World) {
+    collect_days(w, 1);
+}
+
+fn collect_days(w: &mut World, days: i64) {
     if !w.tolls_active {
         return;
     }
     let cause = w.last_enacted;
-    let skim = if w.skimmed {
-        Money(TOLL_DAY.0 * 2 / 5)
+    let free_guild = w
+        .promises
+        .values()
+        .any(|p| p.term.pledge() == Pledge::GuildLiberties && p.status != promises::Status::Broken);
+    let gross = Money(TOLL_DAY.0 * days * if free_guild { 3 } else { 4 } / 4);
+    let (repairs, holt) = if w.skimmed {
+        (Money(gross.0 * 3 / 10), Money(gross.0 / 10))
     } else {
-        Money(0)
+        (Money(0), Money(0))
     };
-    let received = TOLL_DAY - skim - TOLL_COSTS_DAY;
-    w.post(
-        Account::Outside,
-        Account::TollBooth,
-        TOLL_DAY,
-        MEMO_COLLECTED,
-        cause,
-    );
-    w.post(Account::TollBooth, Account::Holt, skim, MEMO_DIVERTED, cause);
-    w.post(
-        Account::TollBooth,
-        Account::TollCosts,
-        TOLL_COSTS_DAY,
-        MEMO_COSTS,
-        cause,
-    );
+    let costs = Money(TOLL_COSTS_DAY.0 * days);
+    let received = gross - repairs - holt - costs;
+    w.post(Account::Outside, Account::TollBooth, gross, MEMO_COLLECTED, cause);
+    w.post(Account::TollBooth, Account::Repairs, repairs, MEMO_REPAIRS, cause);
+    w.post(Account::TollBooth, Account::Holt, holt, MEMO_DIVERTED, cause);
+    w.post(Account::TollBooth, Account::TollCosts, costs, MEMO_COSTS, cause);
     w.post(
         Account::TollBooth,
         Account::Treasury,
@@ -198,10 +216,14 @@ pub(crate) fn collect_tolls(w: &mut World) {
     );
 }
 
-/// The first of the month: rents, farm and mill receipts come in, and the household is paid its upkeep.
+/// The first of the month during the first winter: rents, farm and mill receipts come in, and the household is
+/// paid its upkeep.
 pub(crate) fn monthly_accounts(w: &mut World) {
     let incomes: Vec<(PlaceId, Money)> = w.income.iter().map(|(p, m)| (*p, *m)).collect();
-    for (_, amount) in incomes {
+    for (place, amount) in incomes {
+        if amount == Money(0) {
+            continue;
+        }
         w.post(
             Account::Outside,
             Account::Treasury,
@@ -209,6 +231,7 @@ pub(crate) fn monthly_accounts(w: &mut World) {
             "holding income",
             None,
         );
+        w.note_entry(None, Some(place));
     }
     w.post(
         Account::Treasury,
@@ -217,6 +240,29 @@ pub(crate) fn monthly_accounts(w: &mut World) {
         "household upkeep",
         None,
     );
+}
+
+/// The later years are reckoned once a year. Most of what comes in goes out again on the household, the harvest
+/// and repairs; what is left over is a quarter of one month's surplus, with a month of the bridge's takings.
+pub(crate) fn yearly_accounts(w: &mut World) {
+    let surplus = w.monthly_income() - UPKEEP_MONTH;
+    let kept = Money(surplus.0 / 4);
+    let income = Money(w.monthly_income().0 * 12);
+    w.post(
+        Account::Outside,
+        Account::Treasury,
+        income,
+        "the year's rents and receipts",
+        None,
+    );
+    w.post(
+        Account::Treasury,
+        Account::Outside,
+        income - kept,
+        "the year's household, harvest and repairs",
+        None,
+    );
+    collect_days(w, 30);
 }
 
 /// The weekly grain cart. While the tolls run it is held at the booth for a day, and that delay is recorded.
@@ -257,13 +303,14 @@ pub(crate) fn winter_stores(w: &mut World) {
     w.grain.reserve -= used_reserve;
     let famine = shortfall - used_reserve;
     if famine > 0 {
-        w.record_in(
+        let id = w.record_in(
             place::GOLDACRE,
             EventKind::Famine { measures: famine },
             &[],
             &[],
             &[person::MAUD],
         );
+        super::residents::react_town(w, super::residents::Trigger::Famine, id);
     }
 }
 
@@ -272,6 +319,10 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
         Action::EnactTolls { .. } => {
             if actor != w.player {
                 Err(Refusal::Requires("Only the house can reopen the bridge."))
+            } else if w.warden == Some(person::ROLF) {
+                Err(Refusal::Requires("The Warden holds the bridge now."))
+            } else if actor != person::EDRIC {
+                Err(Refusal::Requires("The charter is in dispute."))
             } else if w.tolls_active {
                 Err(Refusal::Requires("The tolls are already running."))
             } else if w.player_spot != Spot::Tollhouse {
@@ -293,7 +344,7 @@ fn check_endowment(w: &World, actor: PersonId, what: Pledge) -> Result<(), Refus
     }
     let term = promises::open_term(w, what).ok_or(Refusal::Requires("No promise asks for this."))?;
     match (what, term) {
-        (Pledge::GrainReserve, Term::GrainReserve { measures, gold }) => {
+        (Pledge::GrainReserve, Term::GrainReserve { gold, .. }) => {
             if w.player_spot != Spot::GrainStores {
                 Err(Refusal::Requires(
                     "The reserve is set aside in the Goldacre grain stores.",
@@ -302,8 +353,6 @@ fn check_endowment(w: &World, actor: PersonId, what: Pledge) -> Result<(), Refus
                 Err(Refusal::Requires(
                     "The family's stores are not yours to commit until Elinor agrees.",
                 ))
-            } else if w.grain_free() < measures {
-                Err(Refusal::Requires("Not enough free grain at Goldacre."))
             } else if w.treasury < gold {
                 Err(Refusal::Requires("The treasury cannot pay for the reserve."))
             } else {
@@ -336,6 +385,7 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
             );
             w.last_enacted = Some(id);
             promises::fulfil(w, Pledge::Tolls, Some(id));
+            super::residents::react_town(w, super::residents::Trigger::Tolls { honest }, id);
             id
         }
         Action::Endow { what } => {
@@ -343,6 +393,8 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
             let (gold, measures) = match term {
                 Term::GrainReserve { measures, gold } => {
                     w.post(Account::Treasury, Account::Reserve, gold, "grain reserve", None);
+                    // The gold buys the measures: the reserve is new grain, locked in its own barn.
+                    w.grain.stock += measures;
                     w.grain.reserve += measures;
                     (gold, measures)
                 }
@@ -364,6 +416,9 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
                 &[actor],
             );
             promises::fulfil(w, what, Some(id));
+            if what == Pledge::GrainReserve {
+                super::residents::react_town(w, super::residents::Trigger::Reserve, id);
+            }
             id
         }
         _ => unreachable!("economy performs only tolls and endowments"),

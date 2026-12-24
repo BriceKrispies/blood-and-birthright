@@ -51,17 +51,44 @@ pub struct Light {
     pub ground: Vec3,
     pub haze: f32,
     pub exposure: f32,
+    /// 0 to 1: how much snow lies on what faces the sky. Leaves are bare from the first of it.
+    pub snow: f32,
 }
 impl Light {
     /// Late October sun over the left shoulder of the opening camera.
     pub fn afternoon() -> Self {
         Light {
             sun: Vec3::new(-0.62, 0.50, 0.42).normalize(),
-            sun_color: Vec3::new(1.0, 0.77, 0.50) * 7.5,
-            sky: Vec3::new(0.34, 0.44, 0.66) * 1.15,
-            ground: Vec3::new(0.40, 0.31, 0.22) * 0.8,
+            sun_color: Vec3::new(1.0, 0.75, 0.46) * 8.0,
+            sky: Vec3::new(0.36, 0.44, 0.60) * 1.2,
+            ground: Vec3::new(0.44, 0.32, 0.20) * 1.0,
             haze: 0.0042,
             exposure: 0.72,
+            snow: 0.0,
+        }
+    }
+
+    /// A low, pale sun over snow.
+    pub fn winter() -> Self {
+        Light {
+            sun: Vec3::new(-0.66, 0.34, 0.42).normalize(),
+            sun_color: Vec3::new(1.0, 0.80, 0.60) * 5.2,
+            sky: Vec3::new(0.42, 0.50, 0.64) * 1.15,
+            ground: Vec3::new(0.40, 0.40, 0.44),
+            haze: 0.009,
+            exposure: 0.72,
+            snow: 1.0,
+        }
+    }
+
+    /// The same sun through windows, with less of the sky and more light thrown back by walls and candles.
+    pub fn indoors() -> Self {
+        Light {
+            sky: Vec3::new(0.42, 0.40, 0.42) * 0.7,
+            ground: Vec3::new(0.50, 0.34, 0.20) * 0.8,
+            haze: 0.0,
+            exposure: 0.9,
+            ..Light::afternoon()
         }
     }
 }
@@ -213,6 +240,20 @@ fn bind(
         layout,
         entries: &entries,
     })
+}
+
+/// Puts `new` in the first free slot, or at the end, and returns where.
+fn reuse<T>(slots: &mut Vec<T>, free: impl Fn(&T) -> bool, new: T) -> usize {
+    match slots.iter().position(free) {
+        Some(i) => {
+            slots[i] = new;
+            i
+        }
+        None => {
+            slots.push(new);
+            slots.len() - 1
+        }
+    }
 }
 
 impl Renderer {
@@ -438,7 +479,11 @@ impl Renderer {
                     Vec4::new(
                         x.metallic,
                         x.roughness,
-                        (x.surface == Surface::Water) as u32 as f32,
+                        match x.surface {
+                            Surface::Water => 1.0,
+                            _ if ["leaf", "leaves", "canopy"].iter().any(|n| x.name.contains(n)) => 2.0,
+                            _ => 0.0,
+                        },
                         cloth as u32 as f32,
                     ),
                 ];
@@ -480,13 +525,13 @@ impl Renderer {
                 skinned: p.skinned,
             })
             .collect();
-        self.models.push(GpuModel {
+        let model = GpuModel {
             primitives,
             materials,
             min: m.min,
             max: m.max,
-        });
-        self.models.len() - 1
+        };
+        reuse(&mut self.models, |old| old.primitives.is_empty(), model)
     }
 
     fn vertex_buffer(&self, v: &[Vertex]) -> wgpu::Buffer {
@@ -512,15 +557,36 @@ impl Renderer {
             let g = bind(&self.device, &self.bone_layout, vec![b.as_entire_binding()]);
             (b, g)
         });
-        self.batches.push(Batch {
+        let batch = Batch {
             model,
             instances,
             buffer,
             bones,
             faces: vec![],
             visible: true,
-        });
-        self.batches.len() - 1
+        };
+        reuse(&mut self.batches, |old| old.instances.is_empty(), batch)
+    }
+
+    /// Frees a batch but keeps its model for others to come. The number may then be given out again.
+    pub fn release(&mut self, batch: usize) {
+        let b = &mut self.batches[batch];
+        b.instances.clear();
+        (b.bones, b.faces) = (None, vec![]);
+    }
+
+    /// Frees a batch and the model only it uses.
+    pub fn remove(&mut self, batch: usize) {
+        self.release(batch);
+        let model = self.batches[batch].model;
+        if !self
+            .batches
+            .iter()
+            .any(|b| b.model == model && !b.instances.is_empty())
+        {
+            self.models[model].primitives.clear();
+            self.models[model].materials.clear();
+        }
     }
 
     /// Moves existing instances. The number of them stays the same.
@@ -567,7 +633,12 @@ impl Renderer {
             sun_color: light.sun_color.extend(light.exposure),
             sky_color: light.sky.extend(light.haze),
             ground_color: light.ground.extend(0.0),
-            shadow: Vec4::new(1.0 / q.shadow_size as f32, q.near_shadows, q.far_shadows, 0.0),
+            shadow: Vec4::new(
+                1.0 / q.shadow_size as f32,
+                q.near_shadows,
+                q.far_shadows,
+                light.snow,
+            ),
         };
         self.queue.write_buffer(&self.frame, 0, bytes_of(&data));
         for (m, (buffer, _)) in sun_view_proj.iter().zip(&self.sun_frames) {
@@ -840,6 +911,7 @@ impl Pipes<'_> {
                 }),
                 multisample: wgpu::MultisampleState {
                     count,
+                    alpha_to_coverage_enabled: mesh && fs.is_some() && count > 1,
                     ..Default::default()
                 },
                 fragment: Some(wgpu::FragmentState {

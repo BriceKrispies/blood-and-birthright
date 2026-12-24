@@ -1,9 +1,13 @@
-//! The toll mystery. Four pieces of evidence each show one part of the account. Inspecting a piece gives its
-//! fact. Comparing two pieces may establish a link. Only presenting linked pieces to the auditor proves a claim.
-//! Suspicion is private, accusation is public, and proof is a separate state again.
-//! Beran may answer any accusation against him.
+//! The toll mystery. Of every ten silver taken at Heron Bridge six reached the treasury. Three of the missing
+//! four paid for flood repairs that Aldren authorised in private. The fourth went to a company of Beran's nephew
+//! for carriage that was never done. Each of four objects shows one part of that, and comparing two shows how
+//! they connect. Only linked pieces put before the auditor or the chamber prove anything.
+//!
+//! Suspicion is private, accusation is public, and proof is a third state. An accusation made before the player
+//! can support it lands on someone who did nothing. Beran answers for himself.
 use super::economy::Account;
-use super::{Spot, World};
+use super::promises::Pledge;
+use super::{Spot, Trade, World};
 use crate::action::{Action, Refusal};
 use crate::ids::{item, person};
 use crate::{EventId, EventKind, ItemId, Money, PersonId};
@@ -20,23 +24,39 @@ pub enum Subject {
 /// What one piece of evidence shows when it is read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Fact {
-    /// The ferryman's duplicate book: for every ten silver collected, six reached the treasury.
+    /// The ferryman's duplicate book: where each ten silver went, under Beran's signature.
     Gap,
-    /// The mason's tally: the three flood repairs were paid for and the stone was delivered.
+    /// The mason's tally: three sums bought real stone; no fourth load was ever cut or carried.
     RepairsDone,
-    /// Aldren's sealed order: he authorised three payments from the toll fund in private.
+    /// Aldren's sealed order: three parts in ten, privately, for the piers.
     OrderSealed,
-    /// The guild register: the fourth payment went to Holt & Sons for carriage that never arrived.
+    /// The guild register: who Holt & Sons are, and that they had no cart to carry with.
     CompanyPaid,
 }
 
 /// A connection only comparison can establish.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Link {
-    /// The book's gap is the fourth payment to the Holt company: Beran's relative took the money.
+    /// Book and register: the fourth silver goes to Beran's own nephew.
     BeranDiverted,
-    /// The order's payments are the repairs the tally records: Aldren hid the three payments.
+    /// Order and tally: Aldren authorised the three, and they were spent on the bridge.
     AldrenAuthorised,
+    /// Tally and register: the carriage the company was paid for was never done.
+    WorkNeverDone,
+    /// Book and tally: the three sealed purses are the three payments the mason had.
+    RepairsPaid,
+    /// Order and book: the order covers three parts, and four were taken.
+    FourthUnordered,
+}
+
+impl Link {
+    pub const ALL: [Link; 5] = [
+        Link::BeranDiverted,
+        Link::AldrenAuthorised,
+        Link::WorkNeverDone,
+        Link::RepairsPaid,
+        Link::FourthUnordered,
+    ];
 }
 
 /// How far a claim against someone has got. These are distinct states, and they only move forward.
@@ -50,12 +70,14 @@ pub enum Claim {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Response {
-    /// Beran denies it. The accusation stands.
+    /// Beran denies it.
     Deny,
-    /// Beran pays sixty gold back to the treasury. The claim stands, but the house is paid.
+    /// Beran pays sixty gold back to the treasury.
     Repay,
-    /// Beran says Aldren ordered it, and the sealed order becomes public.
+    /// Beran says Aldren ordered it, and the private order becomes common talk.
     BlameAldren,
+    /// Confronted alone, Beran offers to settle it quietly.
+    AskSilence,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -88,6 +110,25 @@ pub fn fact_of(item: ItemId) -> Option<Fact> {
     }
 }
 
+/// What the player reads on the object. The account can be reasoned out from these four texts alone.
+pub fn evidence_text(object: ItemId) -> Option<&'static str> {
+    Some(match object {
+        item::FERRY_BOOK => {
+            "A ferryman's second book, swollen with damp. Page after page, one week to a page: Taken at the bridge, ten. To the Vale treasury, six. To a purse marked with a small heron, three. To H. & S., for carriage of stone, one. At the foot of every page, B. Holt. It shows where the money went. It does not show who ordered it, or what it bought."
+        }
+        item::MASON_TALLY => {
+            "Notched sticks and a chalked slate from the timber yard. Flood year: three piers, stone cut, carted on the yard's own wagons and set. Paid in three sums by a man who showed a little heron seal and asked for no talk. Beneath, in the mason's square letters: no other carrier. No fourth load."
+        }
+        item::SEALED_ORDER => {
+            "Your father's hand, under his privy seal of a small heron. 'Let three parts in ten of the bridge money be held back and spent on the piers until the flood is paid for. The council is not to be troubled with it. Holt will keep the count.' Three parts. He writes nothing of a fourth."
+        }
+        item::GUILD_REGISTER => {
+            "The guild's register of firms. 'Holt & Sons, carriers. Master: Piers Holt, nephew to the Lord Treasurer. Entered in the spring of the flood.' In the margin, a clerk's note: cart licence never taken up. The firm owns no wagon it may lawfully drive."
+        }
+        _ => return None,
+    })
+}
+
 pub fn subject_of_fact(fact: Fact) -> Subject {
     match fact {
         Fact::Gap | Fact::CompanyPaid => Subject::Beran,
@@ -99,26 +140,33 @@ pub fn link_items(link: Link) -> (ItemId, ItemId) {
     match link {
         Link::BeranDiverted => (item::FERRY_BOOK, item::GUILD_REGISTER),
         Link::AldrenAuthorised => (item::SEALED_ORDER, item::MASON_TALLY),
+        Link::WorkNeverDone => (item::MASON_TALLY, item::GUILD_REGISTER),
+        Link::RepairsPaid => (item::FERRY_BOOK, item::MASON_TALLY),
+        Link::FourthUnordered => (item::SEALED_ORDER, item::FERRY_BOOK),
     }
 }
 
 pub fn link_for(a: ItemId, b: ItemId) -> Option<Link> {
-    [Link::BeranDiverted, Link::AldrenAuthorised]
-        .into_iter()
-        .find(|l| {
-            let (x, y) = link_items(*l);
-            (x == a && y == b) || (x == b && y == a)
-        })
+    Link::ALL.into_iter().find(|l| {
+        let (x, y) = link_items(*l);
+        (x == a && y == b) || (x == b && y == a)
+    })
 }
 
-pub fn subject_of(link: Link) -> Subject {
+/// What setting the two side by side shows, in the player's words.
+pub fn link_text(link: Link) -> &'static str {
     match link {
-        Link::BeranDiverted => Subject::Beran,
-        Link::AldrenAuthorised => Subject::Aldren,
+        Link::BeranDiverted => "the 'H. & S.' who had one in ten are Beran's own nephew",
+        Link::AldrenAuthorised => "Father ordered three parts held back, and they went into the piers",
+        Link::WorkNeverDone => {
+            "the yard carted all its own stone, and Holt had no wagon: that carriage never happened"
+        }
+        Link::RepairsPaid => "the three heron purses are the three sums the mason was paid",
+        Link::FourthUnordered => "the order covers three parts in ten, but four were taken",
     }
 }
 
-/// How far a claim has got, as far as this person knows.
+/// What this person knows of a claim.
 pub fn known_claim(w: &World, who: PersonId, subject: Subject) -> Claim {
     w.known_to(who)
         .filter_map(|e| match &e.kind {
@@ -131,40 +179,56 @@ pub fn known_claim(w: &World, who: PersonId, subject: Subject) -> Claim {
         .unwrap_or(Claim::None)
 }
 
-fn read_letter(w: &World, actor: PersonId) -> bool {
-    w.knows(
-        actor,
-        |k| matches!(k, EventKind::LetterRead { by, .. } if *by == actor),
-    )
+/// Whether the house can support an accusation with what it has worked out, before any audit.
+pub fn supportable(w: &World, subject: Subject) -> bool {
+    let has = |l| w.toll.compared.contains(&l);
+    match subject {
+        Subject::Beran => has(Link::BeranDiverted) && has(Link::WorkNeverDone),
+        Subject::Aldren => has(Link::AldrenAuthorised),
+    }
 }
 
-fn talked(w: &World, actor: PersonId, with: PersonId, topic: super::dialogue::Topic) -> bool {
+fn read_letter(w: &World, actor: PersonId) -> bool {
+    w.knows(actor, |k| matches!(k, EventKind::LetterRead { .. }))
+}
+
+fn talked(w: &World, actor: PersonId, with: PersonId) -> bool {
+    use super::dialogue::Topic;
     w.knows(
         actor,
-        |k| matches!(k, EventKind::Talked { with: x, topic: t } if *x == with && *t == topic),
+        |k| matches!(k, EventKind::Talked { with: x, topic: Topic::Ledger | Topic::Charter } if *x == with),
     )
 }
 
 /// Fee and the condition on which each piece of evidence changes hands.
 fn obtain_terms(w: &World, actor: PersonId, object: ItemId) -> Result<Money, Refusal> {
-    use super::dialogue::Topic;
+    // Hugh never had a letter. What opens a hand to him is how the house used its keeper.
+    if actor == person::HUGH_VALE {
+        let holder = w.holder[&object];
+        if holder != person::ELINOR && !super::charter::will_testify(w, holder) {
+            return Err(Refusal::Requires("They will not trust the house with it."));
+        }
+        if object == item::FERRY_BOOK || object == item::SEALED_ORDER {
+            return Ok(Money(0));
+        }
+    }
     match object {
         item::FERRY_BOOK => {
             if read_letter(w, actor) {
                 Ok(Money(0))
             } else {
                 Err(Refusal::Requires(
-                    "The ferryman will not part with it until you have read the letter.",
+                    "The ferryman will not own to a second book to someone who has not read the letter.",
                 ))
             }
         }
         item::MASON_TALLY => {
-            if !talked(w, actor, person::MASON, Topic::Ledger) {
-                Err(Refusal::Requires(
-                    "The mason wants to talk about the ledger first.",
-                ))
-            } else {
+            if talked(w, actor, person::MASON) {
                 Ok(Money::gold(1))
+            } else {
+                Err(Refusal::Requires(
+                    "The mason wants to know why you are asking first.",
+                ))
             }
         }
         item::SEALED_ORDER => {
@@ -177,12 +241,12 @@ fn obtain_terms(w: &World, actor: PersonId, object: ItemId) -> Result<Money, Ref
             }
         }
         item::GUILD_REGISTER => {
-            if !talked(w, actor, person::CLERK, Topic::Ledger) {
-                Err(Refusal::Requires(
-                    "Master Wenlow will not open the register to a stranger.",
-                ))
-            } else {
+            if talked(w, actor, person::CLERK) {
                 Ok(Money::gold(2))
+            } else {
+                Err(Refusal::Requires(
+                    "Master Wenlow will not open the register to someone who has not said why.",
+                ))
             }
         }
         _ => Err(Refusal::Requires("This cannot be obtained.")),
@@ -192,15 +256,18 @@ fn obtain_terms(w: &World, actor: PersonId, object: ItemId) -> Result<Money, Ref
 pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), Refusal> {
     match action {
         Action::Obtain { item } => {
-            let holder = *w.holder.get(item).ok_or(Refusal::Requires("Nobody holds it."))?;
+            let holder = *w.holder.get(item).ok_or(Refusal::Requires("It is lost."))?;
             if holder == actor {
                 return Err(Refusal::Requires("You already have it."));
+            }
+            if !w.people[&holder].alive {
+                return Err(Refusal::Dead);
             }
             if w.locate(holder) != w.player_spot {
                 return Err(Refusal::NotTogether);
             }
             let fee = obtain_terms(w, actor, *item)?;
-            if w.ledger.balance(Account::Treasury) < fee {
+            if w.treasury < fee {
                 return Err(Refusal::Requires("The treasury cannot pay the fee."));
             }
             Ok(())
@@ -234,7 +301,9 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
                 Err(Refusal::Requires("That is not evidence."))
             } else if w.toll.concealed.contains(item) {
                 Err(Refusal::Requires("You have put it away."))
-            } else if w.locate(*to) != w.player_spot {
+            } else if !w.people.get(to).is_some_and(|p| p.alive) {
+                Err(Refusal::Dead)
+            } else if *to == actor || w.locate(*to) != w.player_spot {
                 Err(Refusal::NotTogether)
             } else {
                 Ok(())
@@ -253,9 +322,9 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
             if actor != w.player {
                 return Err(Refusal::Requires("Only the head of the house accuses."));
             }
-            match w.toll.claim(*subject) {
-                Claim::None => Err(Refusal::Requires("You have nothing to accuse him of yet.")),
-                Claim::Accused | Claim::Proven => Err(Refusal::Requires("He is already accused.")),
+            match known_claim(w, actor, *subject) {
+                Claim::None => Err(Refusal::Requires("You have no cause to accuse anyone yet.")),
+                Claim::Accused | Claim::Proven => Err(Refusal::Requires("That charge is already made.")),
                 Claim::Suspected => Ok(()),
             }
         }
@@ -263,10 +332,14 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
             if actor != person::BERAN {
                 return Err(Refusal::Requires("Only Beran can answer this."));
             }
-            if w.toll.claim(Subject::Beran) == Claim::None {
+            let confronted = w.knows(
+                actor,
+                |k| matches!(k, EventKind::Presented { to, .. } if *to == person::BERAN),
+            );
+            if known_claim(w, actor, Subject::Beran) < Claim::Accused && !confronted {
                 return Err(Refusal::Requires("Nobody has brought a charge against him."));
             }
-            if w.toll.response.is_some() {
+            if w.toll.response.is_some_and(|r| r != Response::AskSilence) {
                 return Err(Refusal::Requires("He has already answered."));
             }
             if *response == Response::Repay
@@ -280,6 +353,57 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
     }
 }
 
+/// Beran's own choice of answer to a public charge, from his situation: whether the charge can be made good,
+/// whether he has a bargain to protect, and whether he can throw it on the dead.
+fn beran_chooses(w: &World) -> Response {
+    let heir_of_bargain = super::promises::open_term(w, Pledge::Tolls).is_some();
+    let can_be_made_good = supportable(w, Subject::Beran);
+    if !can_be_made_good {
+        Response::Deny
+    } else if w.toll.compared.contains(&Link::FourthUnordered) {
+        // They already have the order; blaming the dead buys nothing.
+        Response::Repay
+    } else if heir_of_bargain {
+        Response::Deny
+    } else {
+        Response::BlameAldren
+    }
+}
+
+fn answer_for_beran(w: &mut World, response: Response) {
+    let action = Action::Respond { response };
+    if w.check(person::BERAN, &action).is_ok() {
+        perform(w, person::BERAN, action);
+    }
+}
+
+/// Someone who did nothing wrong pays for a charge that could not be supported.
+fn harm_innocent(w: &mut World, subject: Subject, cause: EventId) {
+    let victim = match subject {
+        // Beran says his collectors must have pocketed it, and turns one out.
+        Subject::Beran => w
+            .people
+            .iter()
+            .find(|(_, p)| p.alive && p.trade == Trade::Tollkeeper)
+            .map(|(id, _)| *id),
+        Subject::Aldren => Some(person::MAUD),
+    };
+    let Some(who) = victim else { return };
+    if subject == Subject::Beran
+        && let Some(p) = w.people.get_mut(&who)
+    {
+        p.trade = Trade::Labourer;
+        p.opinion = -80;
+    }
+    w.record_in(
+        crate::ids::place::HERON_BRIDGE,
+        EventKind::InnocentHarmed { who },
+        &[],
+        &[cause],
+        &[who],
+    );
+}
+
 pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId {
     match action {
         Action::Obtain { item } => {
@@ -287,7 +411,7 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
             let fee = obtain_terms(w, actor, item).expect("checked before performing");
             w.post(Account::Treasury, Account::Outside, fee, "fee", None);
             w.holder.insert(item, actor);
-            w.record(
+            let id = w.record(
                 EventKind::Obtained {
                     item,
                     from,
@@ -297,7 +421,11 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
                 &[actor, from],
                 &[],
                 &[actor, from],
-            )
+            );
+            if fee != Money(0) {
+                w.note_entry(Some(id), None);
+            }
+            id
         }
         Action::Inspect { item } => {
             let fact = fact_of(item).expect("checked before performing");
@@ -313,8 +441,10 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
                 &[actor],
             );
             let subject = subject_of_fact(fact);
-            if w.toll.claim(subject) == Claim::None {
-                w.toll.claims.insert(subject, Claim::Suspected);
+            if known_claim(w, actor, subject) == Claim::None {
+                if w.toll.claim(subject) == Claim::None {
+                    w.toll.claims.insert(subject, Claim::Suspected);
+                }
                 w.record(EventKind::Suspected { subject }, &[actor], &[id], &[actor]);
             }
             id
@@ -346,34 +476,61 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
             if to == person::AGNES {
                 present_to_audit(w, actor, item, id);
             }
+            if to == person::BERAN
+                && w.toll.response.is_none()
+                && known_claim(w, person::BERAN, Subject::Beran) < Claim::Accused
+                && matches!(item, item::FERRY_BOOK | item::GUILD_REGISTER)
+            {
+                answer_for_beran(w, Response::AskSilence);
+            }
             id
         }
         Action::Conceal { item } => {
             w.toll.concealed.insert(item);
-            w.record(EventKind::Concealed { item, by: actor }, &[actor], &[], &[actor])
+            let id = w.record(EventKind::Concealed { item, by: actor }, &[actor], &[], &[actor]);
+            // Ysabel knows what there was to find and soon notices what is missing; the auditor notices only
+            // what she has already been shown.
+            let at = w.now.plus_days(1);
+            w.schedule_at(
+                at,
+                super::schedule::Happening::News {
+                    event: id,
+                    to: person::YSABEL,
+                },
+            );
+            if w.toll.presented.contains(&item) {
+                w.schedule_at(
+                    at,
+                    super::schedule::Happening::News {
+                        event: id,
+                        to: person::AGNES,
+                    },
+                );
+            }
+            id
         }
         Action::Accuse { subject } => {
-            w.toll.claims.insert(subject, Claim::Accused);
-            match subject {
-                Subject::Beran => {
-                    if let Some(p) = w.people.get_mut(&person::BERAN) {
-                        p.opinion -= 30;
-                    }
-                }
-                Subject::Aldren => {
-                    // Aldren is dead and cannot answer, so his widow and daughter pay for the charge.
-                    for family in [person::MAUD, person::YSABEL] {
-                        if let Some(p) = w.people.get_mut(&family) {
-                            p.opinion -= 20;
-                        }
-                    }
-                }
+            let sound = supportable(w, subject);
+            if w.toll.claim(subject) < Claim::Accused {
+                w.toll.claims.insert(subject, Claim::Accused);
             }
-            w.record(EventKind::Accused { by: actor, subject }, &[actor], &[], &[actor])
+            super::promises::break_silence(w, subject);
+            let id = w.record(EventKind::Accused { by: actor, subject }, &[actor], &[], &[actor]);
+            if !sound {
+                harm_innocent(w, subject, id);
+            }
+            super::residents::react_town(w, super::residents::Trigger::Scandal, id);
+            if subject == Subject::Beran && w.people[&person::BERAN].alive {
+                // Word reaches him at once: he was named.
+                w.learn(person::BERAN, id);
+                let response = beran_chooses(w);
+                answer_for_beran(w, response);
+            }
+            id
         }
         Action::Respond { response } => {
             match response {
-                Response::Deny => {}
+                Response::Deny | Response::AskSilence => {}
                 Response::Repay => {
                     w.post(
                         Account::Purse(person::BERAN),
@@ -386,28 +543,40 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
                 }
                 Response::BlameAldren => {
                     w.toll.order_public = true;
-                    if w.toll.claim(Subject::Aldren) == Claim::None {
-                        w.toll.claims.insert(Subject::Aldren, Claim::Suspected);
+                    if w.toll.claim(Subject::Aldren) < Claim::Accused {
+                        w.toll.claims.insert(Subject::Aldren, Claim::Accused);
                     }
                 }
             }
             w.toll.response = Some(response);
-            w.record(
+            let id = w.record(
                 EventKind::Responded { by: actor, response },
                 &[actor],
                 &[],
-                &[actor],
-            )
+                &[actor, w.player],
+            );
+            if response == Response::BlameAldren {
+                w.record(
+                    EventKind::Accused {
+                        by: actor,
+                        subject: Subject::Aldren,
+                    },
+                    &[actor],
+                    &[id],
+                    &[actor, w.player],
+                );
+            }
+            id
         }
         _ => unreachable!("toll performs only evidence and accusation actions"),
     }
 }
 
-/// A piece put in front of the auditor, or read out in the chamber. A link already compared is proven once both
-/// of its pieces have been shown.
+/// A piece put in front of the auditor, or laid on the council table. A link the house has already worked out is
+/// proven once both of its pieces have been shown.
 pub(crate) fn present_to_audit(w: &mut World, actor: PersonId, item: ItemId, cause: EventId) {
     w.toll.presented.insert(item);
-    super::promises::fulfil(w, super::promises::Pledge::Audit, Some(cause));
+    super::promises::fulfil(w, Pledge::Audit, Some(cause));
     let ready: Vec<Link> = w
         .toll
         .compared
@@ -415,14 +584,22 @@ pub(crate) fn present_to_audit(w: &mut World, actor: PersonId, item: ItemId, cau
         .copied()
         .filter(|link| {
             let (x, y) = link_items(*link);
-            w.toll.presented.contains(&x) && w.toll.presented.contains(&y) && !w.toll.audited.contains(link)
+            w.toll.presented.contains(&x) && w.toll.presented.contains(&y)
         })
         .collect();
-    for link in ready {
-        w.toll.audited.insert(link);
-        let subject = subject_of(link);
-        if w.toll.claim(subject) != Claim::Proven {
+    w.toll.audited.extend(ready);
+    for subject in [Subject::Beran, Subject::Aldren] {
+        let proven = match subject {
+            Subject::Beran => {
+                w.toll.audited.contains(&Link::BeranDiverted) && w.toll.audited.contains(&Link::WorkNeverDone)
+            }
+            Subject::Aldren => w.toll.audited.contains(&Link::AldrenAuthorised),
+        };
+        if proven && w.toll.claim(subject) != Claim::Proven {
             w.toll.claims.insert(subject, Claim::Proven);
+            super::promises::break_silence(w, subject);
+            let mut room = vec![actor, person::AGNES];
+            room.extend(w.history[cause.0 as usize].known_by.iter().copied());
             w.record(
                 EventKind::ClaimChanged {
                     subject,
@@ -430,14 +607,20 @@ pub(crate) fn present_to_audit(w: &mut World, actor: PersonId, item: ItemId, cau
                 },
                 &[actor],
                 &[cause],
-                &[actor, person::AGNES],
+                &room,
             );
         }
     }
 }
 
 impl World {
-    /// Places where the four pieces lie, as the public knows them. Used by the interface to point people there.
+    /// What the keeper of a piece would ask for it now, or `None` while they would not part with it.
+    pub fn obtain_fee(&self, actor: PersonId, object: ItemId) -> Option<Money> {
+        self.holder.get(&object)?;
+        obtain_terms(self, actor, object).ok()
+    }
+
+    /// Where the holder of a piece is now. `None` once it is lost.
     pub fn evidence_spot(&self, object: ItemId) -> Option<Spot> {
         self.holder.get(&object).map(|h| self.locate(*h))
     }

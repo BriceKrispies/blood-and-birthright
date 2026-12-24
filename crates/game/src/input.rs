@@ -29,10 +29,16 @@ pub struct Pointer {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Command {
     Interact,
+    /// The card's second choice.
+    Second,
+    Errands,
     Management,
     Journal,
     Map,
     Back,
+    Up,
+    Down,
+    Confirm,
 }
 
 #[derive(Default)]
@@ -95,10 +101,15 @@ impl Input {
         self.held.insert(code);
         let command = match code {
             KeyCode::KeyE => Command::Interact,
+            KeyCode::KeyF => Command::Second,
+            KeyCode::KeyQ => Command::Errands,
             KeyCode::Tab => Command::Management,
             KeyCode::KeyJ => Command::Journal,
             KeyCode::KeyM => Command::Map,
             KeyCode::Escape => Command::Back,
+            KeyCode::ArrowUp | KeyCode::ArrowLeft => Command::Up,
+            KeyCode::ArrowDown | KeyCode::ArrowRight => Command::Down,
+            KeyCode::Enter => Command::Confirm,
             _ => return,
         };
         if !repeat {

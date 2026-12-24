@@ -1,5 +1,7 @@
 //! What happened. Events are append-only: add variants at the end and never change what an old one means.
 use crate::geo::Spot;
+use crate::world::Stance;
+use crate::world::council::{Answer, Theme};
 use crate::world::dialogue::Topic;
 use crate::world::electors::{Candidate, Office, Reason};
 use crate::world::promises::{Pledge, PromiseId, Term};
@@ -97,6 +99,7 @@ pub enum EventKind {
         by: PersonId,
         response: Response,
     },
+    /// Something shown to the chamber.
     Addressed {
         by: PersonId,
         with: Option<ItemId>,
@@ -164,9 +167,11 @@ pub enum EventKind {
         rolf: usize,
         attempt: u8,
     },
+    /// An elector declares, in public, where they now stand.
     MindChanged {
         who: PersonId,
-        to: Candidate,
+        to: Stance,
+        because: String,
     },
     Milestone {
         which: Milestone,
@@ -208,24 +213,80 @@ pub enum EventKind {
     Ended {
         ending: Ending,
     },
+    /// An elector told the speaker where they lean, truly or not.
+    LeaningLearned {
+        who: PersonId,
+        leaning: Stance,
+    },
+    /// Word of something private that someone let slip.
+    Rumour {
+        from: PersonId,
+        of: EventId,
+    },
+    MessengerSent {
+        to: PersonId,
+        topic: Topic,
+    },
+    /// A rider arrives with word, or with a person's answer.
+    MessengerArrived {
+        from: PersonId,
+        about: Vec<EventId>,
+    },
+    SessionOpened {
+        attempt: u8,
+    },
+    Spoke {
+        by: PersonId,
+        theme: Theme,
+    },
+    Challenged {
+        by: PersonId,
+    },
+    Answered {
+        by: PersonId,
+        answer: Answer,
+    },
+    /// Someone who did nothing wrong paid for an accusation.
+    InnocentHarmed {
+        who: PersonId,
+    },
+    /// A witness told the heir what they remember of the bridge.
+    Testimony {
+        by: PersonId,
+    },
+    /// Holt & Sons answered terms put to them.
+    TermsAnswered {
+        option: CharterOption,
+        accepted: bool,
+        price: Money,
+    },
+    /// How a holding's households took something.
+    TownMood {
+        holding: crate::PlaceId,
+        delta: i32,
+        why: String,
+    },
+    ItemLost {
+        item: ItemId,
+    },
 }
 
 impl EventKind {
     /// Public events reach the principals by word of mouth. Private ones stay with the people who were there.
     pub fn is_public(&self) -> bool {
         use EventKind::*;
+        if let Responded { response, .. } = self {
+            return *response != Response::AskSilence;
+        }
         matches!(
             self,
             Funeral { .. }
                 | Appointed { .. }
                 | ProxyGiven { .. }
-                | VoteCast { .. }
-                | Absent { .. }
-                | CouncilResult { .. }
+                | MindChanged { .. }
                 | Accused { .. }
                 | ClaimChanged { .. }
-                | Responded { .. }
-                | Addressed { .. }
+                | InnocentHarmed { .. }
                 | PromiseKept { .. }
                 | PromiseBroken { .. }
                 | PromiseRevisited { .. }
@@ -234,7 +295,6 @@ impl EventKind {
                 | ShipmentDelayed { .. }
                 | MillerComplained { .. }
                 | Famine { .. }
-                | Concealed { .. }
                 | Married { .. }
                 | Death { .. }
                 | OfficeLapsed { .. }
@@ -242,6 +302,7 @@ impl EventKind {
                 | Census { .. }
                 | DecisionOpened { .. }
                 | CharterSettled { .. }
+                | TownMood { .. }
                 | Ended { .. }
         )
     }

@@ -81,6 +81,7 @@ pub struct Clip {
     pub channels: Vec<Channel>,
 }
 
+#[derive(Default)]
 pub struct Model {
     pub images: Vec<Image>,
     pub materials: Vec<Material>,

@@ -1,0 +1,517 @@
+//! Council: seven electors around a carved heron table. A seal's shape and colour show where each
+//! stands, as far as the player has learned it and no further.
+use super::super::data;
+use super::super::draw::{Color, Rect};
+use super::super::ornament::{self, Sym};
+use super::super::text::{Align, Face, TextStyle};
+use super::super::theme;
+use super::super::widgets::{Btn, Cx, Icon};
+use super::super::{Layout, Screen, Tap};
+use super::hud::stance_colour;
+use super::{affairs, common, kit, people, talk};
+use bb_sim::Action;
+use bb_sim::ids::person::*;
+use bb_sim::world::council::VOTES_NEEDED;
+use bb_sim::world::dialogue::Topic;
+use bb_sim::world::electors::Candidate;
+use bb_sim::world::promises::Term;
+use bb_sim::{EventKind, PersonId, Stance};
+use glam::Vec2;
+
+/// Clockwise from the head of the table.
+const SEATS: [PersonId; 7] = [MAUD, BERAN, ROLF, AGNES, OREN, SIR_HUGH, YSABEL];
+
+fn electors(cx: &Cx<'_>) -> Vec<PersonId> {
+    let mut out: Vec<PersonId> = SEATS
+        .into_iter()
+        .filter(|p| cx.world.council.contains_key(p))
+        .collect();
+    out.extend(cx.world.council.keys().filter(|p| !SEATS.contains(p)));
+    out
+}
+
+/// Seal face, emblem and word for a known or unknown stance.
+fn seal(stance: Option<Stance>) -> (Color, Sym, &'static str) {
+    match stance {
+        Some(Stance::Supports) => (Color::hex(0x4f7f2c), Sym::Check, "Supports your claim"),
+        Some(Stance::Undecided) => (Color::hex(0xb47c1e), Sym::Question, "Undecided"),
+        Some(Stance::Opposes) => (theme::SEAL_RED, Sym::Cross, "Opposes your claim"),
+        None => (Color::hex(0x5d6068), Sym::Question, "Not known to you"),
+    }
+}
+
+/// Known supporters, undecided, opponents and those not yet heard from.
+fn tally(cx: &Cx<'_>) -> [usize; 4] {
+    let mut n = [0; 4];
+    for p in electors(cx) {
+        n[match common::known(cx, p) {
+            Some(Stance::Supports) => 0,
+            Some(Stance::Undecided) => 1,
+            Some(Stance::Opposes) => 2,
+            None => 3,
+        }] += 1;
+    }
+    n
+}
+
+pub fn draw(cx: &mut Cx<'_>, content: Rect) {
+    let phone = cx.layout == Layout::Phone;
+    let foot = if phone { 0.0 } else { 40.0 };
+    let main = content.split_top(content.h() - foot).0;
+    let (table_r, rest) = main.split_left(main.w() * if phone { 0.6 } else { 0.685 } - 5.0);
+    let card_r = rest.split_left(if phone { 8.0 } else { 12.0 }).1;
+    cx.panel(table_r);
+    let inner = table_r.inset(6.0);
+    let top = header(cx, inner, phone);
+    if phone && inner.h() < 420.0 {
+        seats_in_rows(cx, inner.split_top(top - inner.min.y).1);
+    } else {
+        for (corner, dir) in [
+            (inner.min, Vec2::new(1.0, 1.0)),
+            (Vec2::new(inner.max.x, inner.min.y), Vec2::new(-1.0, 1.0)),
+            (inner.max, Vec2::new(-1.0, -1.0)),
+            (Vec2::new(inner.min.x, inner.max.y), Vec2::new(1.0, -1.0)),
+        ] {
+            ornament::corner_foliage(cx.list, corner + dir * 3.0, dir, inner.h() * 0.2);
+        }
+        seats_round_table(cx, inner.split_top(top - inner.min.y).1);
+        if !phone && !heir(cx) {
+            footer(
+                cx,
+                Rect::new(table_r.min.x, main.max.y + 4.0, table_r.w(), foot - 4.0),
+            );
+        }
+    }
+    cx.panel(card_r);
+    if heir(cx) {
+        record_card(cx, card_r.inset(9.0), phone && card_r.h() < 420.0);
+        return;
+    }
+    card(
+        cx,
+        card_r.inset(if phone { 9.0 } else { 6.0 }),
+        phone && card_r.h() < 420.0,
+    );
+}
+
+/// The title, the count and the date of the vote. Returns where the seats may start.
+fn header(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
+    let title = TextStyle::new(cx.t(if phone { 19.0 } else { 32.0 }), Face::Medium, theme::IVORY)
+        .align(Align::Center);
+    let sub = TextStyle::new(cx.t(if phone { 14.0 } else { 17.0 }), Face::Italic, theme::IVORY)
+        .align(Align::Center);
+    let mut y = r.min.y + 2.0;
+    let th = title.size * 1.25;
+    let name = if heir(cx) {
+        "The Council of 1462"
+    } else {
+        "The Succession Vote"
+    };
+    cx.label(Rect::new(r.min.x, y, r.w(), th), name, title);
+    y += th;
+    let [s, u, o, unknown] = tally(cx);
+    let secured = match cx.world.warden {
+        Some(w) => format!("{} is Warden", common::short_name(cx, w)),
+        None => format!("{s} of {VOTES_NEEDED} votes secured"),
+    };
+    let sh = sub.size * 1.3;
+    let line = if heir(cx) {
+        match cx.world.warden {
+            Some(w) => format!("{} was named Warden", common::short_name(cx, w)),
+            None => "No Warden was named".to_string(),
+        }
+    } else if phone {
+        let mut l = format!("{secured}  \u{2022}  {u} undecided, {o} against");
+        if unknown > 0 {
+            l.push_str(&format!(", {unknown} unknown"));
+        }
+        l
+    } else {
+        let mid = r.center().x;
+        ornament::divider(cx.list, mid - 190.0, mid + 190.0, y + 1.0, theme::GOLD);
+        y += 4.0;
+        secured
+    };
+    cx.label(Rect::new(r.min.x, y, r.w(), sh), &line, sub);
+    y += sh;
+    if !phone && cx.world.warden.is_none() && !heir(cx) {
+        let d = cx.world.vote_at.date();
+        let when = format!(
+            "The herald: the council sits at noon on {} {}. Four of seven elect the Warden.",
+            d.day,
+            bb_sim::calendar::MONTHS[(d.month - 1) as usize]
+        );
+        let st = TextStyle::new(cx.t(16.0), Face::Italic, theme::IVORY).align(Align::Center);
+        let h = st.size * 1.3;
+        cx.label(Rect::new(r.min.x + 40.0, y, r.w() - 80.0, h), &when, st);
+        y += h;
+    }
+    y
+}
+
+fn seats_round_table(cx: &mut Cx<'_>, r: Rect) {
+    let people = electors(cx);
+    let n = people.len().max(1);
+    let name_h = cx.t(22.0);
+    let pr = (r.h() * 0.092).clamp(26.0, 56.0);
+    let top = r.min.y + pr + 6.0;
+    let bottom = r.max.y - pr - name_h - 6.0;
+    // Seven seats reach from the top of the circle down to sin(64 deg) below its centre.
+    let ry = (bottom - top) / (1.0 + (std::f32::consts::TAU / 14.0).cos());
+    let c = Vec2::new(r.center().x, top + ry);
+    let rx = (ry * 1.35).min(r.w() * 0.5 - pr - 60.0);
+    let tr = (ry - pr - name_h - 4.0).min(rx - pr - 26.0).max(30.0);
+    ornament::council_table(cx.list, c + Vec2::new(0.0, name_h * 0.4), tr);
+    for (i, who) in people.iter().enumerate() {
+        let a = -std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::TAU / n as f32;
+        let p = c + Vec2::new(a.cos() * rx, a.sin() * ry);
+        seat(cx, *who, p, pr, 180.0, false);
+    }
+}
+
+fn seats_in_rows(cx: &mut Cx<'_>, r: Rect) {
+    let people = electors(cx);
+    let name_h = cx.t(18.0);
+    let row_h = r.h() * 0.5;
+    let pr = ((row_h - name_h - 8.0) * 0.5).clamp(18.0, 34.0);
+    let cw = r.w() / 4.0;
+    for (i, who) in people.iter().enumerate() {
+        let row = i / 4;
+        let in_row = if row == 0 {
+            people.len().min(4)
+        } else {
+            people.len() - 4
+        };
+        let col = (i % 4) as f32 - (in_row as f32 - 1.0) * 0.5;
+        let p = Vec2::new(r.center().x + col * cw, r.min.y + row as f32 * row_h + pr + 2.0);
+        seat(cx, *who, p, pr, cw - 4.0, true);
+    }
+}
+
+/// Whether the house has passed to the next generation: the council of 1462 is then a record.
+fn heir(cx: &Cx<'_>) -> bool {
+    cx.world.player == HUGH_VALE
+}
+
+fn selected(cx: &Cx<'_>) -> PersonId {
+    cx.sel
+        .person
+        .filter(|p| cx.world.council.contains_key(p))
+        // The one whose price is on the table, when nobody has been chosen.
+        .unwrap_or(BERAN)
+}
+
+fn seat(cx: &mut Cx<'_>, who: PersonId, p: Vec2, pr: f32, lw: f32, phone: bool) {
+    let key = format!("seat-{}", who.0);
+    let name = common::short_name(cx, who);
+    let name_h = cx.t(if phone { 18.0 } else { 22.0 });
+    let hit = Rect::new(p.x - lw * 0.5, p.y - pr - 2.0, lw, pr * 2.0 + name_h + 6.0);
+    cx.hot(
+        &key,
+        Rect::new(p.x - pr - 6.0, p.y - pr - 6.0, pr * 2.0 + 12.0, pr * 2.0 + 12.0),
+    );
+    if selected(cx) == who {
+        cx.list.ring(p, pr + 10.0, 5.0, theme::FOCUS.alpha(0.3));
+        cx.list.ring(p, pr + 6.0, 2.0, theme::FOCUS);
+    }
+    cx.portrait(who, p, pr);
+    let (face, sym, _) = if heir(cx) {
+        recorded(cx, who)
+    } else {
+        seal(common::known(cx, who))
+    };
+    ornament::wax_seal(cx.list, p + Vec2::new(pr * 0.82, pr * 0.7), pr * 0.36, face, sym);
+    let st = TextStyle::new(cx.t(if phone { 14.0 } else { 17.0 }), Face::Medium, theme::IVORY)
+        .align(Align::Center);
+    cx.label(Rect::new(p.x - lw * 0.5, p.y + pr + 2.0, lw, name_h), &name, st);
+    cx.hit(&key, hit, Tap::Person(who), true);
+}
+
+fn footer(cx: &mut Cx<'_>, r: Rect) {
+    let [s, u, o, unknown] = tally(cx);
+    let mut items = vec![
+        (Some(Stance::Supports), format!("{s} Support")),
+        (Some(Stance::Undecided), format!("{u} Undecided")),
+        (Some(Stance::Opposes), format!("{o} Oppose")),
+    ];
+    if unknown > 0 {
+        items.push((None, format!("{unknown} Not known")));
+    }
+    let w = (r.w() / items.len() as f32).min(200.0);
+    let x0 = r.center().x - w * items.len() as f32 * 0.5;
+    ornament::divider(cx.list, r.min.x + 4.0, x0 - 8.0, r.center().y, theme::GOLD);
+    ornament::divider(
+        cx.list,
+        x0 + w * items.len() as f32 + 8.0,
+        r.max.x - 4.0,
+        r.center().y,
+        theme::GOLD,
+    );
+    for (i, (stance, text)) in items.into_iter().enumerate() {
+        let x = x0 + w * i as f32;
+        let (face, sym, _) = seal(stance);
+        ornament::wax_seal(cx.list, Vec2::new(x + 28.0, r.center().y), 13.0, face, sym);
+        let st = TextStyle::new(cx.t(17.0), Face::Regular, theme::IVORY);
+        cx.label(Rect::new(x + 48.0, r.min.y, w - 50.0, r.h()), &text, st);
+    }
+}
+
+/// What the player has heard about why this elector stands where they do, and what has been promised.
+fn notes(cx: &Cx<'_>, who: PersonId) -> Vec<String> {
+    let me = cx.world.player;
+    let mut out = Vec::new();
+    let reason = cx
+        .world
+        .known_to(me)
+        .filter_map(|e| match &e.kind {
+            EventKind::MindChanged { who: w, because, .. } if *w == who => Some(because.clone()),
+            _ => None,
+        })
+        .last();
+    if let Some(r) = reason.filter(|r| !r.is_empty()) {
+        out.push(r);
+    }
+    if cx
+        .world
+        .knows(me, |k| matches!(k, EventKind::DemandMade { by } if *by == who))
+    {
+        out.push("Named a price: the river tolls restored before the vote.".to_string());
+    }
+    for p in cx
+        .world
+        .promises
+        .values()
+        .filter(|p| p.maker == me && p.to == who)
+    {
+        out.push(match p.term {
+            Term::RestoreTolls => "You have promised the river tolls.".to_string(),
+            _ => "You have given a promise.".to_string(),
+        });
+    }
+    out
+}
+
+fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
+    let p = selected(cx);
+    let stance = common::known(cx, p);
+    let bh = if phone { 48.0 } else { 54.0 };
+    let gap = if phone { 4.0 } else { 8.0 };
+    let by = r.max.y - (bh + gap) * 2.0;
+    let name = cx.world.people[&p].name.clone();
+    let role = format!(
+        "{}  \u{2022}  Age {}",
+        data::role(p, cx.world.player),
+        cx.world.now.date().year - cx.world.people[&p].born
+    );
+    let opinion = format!("Opinion {:+}", cx.world.people[&p].opinion);
+    let small = cx.t(if phone { 14.0 } else { 17.0 });
+    let lh = small * 1.3;
+    let mut y;
+    if phone {
+        let pr = 22.0;
+        cx.portrait(p, Vec2::new(r.min.x + pr, r.min.y + pr), pr);
+        let tx = r.min.x + pr * 2.0 + 8.0;
+        let tw = r.max.x - tx;
+        let ns = TextStyle::new(cx.t(16.0), Face::Medium, theme::IVORY);
+        cx.label(Rect::new(tx, r.min.y, tw, lh), &name, ns);
+        let rs = TextStyle::new(small, Face::Italic, theme::INK_MUTED);
+        cx.label(Rect::new(tx, r.min.y + lh, tw, lh), &role, rs);
+        ornament::heart(
+            cx.list,
+            Vec2::new(tx + 7.0, r.min.y + lh * 2.5),
+            12.0,
+            theme::GOLD_LIGHT,
+        );
+        cx.label(
+            Rect::new(tx + 18.0, r.min.y + lh * 2.0, tw - 18.0, lh),
+            &opinion,
+            TextStyle::new(small, Face::Regular, theme::IVORY),
+        );
+        y = r.min.y + (lh * 3.0).max(pr * 2.0) + 2.0;
+    } else {
+        let img = Rect::new(r.min.x, r.min.y, r.w(), r.h() * 0.36);
+        cx.list.push_clip(img);
+        ornament::town_view(cx.list, img);
+        let none = theme::PANEL.alpha(0.0);
+        cx.list.rect_gradient(
+            Rect::new(img.min.x, img.max.y - 34.0, img.w(), 35.0),
+            none,
+            none,
+            theme::PANEL,
+            theme::PANEL,
+        );
+        cx.list.pop_clip();
+        let pr = img.h() * 0.44;
+        cx.portrait(p, Vec2::new(img.center().x, img.max.y - pr - 4.0), pr);
+        y = img.max.y;
+        let ns = TextStyle::new(cx.t(29.0), Face::Medium, theme::IVORY).align(Align::Center);
+        cx.label(Rect::new(r.min.x, y, r.w(), ns.size * 1.25), &name, ns);
+        y += ns.size * 1.25;
+        let rs = TextStyle::new(small, Face::Regular, theme::IVORY).align(Align::Center);
+        cx.label(Rect::new(r.min.x, y, r.w(), lh), &role, rs);
+        y += lh;
+        let ow = cx.text.measure(&opinion, &rs, None).x;
+        let x = r.center().x - (ow + 20.0) * 0.5;
+        ornament::heart(cx.list, Vec2::new(x + 7.0, y + lh * 0.5), 15.0, theme::GOLD_LIGHT);
+        cx.label(
+            Rect::new(x + 20.0, y, ow + 4.0, lh),
+            &opinion,
+            rs.align(Align::Left),
+        );
+        y += lh + 2.0;
+    }
+    ornament::divider(cx.list, r.min.x + 8.0, r.max.x - 8.0, y + 2.0, theme::GOLD);
+    y += 7.0;
+
+    let (face, sym, word) = seal(stance);
+    let sr = if phone { 11.0 } else { 19.0 };
+    let tx = r.min.x + sr * 2.0 + if phone { 8.0 } else { 20.0 };
+    ornament::wax_seal(cx.list, Vec2::new(tx - sr - 6.0, y + sr + 2.0), sr, face, sym);
+    let colour = stance.map_or(theme::INK_MUTED, |s| stance_colour(s).mix(theme::IVORY, 0.5));
+    cx.label(
+        Rect::new(tx, y, r.max.x - tx, lh + 2.0),
+        word,
+        TextStyle::new(small + 1.0, Face::Medium, colour),
+    );
+    y += lh + 2.0;
+    let st = TextStyle::new(small, Face::Italic, theme::IVORY);
+    let width = r.max.x - tx - 4.0;
+    for note in notes(cx, p) {
+        let h = cx.layout(&note, &st, Some(width)).height;
+        // A line that would run into the buttons is left out rather than cut in half.
+        if y + h > by - 2.0 {
+            continue;
+        }
+        cx.paragraph(Rect::new(tx, y, width, h), &note, st);
+        y += h + 2.0;
+    }
+
+    let x = r.min.x + if phone { 0.0 } else { 8.0 };
+    let w = r.w() - if phone { 0.0 } else { 16.0 };
+    let first = Rect::new(x, by, w, bh);
+    let second = Rect::new(x, by + bh + gap, w, bh);
+    let me = cx.world.player;
+
+    // The bargain this elector would take, if any.
+    match talk::terms().into_iter().find(|t| t.to_person() == p) {
+        Some(term) => {
+            let label = promise_words(term);
+            let o = kit::act(cx, label, Action::Promise { to: p, term });
+            let b = Btn::tap(o.tap).icon(Icon::Waves);
+            let b = if o.enabled { b } else { b.disabled(&o.note) };
+            cx.button("council-promise", first, label, b);
+        }
+        None => {
+            let why = format!("{name} asks no promise of you.");
+            let b = Btn::tap(Tap::None).icon(Icon::Waves).disabled(&why);
+            cx.button("council-promise", first, "Make a promise", b);
+        }
+    }
+
+    if cx.world.locate(p) == cx.world.player_spot && cx.world.people[&p].alive {
+        let tap = Tap::Seq(vec![Tap::Home, people::speak(p)]);
+        cx.button(
+            "council-audience",
+            second,
+            "Speak with them",
+            Btn::tap(tap).icon(Icon::Crown),
+        );
+    } else {
+        let ask = Action::SendMessenger {
+            to: p,
+            topic: Topic::Audience,
+        };
+        match cx.world.check(me, &ask) {
+            Ok(()) => {
+                let tap = kit::tap(cx.world, &ask, vec![Tap::Home]);
+                cx.button(
+                    "council-audience",
+                    second,
+                    "Request an audience",
+                    Btn::tap(tap).icon(Icon::Crown),
+                );
+            }
+            Err(why) => {
+                let why = why.to_string();
+                let b = Btn::tap(Tap::None).icon(Icon::Crown).disabled(&why);
+                cx.button("council-audience", second, "Request an audience", b);
+            }
+        }
+    }
+}
+
+fn promise_words(term: Term) -> &'static str {
+    match term {
+        Term::RestoreTolls => "Promise river tolls",
+        Term::OpenAudit => "Promise an audit",
+        Term::GrainReserve { .. } => "Promise a reserve",
+        Term::ChapelRepair { .. } => "Promise a chapel roof",
+        Term::GuildLiberties => "Promise guild rights",
+        Term::KeepSilence => "Promise silence",
+    }
+}
+
+/// How an elector stood in 1462, as far as the head of the house has it on record.
+fn recorded(cx: &Cx<'_>, who: PersonId) -> (Color, Sym, &'static str) {
+    let voted = cx.world.known_to(cx.world.player).find_map(|e| match &e.kind {
+        EventKind::VoteCast {
+            by,
+            candidate,
+            proxy_of,
+            ..
+        } if proxy_of.unwrap_or(*by) == who => Some(*candidate),
+        _ => None,
+    });
+    match voted {
+        Some(Candidate::Edric) => (Color::hex(0x4f7f2c), Sym::Check, "Named your father"),
+        Some(Candidate::Rolf) => (theme::SEAL_RED, Sym::Cross, "Named Rolf"),
+        None => (Color::hex(0x5d6068), Sym::Question, "No vote recorded"),
+    }
+}
+
+/// The second card of an heir: who they were at the vote and what can be done with them now.
+fn record_card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
+    let p = selected(cx);
+    let person = &cx.world.people[&p];
+    let (name, alive) = (person.name.clone(), person.alive);
+    let bh = if phone { 48.0 } else { 54.0 };
+    let by = r.max.y - (bh + 6.0) * 2.0;
+    let pr = if phone { 22.0 } else { 52.0 };
+    let c = Vec2::new(r.center().x, r.min.y + pr + 4.0);
+    cx.portrait(p, c, pr);
+    let mut y = c.y + pr + 4.0;
+    let line = |cx: &mut Cx<'_>, s: &str, size: f32, face: Face, y: &mut f32| {
+        let st = TextStyle::new(cx.t(size), face, theme::IVORY).align(Align::Center);
+        if *y + st.size * 1.25 <= by {
+            cx.label(Rect::new(r.min.x, *y, r.w(), st.size * 1.25), s, st);
+            *y += st.size * 1.25;
+        }
+    };
+    line(cx, &name, if phone { 17.0 } else { 27.0 }, Face::Medium, &mut y);
+    let role = data::role(p, cx.world.player);
+    line(cx, role, 15.0, Face::Italic, &mut y);
+    let (_, _, word) = recorded(cx, p);
+    line(cx, word, 16.0, Face::Regular, &mut y);
+    let state = if alive {
+        format!("Opinion of you {:+}", cx.world.people[&p].opinion)
+    } else {
+        "Since dead".to_string()
+    };
+    line(cx, &state, 15.0, Face::Regular, &mut y);
+    let first = Rect::new(r.min.x, by, r.w(), bh);
+    let speak = Btn::tap(Tap::Seq(vec![Tap::Home, Tap::Talk(p)])).icon(Icon::Crown);
+    let speak = if alive {
+        speak
+    } else {
+        speak.disabled("The dead give no audience.")
+    };
+    cx.button("council-audience", first, "Seek them out", speak);
+    let tap = Tap::Seq(vec![Tap::Push(Screen::Affairs), Tap::Section(affairs::BRIDGE)]);
+    let second = Rect::new(r.min.x, by + bh + 6.0, r.w(), bh);
+    cx.button(
+        "council-bridge",
+        second,
+        "The bridge claim",
+        Btn::tap(tap).icon(Icon::Waves),
+    );
+}

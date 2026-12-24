@@ -5,15 +5,37 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0e1a23">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
 <style>
+  @font-face { font-family: Alegreya; src: url(assets/fonts/Alegreya_400Regular.ttf); }
   html, body { margin: 0; height: 100%; background: #0e1a23; overflow: hidden; overscroll-behavior: none; }
+  body { color: #f3dcbf; font: 20px/1.4 Alegreya, Georgia, serif; }
   #game { position: fixed; inset: 0; width: 100vw; height: 100dvh; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  #notice { position: fixed; inset: auto 0 45%; text-align: center; color: #f3dcbf; font: italic 20px Georgia, serif; pointer-events: none; }
+  /* The game reads these insets to keep controls clear of notches and gesture bars. */
+  #safe { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .cover { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0e1a23; text-align: center; padding: 24px; }
+  .cover[hidden] { display: none; }
+  .cover img { height: min(32vh, 130px); }
+  h1 { margin: 0; font-size: 34px; font-weight: normal; color: #e8c978; }
+  #notice { margin: 0; font-style: italic; }
+  #bar { width: min(320px, 60vw); height: 3px; background: #2a3a46; }
+  #bar i { display: block; height: 100%; width: 0; background: #c9a24d; }
+  button { min-height: 52px; min-width: 260px; font: inherit; color: #221a10; background: #ead6a8; border: 2px solid #c9a24d; border-radius: 4px; }
+  button + button { color: #f3dcbf; background: #16242f; }
+  #choices { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
+  #choices[hidden] { display: none; }
+  #turn { display: none; }
+  @media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
 </style>
 <canvas id="game" tabindex="0"></canvas>
-<p id="notice"></p>
-<script type="module">
-  import init from "./blood_and_birthright.js";
-  init().catch(e => { document.getElementById("notice").textContent = "The game could not start: " + e; });
-</script>
+<div id="safe"></div>
+<div id="cover" class="cover">
+  <img src="icon.svg" alt="">
+  <h1>Blood &amp; Birthright</h1>
+  <p id="notice" role="status">Loading</p>
+  <div id="bar"><i></i></div>
+  <div id="choices" hidden><button id="full">Play full screen</button><button id="plain">Play in this tab</button></div>
+</div>
+<div id="turn" class="cover"><p>Turn your phone on its side to play.</p></div>
+<script type="module" src="start.js"></script>
 </html>

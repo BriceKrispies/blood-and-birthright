@@ -28,6 +28,8 @@ Root manifests, `docs/PROGRESS.md` and everything else belong to the coordinator
 - Blender runs headless: `/opt/bb-blender/bin/python <script>` with `import bpy`. Scripts are repeatable, and the editable
   `.blend` is kept under `art/`. The game reads only `assets/`, as binary glTF.
 - Metres. In glTF: +Y up, characters face +Z (Blender -Y), feet at the origin.
+- Baked shade lives in vertex colours. Snow settles where the colour is above 0.85 and never below 0.62, so floors under a
+  roof stay at 0.6 or less and open ground at 0.9 or more. Leaf materials have `leaf`, `leaves` or `canopy` in their name.
 - PBR metallic-roughness. Embedded textures are power-of-two JPEG, or PNG when alpha is needed, at most 1024 per side
   for phones, 2048 for a hero's face or costume. No Draco or meshopt compression.
 - Characters: at most 35k triangles for a hero, 12k for a townsperson, 4k for a crowd LOD named `<name>_lod1`.
@@ -42,9 +44,43 @@ Root manifests, `docs/PROGRESS.md` and everything else belong to the coordinator
 ## The opening set
 
 Origin at Edric's feet on the arcade floor. +X right, -Z away from the camera toward the square, bridge and hill.
-North lies 25 degrees to the right of -Z. Ysabel stands near (0.85, 0, -0.55). The balustrade runs along
-Z = -1.6. The square is 1.2 m below the arcade. The herald's platform is near (5.5, -1.2, -13). The river lies between
-Z = -32 and -62, the bridge crosses it, and the hill with the castle and cathedral rises behind.
+North lies 25 degrees to the right of -Z. Ysabel stands near (0.85, 0, -0.55). The square is 1.2 m below the arcade.
+The herald's platform is near (5.5, -1.2, -13).
+
+The arcade runs at an angle to the opening camera, as in reference 01: its line passes behind Ysabel and comes
+nearer toward the right, so the balustrade rail falls from the middle of the picture to the lower right and a pier
+stands close on the right edge. The turn may be anything up to 40 degrees; pier spacing stays between 2.4 and 3.2 m.
+The set's JSON is the authority for piers, collision and walkable areas. The arcade has a rear wall and a vault, so
+turning round never shows open sky.
+
+The river is a broad reach of water seen over the square. The bridge crosses the view roughly side-on, between 32 and
+62 m away, and both ends meet solid banks. Water shows in front of it and through its arches. The hill with the
+castle and cathedral rises behind the far bank.
+
+## The other places
+
+One JSON per loaded scene in `assets/environment/`, in the same format as `crownmarket.json`. A scene is loaded when the
+player arrives, so each is at most 8 MB with its own models, 300k triangles as drawn, and no model file over 4 MB.
+
+| Scene file | Spots it holds (`bb_sim::Spot`) |
+| --- | --- |
+| `crownmarket.json` | Arcade, Market, Guildhall, Cathedral, RiverStairs, Lanes, Mill |
+| `council.json` | CouncilChamber |
+| `keep.json` | Keep, Archive |
+| `heron_bridge.json` | Tollhouse, FerryLanding, Crossing, Cottages |
+| `goldacre.json` | GrainStores, Farms |
+| `oakwood.json` | Village, TimberYard, Chapel |
+
+Every scene has `spots`: the `Spot` name to `arrive` (`position`, `yaw_deg`) and `stand`, at least four places
+(`position`, `yaw_deg`) where people wait, all on walkable ground and clear of collision. Yaw 0 faces +Z and turns
+counter-clockwise seen from above. `council.json` also has `seats`: seven places at the table, and the challenger's place.
+An instance, collision box, walkable area or prop may carry `when`: `"autumn"`, `"winter"` or `"later"` (the years as Hugh).
+Without it, it is there always. The shell shows only what fits the date. Snow on upward faces and bare leaves in winter are
+done by the shader, so winter parts are objects: shutters, braziers, stacked wood, a covered stall.
+`exits` lists the ways out on foot: `to` (a `Spot` in another scene), `position` and `radius`. Walking within the radius
+leaves for that scene, where the player appears at the exit that leads back, so an exit lies at least 1 m inside walkable
+ground. The ways are Crownmarket to CouncilChamber, Keep and Crossing; Keep to Farms; Farms to Village; and back.
+`sky` is `"open"` or `"indoors"`. Objects the player inspects are listed in `props`: name, position and file.
 
 ## Interface
 
