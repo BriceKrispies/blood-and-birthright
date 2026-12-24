@@ -98,8 +98,30 @@ def cathedral_front(P, mb):
     C.pitched_roof(mb, z1 - z0, 5.4, eave, gable - 0.2, "slate", over=0.2, gable_key="stone_old")
     mb.pop()
     P.block(-20.0, zm, 6.0, z1 - z0 + 0.4, SQ, 4.0)
+    # red doors bound with scrolled iron, under a carved head with a cross
     for sg in (-1, 1):
-        E.plank_door(mb, fx - 0.28, SQ, zm + sg * 0.76, 1.5, 4.5, yaw=PI / 2, key="planks")
+        mb.push((fx - 0.28, SQ, zm + sg * 0.755), PI / 2)
+        mb.box("board", (0, 1.5, 0), 1.49, 3.0, 0.1, tint=(0.17, 0.030, 0.022), skip=("y-", "z-"))
+        out = -sg  # from the hinge toward where the leaves meet, along the leaf
+        hinge = -out * 0.72
+        for y in (0.55, 1.55, 2.5):
+            mb.box("iron", (hinge + out * 0.62, y, 0.056), 1.24, 0.07, 0.014, skip=("z-",))
+            for up in (-1, 1):
+                for start, size in ((0.46, 0.24),):
+                    curl = [(hinge + out * (start + size * math.sin(t * 0.85)), y + up * size * (1.05 - math.cos(t * 0.85)), 0.058)
+                            for t in range(6)]
+                    mb.sweep("iron", curl, [(-0.018, 0.0), (0.018, 0.0), (0.0, 0.016)], (0, 0, 1))
+        mb.lathe("gold", (out * 0.60, 1.25, 0.06), [(0.07, 0.0), (0.05, 0.03), (0.0, 0.035)], seg=8)
+        mb.pop()
+    mb.box("trim", (fx - 0.18, SQ + 3.1, zm), 0.34, 0.24, 3.0, bevel=0.03)
+    head = [(fx - 0.2, SQ + y, z) for z, y in E.arch_points(zm - 1.5, zm + 1.5, 2.8, 4.6, 12) if y >= 3.0]
+    mb.face("trim", ([(fx - 0.2, SQ + 3.15, zm - 1.5)] + head + [(fx - 0.2, SQ + 3.15, zm + 1.5)])[::-1])
+    for h, w, dy in ((1.0, 0.13, 0.0), (0.13, 0.66, 0.14)):
+        mb.box("gold", (fx - 0.16, SQ + 3.80 + dy, zm), 0.07, h, w, bevel=0.015)
+    E.moulding(mb, "stone", [(fx - 0.19, SQ + 3.86 + 0.36 * math.sin(a * PI / 6), zm + 0.36 * math.cos(a * PI / 6))
+                             for a in range(13)], (1, 0, 0), 0.07, 0.05)
+    for sg in (-1, 1):
+        E.lantern(mb, fx + 0.62, SQ + 2.5, zm + sg * 2.75)
     for k in range(3):  # the orders of the arch, each larger and less proud than the last
         w, head, proud = 1.6 + 0.34 * k, 4.75 + 0.36 * k, 0.42 - 0.12 * k
         pts = [(fx + 0.35, SQ, zm - w)] + [(fx + 0.35, SQ + y, z) for z, y in
@@ -272,12 +294,20 @@ def watermill(P, mb):
     mb.box("oak", (cx + 2.03, SQ + 2.32, q + 1.4), 0.2, 0.18, 1.55, bevel=0.03)
     # the wheel: two rims, floats between them, on an axle from the wall to a pier
     wx, wy, wz, r = cx + 2.9, -0.55, q - 2.0, 2.0
-    for dx in (-0.4, 0.4):
-        E.wheel(mb, wx + dx, wy, wz, r, PI / 2, 8)
-    for i in range(20):
-        a = 2 * PI * i / 20
-        mb.box("planks", (wx, wy + r * math.sin(a), wz + r * math.cos(a)), 0.95, 0.05, 0.42, rx=-a)
-    E.beam(mb, "oak", (cx + 2.0, wy, wz), (wx + 0.75, wy, wz), 0.13, caps=True)
+
+    def wheel(part):
+        # painted boards, not photographs of them: a part with a file of its own would carry the pictures twice
+        wet = (0.105, 0.075, 0.045)
+        part.tints["board"] = wet
+        for dx in (-0.4, 0.4):
+            E.wheel(part, dx, 0.0, 0.0, r, PI / 2, 8, key="board")
+        for i in range(20):
+            a = 2 * PI * i / 20
+            k = 0.85 + 0.3 * ((i * 7) % 5) / 4
+            part.box("board", (0.0, r * math.sin(a), r * math.cos(a)), 0.95, 0.05, 0.42, rx=-a, tint=tuple(c * k for c in wet))
+        E.beam(part, "board", (-0.9, 0.0, 0.0), (0.75, 0.0, 0.0), 0.13, caps=True)
+
+    P.moving("mill_wheel", wheel, (wx, wy, wz), axis=[1, 0, 0])
     mb.box("stone_old", (wx + 0.75, -1.7, wz), 0.45, 2.4, 0.6, bevel=0.06)
     # millstones and sacks in the yard
     for x, z, lean in ((-13.9, q + 0.55, 0.0), (-13.4, q + 0.55, 0.0)):
@@ -329,6 +359,6 @@ def build(P):
            [(12.6, SQ, -2.5, *L), (12.7, SQ, -0.3, *L), (10.8, SQ, -1.4, *L), (10.2, SQ, -5.4, *L),
             (10.0, SQ, 1.4, *L), (11.2, SQ, -0.1, *L)])
     W = (-12.0, -24.0)
-    P.spot("Mill", (-10.6, SQ, -23.6, -16.3, -26.0),
-           [(-12.6, SQ, -23.4, *W), (-12.4, SQ, -24.8, *W), (-10.9, SQ, -22.9, *W), (-8.2, SQ, -23.4, *W),
-            (-11.0, SQ, -24.9, *W), (-7.6, SQ, -24.9, *W)])
+    P.spot("Mill", (-10.4, SQ, -23.4, -16.3, -26.0),  # with the wheel in view beside the miller
+           [(-13.0, SQ, -24.2, *W), (-7.2, SQ, -25.0, *W), (-13.6, SQ, -22.0, *W), (-5.0, SQ, -23.5, *W),
+            (-5.2, SQ, -24.7, *W), (-6.2, SQ, -23.3, *W)])

@@ -53,7 +53,23 @@ def chapel(P, mb):
     def lancet(s):
         return E.Opening(s - 0.4, s + 0.4, 1.3, 3.4, rise=0.75, fill="glass")
 
-    E.wall(P, mb, (x0, z1), (x1, z1), eave, t, "stone_old", [E.Opening(2.6, 4.4, 0.0, 3.1, rise=0.9)], gable=rise)
+    E.wall(P, mb, (x0, z1), (x1, z1), eave, t, "stone_old", [E.Opening(2.6, 4.4, 0.0, 3.1, rise=0.9)] +
+           [E.Opening(s - 0.3, s + 0.3, 1.25, 3.3, rise=0.6, fill="glass") for s in (1.2, 5.8)] +
+           [E.Opening(3.18, 3.82, 4.35, 5.6, rise=0.45, fill="glass")], gable=rise)
+    # a cote on the gable with its bell, and a cross over all
+    top = eave + rise
+    for sg in (-1, 1):
+        mb.box("stone", (sg * 0.48, top + 0.5, z1), 0.26, 1.5, 0.5, bevel=0.03)
+    mb.box("stone", (0.0, top - 0.12, z1), 1.5, 0.34, 0.66, bevel=0.05)
+    mb.push((0.0, 0.0, z1), 0.0)
+    C.pitched_roof(mb, 1.22, 0.62, top + 1.24, 0.55, "slate", over=0.1, gable_key="stone")
+    mb.pop()
+    with mb.moving("swing_"):
+        mb.lathe("gold", (0.0, top + 0.42, z1), [(0.27, 0.0), (0.21, 0.10), (0.15, 0.32), (0.08, 0.42), (0.0, 0.46)], seg=12)
+        E.beam(mb, "iron", (0.0, top + 1.05, z1), (0.0, top + 0.84, z1), 0.02)
+    E.beam(mb, "oak", (-0.42, top + 1.05, z1), (0.42, top + 1.05, z1), 0.05, caps=True)
+    mb.box("iron", (0.0, top + 2.22, z1), 0.07, 0.95, 0.07)
+    mb.box("iron", (0.0, top + 2.36, z1), 0.5, 0.07, 0.07)
     E.wall(P, mb, (x1, z0), (x0, z0), eave, t, "stone_old", [E.Opening(2.4, 4.6, 1.4, 4.6, rise=1.1, fill="glass")],
            gable=rise)
     E.wall(P, mb, (x0, z0), (x0, z1), eave, t, "stone_old", [lancet(s) for s in (2.2, 6.0, 9.8)])
@@ -108,7 +124,11 @@ def chapel(P, mb):
     mb.lathe("slate", (tx, h + 0.1, tz), [(2.12, 0.0), (0.0, 6.8)], seg=4, smooth=False, phase=math.pi / 4)
     mb.box("iron", (tx, h + 7.25, tz), 0.07, 0.9, 0.07)
     mb.box("iron", (tx, h + 7.4, tz), 0.45, 0.07, 0.07)
-    mb.box("window", (tx, 2.6, tz + 1.46), 0.45, 1.0, 0.12)
+    mb.box("window", (tx, 2.6, tz + 1.5), 0.45, 1.1, 0.06)
+    for dx in (-0.29, 0.29):
+        mb.box("trim", (tx + dx, 2.6, tz + 1.53), 0.14, 1.1, 0.16, bevel=0.025)
+    for dy in (-0.62, 0.62):
+        mb.box("trim", (tx, 2.6 + dy, tz + 1.55), 0.86, 0.15, 0.22, bevel=0.03)
     P.block(tx, tz, 3.3, 3.3)
     # the yard wall with its old graves
     rng = random.Random(61)
@@ -128,7 +148,7 @@ def timber_yard(P, mb):
     # the saw pit: a trunk on trestles over the trench, the long saw standing in its cut
     E.floor(mb, "dirt", 8.5, 25.0, -9.5, 9.5, 0.006, 3.0)
     R.verge_round(mb, 8.5, 25.0, -9.5, 9.5, 0.006, 1.1)
-    mb.box("paint", (14.5, 0.012, -3.5), 3.6, 0.006, 1.0, tint=(0.07, 0.05, 0.03))
+    mb.box("linen", (14.5, 0.012, -3.5), 3.6, 0.006, 1.0, tint=(0.012, 0.008, 0.005))
     for z in (-4.12, -2.88):
         mb.box("oak", (14.5, 0.09, z), 4.0, 0.18, 0.22, bevel=0.03)
     for x in (12.6, 16.4):
@@ -141,7 +161,7 @@ def timber_yard(P, mb):
         E.beam(mb, "oak", (15.4 - w / 2, y, -3.5), (15.4 + w / 2, y, -3.5), 0.022, caps=True)
     for _ in range(60):
         x, z = 14.6 + rng.gauss(0, 1.2), -2.4 + rng.gauss(0, 0.5)
-        mb.box("paint", (x, 0.016, z), 0.07, 0.008, 0.04, ry=rng.uniform(0, 3), tint=(0.78, 0.6, 0.34))
+        mb.box("linen", (x, 0.016, z), 0.09, 0.008, 0.05, ry=rng.uniform(0, 3), tint=(0.62, 0.42, 0.19))
     P.block(14.5, -3.5, 6.1, 1.8, 0.0, 1.6)
     # the open sawshed with sawn boards drying in it
     for x in (18.5, 21.5, 24.5):
@@ -225,6 +245,12 @@ def village(P, mb):
                                         (0.6, 0.1)], seg=14, cap=False)
     mb.lathe("window", (wx, 0, wz), [(0.6, 0.1), (0.0, 0.1)], seg=14, cap=False)
     P.block_round(wx, wz, 0.95, 0.0, 1.0)
+    for sg in (-1, 1):
+        E.beam(mb, "oak", (wx + sg * 0.78, 0.8, wz), (wx + sg * 0.78, 2.15, wz), 0.06, caps=True)
+    E.beam(mb, "oak", (wx - 0.95, 2.05, wz), (wx + 0.95, 2.05, wz), 0.06, caps=True)
+    with mb.moving("swing_"):
+        E.beam(mb, "sacking", (wx, 2.05, wz), (wx, 1.33, wz), 0.015, tint=(0.36, 0.26, 0.14))
+        E.barrel(mb, wx, 1.07, wz, 0.15, 0.28)
     for x, z in ((-10.6, -1.2), (-10.4, 9.6)):
         for i in range(6):
             R.log(mb, (x - 0.5, 0.13 + 0.22 * (i // 3), z + 0.26 * (i % 3)),
@@ -308,6 +334,6 @@ def build(P):
            [(12.4, 0.0, -1.0, *G), (15.6, 0.0, 1.6, *G), (10.4, 0.0, -5.4, 10.2, -7.0), (8.4, 0.0, -2.6, *G),
             (15.0, 0.0, -6.0, *G), (15.0, 0.0, 4.4, *G)])
     A = (0.0, -29.0)
-    P.spot("Chapel", (0.0, 0.0, -13.6, 0.0, -24.0),
+    P.spot("Chapel", (0.8, 0.0, -7.2, 0.0, -24.0),
            [(0.0, 0.0, -28.0, *A), (-0.3, 0.0, -21.6, *A), (-1.9, 0.0, -28.0, *A), (1.9, 0.0, -28.0, *A),
             (2.2, 0.0, -16.6, *A), (-2.4, 0.0, -15.8, *A)])

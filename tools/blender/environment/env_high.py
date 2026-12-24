@@ -57,11 +57,16 @@ def _height(tree, p, n):
     return -hit[3] if hit[0] is not None else 99.0
 
 
+def hung(parts):
+    """The alpha of what the wind moves, which a part that stands by itself needs too."""
+    for how in ("wind_", "swing_", "fly_"):
+        _hung(how, {k: p for k, p in parts.items() if k.startswith(how)})
+
+
 def mark(parts):
     """Give every part of a set its alpha."""
     tree = _ground[0]
-    for how in ("wind_", "swing_", "fly_"):
-        _hung(how, {k: p for k, p in parts.items() if k.startswith(how)})
+    hung(parts)
     for key, p in parts.items():
         if key.startswith(("wind_", "swing_", "fly_")):
             continue

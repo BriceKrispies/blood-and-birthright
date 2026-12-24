@@ -29,9 +29,19 @@ def sails(mb):
         while r <= 8.51:
             E.beam(mb, "planks", at(r, 0.0), at(r, 1.5), 0.035, caps=True)
             r += 0.74
-        cloth = [at(2.6, 0.08, 0.08), at(7.7, 0.08, 0.08), at(7.7, 1.42, 0.08), at(2.6, 1.42, 0.08)]
-        if k % 2 == 0:
-            mb.face("cloth", cloth, tint=(0.93, 0.88, 0.74))
+        # canvas spread over the lattice and drawn into it by the wind
+        n, verts, tris, tints = 6, [], [], []
+        for i in range(n + 1):
+            for j in range(3):
+                deep = 0.10 * math.sin(math.pi * j / 2) + 0.03 * math.sin(math.pi * i * 1.5)
+                verts.append(at(2.2 + 6.0 * i / n, 0.10 + 0.66 * j, 0.09 + deep))
+                k = 0.88 + 0.12 * (j != 1)
+                tints.append((0.56 * k, 0.49 * k, 0.36 * k))
+        for i in range(n):
+            for j in range(2):
+                q = 3 * i + j
+                tris += [(q, q + 3, q + 4), (q, q + 4, q + 1)]
+        mb.mesh("linen", verts, tris, normals=[(0, 0, 1)] * len(verts), tints=tints)
 
 
 def windmill(P, mb):
@@ -40,7 +50,7 @@ def windmill(P, mb):
     mb.shade = lambda p, n: 0.74 + 0.26 * min(1.0, max(0.0, p[1] / 6.0)) * (0.93 + 0.07 * math.sin(p[0] * 1.3 + p[1]))
     mb.lathe("stone", (cx, 0, cz), [(4.3, -0.2), (4.0, 2.0), (3.15, 11.0), (3.35, 11.3)], seg=16, cap=False)
     mb.shade = None
-    mb.lathe("planks", (cx, 11.3, cz), [(3.5, 0.0), (3.0, 1.4), (1.8, 2.9), (0.0, 3.7)], seg=16, cap=False)
+    mb.lathe("planks", (cx, 11.3, cz), [(3.0, -0.12), (3.55, -0.12), (3.5, 0.06), (3.0, 1.4), (1.8, 2.9), (0.0, 3.7)], seg=16, cap=False)
     mb.lathe("iron", (cx, 15.0, cz), [(0.1, 0.0), (0.02, 0.8)], seg=6, cap=False)
     # door and windows toward the yard
     E.plank_door(mb, cx, 0.1, cz + 4.22, 1.3, 2.3)
@@ -80,6 +90,33 @@ def barn(P, mb, sacks):
     mb.box("oak", (x0 + 6.5, 3.2, z1 + 0.17), 4.74, 0.2, 0.2, bevel=0.03)
     mb.box("stone_old", (x0 + 6.5, 0.015, z1 + 0.22), 4.0, 0.07, 0.5, bevel=0.02)
     mb.box("stone_old", ((x0 + x1) / 2, 0.14, z0 - 0.1), x1 - x0 + 0.5, 0.3, 0.3, bevel=0.05)
+    # the hoist over the door: a hatch in a dormer, a beam out over the yard, and a sack on its way up
+    hx, hz = x0 + 6.5, z1 + 0.42
+    mb.box("planks", (hx, 4.4, hz - 1.3), 1.9, 2.3, 2.6, tint=(0.80, 0.84, 0.92))
+    for dx in (-0.95, 0.95):
+        mb.box("oak", (hx + dx, 4.35, hz + 0.02), 0.16, 2.4, 0.14, bevel=0.02)
+    mb.box("oak", (hx, 3.52, hz + 0.06), 2.1, 0.18, 0.22, bevel=0.03)
+    E.plank_door(mb, hx, 3.72, hz + 0.04, 1.05, 1.5)
+    mb.push((hx, 0.0, hz - 1.3), 0.0)
+    E.pitched_roof(mb, 1.9, 2.6, 5.5, 1.1, "thatch", over=0.32, gable_key="planks")
+    mb.pop()
+    E.beam(mb, "oak", (hx, 5.72, hz - 0.5), (hx, 5.72, hz + 1.25), 0.09, caps=True)
+    mb.lathe("iron", (hx, 5.5, hz + 1.1), [(0.03, 0.0), (0.11, 0.04), (0.11, 0.1), (0.03, 0.14)], seg=10)
+    with mb.moving("swing_"):
+        E.beam(mb, "bark", (hx, 5.56, hz + 1.1), (hx, 4.35, hz + 1.1), 0.014)
+        E.sack(mb, hx, 3.78, hz + 1.1, 0.95)
+    # a ladder to the eave, and the last sheaves leaning by the door
+    lx = x0 + 2.6
+    for dx in (-0.22, 0.22):
+        E.beam(mb, "oak", (lx + dx, 0.0, z1 + 1.1), (lx + dx, 3.02, z1 + 0.14), 0.032, caps=True)
+    for i in range(1, 11):
+        t = i / 11
+        E.beam(mb, "oak", (lx - 0.22, 3.02 * t, z1 + 1.1 - 0.96 * t), (lx + 0.22, 3.02 * t, z1 + 1.1 - 0.96 * t), 0.02)
+    P.block(lx, z1 + 0.7, 0.6, 1.0, 0.0, 2.5)
+    for i, (dx, dz, k) in enumerate(((9.35, 0.55, 1.0), (10.0, 0.5, 0.92), (9.65, 1.0, 0.85))):
+        x, z, a = x0 + dx, z1 + dz, 2.1 * i
+        sheaf(mb, (x, 0.0, z), (x + 0.03 * math.cos(a), 0.66 * k, z - 0.05), (x + 0.12 * math.cos(a), 1.1 * k, z - 0.14), a, 1.45, 40)
+    P.block(x0 + 9.7, z1 + 0.65, 1.0, 0.9, 0.0, 1.0)
     for sg in (-1, 1):  # the leaves thrown open
         x = (x0 + 6.5) + sg * 2.15
         P.moving(f"barn_door_{'west' if sg < 0 else 'east'}", env_moving.door(1.95, 3.1, key="planks", braced=True, tint=(0.72, 0.80, 0.92)),
@@ -89,6 +126,9 @@ def barn(P, mb, sacks):
     mb.push(((x0 + x1) / 2, 0, (z0 + z1) / 2), math.pi / 2)
     E.pitched_roof(mb, z1 - z0, x1 - x0, H_, 4.2, "thatch", over=0.6, gable_key="planks")
     mb.pop()
+    for x in (x0 + 0.12, x1 - 0.12):  # the gables boarded on their inner side too
+        mb.extrude("planks", [[(z0, H_ - 0.05), (z1, H_ - 0.05), ((z0 + z1) / 2, H_ + 4.1)]], (x, 0.0, 0.0), (0, 0, 1),
+                   (0, 1, 0), 0.05)
     for x in (x0 + 4.3, x0 + 8.7):
         mb.box("oak", (x, H_ - 0.1, (z0 + z1) / 2), 0.24, 0.3, z1 - z0, bevel=0.04)
         E.beam(mb, "oak", (x, H_, (z0 + z1) / 2), (x, H_ + 4.0, (z0 + z1) / 2), 0.1)
@@ -148,10 +188,11 @@ def farms(P, mb):
                                         (0.6, 0.1)], seg=14, cap=False)
     mb.lathe("window", (wx, 0, wz), [(0.6, 0.1), (0.0, 0.1)], seg=14, cap=False)
     for sg in (-1, 1):
-        mb.box("oak", (wx + sg * 0.8, 1.3, wz), 0.12, 1.6, 0.12, bevel=0.02)
+        mb.box("oak", (wx + sg * 0.76, 1.47, wz), 0.12, 1.26, 0.12, bevel=0.02)
     E.beam(mb, "oak", (wx - 0.95, 2.05, wz), (wx + 0.95, 2.05, wz), 0.06, caps=True)
-    E.beam(mb, "bark", (wx, 2.05, wz), (wx, 1.35, wz), 0.012)
-    E.barrel(mb, wx, 1.05, wz, 0.17, 0.3)
+    with mb.moving("swing_"):
+        E.beam(mb, "sacking", (wx, 2.05, wz), (wx, 1.33, wz), 0.015, tint=(0.36, 0.26, 0.14))
+        E.barrel(mb, wx, 1.05, wz, 0.17, 0.3)
     P.block_round(wx, wz, 0.95, 0.0, 1.0)
     W.cart(P, mb, -8.5, 0.0, -2.8, 0.9)
     P.block(-8.5, -2.8, 2.2, 2.2, 0.0, 1.2)
@@ -165,29 +206,37 @@ def farms(P, mb):
     # the threshing floor with its flails
     ring = [(math.cos(2 * math.pi * i / 24), math.sin(2 * math.pi * i / 24)) for i in range(25)]
     R.verge(mb, [(-1.5 + 2.95 * c, 1.5 + 2.95 * s) for c, s in ring], ring, 0.014, 0.6)
-    worn = [(1.0, 0.92, 0.80)] + [(0.62, 0.53, 0.43)] * 24
+    # beaten clay, pale where the flails fall
     rim = [2.95 + 0.10 * math.sin(3 * i) + 0.07 * math.sin(7 * i) for i in range(24)]
-    mb.mesh("flag", [(-1.5, 0.02, 1.5)] + [(-1.5 + r * c, 0.02, 1.5 + r * s) for r, (c, s) in zip(rim, ring)],
-            [(0, 1 + (i + 1) % 24, 1 + i) for i in range(24)], normals=[(0, 1, 0)] * 25,
-            tints=[tuple(0.62 * c for c in t) for t in worn])
+    clay = [(-1.5, 0.02, 1.5)] + [(-1.5 + k * r * c, 0.02, 1.5 + k * r * s) for k in (0.6, 1.0)
+                                  for r, (c, s) in zip(rim, ring)]
+    tris = [(0, 1 + (i + 1) % 24, 1 + i) for i in range(24)]
+    for i in range(24):
+        j = (i + 1) % 24
+        tris += [(1 + i, 1 + j, 25 + j), (1 + i, 25 + j, 25 + i)]
+    with P.during("spring", "autumn", "later"):  # (in winter it lies under the snow)
+        beaten = P.mb("threshing")
+        beaten.mesh("clay", clay, tris, normals=[(0, 1, 0)] * 49,
+                    tints=[(0.25, 0.165, 0.09)] + [(0.21, 0.135, 0.07)] * 24 + [(0.13, 0.08, 0.042)] * 24)
     # earth trodden over its edge
     R.verge(mb, [(-1.5 + 3.12 * c, 1.5 + 3.12 * s) for c, s in ring], [(-c, -s) for c, s in ring], 0.022, 0.55)
     for i in range(420):  # straw beaten out of the ears, thick in the middle
         x, z = -1.5 + mb.rng.gauss(0, 0.95), 1.5 + mb.rng.gauss(0, 0.75)
         a, ln, k = mb.rng.uniform(0, 6.3), mb.rng.uniform(0.10, 0.24), mb.rng.uniform(0.6, 1.1)
         c, s, y = math.cos(a), math.sin(a), 0.025 + 0.00004 * i
-        mb.face("linen", [(x - 0.005 * s, y, z + 0.005 * c), (x + ln * c, y + mb.rng.uniform(0, 0.02), z + ln * s),
-                          (x + 0.005 * s, y, z - 0.005 * c)], tint=(0.50 * k, 0.33 * k, 0.11 * k))
+        beaten.face("linen", [(x - 0.009 * s, y, z + 0.009 * c), (x + ln * c, y + mb.rng.uniform(0, 0.02), z + ln * s),
+                              (x + 0.009 * s, y, z - 0.009 * c)], tint=(0.50 * k, 0.33 * k, 0.11 * k))
     for x, z, a in ((-0.6, 2.4, 0.4), (-2.6, 1.0, 2.0)):
         E.beam(mb, "oak", (x, 0.05, z), (x + math.cos(a) * 1.3, 0.07, z + math.sin(a) * 1.3), 0.025, caps=True)
         E.beam(mb, "planks", (x, 0.07, z - 0.1), (x + math.sin(a) * 0.7, 0.07, z - math.cos(a) * 0.7), 0.035, caps=True)
 
 
-def sheaf(mb, foot, waist, head, spin):
+def sheaf(mb, foot, waist, head, spin, stout=1.0, ears=0):
     """A round sheaf: thick at the butt, drawn in at the tie, spreading into a ragged head of ears."""
     seg = 8
     stations = [(foot, 0.14), (add(foot, mul(sub(waist, foot), 0.45)), 0.11), (waist, 0.065),
                 (add(waist, mul(sub(head, waist), 0.55)), 0.105), (head, 0.15)]
+    stations = [(p, r * stout) for p, r in stations]
     verts, normals, uvs = [], [], []
     for k, (p, r) in enumerate(stations):
         for i in range(seg + 1):
@@ -208,6 +257,15 @@ def sheaf(mb, foot, waist, head, spin):
     last = (len(stations) - 1) * (seg + 1)
     tris += [(last + i, crown, last + i + 1) for i in range(seg)]
     mb.mesh("thatch", verts, tris, normals=[norm(n) for n in normals], uvs=uvs)
+    for i in range(ears):  # single ears standing out of the head, and nodding
+        a, lift, far = 2.4 * i + spin, 0.10 + 0.16 * ((i * 5) % 7) / 6, 1.0 + 0.9 * ((i * 3) % 5) / 4
+        c, s, r = math.cos(a), math.sin(a), 0.10 * stout
+        k = 0.75 + 0.35 * ((i * 4) % 9) / 8
+        root, tip = (head[0] + r * c, head[1] - 0.06, head[2] + r * s), (head[0] + 0.17 * stout * far * c,
+                                                                     head[1] + lift, head[2] + 0.17 * stout * far * s)
+        for w in ((-s * 0.016, 0.0, c * 0.016), (0.0, 0.016, 0.0)):
+            mb.face("linen", [sub(root, mul(w, 0.4)), sub(tip, w), add(tip, w)], tint=(0.52 * k, 0.33 * k, 0.09 * k))
+            mb.face("linen", [add(tip, w), sub(tip, w), sub(root, mul(w, 0.4))], tint=(0.44 * k, 0.28 * k, 0.08 * k))
 
 
 def stook_asset(P):
@@ -374,6 +432,6 @@ def build(P):
            [(-12.0, 0.0, 2.0, *F), (-14.2, 0.0, 3.6, *F), (-12.4, 0.0, -3.0, *F), (-16.6, 0.0, 10.4, *F),
             (-11.4, 0.0, 11.0, *F), (-17.2, 0.0, -1.8, -15.5, 0.0)])
     G = (14.0, -10.0)
-    P.spot("GrainStores", (12.0, 0.0, -2.0, 14.5, -10.0),
+    P.spot("GrainStores", (12.4, 0.0, 3.6, 14.5, -10.0),
            [(12.6, 0.02, -10.6, *G), (16.4, 0.02, -10.2, *G), (14.5, 0.02, -13.4, *G), (17.2, 0.02, -12.8, *G),
             (17.4, 0.0, -4.0, *G), (10.0, 0.0, -5.4, *G)])

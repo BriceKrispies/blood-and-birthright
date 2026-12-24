@@ -4,7 +4,7 @@
 //! `SCENE=council SIT=8` shows the council in the hour of the vote with person 8 speaking (0: nobody).
 //! `TALK=8` stands the player before person 8, who speaks, and looks through the talk camera.
 //! `PUT=x,y,z,yaw` stands the one who speaks there (yaw in degrees, as the layout's posts), for a place at a time
-//! when they are not in it. `ARRIVE=Archive` stands the player where they arrive at that spot, turned to a free look.
+//! when they are not in it. `SPOT=Archive` stands the player where they arrive there, turned to a free look; `FROM=Lanes` by which way.
 mod offscreen;
 use bb_game::{
     asset::Model,
@@ -18,28 +18,6 @@ use bb_game::{
 use bb_sim::{Action, PersonId, Spot, World, ids::person::EDRIC};
 use glam::{Vec2, Vec3};
 use std::f32::consts::PI;
-
-const SPOTS: [Spot; 19] = [
-    Spot::Arcade,
-    Spot::Market,
-    Spot::Guildhall,
-    Spot::CouncilChamber,
-    Spot::Cathedral,
-    Spot::RiverStairs,
-    Spot::Lanes,
-    Spot::Mill,
-    Spot::Keep,
-    Spot::Archive,
-    Spot::Tollhouse,
-    Spot::FerryLanding,
-    Spot::Crossing,
-    Spot::Cottages,
-    Spot::GrainStores,
-    Spot::Farms,
-    Spot::Village,
-    Spot::TimberYard,
-    Spot::Chapel,
-];
 
 fn vector(s: &str) -> Vec<f32> {
     s.split(',').map(|v| v.parse().expect("a number")).collect()
@@ -62,17 +40,20 @@ fn main() {
     };
     let scene_file = format!("environment/{place}.json");
     let scene = Scene::parse(&read(&scene_file), season).unwrap();
-    let layout = scene.layout;
+    let (layout, mut place, mut moving) = (scene.layout, scene.place, scene.moving);
     let open = scene.sky == bb_game::scene::Sky::Open;
-    let mut place = scene.place;
+    let mut moved = vec![];
     for (file, instances) in scene.models {
         let model = Model::parse(&read(&file)).unwrap();
         place.drawn.add(&model, &instances);
         let id = r.add_model(&model);
-        r.add_batch(id, instances, false);
+        let batch = r.add_batch(id, instances, false);
+        if let Some(i) = moving.iter().position(|m| m.file == file) {
+            moved.push((i, batch));
+        }
     }
     let mut birds = open.then(|| bb_game::birds::Birds::new(&mut r, &scene_file));
-    let mut flown = 0.0;
+    let mut flown = vector(&args[3])[0].min(0.0);
     let mut cast = Cast::default();
     for f in FILES {
         cast.add(&mut r, f, Model::parse(&read(f)).unwrap());
@@ -82,13 +63,18 @@ fn main() {
         world.player_spot = *layout.spots.keys().next().expect("a spot");
     }
     let mut walker = Walker::opening();
-    if let Ok(name) = std::env::var("ARRIVE") {
-        let spot = SPOTS
-            .into_iter()
-            .find(|s| format!("{s:?}") == name)
-            .expect("a spot's name");
-        let post = layout.arrival(None, spot).expect("an arrival");
+    // `SPOT=Mill` looks as the player does on arriving there, `FROM=Lanes` by the way from another place.
+    let named = |name: &str| -> Option<Spot> {
+        let v = std::env::var(name).ok()?;
+        Some(serde_json::from_str(&format!("\"{v}\"")).expect("the name of a spot"))
+    };
+    if let Some(spot) = named("SPOT") {
+        world.player_spot = spot;
+        let post = layout.arrival(named("FROM"), spot).expect("a spot of this place");
         walker = Walker::arrived(post.at, post.yaw);
+        if let Some(yaw) = people::greeting(&world, &layout, post.at) {
+            walker = Walker::arrived(post.at, yaw);
+        }
         walker.settle(&place);
         walker.update(&place, Vec2::ZERO, false, 1.0 / 60.0);
     }
@@ -183,12 +169,18 @@ fn main() {
         }
         cast.draw(&mut r, &world, &walker, &marks(&world), TAKEN + t);
         println!("{t}: letter at {}", cast.last.w_axis.truncate());
-        if let Some(b) = &mut birds {
-            // In small steps, as they fly in the game.
-            while flown < t {
+        // In small steps, as things move in the game.
+        while flown < t {
+            if let Some(b) = &mut birds {
                 b.update(&mut r, 1.0 / 30.0, &[walker.at], true);
-                flown += 1.0 / 30.0;
             }
+            for m in &mut moving {
+                m.update(&mut place, walker.at, 1.0 / 30.0);
+            }
+            flown += 1.0 / 30.0;
+        }
+        for (i, batch) in &moved {
+            r.place(*batch, &[moving[*i].instance()]);
         }
         offscreen::save(&mut r, size, &camera, TAKEN + t, &format!("{}-{n}.png", args[1]));
         println!("{} triangles in {} draw calls", r.drawn_triangles, r.draw_calls);

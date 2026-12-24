@@ -6,6 +6,7 @@ through `position`. A ferry may be drawn anywhere on the straight line from `pos
 import os
 
 import env_ao
+import env_high
 import env_place as E
 from env_common import ASSET_DIR, MB
 
@@ -45,6 +46,7 @@ def write(scene, parts):
         mb = MB(f"mv_{scene}_{name}")
         builder(mb)
         env_ao.bake([mb], budget=200)  # shaded by itself alone: it does not stay where it is
+        env_high.hung(mb.parts)
         tris = mb.export()  # (a part listed at several dates is written once over)
         entries.append(dict(name=name, file=f"assets/environment/mv_{scene}_{name}.glb",
                             position=[round(v, 3) for v in pos], rotation_y_deg=round(deg, 2), triangles=tris, **extra))
