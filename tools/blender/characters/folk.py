@@ -4,7 +4,7 @@ from mathutils import Vector
 import cloth, motifs, paint, fit as F
 from body import is_torso, is_arm, is_leg
 from edric import leather, steel, foot_shoe, bordered, mitred
-from ysabel import skirt_weights
+from ysabel import skirt_weights, gown_bones
 
 TAU = 2 * np.pi
 GOLD = (0.66, 0.47, 0.22)
@@ -24,7 +24,7 @@ def wool(colour, edge=None, edges=("DB",)):
 
 def party(a, b_, device=False, zc=0.0):
     """Quartered cloth for a tabard, optionally with the gold heron on it."""
-    heron = motifs.heron(0.0, 0.0, 0.34, sprays=False) if device else None
+    emblem = {"heron": motifs.heron(0.0, 0.0, 0.34, sprays=False), "lion": motifs.lion(0.0, 0.0, 0.36), None: None}[device or None]
     base = motifs.fabric((1.0, 1.0, 1.0), 0.9, 1.0)
     def f(q):
         col, r, met, h = base(q)
@@ -35,9 +35,11 @@ def party(a, b_, device=False, zc=0.0):
         band = ((d > 0.008) & (d < 0.028)).astype(np.float32)
         col = paint.mix(col, GOLD, band)
         r, met = np.full(x.shape, 0.9), band * 0.8
-        if heron is not None:
+        if emblem is not None:
             front = q["P"][..., 1] < 0
-            m = heron.sample(np.where(front, x, -x), z - zc)
+            m = emblem.sample(np.where(front, x, -x), z - zc)
+            if device == "lion":      # red cloth applied to the gold, not gold thread
+                return paint.mix(col, RED, m), r, met, h + band + m * 2
             return motifs.embroider(col, r, met, h + band, m, q)
         return col, r, met, h + band
     return f
@@ -77,6 +79,7 @@ def outfit(b, out, P):
     spec = P["wear"]
     name = P["name"]
     fit = F.Fit(b)
+    bones = gown_bones(fit)
     A = cloth.Atlas(f"{name}_cloth_wool", out, 1024, rough=0.92)
     hip, sh, neck = fit.hip, fit.sh, fit.neck
     gown = P.get("gown", False)
@@ -87,7 +90,26 @@ def outfit(b, out, P):
     # --- body of the garment
     nt = 26
     th = np.linspace(0, TAU, nt + 1)
-    low = cloth.body_loft(fit.torso, [fit.axis(z) for z in np.linspace(hip + 0.04, sh - 0.10, 6)], th, thick)
+    mid = sh - 0.10
+    low = cloth.body_loft(fit.torso, [fit.axis(z) for z in (hip + 0.04, waist - 0.028, waist, waist + 0.028, waist + 0.075, (waist + 0.075 + mid) / 2, mid)], th, thick)
+    girth = lambda t: fit.ring(fit.torso, waist, t) + thick
+    def cinch(V, angles):
+        """Draw rows of a garment in at the belt and let them swell just above and below it."""
+        for row in V:
+            z = row[0, 2]
+            away = abs(z - waist)
+            if away > 0.11:
+                continue
+            centre = fit.axis(z)
+            for i, t in enumerate(angles):
+                rel = (row[i] - centre) * [1, 1, 0]
+                r = np.linalg.norm(rel)
+                if away < 0.032:
+                    want = girth(t) - 0.002
+                else:
+                    want = max(r, girth(t) + 0.009 * (1 - (away - 0.032) / 0.08))
+                row[i] += rel / max(r, 1e-6) * (want - r)
+    cinch(low, th)
     c = fit.axis(sh - 0.10)
     els = np.linspace(0.25, 1.02, 4)
     top = cloth.body_loft(fit.shoulders, [c] * len(els), th, thick + 0.001, up=els, passes=4)
@@ -102,22 +124,26 @@ def outfit(b, out, P):
         collar.append(ring)
     A.add("body", np.concatenate([low, top, np.array(collar)])[::-1], (0, 0, 384, 384), wool(spec["body"]), fit.torso_weights)
 
+    untrimmed = next(V for n_, V, *_ in A.pieces if n_ == "body").copy()
+
     # --- skirt of the tunic or gown
     hem = {"thigh": hip - 0.20, "knee": fit.knee + 0.02, "calf": fit.knee - 0.20, "floor": 0.015}[spec.get("length", "thigh")]
     nt2 = 40
     th2 = np.linspace(0, TAU, nt2 + 1)
-    zz = np.linspace(waist, hem, 8)
+    zz = np.concatenate([[waist + 0.02, waist - 0.02, waist - 0.065], np.linspace(waist - 0.13, hem, 6)])
     rows, prev = [], np.zeros(nt2 + 1)
     for j, z in enumerate(zz):
-        k = j / (len(zz) - 1)
-        r = np.array([fit.ring(fit.torso, max(z, hip - 0.2), t) for t in th2])
+        k = max(0.0, (waist - z) / (waist - hem))
+        r = np.array([fit.ring(fit.torso, max(min(z, waist - 0.02), hip - 0.2), t) for t in th2])
         r = np.maximum(r, prev)
         prev = r
         flare = (0.20 if gown else 0.07) * k ** 1.2
         pleat = np.cos(th2 * 11 + 0.7) * (0.020 if gown else 0.010) * k + np.cos(th2 * 5) * 0.006 * k
         rows.append([fit.axis(z) + cloth.direction(t) * (r[i] + thick + 0.004 + flare + pleat[i]) for i, t in enumerate(th2)])
     skirt = np.array(rows)
-    sw = (lambda V: skirt_weights(V, waist, hip)) if gown else (lambda V: fit.skirt_weights(V, hip + 0.06, hip - 0.2, 0.8))
+    cinch(skirt, th2)
+    robe = gown or spec.get("length") in ("floor", "calf")
+    sw = (lambda V: skirt_weights(V, waist, hip)) if robe else (lambda V: fit.skirt_weights(V, hip + 0.06, hip - 0.2, 0.8))
     A.add("skirt", skirt, (0, 384, 1024, 320), wool(spec.get("skirt", spec["body"]), spec.get("edge")), sw)
 
     # --- arms, legs, feet
@@ -126,36 +152,46 @@ def outfit(b, out, P):
         inward = np.array([-0.045 if s == "l" else 0.045, 0, -0.01])
         path = np.concatenate([cloth.along([sho + inward * 0.8, sho, elb], 7), cloth.along([elb, elb + (wri - elb) * 0.97], 6)[1:]])
         radii = np.interp(np.linspace(0, 1, len(path)), [0, 0.12, 0.3, 0.55, 0.9, 1.0], [0.040, 0.062, 0.055, 0.047, 0.034, 0.032])
-        A.add(f"sleeve_{s}", cloth.tube(fit.arms[s], path, radii, 12, thick * 0.6), (384 + i * 160, 0, 160, 384), wool(spec.get("sleeve", spec["body"]), spec.get("edge")),
-              fit.near_weights(lambda d, s=s: (is_arm(d) or d in (f"clavicle_{s}", "chest")) and (not str(d)[-2:] in ("_l", "_r") or str(d).endswith("_" + s))))
+        sleeve = cloth.tube(fit.arms[s], path, radii, 12, thick * 0.6)
+        ring = F.shoulder_join(b, s, next(V for n_, V, *_ in A.pieces if n_ == "body"), sleeve)
+        arm_w = fit.near_weights(lambda d, s=s: (is_arm(d) or d in (f"clavicle_{s}", "chest")) and (not str(d)[-2:] in ("_l", "_r") or str(d).endswith("_" + s)))
+        A.add(f"sleeve_{s}", sleeve, (384 + i * 160, 0, 160, 384), wool(spec.get("sleeve", spec["body"]), spec.get("edge")), arm_w)
+        A.add(f"roll_{s}", F.sweep(ring, 0.013 + thick * 0.3, 6, 0.8, ref=(0, -1, 0)), (768, 752 + i * 64, 128, 64), wool(spec.get("roll", spec["body"])), arm_w)
         h, kn, an = (b.bones[f"{n}_{s}"][0] for n in ("thigh", "shin", "foot"))
         legw = fit.near_weights(lambda d, s=s: (is_leg(d) and str(d).endswith("_" + s)) or d == "pelvis")
-        if not gown:
+        if spec.get("length") != "floor":
             path = np.concatenate([cloth.along([h + [0, 0, 0.05], kn], 6), cloth.along([kn, an], 6)[1:]])
             radii = np.interp(np.linspace(0, 1, len(path)), [0, 0.25, 0.5, 0.7, 1], [0.07, 0.065, 0.048, 0.045, 0.032])
             T_ = cloth.tube(fit.leg[s], path, radii, 10, 0.004)
             T_[..., 0] = np.maximum(T_[..., 0], 0.004) if s == "l" else np.minimum(T_[..., 0], -0.004)
-            A.add(f"leg_{s}", T_, (i * 128, 704, 128, 320), wool(spec["legs"]), legw)
+            A.add(f"leg_{s}", T_, (i * 128, 704, 128, 320), wool(spec.get("legs", (0.09, 0.08, 0.08))), legw)
             shaft = cloth.along([kn + (an - kn) * spec.get("boot", 0.45), an + [0, 0.005, -0.015]], 6)
             rr = np.interp(np.linspace(0, 1, 6), [0, 0.3, 0.8, 1], [0.052, 0.050, 0.038, 0.045])
             A.add(f"boot_{s}", cloth.tube(fit.leg[s], shaft, rr, 10, 0.010), (256 + i * 128, 704, 128, 224), leather(), legw)
         foot_shoe(A, b, fit, s, (256 + i * 128, 928, 128, 96), leather((0.075, 0.042, 0.024)))
 
     # --- belt
-    def belt(z, lift, height, painter):
-        rows = []
-        for dz in (height / 2, -height / 2):
-            rows.append([fit.axis(z + dz) + cloth.direction(t) * (max(fit.ring(fit.torso, z + dz, t), fit.ring(fit.torso, z - 0.04, t)) + lift) for t in th2])
-        A.add("belt", np.array(rows), (512, 704, 384, 48), painter, fit.torso_weights)
-    belt(waist, thick + 0.022, 0.045, leather() if spec.get("belt") is None else wool(spec["belt"]))
+    rows = []
+    for dz in (0.022, 0.0, -0.022):
+        rows.append([fit.axis(waist + dz) + cloth.direction(t) * (girth(t) + (0.007 if dz == 0 else 0.003)) for t in th2])
+    A.add("belt", np.array(rows), (512, 704, 384, 48), leather() if spec.get("belt") is None else wool(spec["belt"]), fit.torso_weights)
 
     # --- apron
     if spec.get("apron"):
-        cols = list(range(-5, 6))     # the front columns of the skirt itself, laid just over it
-        rows = skirt[:-1][:, [c_ % nt2 for c_ in cols]].copy()
-        centre = np.stack([np.zeros(rows.shape[:2]), np.full(rows.shape[:2], fit.axis(hip)[1]), rows[..., 2]], -1)
-        rows += cloth.norm(rows - centre) * 0.012
-        A.add("apron", rows, (704, 0, 320, 384), wool(spec["apron"]), sw)
+        # its own smooth cloth, hung clear of the fullest pleat at each height
+        angles = np.linspace(-0.62, 0.62, 9)
+        heights = np.linspace(waist - 0.02, max(hem, 0.22) + 0.06, 9)
+        radii = []
+        for z in heights:
+            j_ = int(np.clip(np.searchsorted(-zz, -z), 1, len(zz) - 1))
+            k = (zz[j_ - 1] - z) / (zz[j_ - 1] - zz[j_])
+            ring = skirt[j_ - 1] * (1 - k) + skirt[j_] * k
+            rr = np.linalg.norm((ring - fit.axis(z)) * [1, 1, 0], axis=1)
+            rows_t = th2
+            radii.append([rr[np.abs(np.angle(np.exp(1j * (rows_t - t)))) < 0.30].max() for t in angles])
+        radii = np.maximum.accumulate(np.array(radii), 0)
+        rows = [[fit.axis(z) + cloth.direction(t) * (radii[j_, i_] + 0.012) for i_, t in enumerate(angles)] for j_, z in enumerate(heights)]
+        A.add("apron", np.array(rows), (704, 0, 320, 384), wool(spec["apron"]), sw)
 
     # --- tabard: a panel before and behind, cut from the shape of the garment under it and laid just over it
     if spec.get("tabard"):
@@ -185,33 +221,51 @@ def outfit(b, out, P):
                 continue
             fall = max(0.0, (sh - z) / (sh - fit.knee))
             base = [cloth.reach(fit.shoulders, fit.axis(min(z, sh - 0.02)), cloth.direction(t)) or 0.16 for t in angles]
-            rows.append([fit.axis(z) + cloth.direction(t) * (min(max(base[i], 0.17), 0.23) + 0.04 + 0.10 * fall + np.sin(t * 9) * 0.022 * min(1, fall * 3)) for i, t in enumerate(angles)])
-        A.add("cloak", np.array(rows), (704, 0, 320, 384), wool(spec["cloak"], spec.get("edge"), ("DB", "DL", "DR")),
-              lambda V: fit.torso_weights(V))
+            rows.append([fit.axis(z) + cloth.direction(t) * (min(max(base[i], 0.17), 0.22) + 0.035 + 0.04 * fall + np.sin(t * 9) * 0.022 * min(1, fall * 3)) for i, t in enumerate(angles)])
+        def cloak_w(V):
+            k = paint.smooth(sh - 0.02, sh - 0.22, V[:, 2])
+            W = {n_: v * (1 - k) for n_, v in fit.torso_weights(V).items()}
+            low = paint.smooth(hip + 0.08, hip - 0.08, V[:, 2])
+            W["cloak_c1"] = k * (1 - low)
+            W["cloak_c2"] = k * low
+            return W
+        A.add("cloak", np.array(rows), (704, 0, 320, 384), wool(spec["cloak"], spec.get("edge"), ("DB", "DL", "DR")), cloak_w)
+        back = fit.axis(sh)[1] + 0.13
+        bones["cloak_c1"] = (np.array([0.0, back, sh - 0.04]), np.array([0.0, back + 0.03, hip]), "chest")
+        bones["cloak_c2"] = (np.array([0.0, back + 0.03, hip]), np.array([0.0, back + 0.05, fit.knee]), "cloak_c1")
 
     # --- marks of rank
     chest = lambda V: {"chest": np.ones(len(V))}
-    grids = {n: V for n, V, *_ in A.pieces}
-    shoulders_at = grids["body"].reshape(-1, nt + 1, 3)
+    shoulders_at = untrimmed.reshape(-1, nt + 1, 3)
     if spec.get("fur"):
         rows = []
-        for j, out_ in ((-3, 0.014), (-4, 0.030), (-5, 0.034), (-7, 0.018)):
+        for j, out_ in ((1, 0.012), (2, 0.026), (3, 0.032), (4, 0.020)):
             ring = shoulders_at[j]
             centre = np.stack([np.zeros(nt + 1), np.full(nt + 1, fit.axis(sh)[1]), ring[:, 2] - 0.03], -1)
             rows.append(ring + cloth.norm(ring - centre) * out_)
         A.add("fur_collar", np.array(rows), (896, 752, 128, 96), fur_paint(spec["fur"]), fit.torso_weights)
     if spec.get("chain"):
-        tree_ = cloth.tree(shoulders_at.reshape(-1, 3), [f for _, f in [(0, q) for q in cloth.grid_mesh(shoulders_at)[1]]])
-        pts = []
-        for t in np.linspace(-np.pi, np.pi, 40):
-            z = neck - 0.015 - 0.20 * max(0.0, np.cos(t)) ** 3
-            d = cloth.direction(t)
-            r = cloth.reach(tree_, fit.axis(z), d, 0.4) or 0.11
-            pts.append(fit.axis(z) + d * (r + 0.040 if spec.get("fur") and z > sh - 0.11 else r + 0.012))
-        A.add("chain", F.sweep(np.array(pts), 0.008 * (1 + 0.45 * np.cos(np.arange(40) * np.pi)), 6, 0.6), (896, 848, 128, 48), steel((0.80, 0.60, 0.24), 0.35), chest)
+        # from the point of each shoulder down across the breast, lying on the cloth
+        verts, faces = cloth.grid_mesh(shoulders_at)
+        tree_ = cloth.tree(verts, faces)
+        xs = np.linspace(-0.115, 0.115, 33)
+        zs = sh - 0.015 - 0.18 * np.maximum(0, 1 - (xs / 0.115) ** 2) ** 0.8
+        ys = []
+        for x, z in zip(xs, zs):
+            hit = tree_.ray_cast(Vector((x, -0.8, z)), Vector((0, 1, 0)), 1.6)
+            ys.append(hit[0][1] if hit[0] is not None else np.nan)
+        ys = np.array(ys)
+        ok = ~np.isnan(ys)
+        ys = np.interp(xs, xs[ok], ys[ok])
+        front = ys.copy()
+        for _ in range(12):     # a chain hangs in an easy curve, it does not follow every fold
+            ys[1:-1] = np.minimum(front[1:-1], (ys[:-2] + ys[2:] + 2 * ys[1:-1]) / 4)
+        ys -= 0.007 + (0.026 if spec.get("fur") else 0.0) * paint.smooth(sh - 0.13, sh - 0.06, zs)
+        pts = np.stack([xs, ys, zs], 1)
+        A.add("chain", F.sweep(pts, 0.0062 * (1 + 0.3 * np.cos(np.arange(33) * np.pi)), 6), (896, 848, 128, 48), steel((0.74, 0.55, 0.22), 0.42), fit.torso_weights)
     if spec.get("plate"):
         rows = []
-        for j, out_ in ((-1, 0.016), (-3, 0.022), (-4, 0.026), (-6, 0.028), (-7, 0.020)):
+        for j, out_ in ((0, 0.010), (1, 0.016), (2, 0.018)):
             ring = shoulders_at[j]
             centre = np.stack([np.zeros(nt + 1), np.full(nt + 1, fit.axis(sh)[1]), ring[:, 2] - 0.03], -1)
             rows.append(ring + cloth.norm(ring - centre) * out_)
@@ -287,6 +341,23 @@ def outfit(b, out, P):
             for end in (-0.14, 0.16):
                 A.add(f"knob{end}", F.sweep(cloth.along([c + ax * (end - 0.012), c + ax * (end + 0.012)], 4), [0.006, radius * 1.15, radius * 1.15, 0.006], 10, ref=(0, 1, 0)),
                       (896, 864, 128, 48), wool((0.25, 0.12, 0.05)), hw)
+        elif what == "basket":
+            import anim, rig as R
+            axis_w, palm_w = anim.BASKET
+            # which way is down, seen from the hand as it will be carried
+            q = (R.frame(axis_w, palm_w) @ R.frame(Vector(g["axis"]), Vector(P["palm"][s])).transposed()).to_quaternion()
+            down = np.array((q.inverted() @ Vector((0, 0, -1)))[:])
+            side = cloth.norm(np.cross(ax, down))
+            handle = np.array([c + ax * x * 0.115 + down * 0.10 * (abs(x) ** 2) for x in np.linspace(-1, 1, 11)])
+            A.add("handle", F.sweep(handle, radius, 8, ref=(0, 1, 0)), (896, 800, 128, 64), leather((0.30, 0.19, 0.08), False), hw)
+            mouth = c + down * 0.10
+            th_ = np.linspace(0, TAU, 21)
+            bowl = np.array([[mouth + down * d_ + (ax * np.cos(t) * 0.135 + side * np.sin(t) * 0.10) * r_ for t in th_]
+                             for d_, r_ in ((-0.012, 0.95), (0.0, 1.04), (0.05, 0.93), (0.11, 0.76), (0.115, 0.05))])
+            A.add("basket", bowl, (896, 864, 128, 48), wicker(), hw)
+            lid = np.array([[mouth + down * d_ + (ax * np.cos(t) * 0.135 + side * np.sin(t) * 0.10) * r_ for t in th_]
+                            for d_, r_ in ((-0.045, 0.05), (-0.032, 0.6), (0.004, 0.96))])
+            A.add("bread", lid, (896, 912, 128, 48), wool((0.62, 0.40, 0.18)), hw)
         else:       # a guard's polearm: the shaft runs down from the hand along the axis
             lo, hi = 1.02, 0.98
             A.add("shaft", F.sweep(cloth.along([c - ax * hi, c, c + ax * lo], 9), radius, 8, ref=(0, 1, 0)), (896, 800, 128, 64), leather((0.20, 0.12, 0.06), False), hw)
@@ -295,7 +366,9 @@ def outfit(b, out, P):
                   (896, 912, 128, 48), steel((0.55, 0.57, 0.60), 0.3), hw)
 
     objs = A.build(scale=spec.get("scale", 1.0))
-    return objs, {}, {}, F.keep_skin(b, fit)
+    if not (gown or spec.get("length") in ("floor", "calf")):
+        bones = {k: v for k, v in bones.items() if not k.startswith("skirt_")}
+    return objs, bones, {}, F.keep_skin(b, fit)
 
 def fur_paint(colour):
     from ysabel import fur
@@ -326,6 +399,13 @@ def _blend(fit, V, hip):
     for n, w in down.items():
         out[n] = out.get(n, 0) + w * (1 - k)
     return out
+
+def wicker():
+    def f(q):
+        u = np.sin(q["X"] * TAU * 45) * np.sign(np.sin(q["Y"] * TAU * 55))
+        col = np.array((0.36, 0.23, 0.10), np.float32) * (0.8 + 0.3 * u)[..., None]
+        return col, 0.85, 0.0, u * 3
+    return f
 
 def mail():
     def f(q):

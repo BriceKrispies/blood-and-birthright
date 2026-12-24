@@ -409,11 +409,11 @@ def folk(b, colour, out, name, style="short", beard=0.0):
         side = np.array([1.0 if p[0] > -0.02 else -1.0, 0.25, -0.25])
         return norm((d + np.array([0, 0.25, -0.5])) * (1 - front) + side * front)
     if style in ("short", "long"):
-        length = 0.06 if style == "short" else 0.11
-        for root in sc.sample(46, rng):
+        length = 0.06 if style == "short" else 0.085
+        for root in sc.sample(46 if style == "short" else 76, rng):
             ht = lambda t: 0.004 + 0.008 * np.sin(np.pi * (0.15 + 0.7 * t))
             pts, nr = sculpted(sc, root, length * (0.8 + 0.4 * rng.rand()), 4, comb, ht, rng, gravity=0.3, wave=0.2)
-            s.clump(pts, nr, 0.040, 0.005, rng, taper=0.7)
+            s.clump(pts, nr, 0.040 if style == "short" else 0.050, 0.005, rng, taper=0.7 if style == "short" else 0.55)
     if beard:
         mouth, chin = b.L["mouth"], b.L["chin"]
         ids = np.where(np.array([d in ("head", "jaw") for d in b.dom]))[0]

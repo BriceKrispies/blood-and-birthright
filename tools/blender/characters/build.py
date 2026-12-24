@@ -41,6 +41,7 @@ def build(name):
     mod = __import__(P["outfit"])
     pre = anim.Actor(rig.Skeleton(dict(b.bones)))
     P["held"] = {s: pre.solve_wrap(s, r) for s, (_, r) in P.get("hold", {}).items()}
+    P["palm"] = {s: pre.palm[s].copy() for s in "lr"}
     cloth_objs, cloth_bones, sockets, skin_faces = mod.outfit(b, work, P) if P["outfit"] == "folk" else mod.outfit(b, work)
     face = skin.Skin(b, skin_faces, P["look"], work, name, P.get("skin_size", 1024)).objs
     face += skin.teeth(b, work, name)
@@ -71,15 +72,24 @@ def build(name):
         sk.bind(o)
     return b, sk, [head, rest], P
 
-def clips(name, sk, P):
+def clips(name, sk, P, b):
     a = anim.Actor(sk, P.get("grip_end", "near"))
+    kind = P.get("kind", "hero")
+    a.style, a.loose = P.get("stance"), P["outfit"] == "folk"
+    # the front of the belly, so that folded hands rest on the clothes and not in them
+    waist = b.bones["thigh_l"][0][2] + 0.13
+    ids = body.BASE.group_verts("body")
+    V = b.v[ids]
+    front = V[(np.abs(V[:, 2] - waist) < 0.06) & (np.abs(V[:, 0]) < 0.10), 1].min()
+    a.belly = float(front) - P.get("wear", {}).get("thick", 0.012) - 0.012
     info = {}
     gown = P.get("gown", False)
     def add(clip, poses, **extra):
         rig.bake(sk, clip, poses)
         info[clip] = dict(duration=round((len(poses) - 1) / 30, 4), loop=extra.pop("loop", True), **extra)
     held = P.get("held")
-    kind = P.get("kind", "hero")
+    for s, g in (held or {}).items():
+        g["what"] = P["hold"][s][0]
     add("idle", anim.carry_idle(a, held) if held else anim.idle(a, gown=gown))
     if held:
         poses, stride = anim.carry_walk(a, held, gown)
@@ -94,9 +104,16 @@ def clips(name, sk, P):
         add("look_about", anim.look_about(a, gown=gown))
     if kind == "principal":
         add("talk", anim.talk(a))
+    if kind in ("hero", "principal"):
+        add("sit_idle", anim.sit_idle(a))
+        add("sit_talk", anim.sit_talk(a))
+        add("sit_raise_hand", anim.sit_raise_hand(a), loop=False)
+    if kind == "crowd":
+        add("sit_idle", anim.sit_idle(a))
+    if "talk" not in info:
+        add("talk", anim.held_talk(a, held) if held else anim.talk(a))
     if "herald" in name:
         add("herald_proclaim", anim.herald_proclaim(a, held))
-        add("talk", anim.talk(a))
     for clip, fn, extra in P.get("clips", []):
         add(clip, getattr(anim, fn)(a), **extra)
     path = f"{ASSETS}/clips.json"
@@ -110,7 +127,7 @@ def main():
     b, sk, objs, P = build(name)
     print("triangles", {o.name: scene.tris([o]) for o in objs}, scene.tris(objs), flush=True)
     if "--noclips" not in sys.argv:
-        clips(name, sk, P)
+        clips(name, sk, P, b)
     for img in bpy.data.images:
         if img.source == "FILE":
             if not img.packed_file:

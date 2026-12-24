@@ -89,3 +89,30 @@ def sweep(path, radius, n=8, squash=1.0, ref=(0, -1, 0)):
         v = np.cross(T[j], u)
         out.append([c + (u * np.cos(a) + v * np.sin(a) * squash) * r[j] for a in th])
     return np.array(out)
+
+def shoulder_join(b, s, body, sleeve, roots=3):
+    """Make sleeve and body meet on one plane through the shoulder; returns the ring where they meet.
+
+    body: (n,3) points, sleeve: (rows,columns,3) grid whose first `roots` rows lie at the shoulder. Edited in place."""
+    sgn = 1 if s == "l" else -1
+    sho = b.bones[f"upperarm_{s}"][0]
+    n = cloth.norm(np.array([sgn, 0.0, 0.28]))
+    c = sho - n * 0.006
+    d = (body - c) @ n
+    m = (d > 0) & (body[:, 2] > sho[2] - 0.11) & (sgn * body[:, 0] > 0.08)
+    body[m] -= n * d[m][:, None]
+    top = sleeve[:roots]
+    d = (top - c) @ n
+    ring = []
+    for i in range(sleeve.shape[1]):
+        out = np.nonzero(d[:, i] > 0)[0]
+        j = int(out[0]) if len(out) else -1
+        if j > 0:
+            t = -d[j - 1, i] / (d[j, i] - d[j - 1, i])
+            ring.append(top[j - 1, i] + (top[j, i] - top[j - 1, i]) * t)
+        else:
+            k = j if j == 0 else roots - 1
+            ring.append(top[k, i] - n * d[k, i])
+    top[d < 0] -= n * d[d < 0][:, None]
+    ring = np.array(ring)
+    return np.concatenate([ring, ring[1:2]])

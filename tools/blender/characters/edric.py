@@ -1,5 +1,6 @@
 """Edric's clothes: hose and boots, a patterned doublet, two belts, a sword and the heron cloak."""
 import numpy as np
+from mathutils import Vector
 import cloth, motifs, paint, fit as F
 from body import is_torso, is_arm, is_leg
 
@@ -319,12 +320,21 @@ def cloak(K, G, b, fit, under):
     cap = np.array(cap)
     K.add("capelet", cap, (0, 768, 1024, 256), bordered(NAVY, 0.042, 0.010, ("DB", "DL", "DR"), period=0.06), weights)
 
-    # one small brooch on the left edge
-    p = cap[3][-1]
-    p = p + [-0.004, -0.014, 0]
+    # a chain across the chest holds the two sides, with a boss at each end
     chest_w = lambda V: {"chest": np.ones(len(V))}
-    G.add("brooch", F.sweep(cloth.along([p + [0, 0.006, 0], p - [0, 0.010, 0]], 4), [0.020, 0.022, 0.015, 0.002], 12, 1.0, ref=(0, 0, 1)),
-          (0, 736, 128, 128), steel((0.80, 0.62, 0.28), 0.35), chest_w)
+    ends = [cap[3][0] + [0.004, -0.010, 0], cap[3][-1] + [-0.004, -0.010, 0]]
+    pts = []
+    for k in np.linspace(0, 1, 27):
+        p = ends[0] * (1 - k) + ends[1] * k
+        p = p + [0, 0, -0.045 * np.sin(np.pi * k)]
+        hit = fit.shoulders.ray_cast(Vector((p[0], -0.6, p[2])), Vector((0, 1, 0)), 1.2)
+        if hit[0] is not None:
+            p[1] = min(p[1], hit[0][1] - 0.026)
+        pts.append(p)
+    G.add("chain", F.sweep(np.array(pts), 0.0052 * (1 + 0.4 * np.cos(np.arange(27) * np.pi)), 6, 0.6), (0, 640, 512, 32), steel((0.80, 0.62, 0.28), 0.35), chest_w)
+    for i_, p in enumerate(ends):
+        G.add(f"brooch_{i_}", F.sweep(cloth.along([p + [0, 0.006, 0], p - [0, 0.012, 0]], 4), [0.020, 0.022, 0.015, 0.002], 12, 1.0, ref=(0, 0, 1)),
+              (i_ * 128, 896, 128, 64), steel((0.80, 0.62, 0.28), 0.35), chest_w)
 
     bones = {}
     for c, x in zip("lcr", bone_x):

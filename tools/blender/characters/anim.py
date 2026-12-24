@@ -17,6 +17,7 @@ class Actor:
         """end: which end of the letter this person holds (near the prop's origin, or the far one)."""
         self.sk = sk
         self.end = end
+        self.style, self.loose, self.belly = None, False, -0.19
         h = sk.head
         self.ankle = {s: h[f"foot_{s}"].copy() for s in "lr"}
         self.hip = h["thigh_l"].z
@@ -184,6 +185,10 @@ class Actor:
         return g @ self.along[s], g @ self.palm[s]
 
     def relaxed(self, pose, s, more=0.0):
+        if self.loose:      # townsfolk at ease: fingers together and curled, not spread
+            self.fingers(pose, s, [(14 + more, 22 + more, 14), (20 + more, 30 + more, 18), (24 + more, 34 + more, 20), (28 + more, 38 + more, 24)],
+                         thumb=(3, 9, 12))
+            return
         self.fingers(pose, s, [(-4 + more, 2 + more, 2), (0 + more, 6 + more, 3), (4 + more, 9 + more, 4), (7 + more, 10 + more, 5)])
 
     def hand(self, pose, s, along, palm):
@@ -213,6 +218,36 @@ class Actor:
         pole.x += sign * 0.45
         pose.ik(f"upperarm_{s}", f"forearm_{s}", f"hand_{s}", wrist, pole)
         self.hand(pose, s, along, palm)
+
+    def hang_close(self, pose, s):
+        """An arm at ease by the side: upper arm in, elbow soft, palm to the thigh."""
+        sign = 1 if s == "l" else -1
+        rest = self.sk.head[f"hand_{s}"]
+        w = pose.point("chest", rest + Vector((-sign * 0.022, -0.035, 0.050)))
+        self.reach(pose, s, w, (-sign * 0.04, -0.22, -1), (-sign, 0.25, 0), elbow=(0, 0.7, -0.4))
+        self.relaxed(pose, s)
+
+    def rest_arms(self, pose):
+        """How this person stands when doing nothing with their hands."""
+        waist = self.sk.head["thigh_l"].z + 0.13
+        if self.style == "folded":
+            for s, sign, dy, dz in (("l", 1, -0.035, -0.005), ("r", -1, -0.066, 0.020)):
+                w = pose.point("spine1", Vector((sign * 0.085, self.belly + dy, waist + dz)))
+                self.reach(pose, s, w, (-sign, -0.02, -0.34), (0, 1, 0.05), elbow=(0, 0.25, -0.9))
+                self.fingers(pose, s, [(12, 24, 16), (20, 32, 18), (28, 36, 20), (34, 40, 22)], thumb=(4, 10, 14))
+            return
+        if self.style == "belt":
+            w = pose.point("spine1", Vector((-0.175, self.belly + 0.035, waist - 0.015)))
+            self.reach(pose, "r", w, (0.62, -0.20, -0.76), (0.25, 1, 0.0), elbow=(0, 0.7, -0.4))
+            self.fingers(pose, "r", [(22, 40, 26), (30, 48, 30), (36, 52, 32), (42, 56, 34)], thumb=(-6, 2, 8))
+            self.hang_close(pose, "l")
+            return
+        for s in "lr":
+            if self.loose:
+                self.hang_close(pose, s)
+            else:
+                self.hang(pose, s)
+                self.relaxed(pose, s)
 
     def hang(self, pose, s, wrist_offset=(0, 0, 0)):
         """The arm resting at the side, elbow slightly bent."""
@@ -273,9 +308,7 @@ class Actor:
             self.plant(p, s)
         self.breathe(p, t)
         if hands:
-            for s in "lr":
-                self.hang(p, s)
-                self.relaxed(p, s)
+            self.rest_arms(p)
         return p
 
 def loop(n):
@@ -543,20 +576,36 @@ def herald_proclaim(a, held, seconds=6.0):
         out.append(p)
     return out
 
+BASKET = (Vector((0, 1.0, 0)), Vector((-1.0, 0, 0)))      # handle's axis and the palm, in the world
+
+def basket_arm(a, p, grip):
+    """The handle hangs from curled fingers, the basket clear of the skirt."""
+    wrist = a.sk.head["upperarm_l"] + Vector((0.13, -0.10, -0.40))
+    a.carry(p, "l", grip, wrist, *BASKET)
+
+def use_hands(a, p, held, w):
+    for s in "lr":
+        g = held.get(s)
+        if g is None:
+            if a.style == "belt" and s == "r":
+                a.rest_arms(p)
+            else:
+                a.hang_close(p, s)
+        elif g["what"] == "scroll":
+            herald_pose(a, p, held, w, 0)
+        elif g["what"] == "basket":
+            basket_arm(a, p, g)
+        else:
+            guard_arm(a, p, g)
+
 def carry_idle(a, held, seconds=4.0):
-    """Holding what he holds: the herald his scroll, the guard his staff."""
+    """Holding what they hold: a scroll, a staff, a basket."""
     out = []
     for _, u in loop(int(seconds * 30) + 1):
         w = u * TAU
         p = a.standing(w * 2, 0.35 + 0.2 * np.sin(w), hands=False)
         p.turn("head", Z, 6.0 * np.sin(w + 0.8))
-        if "l" in held:
-            herald_pose(a, p, held, w, 0)
-        else:
-            a.hang(p, "l")
-            a.relaxed(p, "l")
-        if "r" in held:
-            guard_arm(a, p, held["r"])
+        use_hands(a, p, held, w)
         out.append(p)
     return out
 
@@ -567,8 +616,138 @@ def guard_arm(a, p, grip):
 def carry_walk(a, held, gown=False):
     poses, stride = walk(a, gown)
     for i, p in enumerate(poses):
-        if "r" in held:
-            guard_arm(a, p, held["r"])
-        if "l" in held:
-            herald_pose(a, p, held, i / (len(poses) - 1) * TAU, 0)
+        for s, g in held.items():
+            if g["what"] == "scroll":
+                herald_pose(a, p, held, i / (len(poses) - 1) * TAU, 0)
+            elif g["what"] == "basket":
+                basket_arm(a, p, g)
+            else:
+                guard_arm(a, p, g)
     return poses, stride
+
+# --- the council: seated -------------------------------------------------------------------------------------
+
+SEAT = 0.525        # top of the cushion on the chamber's chairs; the person's origin is the seat's position
+
+def sitting(a, breath, lap=True):
+    p = a.blank()
+    p.move("pelvis", (0.0, 0.045, SEAT + 0.092 - a.sk.head["thigh_l"].z))
+    p.turn("spine1", X, -2.0)
+    p.turn("chest", X, 2.5)
+    for s, sign in (("l", 1), ("r", -1)):
+        ankle = Vector((a.ankle[s].x * 1.2, -0.35, a.ankle[s].z))
+        p.ik(f"thigh_{s}", f"shin_{s}", f"foot_{s}", ankle, (sign * 0.12, -0.6, 1.0))
+        p.set_global(f"foot_{s}", rot(Z, sign * 5))
+        p.set_global(f"toe_{s}", rot(Z, sign * 5))
+    a.breathe(p, breath, 0.8)
+    if "skirt_f1" in a.sk.head:     # the gown goes over the lap and falls from the knees
+        G, _ = p.globals()
+        thigh = G["thigh_l"].slerp(G["thigh_r"], 0.5)
+        for d, inward, narrow in (("f", 0.0, 0.0), ("l", -0.07, -0.08), ("r", 0.07, 0.08)):
+            p.set_global(f"skirt_{d}1", thigh)
+            G, _ = p.globals()
+            p.set_global(f"skirt_{d}2", G["shin_l"].slerp(G["shin_r"], 0.5))
+            # the cloth lies down on the legs instead of standing off them, and still reaches the floor
+            down = Vector((inward, 0.0, -0.068))
+            under = Vector((narrow, 0.0, 0.085))
+            G, _ = p.globals()
+            p.move(f"skirt_{d}1", G["pelvis"].inverted() @ down)
+            p.move(f"skirt_{d}2", G[f"skirt_{d}1"].inverted() @ under)
+        # behind, she sits on it: it runs along the underside of the thighs and falls behind the calves
+        p.set_global("skirt_b1", thigh)
+        G, _ = p.globals()
+        p.set_global("skirt_b2", G["shin_l"].slerp(G["shin_r"], 0.5))
+        G, _ = p.globals()
+        p.move("skirt_b1", G["pelvis"].inverted() @ Vector((0.0, 0.0, 0.125)))
+        G, _ = p.globals()
+        p.move("skirt_b2", G["skirt_b1"].inverted() @ Vector((0.0, 0.0, -0.075)))
+    if "cloak_c2" in a.sk.head:     # the cloak hangs to the seat and is sat upon
+        p.set_global("cloak_c1", rot(X, -2))
+        p.set_global("cloak_c2", rot(X, -84))
+    else:
+        a.cloak(p, 6.0)
+    if lap:
+        for s, sign in (("l", 1), ("r", -1)):
+            lap_hand(a, p, s, sign)
+        hang_sleeves(a, p)
+    return p
+
+def hang_sleeves(a, p):
+    for s in "lr":
+        n = f"cloak_sleeve_{s}"
+        if n in a.sk.head:
+            G, _ = p.globals()
+            p.set_global(n, G[f"forearm_{s}"].slerp(rig.Quaternion(), 0.7))
+
+def lap_wrist(a, s, sign):
+    gown = "skirt_f1" in a.sk.head
+    return Vector((sign * 0.105, -0.14, SEAT + (0.203 if gown else 0.188)))
+
+def lap_hand(a, p, s, sign):
+    a.reach(p, s, lap_wrist(a, s, sign), (-sign * 0.22, -1.0, -0.20), (0, 0, -1.0), elbow=(0, 0.8, -0.3))
+    a.fingers(p, s, [(8, 14, 10), (14, 20, 12), (18, 24, 14), (22, 28, 16)], thumb=(0, 6, 8))
+
+def sit_idle(a, seconds=5.0):
+    out = []
+    for _, u in loop(int(seconds * 30) + 1):
+        w = u * TAU
+        p = sitting(a, w * 2)
+        p.turn("head", Z, 9.0 * np.sin(w))
+        p.turn("head", X, 2.0 * np.sin(w * 2 + 0.5))
+        out.append(p)
+    return out
+
+def sit_talk(a, seconds=4.0):
+    out = []
+    for _, u in loop(int(seconds * 30) + 1):
+        w = u * TAU
+        g = ss(0.03, 0.2, u) * (1 - ss(0.75, 0.96, u))
+        p = sitting(a, w * 2, lap=False)
+        lap_hand(a, p, "l", 1)
+        beat = np.sin(w * 6) * g
+        sh = p.point("chest", a.sk.head["upperarm_r"])
+        wrist = lap_wrist(a, "r", -1).lerp(sh + Vector((-0.02, -0.27, -0.24 + 0.035 * beat)), g)
+        along = Vector((0.22, -1.0, -0.2)).lerp(Vector((0.15, -1, 0.15)), g)
+        palm = Vector((0, 0, -1.0)).lerp(Vector((0.55, 0.0, 0.83)), g)
+        a.reach(p, "r", wrist, along.normalized(), palm.normalized(), elbow=(0, 0.7, -0.5))
+        a.relaxed(p, "r", 6)
+        hang_sleeves(a, p)
+        p.turn("chest", X, 3 * g)
+        p.turn("head", X, 2.5 * np.sin(w * 4) * g)
+        p.turn("head", Z, 6 * np.sin(w) * g)
+        p.turn("jaw", X, 7.5 * g * max(0.0, np.sin(w * 13) * 0.6 + np.sin(w * 7 + 1) * 0.4))
+        out.append(p)
+    return out
+
+def sit_raise_hand(a, seconds=3.0):
+    """The vote: the right hand goes up beside the shoulder, palm to the table, and comes down again."""
+    out = []
+    n = int(seconds * 30) + 1
+    for i in range(n):
+        u = i / (n - 1)
+        g = ss(0.05, 0.32, u) * (1 - ss(0.72, 0.96, u))
+        p = sitting(a, u * TAU * 2, lap=False)
+        lap_hand(a, p, "l", 1)
+        sh = p.point("chest", a.sk.head["upperarm_r"])
+        up = sh + Vector((-0.17, -0.20, 0.10))
+        low = lap_wrist(a, "r", -1)
+        wrist = low.lerp(up, g) + Vector((-0.06, -0.10, 0)) * np.sin(np.pi * g)
+        along = Vector((0.22, -1.0, -0.2)).lerp(Vector((0.0, -0.12, 1.0)), g)
+        palm = Vector((0, 0, -1.0)).lerp(Vector((0.1, -1.0, -0.1)), g)
+        a.reach(p, "r", wrist, along.normalized(), palm.normalized(), elbow=(0, 0.2, -1.0))
+        a.fingers(p, "r", [(2, 6, 4), (4, 8, 6), (6, 10, 8), (8, 12, 10)], thumb=(0, 4, 6))
+        p.turn("head", X, -2 * g)
+        hang_sleeves(a, p)
+        out.append(p)
+    return out
+
+def held_talk(a, held, seconds=4.0):
+    out = carry_idle(a, held, seconds)
+    for i, p in enumerate(out):
+        u = i / (len(out) - 1)
+        g = ss(0.02, 0.2, u) * (1 - ss(0.78, 0.96, u))
+        w = u * TAU
+        p.turn("head", X, 3.0 * np.sin(w * 4) * g)
+        p.turn("head", Y, 3.0 * np.sin(w * 3) * g)
+        p.turn("jaw", X, 7.5 * g * max(0.0, np.sin(w * 13) * 0.6 + np.sin(w * 7 + 1) * 0.4))
+    return out

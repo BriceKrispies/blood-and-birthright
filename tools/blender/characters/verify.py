@@ -67,6 +67,13 @@ def verify(name):
     names = [a["name"] for a in j["animations"]]
     want = set(TABLE[name])
     check(want <= set(names), f"{name}: clips {names}")
+    base = name.replace("_lod1", "")
+    if not lod and base in ("ysabel", "sir_hugh", "oren", "maud", "beran", "rolf", "agnes", "elinor", "piers", "clerk"):
+        check({"sit_idle", "sit_talk", "sit_raise_hand", "talk"} <= set(names), f"{name}: the council's clips")
+    if not lod and (base.startswith("town") or base == "guard"):
+        check({"sit_idle", "talk"} <= set(names), f"{name}: sits and speaks")
+    if not lod:
+        check("talk" in names, f"{name}: can speak")
     for clip, info in TABLE[name].items():
         tracks = arm.animation_data.nla_tracks
         for t in tracks:
