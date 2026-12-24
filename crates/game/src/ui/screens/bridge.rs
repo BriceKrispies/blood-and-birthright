@@ -217,7 +217,7 @@ fn frame(cx: &mut Cx<'_>, area: Rect, heading: &str, leave: bool, opts: &[Opt], 
         cx.button(
             "leave",
             Rect::new(inner.max.x - 136.0, inner.min.y, 136.0, 48.0),
-            "Leave",
+            "Back",
             Btn::tap(Tap::Home).key("Esc"),
         );
         room -= 144.0;
@@ -301,7 +301,6 @@ fn seal_across(cx: &mut Cx<'_>, mut opts: Vec<Opt>, costs: [String; 5], back: Bt
         .zip(["Ask Holt what he would take.", "Ask Holt whether he would share."])
     {
         o.label = short.to_string();
-        o.note = String::new();
     }
     // Room is measured for six places, of which the last is the asking.
     let mut all = opts;
@@ -329,8 +328,9 @@ fn seal_across(cx: &mut Cx<'_>, mut opts: Vec<Opt>, costs: [String; 5], back: Bt
         let x = list.min.x + cell + 6.0 + i as f32 * (half + 6.0);
         let at = Rect::new(x, y, half, rows[2]);
         let mut press = Btn::tap(o.tap);
+        // Greyed, the reason is what the choice says it needs, not its own name.
         if !o.enabled {
-            press = press.disabled(&o.label);
+            press = press.disabled(&o.note);
         }
         cx.button(&o.key, at, &o.label, press);
     }

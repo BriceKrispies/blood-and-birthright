@@ -142,8 +142,8 @@ fn known_count(w: &World) -> Option<String> {
 fn tolls(w: &World) -> (Vec<Para>, Vec<Choice>) {
     let keeper = tollkeeper(w);
     let piers = Some(PIERS).filter(|p| present(w, *p, Spot::Tollhouse));
-    let open_gold = w.toll_month(true).0.whole_gold();
-    let old_gold = w.toll_month(false).0.whole_gold();
+    let open_gold = w.toll_month(true).0.words();
+    let old_gold = w.toll_month(false).0.words();
     let beran = open(w, Pledge::Tolls);
     let guild = open(w, Pledge::GuildLiberties).is_some();
 
@@ -151,19 +151,19 @@ fn tolls(w: &World) -> (Vec<Para>, Vec<Choice>) {
         keeper,
         format!(
             "An open count: each coin in a book at the window. You have all but the booth's keep, about \
-                 {open_gold} gold a month, and nothing is put by for the piers."
+                 {open_gold} a month, and nothing is put by for the piers."
         ),
     )];
     paras.push(Para::Said(
         piers.or(keeper),
         match piers {
             Some(_) => format!(
-                "Or your father's way. I keep the count, about {old_gold} gold a month reaches you, and \
+                "Or your father's way. I keep the count, about {old_gold} a month reaches you, and \
                  nobody reads at the window."
             ),
             None => format!(
                 "Or your father's way, with Holt's nephew keeping the book. That brought the treasury about \
-                 {old_gold} gold a month."
+                 {old_gold} a month."
             ),
         },
     ));
@@ -173,8 +173,8 @@ fn tolls(w: &World) -> (Vec<Para>, Vec<Choice>) {
         "Either way Goldacre's grain waits a day at the chain, and every carter pays.".into(),
     ));
 
-    let mut open_cost = format!("About {open_gold} gold a month.");
-    let mut old_cost = format!("About {old_gold} gold a month.");
+    let mut open_cost = format!("About {open_gold} a month.");
+    let mut old_cost = format!("About {old_gold} a month.");
     if beran.is_some() {
         open_cost += " Keeps your word to Beran, without his share.";
         old_cost += " Keeps your word to Beran.";
@@ -244,10 +244,10 @@ fn endowment(w: &World, c: Charge) -> (Vec<Para>, Vec<Choice>) {
     let name = w.people[&to].name.clone();
     let host = speaker(w, c);
     let theirs = host == Some(to);
-    let treasury = w.treasury.whole_gold();
+    let treasury = w.treasury.words();
     let (paras, label, gets, said, answer) = match term {
         Term::GrainReserve { measures, gold } => {
-            let gold = gold.whole_gold();
+            let gold = gold.words();
             let mut paras = vec![if theirs {
                 Para::Said(
                     host,
@@ -267,7 +267,7 @@ fn endowment(w: &World, c: Charge) -> (Vec<Para>, Vec<Choice>) {
                 ));
             }
             let gets = format!(
-                "{gold} gold of your {treasury} buys {measures} measures kept for a hungry winter. Keeps \
+                "{gold} of your {treasury} buys {measures} measures kept for a hungry winter. Keeps \
                  your word to {name}."
             );
             let answer = if theirs {
@@ -278,21 +278,21 @@ fn endowment(w: &World, c: Charge) -> (Vec<Para>, Vec<Choice>) {
             (paras, "Set the grain by", gets, "Fill the far barn.", answer)
         }
         Term::ChapelRepair { gold } => {
-            let gold = gold.whole_gold();
+            let gold = gold.words();
             let paras = vec![if theirs {
                 Para::Said(
                     host,
                     format!(
-                        "Lead for the roof and a mason who will climb in October: {gold} gold. Pay it and I \
+                        "Lead for the roof and a mason who will climb in October: {gold}. Pay it and I \
                          stop setting buckets under the altar."
                     ),
                 )
             } else {
                 Para::Known(format!(
-                    "Rain comes through into buckets. The roof you promised {name} will cost {gold} gold."
+                    "Rain comes through into buckets. The roof you promised {name} will cost {gold}."
                 ))
             }];
-            let gets = format!("{gold} gold of your {treasury}. Keeps your word to {name}.");
+            let gets = format!("{gold} of your {treasury}. Keeps your word to {name}.");
             let answer = if theirs {
                 format!(
                     "{name}: \u{201c}At Oakwood chapel it was also raining, indoors. Was. Thank you.\u{201d}"
@@ -428,7 +428,7 @@ pub fn draw(cx: &mut Cx<'_>) {
     cx.button(
         "leave",
         Rect::new(inner.max.x - 136.0, inner.min.y, 136.0, 48.0),
-        "Leave",
+        "Back",
         Btn::tap(Tap::Home).key("Esc"),
     );
     kit::heading(

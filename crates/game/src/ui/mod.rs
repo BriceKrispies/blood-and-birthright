@@ -323,6 +323,11 @@ pub enum Tap {
     Entry(Option<EventId>),
     Filter(JournalFilter),
     Edit(Edit),
+    /// Moves a scrolling region by this many dp (negative is down the page).
+    Scroll {
+        region: u64,
+        dy: f32,
+    },
     /// Zoom a region around its centre by this factor.
     Zoom {
         region: u64,
@@ -365,6 +370,8 @@ pub enum Tap {
     Later,
     /// Puts away the news banner.
     Dismiss,
+    /// Turns the news banner to its next line.
+    NextNews,
     /// Opens what is known of one of the seven at the council table, or closes it.
     Seat(Option<PersonId>),
 }
@@ -427,6 +434,8 @@ pub struct Selection {
     pub herald_cut: Option<f32>,
     /// What has just changed, the weightiest first.
     pub news: Vec<String>,
+    /// The Journal entry each line of the news is about, in step with `news`.
+    pub news_entry: Vec<Option<EventId>>,
     /// How strongly the street still shows it.
     pub news_alpha: f32,
     /// The rider's news being shown.
@@ -467,6 +476,7 @@ impl Default for Selection {
             came_from: None,
             herald_cut: None,
             news: Vec::new(),
+            news_entry: Vec::new(),
             news_alpha: 0.0,
             rider: None,
         }
@@ -549,6 +559,10 @@ pub struct Ui {
     /// What Enter takes on the screen last drawn while no arrow has chosen otherwise.
     preferred: Option<(Screen, u64)>,
     focus: Option<u64>,
+    /// The button that opened each screen on the stack, so that leaving it returns the focus there.
+    openers: Vec<(Screen, u64)>,
+    /// Whether the keys were the device in hand on the last frame.
+    keys_in_hand: bool,
     pointers: input::Pointers,
     views: HashMap<u64, View>,
     momentum: HashMap<u64, Vec2>,
@@ -567,11 +581,13 @@ pub struct Ui {
 struct Watch {
     /// Set when a campaign starts or is loaded: what is in it already is not news.
     fresh: bool,
+    /// Set once the herald has cried the opening of the campaign, so that he does not cry it again.
+    cried: bool,
     events: Vec<bool>,
     /// Votes heard so far, to know when a new one is.
     votes: usize,
     player: Option<PersonId>,
-    treasury: i64,
+    treasury: bb_sim::Money,
     /// Goldacre's stores, to tell what was eaten over a long wait.
     grain: i32,
     influence: i32,
@@ -612,6 +628,8 @@ impl Ui {
             sel: Selection::default(),
             hits: Vec::new(),
             focus: None,
+            openers: Vec::new(),
+            keys_in_hand: false,
             preferred: None,
             pointers: input::Pointers::default(),
             views: HashMap::new(),
@@ -744,6 +762,7 @@ impl Ui {
         let mut redrawn = false;
         // With keys in hand the choice Enter would take is shown as chosen.
         let keys = input.device == Device::Keyboard;
+        self.keys_in_hand = keys;
         let ringed = self.focus.or_else(|| self.chosen_for_enter().filter(|_| keys));
         let mut preferred;
         let (list, hits) = loop {
@@ -875,9 +894,11 @@ impl Ui {
         w.spot = Some(world.player_spot);
         // He cries as the campaign opens, while the letter is held out.
         if w.fresh
+            && !w.cried
             && world.now == bb_sim::Time::at(1462, 10, 14, 15, 30)
             && world.offers.contains_key(&bb_sim::ids::item::YSABEL_LETTER)
         {
+            w.cried = true;
             self.sel.herald = Some(0.0);
             self.sel.herald_cut = None;
         }
@@ -889,7 +910,8 @@ impl Ui {
         let player = world.player;
         let seen = w.events.len();
         w.events.resize(world.history.len(), false);
-        let mut fresh_news = Vec::new();
+        let mut fresh_news: Vec<String> = Vec::new();
+        let mut fresh_entries: Vec<Option<EventId>> = Vec::new();
         let mut rider = None;
         for (i, e) in world.history.iter().enumerate() {
             if w.events[i] || !e.known_by.contains(&player) {
@@ -907,19 +929,29 @@ impl Ui {
                 }
                 // Word of an offer goes to the head of the strip: it can still be answered.
                 EventKind::Approached { .. } => {
-                    let line = screens::words::news_line(world, e);
-                    fresh_news.splice(0..0, line);
+                    if let Some(line) = screens::words::news_line(world, e) {
+                        fresh_news.insert(0, line);
+                        fresh_entries.insert(0, Some(e.id));
+                    }
                 }
-                _ => fresh_news.extend(screens::words::news_line(world, e)),
+                _ => {
+                    if let Some(line) = screens::words::news_line(world, e) {
+                        fresh_news.push(line);
+                        fresh_entries.push(Some(e.id));
+                    }
+                }
             }
         }
         if !w.fresh {
             let mut changes = Vec::new();
-            let gold = world.treasury.whole_gold() - w.treasury;
-            if gold > 0 {
-                changes.push(format!("The treasury gained {gold} gold."));
-            } else if gold < 0 {
-                changes.push(format!("The treasury is {} gold the poorer.", -gold));
+            let gold = world.treasury - w.treasury;
+            if gold.0 > 0 {
+                changes.push(format!("The treasury gained {}.", gold.words()));
+            } else if gold.0 < 0 {
+                changes.push(format!(
+                    "The treasury is {} the poorer.",
+                    bb_sim::Money(-gold.0).words()
+                ));
             }
             let influence = world.influence - w.influence;
             if influence != 0 {
@@ -928,17 +960,23 @@ impl Ui {
             }
             // After a matter the gold and the feelings are one notice, and the first.
             let decided = world.history.iter().skip(seen).find_map(|e| match e.kind {
-                EventKind::DecisionMade { id, option } => Some((id, option)),
+                EventKind::DecisionMade { id, option } => Some((id, option, e.id)),
                 _ => None,
             });
             match decided {
-                Some((id, option)) => {
+                Some((id, option, event)) => {
                     changes.extend(screens::words::changed_by(world, id, option));
                     if !changes.is_empty() {
                         fresh_news.insert(0, changes.join("\n"));
+                        fresh_entries.insert(0, Some(event));
                     }
                 }
-                None => fresh_news.extend(changes),
+                None => {
+                    for line in changes {
+                        fresh_news.push(line);
+                        fresh_entries.push(None);
+                    }
+                }
             }
         }
         // Months let pass are shown, not only dated.
@@ -950,7 +988,7 @@ impl Ui {
                 Milestone::ALL.iter().any(|m| m.time() == until)
             });
         if passed {
-            let treasury = bb_sim::Money::gold(w.treasury);
+            let treasury = w.treasury;
             self.sel.meanwhile = bb_sim::world::outlook::meanwhile(world, seen, w.grain, treasury);
             let counted = |e: &&bb_sim::Event| matches!(e.kind, EventKind::Census { .. });
             self.sel.meanwhile_years = world.history.iter().skip(seen).filter(counted).count() as i32 - 1;
@@ -961,7 +999,7 @@ impl Ui {
         }
         w.fresh = false;
         w.player = Some(player);
-        w.treasury = world.treasury.whole_gold();
+        w.treasury = world.treasury;
         w.grain = world.grain.stock;
         w.influence = world.influence;
         // A notice does not outlive the hours: what was said before them is not said after.
@@ -973,6 +1011,7 @@ impl Ui {
         if !fresh_news.is_empty() {
             w.age = 0.0;
             self.sel.news = fresh_news;
+            self.sel.news_entry = fresh_entries;
             self.sel.news_alpha = 1.0;
         }
 
@@ -1125,7 +1164,12 @@ impl Ui {
                     self.stack.pop();
                 }
             }
-            UiCommand::ToTitle => self.stack = vec![Screen::Title],
+            // The title is a new start: a line said on the street, such as "Saved as Save 1.", does not follow.
+            UiCommand::ToTitle => {
+                self.stack = vec![Screen::Title];
+                self.notice = None;
+                self.sel.news.clear();
+            }
             _ => {}
         }
     }
@@ -1213,7 +1257,7 @@ impl Ui {
                     self.stack.push(Screen::Pause);
                 } else if self.stack.len() > 1 {
                     self.sel.page = 0;
-                    self.stack.pop();
+                    self.leave_top();
                 }
             }
             Nav::Tab => self.toggle_screen(Screen::Dynasty),
@@ -1252,7 +1296,7 @@ impl Ui {
             .iter()
             // The strip of news is for a finger or a mouse: the Journal has its own key, and stepping
             // off a page's way out must not open something else.
-            .filter(|h| h.kind == HitKind::Button && h.id != id("news"))
+            .filter(|h| h.kind == HitKind::Button && h.id != id("news") && h.id != id("news-more"))
             .map(|h| h.id)
             .collect();
         if buttons.is_empty() {
@@ -1304,6 +1348,13 @@ impl Ui {
             }
             Tap::Push(s) => {
                 if self.stack.last() != Some(&s) {
+                    if let Some(f) = self.focus {
+                        self.openers.push((s, f));
+                    }
+                    // With keys in hand the errands open on their first line.
+                    if s == Screen::Errands && self.keys_in_hand {
+                        self.focus = Some(id("errand-people"));
+                    }
                     self.stack.push(s);
                     self.fresh_screen();
                     // Opened from elsewhere, a conversation is with whoever holds something out or is near.
@@ -1324,7 +1375,7 @@ impl Ui {
             }
             Tap::Pop => {
                 if self.stack.len() > 1 {
-                    self.stack.pop();
+                    self.leave_top();
                 }
             }
             Tap::Person(p) => self.sel.person = Some(p),
@@ -1353,6 +1404,11 @@ impl Ui {
                     Edit::VolumeVoices(d) => s.volume_voices = (s.volume_voices + d).clamp(0.0, 1.0),
                 }
                 commands.push(UiCommand::Settings(self.settings.clone()));
+            }
+            Tap::Scroll { region, dy } => {
+                let v = self.views.entry(region).or_default();
+                // The page clamps the offset to its own length when it is drawn.
+                v.offset.y = (v.offset.y + dy).min(0.0);
             }
             Tap::Zoom { region, factor } => {
                 let (w, h) = self
@@ -1422,6 +1478,7 @@ impl Ui {
             Tap::Home => {
                 if self.stack.first() == Some(&Screen::Hud) {
                     self.stack.truncate(1);
+                    self.openers.clear();
                 }
                 self.sel.answer = None;
                 self.sel.matter = None;
@@ -1439,6 +1496,21 @@ impl Ui {
             }
             Tap::Later => self.sel.letter_later = true,
             Tap::Dismiss => self.sel.news.clear(),
+            // The next line of the news comes to the head, with the entry it is about.
+            Tap::NextNews => {
+                if self.sel.news.len() > 1 {
+                    self.sel.news.rotate_left(1);
+                    self.sel.news_entry.rotate_left(1);
+                }
+            }
+        }
+    }
+
+    /// Takes the top screen off the stack, and the focus goes back to the button that opened it.
+    fn leave_top(&mut self) {
+        let Some(top) = self.stack.pop() else { return };
+        if let Some(pos) = self.openers.iter().rposition(|(s, _)| *s == top) {
+            self.focus = Some(self.openers.remove(pos).1);
         }
     }
 

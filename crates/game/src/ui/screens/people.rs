@@ -355,7 +355,7 @@ pub fn draw(cx: &mut Cx<'_>) {
         }
     }
     // A handful stand in the narrow panel with the street in view; a long list has the whole page.
-    let leave = Some(("Leave", Tap::Home));
+    let leave = Some(("Back", Tap::Home));
     let wide = cx.t(420.0).min(520.0);
     let few = opts.len() <= 5;
     let body = if few {

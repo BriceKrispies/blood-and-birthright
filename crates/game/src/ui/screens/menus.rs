@@ -385,7 +385,7 @@ pub fn controls(cx: &mut Cx<'_>) {
     ];
     let keys = [
         "WASD move, Shift runs. Click the street, then move the mouse to look.",
-        "E acts, F takes the second choice, Q opens Errands, Tab opens Dynasty, J the Journal, M the map.",
+        "E acts, F takes the second choice, Q opens Errands, Tab opens Dynasty, J the Journal, M Estates.",
         "Arrow keys move focus, Enter confirms the one in focus.",
         "Esc backs out or pauses. The wheel zooms or scrolls the tree, map and lists.",
     ];

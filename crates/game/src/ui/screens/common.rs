@@ -57,7 +57,7 @@ pub fn identity(cx: &mut Cx<'_>, origin: Vec2, phone: bool) -> f32 {
     let x = c.x + r + if phone { 16.0 } else { 20.0 };
     let style = TextStyle::new(size, Face::Medium, theme::IVORY);
     let w = cx.text.measure(&name, &style, None).x;
-    let gold = format!("{} gold", cx.world.treasury.whole_gold());
+    let gold = cx.world.treasury.words();
     let infl = format!("{} influence", cx.world.influence);
     let st = TextStyle::new(small, Face::Medium, theme::IVORY);
     let gw = cx.text.measure(&gold, &st, None).x;

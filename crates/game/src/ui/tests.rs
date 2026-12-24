@@ -776,3 +776,35 @@ fn enter_in_a_conversation_never_takes_a_thing_unread() {
         }
     }
 }
+
+#[test]
+fn by_keyboard_every_person_of_the_family_tree_can_be_chosen() {
+    let world = World::new(1);
+    let mut ui = Ui::new();
+    ui.enter_game();
+    ui.stack = vec![Screen::Hud, Screen::Dynasty];
+    keys(&mut ui, &world, vec![]);
+    for node in super::data::TREE {
+        let key = super::id(&format!("node-{}", node.who.0));
+        let mut reached = false;
+        for _ in 0..80 {
+            keys(&mut ui, &world, vec![Nav::Down]);
+            if ui.focus == Some(key) {
+                reached = true;
+                break;
+            }
+        }
+        assert!(
+            reached,
+            "the keyboard cannot reach {:?} in the family tree",
+            node.who
+        );
+        keys(&mut ui, &world, vec![Nav::Confirm]);
+        assert_eq!(
+            ui.sel.person,
+            Some(node.who),
+            "Enter does not choose {:?}",
+            node.who
+        );
+    }
+}

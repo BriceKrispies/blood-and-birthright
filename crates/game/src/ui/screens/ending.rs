@@ -167,6 +167,6 @@ pub fn credits(cx: &mut Cx<'_>) {
         "Lettering: Alegreya. Copyright 2011 The Alegreya Project Authors. SIL Open Font License 1.1.",
     ]
     .map(String::from);
-    let body = kit::frame(cx, "Credits", Some(("Close", Tap::Pop)));
+    let body = kit::frame(cx, "Credits", Some(("Back", Tap::Pop)));
     kit::text(cx, body, &paras, theme::INK);
 }

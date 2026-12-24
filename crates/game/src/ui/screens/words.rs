@@ -70,11 +70,15 @@ pub fn news_line(w: &World, e: &Event) -> Option<String> {
         ItemGiven { item, to, .. } => format!("{} now has {}.", name(*to), item_name(*item)),
         Obtained { item, from, by, fee } if *by == me => {
             let price = if fee.0 > 0 {
-                format!(" for {} gold", fee.whole_gold())
+                format!(" for {}", fee.words())
             } else {
                 String::new()
             };
             format!("{} gave you {}{price}.", name(*from), item_from(w, *item, *from))
+        }
+        // Word that reaches one who is waiting ends the wait: say so, and who sent it.
+        Approached { .. } if w.history.iter().any(|x| x.at == e.at && matches!(x.kind, Waited { .. })) => {
+            format!("Your wait was cut short. {}", w.describe(e))
         }
         Concealed { item, by } if *by == me => format!("You put {} away for good.", item_name(*item)),
         Promised { maker, to, .. } if *maker == me => {
@@ -110,8 +114,8 @@ pub fn changed_by(w: &World, id: DecisionId, option: u8) -> Vec<String> {
             Effect::Income { holding, delta } => {
                 let way = if delta.0 > 0 { "more" } else { "less" };
                 let name = bb_sim::ids::place_name(*holding);
-                let gold = delta.whole_gold().abs();
-                rest.push(format!("{name} brings in {gold} gold a month {way}."));
+                let gold = bb_sim::Money(delta.0.abs()).words();
+                rest.push(format!("{name} brings in {gold} a month {way}."));
             }
             _ => {}
         }

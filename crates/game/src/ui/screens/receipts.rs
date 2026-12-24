@@ -76,7 +76,7 @@ fn words(w: &World, e: &Entry) -> String {
         "year's surplus" => "Left over from the year",
         "year's shortfall" => "Short on the year",
         MEMO_RECEIVED => "Tolls received",
-        MEMO_COLLECTED => "Taken at the booth",
+        MEMO_COLLECTED => "Taken at the booth, before costs",
         MEMO_DIVERTED => "Paid to Holt & Sons",
         MEMO_REPAIRS => "Held for the piers",
         MEMO_COSTS => "Costs of the booth",
@@ -93,15 +93,9 @@ fn words(w: &World, e: &Entry) -> String {
     .to_string()
 }
 
+/// Money as every screen writes it. See `Money::words`.
 pub fn gold(m: Money) -> String {
-    let each = Money::gold(1).0;
-    let (g, p) = (m.0.abs() / each, m.0.abs() % each);
-    let sign = if m.0 < 0 { "-" } else { "" };
-    match (g, p) {
-        (g, 0) => format!("{sign}{g} gold"),
-        (0, p) => format!("{sign}{p} pence"),
-        (g, p) => format!("{sign}{g} gold {p}d"),
-    }
+    m.words()
 }
 
 /// The entries of one account book, the newest first. `place` is only read for the holding's book.
@@ -189,7 +183,7 @@ pub fn reckoning(w: &World, book: usize, place: Option<PlaceId>) -> String {
 
 pub fn draw(cx: &mut Cx<'_>) {
     let phone = cx.layout == Layout::Phone;
-    let body = kit::frame(cx, "The household book", Some(("Close", Tap::Pop)));
+    let body = kit::frame(cx, "The household book", Some(("Back", Tap::Pop)));
     let place = cx.sel.place.filter(|p| has_book(cx.world, *p));
     let mut tabs = vec![("book-treasury", "Treasury"), ("book-tolls", "Bridge tolls")];
     tabs.extend(place.map(|p| ("book-holding", data::place_name(p))));
@@ -311,6 +305,24 @@ mod tests {
         let rents = lines(&w, HOLDING, Some(mill));
         assert!(!rents.is_empty());
         assert!(rents.iter().all(|l| l.what == "Rents from Goldacre"));
+    }
+
+    #[test]
+    fn the_bridge_card_the_total_and_the_ledger_draw_on_one_figure() {
+        let mut w = World::new(1);
+        w.tolls_active = true;
+        w.skimmed = true;
+        w.advance(60 * 24 * 12);
+        let t = w.toll_totals();
+        // What the house keeps is what is taken, less the costs, the piers and Holt's share.
+        assert_eq!(t.received, t.collected - t.costs - t.repairs - t.diverted);
+        // Before the skim is known the book shows only what reached the house, and it is the same sum.
+        let booked: Money = lines(&w, TOLLS, None).iter().map(|l| l.amount).sum();
+        assert_eq!(booked, t.received);
+        // The bridge's card and the Estates total draw on the same monthly figure.
+        assert!(w.toll_month_received().0 > 0);
+        assert_eq!(w.monthly_takings(), w.monthly_income() + w.toll_month_received());
+        assert!(w.reconciles());
     }
 
     #[test]

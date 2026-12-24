@@ -35,7 +35,7 @@ const SECTIONS: [(&str, &str); 5] = [
 pub fn draw(cx: &mut Cx<'_>) {
     let section = cx.sel.section.min(FAMILY);
     let title = "Affairs of the house";
-    let leave = Some(("Leave", Tap::Home));
+    let leave = Some(("Back", Tap::Home));
     // One size for every tab, so that the tabs stay where they were pressed.
     let body = kit::frame(cx, title, leave);
     let tw = (body.w() - 4.0 * 4.0) / 5.0;
@@ -219,7 +219,7 @@ pub fn answers(cx: &Cx<'_>, id: DecisionId) -> Vec<Opt> {
             } else if away && c.rider {
                 format!("{} A rider can carry it.", c.cost)
             } else if away {
-                format!("{} Settle it in person.", c.cost)
+                format!("{} You must be at {} to settle it.", c.cost, d.at.name())
             } else {
                 c.cost.clone()
             };
@@ -280,10 +280,10 @@ fn before(w: &World, m: Milestone) -> Vec<String> {
         out.push("Nothing you have promised falls due before then.".to_string());
     }
     out.push(format!(
-        "Goldacre holds {} measures, {} of them locked away. The treasury has {} gold.",
+        "Goldacre holds {} measures, {} of them locked away. The treasury has {}.",
         w.grain.stock,
         w.grain.reserve,
-        w.treasury.whole_gold()
+        w.treasury.words()
     ));
     out
 }
@@ -367,7 +367,7 @@ fn bridge(cx: &mut Cx<'_>, r: Rect) {
         };
         if !c.heard_claim {
             lead.push(
-                "Piers Holt claims the bridge. Hear him out at the tollhouse before anything can be bound."
+                "Piers Holt has not been heard. Hear him out at the tollhouse before anything can be bound."
                     .to_string(),
             );
         } else {
@@ -381,8 +381,8 @@ fn bridge(cx: &mut Cx<'_>, r: Rect) {
             lead.push(callings_within(told));
             lead.push(format!("Papers in your hand: {}.", list(&papers)));
             lead.push(format!(
-                "Holt's price to be gone: {} gold. {}",
-                c.price.whole_gold(),
+                "Holt's price to be gone: {}. {}",
+                c.price.words(),
                 if c.proof {
                     "The Crown would hear what you have."
                 } else {

@@ -319,6 +319,7 @@ fn seat(cx: &mut Cx<'_>, who: PersonId, p: Vec2, pr: f32, lw: f32, phone: bool) 
     cx.hit(&key, hit, Tap::Person(who), true);
 }
 
+/// The seven seats, each under one seal; the coin marks the ones Rolf can still buy, whatever they say.
 fn footer(cx: &mut Cx<'_>, r: Rect) {
     let [s, u, o, unknown] = tally(cx);
     let mut items = vec![
@@ -330,29 +331,28 @@ fn footer(cx: &mut Cx<'_>, r: Rect) {
         items.push((None, format!("{unknown} Not known")));
     }
     let loose = electors::loose(cx.world);
-    let coin_at = (loose > 0).then(|| {
-        items.push((None, format!("{loose} Not bound")));
-        items.len() - 1
-    });
-    let w = (r.w() / items.len() as f32).min(200.0);
-    let x0 = r.center().x - w * items.len() as f32 * 0.5;
+    let coin_text = (loose > 0).then(|| format!("{loose} can be bought"));
+    let slots = items.len() + usize::from(coin_text.is_some());
+    let w = (r.w() / slots as f32).min(200.0);
+    let x0 = r.center().x - w * slots as f32 * 0.5;
     ornament::divider(cx.list, r.min.x + 4.0, x0 - 8.0, r.center().y, theme::GOLD);
     ornament::divider(
         cx.list,
-        x0 + w * items.len() as f32 + 8.0,
+        x0 + w * slots as f32 + 8.0,
         r.max.x - 4.0,
         r.center().y,
         theme::GOLD,
     );
+    let st = TextStyle::new(cx.t(17.0), Face::Regular, theme::IVORY);
     for (i, (stance, text)) in items.into_iter().enumerate() {
         let x = x0 + w * i as f32;
-        if coin_at == Some(i) {
-            coin(cx.list, Vec2::new(x + 28.0, r.center().y), 11.0);
-        } else {
-            let (face, sym, _) = seal(stance);
-            ornament::wax_seal(cx.list, Vec2::new(x + 28.0, r.center().y), 13.0, face, sym);
-        }
-        let st = TextStyle::new(cx.t(17.0), Face::Regular, theme::IVORY);
+        let (face, sym, _) = seal(stance);
+        ornament::wax_seal(cx.list, Vec2::new(x + 28.0, r.center().y), 13.0, face, sym);
+        cx.label(Rect::new(x + 48.0, r.min.y, w - 50.0, r.h()), &text, st);
+    }
+    if let Some(text) = coin_text {
+        let x = x0 + w * (slots - 1) as f32;
+        coin(cx.list, Vec2::new(x + 28.0, r.center().y), 11.0);
         cx.label(Rect::new(x + 48.0, r.min.y, w - 50.0, r.h()), &text, st);
     }
 }

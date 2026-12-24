@@ -174,6 +174,14 @@ fn rows(world: &World) -> Vec<Row<'_>> {
             | Addressed { .. }
             | VoteCast { .. } => continue,
             Famine { .. } => ("A hungry winter".to_string(), String::new(), Art::Note),
+            // The same talk said again the same day is one entry.
+            TownMood { why, .. }
+                if out.iter().any(|r| {
+                    r.at.date() == e.at.date() && matches!(&r.ev.kind, TownMood { why: w, .. } if w == why)
+                }) =>
+            {
+                continue;
+            }
             TownMood { .. } => ("The talk of the town".to_string(), String::new(), Art::Note),
             // All seven as they stood at the call are one entry, under the last of them.
             MindChanged { .. } if at_the_call(world, e) => {
@@ -196,6 +204,8 @@ fn rows(world: &World) -> Vec<Row<'_>> {
                 };
                 (title, "A declared vote".to_string(), Art::Vote)
             }
+            // A matter answered or lapsed is entered once, under its outcome, and not as waiting still.
+            DecisionOpened { id } if world.decisions.get(id).is_some_and(|d| d.answer.is_some()) => continue,
             DecisionOpened { id } => (matter(*id), "A matter waiting".to_string(), Art::Note),
             DecisionMade { id, .. } => {
                 let by = e.actors.first().copied().unwrap_or(world.player);
@@ -329,7 +339,7 @@ pub fn draw(cx: &mut Cx<'_>, _full: Rect) {
     };
     let date_left = common::date_plate(cx, date_right, safe.min.y + if phone { 9.0 } else { 10.0 }, phone);
     if phone {
-        cx.button("journal-close", close, "Close", Btn::tap(Tap::Pop));
+        cx.button("journal-close", close, "Back", Btn::tap(Tap::Pop));
     } else {
         let r = Rect::new(safe.max.x - 214.0, safe.max.y - 60.0, 200.0, 48.0);
         cx.button("journal-close", r, "Close journal", Btn::tap(Tap::Pop).key("J"));
@@ -371,6 +381,7 @@ pub fn draw(cx: &mut Cx<'_>, _full: Rect) {
     cover(cx.list, pages, phone);
 
     let all = rows(cx.world);
+    let visible: Vec<&Row<'_>> = all.iter().filter(|r| keeps(cx.sel.filter, r)).collect();
     let spread = pages.w() > 640.0;
     let (left, right) = if spread {
         pages.split_left(pages.w() * 0.46)
@@ -378,15 +389,16 @@ pub fn draw(cx: &mut Cx<'_>, _full: Rect) {
         (pages, pages)
     };
     let turned = !spread && cx.sel.entry.is_some();
+    // The page shows the entry chosen among those listed, else the first listed: an empty list shows an empty page.
     let entry = cx
         .sel
         .entry
-        .and_then(|i| all.iter().find(|r| r.id == i))
-        .or_else(|| all.first());
+        .and_then(|i| visible.iter().find(|r| r.id == i).copied())
+        .or_else(|| visible.first().copied());
 
     if !turned {
         cx.parchment_dark(left, false);
-        list_leaf(cx, left, &all, entry.filter(|_| spread).map(|r| r.id), phone);
+        list_leaf(cx, left, &visible, entry.filter(|_| spread).map(|r| r.id), phone);
     }
     if spread || turned {
         cx.parchment(right);
@@ -580,7 +592,16 @@ fn row_art(cx: &mut Cx<'_>, art: Art, r: Rect) {
     }
 }
 
-fn list_leaf(cx: &mut Cx<'_>, leaf: Rect, all: &[Row<'_>], shown_id: Option<EventId>, phone: bool) {
+/// Whether a row is listed under a filter.
+fn keeps(filter: JournalFilter, r: &Row<'_>) -> bool {
+    match filter {
+        JournalFilter::All => true,
+        JournalFilter::Letters => r.art == Art::Letter,
+        JournalFilter::Events => r.art != Art::Letter,
+    }
+}
+
+fn list_leaf(cx: &mut Cx<'_>, leaf: Rect, shown: &[&Row<'_>], shown_id: Option<EventId>, phone: bool) {
     let inner = leaf.inset(if phone { 10.0 } else { 22.0 });
     let filters = [
         ("All entries", JournalFilter::All, "All"),
@@ -658,14 +679,6 @@ fn list_leaf(cx: &mut Cx<'_>, leaf: Rect, all: &[Row<'_>], shown_id: Option<Even
             ornament::oak_sprig(cx.list, at, Vec2::new(0.0, dir), leaf.h() * 0.24, 0.02, 0.4);
         }
     }
-    let shown: Vec<&Row<'_>> = all
-        .iter()
-        .filter(|r| match cx.sel.filter {
-            JournalFilter::All => true,
-            JournalFilter::Letters => r.art == Art::Letter,
-            JournalFilter::Events => r.art != Art::Letter,
-        })
-        .collect();
     if shown.is_empty() {
         cx.paragraph(
             view.inset(8.0),
@@ -984,6 +997,18 @@ fn page(cx: &mut Cx<'_>, r: Rect, row: &Row<'_>, phone: bool) {
             Vec2::new(body.max.x - 8.0, body.max.y - 8.0),
             12.0,
             theme::GOLD_DARK,
+        );
+        // Pressing it turns the page down by most of its height.
+        let more = Rect::new(body.max.x - 48.0, body.max.y - 48.0, 48.0, 48.0);
+        let dy = -(body.h() * 0.8).max(40.0);
+        cx.hit(
+            "journal-more",
+            more,
+            Tap::Scroll {
+                region: super::super::id("journal-page"),
+                dy,
+            },
+            true,
         );
     }
 

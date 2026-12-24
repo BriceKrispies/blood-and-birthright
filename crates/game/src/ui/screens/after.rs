@@ -17,7 +17,14 @@ pub fn open(cx: &Cx<'_>, goto: Goto) -> Vec<Tap> {
             vec![Tap::Push(Screen::Wait)]
         }
         Goto::Chamber => vec![Tap::Push(Screen::Travel), Tap::Section(0)],
-        Goto::Waiting => page(WAITING),
+        // The matter the card names, not the first one waiting.
+        Goto::Waiting(id) => {
+            let mut open = cx.world.decisions.iter().filter(|(_, d)| d.answer.is_none());
+            let at = open.position(|(k, _)| *k == id).unwrap_or(0);
+            let mut taps = page(WAITING);
+            taps.push(Tap::Pick(at));
+            taps
+        }
         Goto::Promises => page(PROMISES),
         Goto::Time => page(TIME),
         Goto::Bridge => page(BRIDGE),
@@ -84,7 +91,7 @@ pub fn draw(cx: &mut Cx<'_>) {
     let title = w.people[&a.speaker].name.clone();
     // A phone is too short to stack them: the page is whole, the words on the left and the ways on the right.
     if cx.layout == Layout::Phone {
-        let body = kit::frame(cx, &title, Some(("Not now", Tap::Home)));
+        let body = kit::frame(cx, &title, Some(("Back", Tap::Home)));
         let (left, right) = body.split_left(body.w() * 0.56);
         kit::text_styled(cx, left, &paras, theme::INK);
         kit::prefer_reading(cx, "way-0");
@@ -94,13 +101,7 @@ pub fn draw(cx: &mut Cx<'_>) {
     let wide = cx.t(520.0).min(620.0);
     let choices = kit::options_height(cx, &opts, wide - 18.0);
     let need = kit::text_height(cx, &paras, wide - 18.0);
-    let body = kit::side(
-        cx,
-        &title,
-        Some(("Not now", Tap::Home)),
-        wide,
-        need + choices + 6.0,
-    );
+    let body = kit::side(cx, &title, Some(("Back", Tap::Home)), wide, need + choices + 6.0);
     let h = choices.min(body.h() - 96.0);
     let words = Rect::new(body.min.x, body.min.y, body.w(), body.h() - h - 6.0);
     kit::text_styled(cx, words, &paras, theme::INK);

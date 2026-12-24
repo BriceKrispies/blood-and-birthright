@@ -52,7 +52,7 @@ fn look(w: &World, object: ItemId) -> Option<(CardAct, String)> {
         .position(|i| i == object)?;
     let keeper = w.people[w.holder.get(&object)?].name.clone();
     let sub = match w.obtain_fee(me, object) {
-        Some(fee) if fee.0 > 0 => format!("{keeper} will let you, for {} gold.", fee.whole_gold()),
+        Some(fee) if fee.0 > 0 => format!("{keeper} will let you, for {}.", fee.words()),
         _ => format!("{keeper} will let you."),
     };
     let tap = Tap::Seq(vec![

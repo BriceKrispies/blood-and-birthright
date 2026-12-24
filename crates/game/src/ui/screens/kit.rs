@@ -51,9 +51,12 @@ pub fn frame(cx: &mut Cx<'_>, title: &str, leave: Option<(&str, Tap)>) -> Rect {
     let mut room = head.w();
     if let Some((label, tap)) = leave {
         // Opened from a management screen, leaving goes back to it.
-        let deeper = tap == Tap::Home && cx.stack.len() > 2;
-        let tap = if deeper { Tap::Pop } else { tap };
-        let label = if deeper { "Back" } else { label };
+        // Opened from a management screen, leaving goes back to it.
+        let tap = if tap == Tap::Home && cx.stack.len() > 2 {
+            Tap::Pop
+        } else {
+            tap
+        };
         let b = Rect::new(head.max.x - 136.0, head.min.y, 136.0, 48.0);
         cx.button("leave", b, label, Btn::tap(tap).key("Esc"));
         room -= 148.0;
@@ -143,21 +146,22 @@ pub fn news(cx: &mut Cx<'_>, r: Rect) {
     cx.list.push_clip(r);
     cx.paragraph(Rect::new(room.min.x, y, room.w(), h), &line, st);
     cx.list.pop_clip();
-    if more > 0 {
-        let st = TextStyle::new(cx.t(16.0), Face::Medium, theme::GOLD_LIGHT.alpha(alpha));
-        cx.label(
-            Rect::new(r.max.x - tail - 4.0, r.min.y, tail, r.h()),
-            &format!("{more} more"),
-            st,
-        );
-    }
+    // Tapping the line opens the Journal at the entry it is about; "more" turns to the next line.
+    let entry = cx.sel.news_entry.first().copied().flatten();
     cx.hot("news", r);
     cx.hit(
         "news",
         r,
-        Tap::Seq(vec![Tap::Dismiss, Tap::Push(Screen::Journal)]),
+        Tap::Seq(vec![Tap::Dismiss, Tap::Push(Screen::Journal), Tap::Entry(entry)]),
         true,
     );
+    if more > 0 {
+        let st = TextStyle::new(cx.t(16.0), Face::Medium, theme::GOLD_LIGHT.alpha(alpha));
+        let at = Rect::new(r.max.x - tail - 4.0, r.min.y, tail, r.h());
+        cx.label(at, &format!("{more} more"), st);
+        // Registered after the line, so that it is the part pressed.
+        cx.hit("news-more", at, Tap::NextNews, true);
+    }
 }
 
 /// One thing that can be chosen.
@@ -251,6 +255,18 @@ pub fn prefer_reading(cx: &mut Cx<'_>, then: &str) {
 /// The narrow panel at the lower right for a page with little on it, so that the street stays in view.
 /// `tall` is what the content needs; the room returned is that, or all there is.
 pub fn side(cx: &mut Cx<'_>, title: &str, leave: Option<(&str, Tap)>, w: f32, tall: f32) -> Rect {
+    side_under(cx, 0.0, title, leave, w, tall)
+}
+
+/// As [`side`], kept beneath the line `under`, such as the foot of the vote's plate.
+pub fn side_under(
+    cx: &mut Cx<'_>,
+    under: f32,
+    title: &str,
+    leave: Option<(&str, Tap)>,
+    w: f32,
+    tall: f32,
+) -> Rect {
     let phone = cx.layout == Layout::Phone;
     let area = safe(cx);
     let inset = 9.0;
@@ -263,7 +279,8 @@ pub fn side(cx: &mut Cx<'_>, title: &str, leave: Option<(&str, Tap)>, w: f32, ta
     } else {
         54.0
     };
-    let h = (tall + head + strip + 2.0 * inset).min(area.h() - 8.0);
+    let room = (area.max.y - under.max(area.min.y) - 8.0).min(area.h() - 8.0);
+    let h = (tall + head + strip + 2.0 * inset).min(room);
     let w = w.min(area.w() - 8.0);
     let foot = if phone { 4.0 } else { 12.0 };
     let r = Rect::new(area.max.x - w - 8.0, area.max.y - h - foot, w, h);
@@ -271,9 +288,11 @@ pub fn side(cx: &mut Cx<'_>, title: &str, leave: Option<(&str, Tap)>, w: f32, ta
     let inner = r.inset(inset);
     let mut room = inner.w();
     if let Some((label, tap)) = leave {
-        let deeper = tap == Tap::Home && cx.stack.len() > 2;
-        let tap = if deeper { Tap::Pop } else { tap };
-        let label = if deeper { "Back" } else { label };
+        let tap = if tap == Tap::Home && cx.stack.len() > 2 {
+            Tap::Pop
+        } else {
+            tap
+        };
         let b = Rect::new(inner.max.x - 128.0, inner.min.y, 128.0, 48.0);
         cx.button("leave", b, label, Btn::tap(tap).key("Esc"));
         room -= 136.0;
@@ -352,7 +371,7 @@ pub fn across(
     let mut right = inner.max.x;
     let mut buttons = also;
     if leave {
-        buttons.push(("leave", "Leave".into(), Btn::tap(Tap::Home).key("Esc")));
+        buttons.push(("leave", "Back".into(), Btn::tap(Tap::Home).key("Esc")));
     }
     for (key, label, b) in buttons.into_iter().rev() {
         let at = Rect::new(right - 140.0, inner.min.y, 140.0, 48.0);
@@ -604,11 +623,10 @@ pub fn term_words(term: Term) -> String {
     match term {
         Term::RestoreTolls => "the river tolls restored".into(),
         Term::OpenAudit => "the toll accounts opened to her".into(),
-        Term::GrainReserve { measures, gold } => format!(
-            "{measures} measures locked away at Goldacre for {} gold",
-            gold.whole_gold()
-        ),
-        Term::ChapelRepair { gold } => format!("Oakwood chapel roofed for {} gold", gold.whole_gold()),
+        Term::GrainReserve { measures, gold } => {
+            format!("{measures} measures locked away at Goldacre for {}", gold.words())
+        }
+        Term::ChapelRepair { gold } => format!("Oakwood chapel roofed for {}", gold.words()),
         Term::GuildLiberties => "no toll on guild carts, and an open count".into(),
         Term::KeepSilence => "silence about his nephew's account".into(),
     }
@@ -639,9 +657,8 @@ pub fn role(w: &World, who: PersonId) -> String {
         // A child has no trade yet; the years say more.
         _ if who.0 >= FIRST_RESIDENT && w.people[&who].trade == Trade::Child => {
             match w.now.date().year - w.people[&who].born {
-                0 => "Under a year old".into(),
-                1 => "1 year old".into(),
-                n => format!("{n} years old"),
+                0 => "Child, under 1".into(),
+                n => format!("Child, {n}"),
             }
         }
         _ if who.0 >= FIRST_RESIDENT => format!("{:?}", w.people[&who].trade),
@@ -657,15 +674,15 @@ pub fn consequence(w: &World, action: &Action) -> String {
         Action::DeclineOffer { .. } => parts.push("It stays where it is. You can ask later.".into()),
         Action::Promise { term, .. } => parts.push(bb_sim::world::promises::price(w, *term)),
         Action::Obtain { item } => match w.obtain_fee(w.player, *item) {
-            Some(fee) if fee.0 > 0 => parts.push(format!("Costs {} gold.", fee.whole_gold())),
+            Some(fee) if fee.0 > 0 => parts.push(format!("Costs {}.", fee.words())),
             _ => parts.push(format!("You get {}.", item_name(*item))),
         },
         Action::Appoint { to, office } => {
             let (holding, stipend) = office.stipend();
             parts.push(format!(
                 "Costs {OFFICE_INFLUENCE} of your influence (your standing, spent on offices and favours) and {} \
-                 gold a month from {}. {}",
-                stipend.whole_gold(),
+                 a month from {}. {}",
+                stipend.words(),
                 bb_sim::ids::place_name(holding),
                 office.offends(*to)
             ));

@@ -48,7 +48,7 @@ pub fn open_or_keep(cx: &Cx<'_>) -> Vec<Opt> {
 /// The letter opened: its words, then what knowing them lets the player do.
 pub fn letter(cx: &mut Cx<'_>) {
     let w = cx.world;
-    let body = kit::frame(cx, "Ysabel's letter", Some(("Close", Tap::Home)));
+    let body = kit::frame(cx, "Ysabel's letter", Some(("Back", Tap::Home)));
     let (page, rest) = body.split_left(body.w() * 0.58);
     let rest = Rect::new(rest.min.x + 10.0, rest.min.y, rest.w() - 10.0, rest.h());
     cx.parchment(page);
@@ -96,7 +96,7 @@ pub fn letter(cx: &mut Cx<'_>) {
 pub fn draw(cx: &mut Cx<'_>) {
     let w = cx.world;
     let me = w.player;
-    let body = kit::frame(cx, "Your things", Some(("Leave", Tap::Home)));
+    let body = kit::frame(cx, "Your things", Some(("Back", Tap::Home)));
     let held: Vec<ItemId> = std::iter::once(item::YSABEL_LETTER)
         .chain(item::EVIDENCE)
         .filter(|i| w.holder.get(i) == Some(&me))

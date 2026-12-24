@@ -221,7 +221,7 @@ impl Shooter<'_> {
         self.shot("06-letter");
         self.press("leave");
         self.press("minimap");
-        self.press("est-receipts");
+        self.press("est-tolls");
         self.shot("06e-receipts");
         self.press("book-treasury");
         self.shot("06f-treasury");
@@ -494,7 +494,7 @@ impl Shooter<'_> {
         let goldacre = format!("place-{}", bb_sim::ids::place::GOLDACRE.0);
         self.press(&goldacre);
         self.shot("50-goldacre");
-        self.press("est-receipts");
+        self.press("est-tolls");
         self.shot("51-goldacre-receipts");
         self.press("book-treasury");
         self.shot("52-treasury-winter");

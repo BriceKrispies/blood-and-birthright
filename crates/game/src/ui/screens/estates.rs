@@ -88,8 +88,8 @@ fn heading(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
         .align(Align::Center);
     let n = cx.world.owner.values().filter(|p| **p == cx.world.player).count();
     let line = format!(
-        "{n} holdings  \u{2022}  {} gold per month",
-        cx.world.monthly_income().whole_gold()
+        "{n} holdings  \u{2022}  {} per month",
+        cx.world.monthly_takings().words()
     );
     let th = title.size * 1.25;
     if phone {
@@ -892,19 +892,20 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     ornament::divider(cx.list, r.min.x + 8.0, r.max.x - 8.0, y, theme::GOLD);
     y += 5.0;
 
-    let income = cx.world.income.get(&pl).map(|m| m.whole_gold()).unwrap_or(0);
-    let mut rows: Vec<(Option<Icon>, &str, String, Color)> = vec![(
-        Some(Icon::Coin),
-        "Monthly income",
-        format!("{income} gold"),
-        theme::IVORY,
-    )];
+    // The bridge's income is its tolls that reach the house; the holdings' is their rent.
+    let income = if bridge {
+        cx.world.toll_month_received()
+    } else {
+        cx.world.income.get(&pl).copied().unwrap_or_default()
+    };
+    let mut rows: Vec<(Option<Icon>, &str, String, Color)> =
+        vec![(Some(Icon::Coin), "Monthly income", income.words(), theme::IVORY)];
     if bridge && !cx.world.tolls_active {
-        let with = cx.world.toll_totals().projected_month.whole_gold();
+        let with = cx.world.toll_month(true).0;
         rows.push((
             Some(Icon::Waves),
             "With tolls",
-            format!("+{with} gold"),
+            format!("+{}", with.words()),
             theme::POSITIVE,
         ));
     }
@@ -1012,15 +1013,22 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     };
     let book = Tap::Seq(vec![Tap::Push(Screen::Receipts), Tap::Section(book)]);
     if bridge {
+        // The claim is pressed by the heir, and the ledger of the tolls by anyone: each button names the screen it opens.
         let heir = cx.world.player == HUGH_VALE;
-        let label = if heir { "The bridge claim" } else { "Toll ledger" };
-        let tap = Tap::Seq(vec![Tap::Push(Screen::Affairs), Tap::Section(affairs::BRIDGE)]);
-        let half = (w - 4.0) * 0.5;
-        cx.button("est-tolls", Rect::new(x, by, half, bh), label, Btn::tap(tap));
+        let half = if heir { (w - 4.0) * 0.5 } else { w };
+        if heir {
+            let tap = Tap::Seq(vec![Tap::Push(Screen::Affairs), Tap::Section(affairs::BRIDGE)]);
+            cx.button(
+                "est-claim",
+                Rect::new(x, by, half, bh),
+                "The bridge claim",
+                Btn::tap(tap),
+            );
+        }
         cx.button(
-            "est-receipts",
-            Rect::new(x + half + 4.0, by, half, bh),
-            "Receipts",
+            "est-tolls",
+            Rect::new(x + w - half, by, half, bh),
+            "Toll ledger",
             Btn::tap(book),
         );
     } else {

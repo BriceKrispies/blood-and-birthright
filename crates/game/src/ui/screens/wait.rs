@@ -11,7 +11,7 @@ use bb_sim::ids::{person::*, place};
 use bb_sim::world::options::SPOTS;
 use bb_sim::world::outlook;
 use bb_sim::world::succession::Milestone;
-use bb_sim::{Action, Time};
+use bb_sim::{Action, Time, World};
 
 pub fn travel(cx: &mut Cx<'_>) {
     let w = cx.world;
@@ -73,7 +73,10 @@ pub fn travel(cx: &mut Cx<'_>) {
     let tabs = cx.t(130.0).min(170.0);
     let wide = (tabs + cx.t(400.0)).min(640.0);
     let tall = kit::options_height(cx, &opts, wide - tabs - 26.0).max(5.0 * 52.0 - 4.0);
-    let body = kit::side(cx, "Travel", Some(("Leave", Tap::Home)), wide, tall);
+    // The vote's plate stands at the top right: the panel is kept beneath it, not over it.
+    let safe = kit::safe(cx);
+    let plate = super::hud::tracker_rect(cx, safe, false);
+    let body = kit::side_under(cx, plate.max.y, "Travel", Some(("Back", Tap::Home)), wide, tall);
     let th = ((body.h() + 4.0) / 5.0 - 4.0).min(48.0);
     for (i, p) in place::ALL.into_iter().enumerate() {
         let r = Rect::new(body.min.x, body.min.y + i as f32 * (th + 4.0), tabs, th);
@@ -120,7 +123,7 @@ fn travel_across(cx: &mut Cx<'_>, opts: Vec<Opt>, section: usize) {
         x = r.max.x + 4.0;
     }
     let leave = Rect::new(inner.max.x - out, inner.min.y, out, 48.0);
-    cx.button("leave", leave, "Leave", Btn::tap(Tap::Home).key("Esc"));
+    cx.button("leave", leave, "Back", Btn::tap(Tap::Home).key("Esc"));
     let list = Rect::new(inner.min.x, inner.min.y + 54.0, inner.w(), inner.h() - 54.0);
     kit::options(cx, list, opts, 1);
 }
@@ -130,8 +133,9 @@ pub fn section_of(p: bb_sim::PlaceId) -> usize {
     place_index(p)
 }
 
-pub fn wait(cx: &mut Cx<'_>) {
-    let w = cx.world;
+/// The stretches of time offered from now, in the order of their ends. The chamber, when it is still to open, stands
+/// last: the days before it are there to be used.
+pub fn stretches(w: &World) -> Vec<(&'static str, Time)> {
     let now = w.now;
     let at = |days: i64, hour: u32| {
         let d = now.plus_days(days).date();
@@ -145,16 +149,23 @@ pub fn wait(cx: &mut Cx<'_>) {
         choices.push(("Until this evening", at(0, 18)));
     }
     choices.push(("Until tomorrow morning", at(1, 8)));
-    // Once the vote is done, letting the months pass is the main way on.
-    let onward = affairs::pass_time(cx, vec![Tap::Home])
-        .map(|(_, o)| o)
-        .filter(|o| o.enabled);
-    // Until then the next thing is the council. It stands last: the days before it are there to be used.
+    choices.sort_by_key(|(_, t)| *t);
     let open = kit::chamber_opens(w);
     if !w.council_done && open > now {
         choices.push(("Until the chamber opens", open));
     }
-    let hours = choices.into_iter().map(|(label, t)| kit::until(cx, label, t));
+    choices
+}
+
+pub fn wait(cx: &mut Cx<'_>) {
+    let w = cx.world;
+    // Once the vote is done, letting the months pass is the main way on.
+    let onward = affairs::pass_time(cx, vec![Tap::Home])
+        .map(|(_, o)| o)
+        .filter(|o| o.enabled);
+    let hours = stretches(w)
+        .into_iter()
+        .map(|(label, t)| kit::until(cx, label, t));
     let opts: Vec<Opt> = onward.into_iter().chain(next_matter(cx)).chain(hours).collect();
     let mut wide = cx.t(400.0).min(520.0);
     let room = kit::safe(cx).h() - 80.0;
@@ -162,7 +173,9 @@ pub fn wait(cx: &mut Cx<'_>) {
         wide = kit::safe(cx).w() - 8.0;
     }
     let tall = kit::height_across(cx, &opts, wide - 18.0, room);
-    let body = kit::side(cx, "Wait", Some(("Leave", Tap::Home)), wide, tall);
+    let safe = kit::safe(cx);
+    let plate = super::hud::tracker_rect(cx, safe, cx.layout == Layout::Phone);
+    let body = kit::side_under(cx, plate.max.y, "Wait", Some(("Back", Tap::Home)), wide, tall);
     kit::options(cx, body, opts, 1);
 }
 
@@ -235,8 +248,22 @@ pub fn confirm(cx: &mut Cx<'_>) {
 
 #[cfg(test)]
 mod tests {
-    use super::kit;
+    use super::{kit, stretches};
     use bb_sim::{Action, Time, World};
+
+    #[test]
+    fn the_wait_list_runs_in_the_order_of_its_ends() {
+        let mut w = World::new(1);
+        // Fifteen minutes past three: "For three hours" ends after "Until this evening".
+        w.now = Time::at(1462, 10, 14, 15, 15);
+        let ends: Vec<_> = stretches(&w).into_iter().map(|(_, t)| t).collect();
+        assert!(ends.len() >= 3);
+        assert!(ends.windows(2).all(|p| p[0] <= p[1]), "out of order: {ends:?}");
+        let names: Vec<_> = stretches(&w).into_iter().map(|(n, _)| n).collect();
+        let evening = names.iter().position(|n| *n == "Until this evening").unwrap();
+        let three = names.iter().position(|n| *n == "For three hours").unwrap();
+        assert!(evening < three, "{names:?}");
+    }
 
     #[test]
     fn waiting_past_the_vote_says_that_rolf_wins_unless_four_hold() {

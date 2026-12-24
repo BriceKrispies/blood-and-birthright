@@ -30,7 +30,7 @@ impl Slot {
     }
     pub fn title(self) -> String {
         match self {
-            Slot::Auto(n) => format!("Kept by the game, {}", n + 1),
+            Slot::Auto(n) => format!("Autosave {}", n + 1),
             Slot::Manual(n) => format!("Save {}", n + 1),
         }
     }

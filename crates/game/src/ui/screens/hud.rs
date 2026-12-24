@@ -355,11 +355,9 @@ fn interaction_card(cx: &mut Cx<'_>, safe: Rect, phone: bool, card: Card, above:
             // The words and the key are the prompt.
             cx.hot(a.key, at);
             let cap = ["E", "F"][i.min(1)];
-            let (ink, mark) = if i == 0 {
-                (theme::IVORY, theme::GOLD_LIGHT)
-            } else {
-                (theme::INK_MUTED, theme::GOLD)
-            };
+            // Every choice reads the same; only the key's mark tells the first from the second.
+            let mark = if i == 0 { theme::GOLD_LIGHT } else { theme::GOLD };
+            let ink = theme::IVORY;
             cx.prompt(at, a.icon, Some(cap), a.label, Face::Medium, ink, mark);
             cx.hit(a.key, at, a.tap, true);
         } else {
@@ -425,12 +423,14 @@ fn signs(cx: &mut Cx<'_>, safe: Rect, phone: bool, card: Option<f32>) -> Rect {
     if let Some(to) = cx.plan.way_out(at) {
         let minutes = bb_sim::geo::travel_minutes(cx.world.player_spot, to);
         let line = format!("To {} \u{b7} {}", to.name(), kit::span(minutes));
-        y += sign(cx, Vec2::new(mid, y), &line, true) + 4.0;
+        // The sign is the way there: pressing it travels, as the Travel screen does.
+        let go = kit::act_then(cx, line.clone(), bb_sim::Action::Travel { to }, vec![Tap::Home]);
+        y += sign(cx, Vec2::new(mid, y), &line, Some(go)) + 4.0;
     }
     if cx.sel.spot_age.is_some() {
         let mut name = cx.world.player_spot.name().to_string();
         name[..1].make_ascii_uppercase();
-        y += sign(cx, Vec2::new(mid, y), &name, false) + 4.0;
+        y += sign(cx, Vec2::new(mid, y), &name, None) + 4.0;
     }
     if y > top {
         Rect::new(x, top, w, y - top - 4.0)
@@ -457,16 +457,18 @@ fn caption(cx: &mut Cx<'_>, r: Rect, speaker: &str, line: &str) -> f32 {
     h
 }
 
-/// A small plate centred under `top`, with a pin for a way out. Returns its height.
-fn sign(cx: &mut Cx<'_>, top: Vec2, line: &str, way: bool) -> f32 {
+/// A small plate centred under `top`. A way out carries its pin and what pressing it does. Returns its height.
+fn sign(cx: &mut Cx<'_>, top: Vec2, line: &str, way: Option<kit::Opt>) -> f32 {
     let st = TextStyle::new(cx.t(16.0), Face::Medium, theme::IVORY).align(Align::Center);
-    let icon = if way { 22.0 } else { 0.0 };
+    let icon = if way.is_some() { 22.0 } else { 0.0 };
     let w = cx.text.measure(line, &st, None).x + 40.0 + icon;
     let h = cx.t(16.0) * 1.35 + 10.0;
     let r = Rect::new(top.x - w * 0.5, top.y, w, h);
     cx.list.rect(r, theme::PANEL_LO.alpha(0.9));
     ornament::gold_frame(cx.list, r, 6.0, theme::GOLD);
-    if way {
+    if let Some(go) = way {
+        cx.hot(&go.key, r);
+        cx.hit(&go.key, r, go.tap, go.enabled);
         super::super::widgets::draw_icon(
             cx.list,
             Icon::Pin,
@@ -602,8 +604,9 @@ fn shortcuts(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
             cx.button(key, r, label, btn);
         }
         if sealed {
-            let at = Vec2::new(r.max.x - 10.0, r.min.y + 8.0);
-            ornament::wax_seal(cx.list, at, 10.0, theme::SEAL_RED, ornament::Sym::Heron);
+            // Inside the shortcut's own corner, so that it is not cut by the edge of the screen.
+            let at = Vec2::new(r.max.x - 14.0, r.min.y + 13.0);
+            ornament::wax_seal(cx.list, at, 9.0, theme::SEAL_RED, ornament::Sym::Heron);
         }
     }
 }
@@ -643,7 +646,7 @@ fn aim_words(cx: &Cx<'_>) -> Option<(bb_sim::world::outlook::Aim, [(String, Text
 }
 
 /// Where the tracker stands.
-fn tracker_rect(cx: &mut Cx<'_>, safe: Rect, phone: bool) -> Rect {
+pub(super) fn tracker_rect(cx: &mut Cx<'_>, safe: Rect, phone: bool) -> Rect {
     if phone {
         // Beside the menu, in the one row along the top.
         let lines = slim_lines(cx);
@@ -806,7 +809,7 @@ fn way_words(cx: &Cx<'_>, goto: Goto) -> String {
         Goto::Person(who) if cx.is_here(who) => "Speak".to_string(),
         Goto::Person(_) => "Where to find them".to_string(),
         Goto::Chamber => "Go to the chamber".to_string(),
-        Goto::Waiting => "See the matter".to_string(),
+        Goto::Waiting(_) => "See the matter".to_string(),
         Goto::Promises => "See the promise".to_string(),
         Goto::Time => "Let time pass".to_string(),
         Goto::Bridge => "Go to the bridge".to_string(),

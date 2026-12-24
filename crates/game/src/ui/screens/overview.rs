@@ -156,11 +156,12 @@ fn row(cx: &mut Cx<'_>, r: Rect, title: &str, screen: Screen, key: &str, phone: 
                         None => "No Warden was named".to_string(),
                     },
                     (Some(w), _) => format!("{} is Warden", common::short_name(cx, w)),
-                    (None, true) => format!("{secured} for Edric, {needed} needed"),
+                    // The seals beside the words are the votes: each one counted, and the rest still wanted.
+                    (None, true) => format!("{secured} of {needed} needed for Edric"),
                     (None, false) => {
                         let d = cx.world.vote_at.date();
                         format!(
-                            "{secured} for Edric, {needed} needed  \u{2022}  sits {} {}",
+                            "{secured} of {needed} needed for Edric  \u{2022}  sits {} {}",
                             d.day,
                             bb_sim::calendar::MONTHS[(d.month - 1) as usize]
                         )
@@ -192,7 +193,7 @@ fn row(cx: &mut Cx<'_>, r: Rect, title: &str, screen: Screen, key: &str, phone: 
             ornament::coin(cx.list, Vec2::new(vx + 8.0, m), 8.0);
             cx.label(
                 Rect::new(vx + 20.0, b.min.y, vw - 20.0, b.h()),
-                &format!("+{} gold per month", cx.world.monthly_income().whole_gold()),
+                &format!("+{} per month", cx.world.monthly_takings().words()),
                 l2,
             );
         }
@@ -409,7 +410,7 @@ fn bridge_panel(cx: &mut Cx<'_>, r: Rect, phone: bool) {
         .align(Align::Center);
     cx.label(
         Rect::new(r.min.x, y, r.w(), title.size * 1.25),
-        "The Bridge Claim",
+        "The bridge claim",
         title,
     );
     y += title.size * 1.25 + 4.0;
@@ -432,7 +433,7 @@ fn bridge_panel(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     cx.button(
         "ov-bridge",
         Rect::new(r.min.x, by, r.w(), bh),
-        "Settle the bridge",
+        "Open the bridge account",
         Btn::tap(claim).icon(Icon::Waves),
     );
     cx.button(

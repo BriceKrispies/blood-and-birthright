@@ -17,7 +17,8 @@ pub fn draw(cx: &mut Cx<'_>) {
         n => format!("{n} waiting for your answer."),
     };
     let travel = wait::section_of(w.player_spot.place());
-    let go = |screen| Tap::Seq(vec![Tap::Home, Tap::Push(screen)]);
+    // Each errand opens over this list, so that leaving it with Back returns here.
+    let go = Tap::Push;
     let rows: [(&str, &str, String, Icon, Tap); 5] = [
         (
             "errand-people",
@@ -31,7 +32,7 @@ pub fn draw(cx: &mut Cx<'_>) {
             "Travel",
             "Go elsewhere in the Vale.".into(),
             Icon::Pin,
-            Tap::Seq(vec![Tap::Home, Tap::Push(Screen::Travel), Tap::Section(travel)]),
+            Tap::Seq(vec![Tap::Push(Screen::Travel), Tap::Section(travel)]),
         ),
         (
             "errand-wait",
@@ -53,7 +54,6 @@ pub fn draw(cx: &mut Cx<'_>) {
             affairs,
             Icon::Book,
             Tap::Seq(vec![
-                Tap::Home,
                 Tap::Push(Screen::Affairs),
                 Tap::Section(affairs::first_full(w)),
             ]),

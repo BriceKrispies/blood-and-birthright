@@ -127,7 +127,7 @@ pub fn draw(cx: &mut Cx<'_>) {
     cx.button(
         "leave",
         Rect::new(inner.max.x - 136.0, inner.min.y, 136.0, 48.0),
-        "Leave",
+        "Back",
         Btn::tap(Tap::Home).key("Esc"),
     );
     kit::heading(
@@ -217,7 +217,7 @@ fn matter(cx: &mut Cx<'_>, id: DecisionId) {
     cx.button(
         "leave",
         Rect::new(inner.max.x - 136.0, inner.min.y, 136.0, 48.0),
-        "Leave",
+        "Back",
         Btn::tap(Tap::Home).key("Esc"),
     );
     kit::heading(

@@ -6,7 +6,7 @@ use crate::store::{Slot, SlotState};
 
 pub fn draw(cx: &mut Cx<'_>) {
     let writing = cx.sel.saving;
-    let title = if writing { "Save the game" } else { "Load a game" };
+    let title = if writing { "Save game" } else { "Load game" };
     let body = kit::frame(cx, title, Some(("Back", Tap::Pop)));
     let mut opts = Vec::new();
     // To load, the newest first and the empty places last; to save, each place stays where it is.
