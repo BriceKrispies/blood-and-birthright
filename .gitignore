@@ -1,0 +1,9 @@
+/target
+/target-*
+/tmp
+/saves
+/dist
+*.blend1
+__pycache__/
+# The original hand-off archive; its contents are committed unpacked.
+/Blood-and-Birthright-Claude.zip
