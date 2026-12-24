@@ -462,11 +462,12 @@ fn reopen(ctx: &mut Ctx, seen: &Seen, screen: Screen, w: &mut Witnessed) -> Res<
         ctx.moment_later("The tolls reopened, as promised", 2);
         return met(ctx, "reopen the tolls", seen, w);
     }
-    if !seen.has("Reopen the tolls") {
-        return press(ctx, seen, "turn to the bridge", "Bridge", None);
-    }
+    // Away from the tollhouse the bridge page offers only the way there.
     if seen.has("Go to the tollhouse") {
         return press(ctx, seen, "go to the tollhouse", "Go to the tollhouse", None);
+    }
+    if !seen.has("Reopen the tolls") {
+        return press(ctx, seen, "turn to the bridge", "Bridge", None);
     }
     w.progress.misses += 1;
     if w.progress.misses > 2 {
