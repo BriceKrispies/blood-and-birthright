@@ -16,6 +16,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+import env_ao  # noqa: E402
 import env_common as C  # noqa: E402
 import env_textures  # noqa: E402
 import env_arcade as A  # noqa: E402
@@ -162,7 +163,9 @@ def write_json(triangles, sizes, static, town):
         count[i["asset"]] = count.get(i["asset"], 0) + 1
     props = []
     for name, builder, pos, deg in town.props:
-        tris = env_props.export(name, builder)
+        model = env_props.build(name, builder)
+        env_ao.roof_over(model, [(pos, deg)], town.static + town.arcade)
+        tris = model.export()
         props.append({"name": name, "position": [round(v, 3) for v in pos], "rotation_y_deg": round(deg, 2),
                       "file": f"assets/environment/prop_{name}.glb", "triangles": tris})
     prop_bytes = sum(os.path.getsize(os.path.join(C.ASSET_DIR, f"prop_{p['name']}.glb")) for p in props)
@@ -218,6 +221,9 @@ def main():
     town = E.Place("crownmarket", "open")
     env_town.build(town)
     builders += town.static
+    town.arcade = builders
+    far = {"town_far", "hill_terrain", "hill_castle"}
+    env_ao.bake([b for b in builders if b.name not in far], near=lambda p: abs(p[0]) < 30.0 and -48.0 < p[2] < 30.0, budget=24000)
     triangles = share_out(builders)
     static = sorted(triangles)
     triangles.update(N.build_all())

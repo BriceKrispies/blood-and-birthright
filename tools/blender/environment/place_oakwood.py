@@ -29,7 +29,8 @@ def great_oak(P):
         tip = (r * math.cos(a), rng.uniform(5.2, 7.2), r * math.sin(a))
         mid = (tip[0] * 0.45, 4.3 + rng.uniform(-0.2, 0.5), tip[2] * 0.45)
         for p, q, s in (((0, 3.1, 0), mid, 0.2), (mid, tip, 0.11)):
-            mb.sweep("bark", [p, q], [(-s, -s), (s, -s), (s, s), (-s, s)], (0, 0, 1))
+            ring = [(1.3 * s * math.cos(2 * math.pi * k / 9), 1.3 * s * math.sin(2 * math.pi * k / 9)) for k in range(9)]
+            mb.sweep("bark", [p, q], ring, (0, 0, 1), smooth=True)
         crowns.append((tip, rng.uniform(2.0, 2.5)))
     crowns += [((0, 8.0, 0), 2.8), ((1.4, 7.4, -1.2), 2.2), ((-1.6, 7.0, 1.0), 2.2)]
     for centre, r in crowns:
@@ -130,7 +131,7 @@ def timber_yard(P, mb):
         mb.box("oak", (x, 0.86, -3.5), 0.22, 0.14, 1.7, bevel=0.03)
         for sg in (-1, 1):
             E.beam(mb, "oak", (x, 0.82, -3.5 + sg * 0.62), (x, 0.0, -3.5 + sg * 0.85), 0.07)
-    R.log(mb, (11.6, 1.27, -3.5), (17.4, 1.27, -3.5), 0.34, 12)
+    R.log(mb, (11.6, 1.27, -3.5), (17.4, 1.27, -3.5), 0.34, 16)
     mb.box("iron", (15.4, 1.3, -3.5), 0.14, 1.5, 0.012)
     for y, w in ((2.08, 0.5), (0.52, 0.34)):
         E.beam(mb, "oak", (15.4 - w / 2, y, -3.5), (15.4 + w / 2, y, -3.5), 0.022, caps=True)
@@ -166,7 +167,7 @@ def timber_yard(P, mb):
             for i in range(n):
                 z = z0 + 0.73 * i + 0.365 * row
                 R.log(mb, (17.5 + rng.uniform(-0.3, 0.3), r + 0.63 * row, z),
-                      (23.0 + rng.uniform(-0.3, 0.3), r + 0.63 * row, z), r, 10)
+                      (23.0 + rng.uniform(-0.3, 0.3), r + 0.63 * row, z), r, 14)
         for x in (18.3, 22.2):
             for z in (z0 - 0.45, z0 + 2.65):
                 mb.box("oak", (x, 0.18, z), 0.2, 0.36, 0.2, bevel=0.05)
@@ -179,7 +180,7 @@ def timber_yard(P, mb):
     E.beam(mb, "bark", apex, (11.0, 1.9, 4.5), 0.018)
     for sg in (-1, 1):
         E.beam(mb, "bark", (11.0, 1.9, 4.5), (11.0 + sg * 0.9, 1.0, 4.5), 0.014)
-    R.log(mb, (9.6, 0.75, 4.5), (12.4, 0.75, 4.5), 0.27, 10)
+    R.log(mb, (9.6, 0.75, 4.5), (12.4, 0.75, 4.5), 0.27, 14)
     P.block(11.0, 4.5, 2.9, 0.6, 0.0, 1.3)
     # the mason's corner: dressed blocks, his bench, mallet, and the tally of loads
     bx, bz = 10.2, -7.0
@@ -223,7 +224,7 @@ def village(P, mb):
     for x, z in ((-10.6, -1.2), (-10.4, 9.6)):
         for i in range(6):
             R.log(mb, (x - 0.5, 0.13 + 0.22 * (i // 3), z + 0.26 * (i % 3)),
-                  (x + 0.5, 0.13 + 0.22 * (i // 3), z + 0.26 * (i % 3)), 0.12, 7)
+                  (x + 0.5, 0.13 + 0.22 * (i // 3), z + 0.26 * (i % 3)), 0.12, 10)
         P.block(x, z + 0.26, 1.1, 0.85, 0.0, 0.7)
     E.lantern(mb, 1.75, 3.0, -18.55)
 
@@ -264,6 +265,7 @@ def wood(P, mb):
 
 
 def build(P):
+    P.budget = 35000
     mb = P.mb("chapel")
     chapel(P, mb)
     timber_yard(P, P.mb("yard"))

@@ -365,6 +365,7 @@ def court(P, mb):
 
 
 def build(P):
+    P.budget = 40000
     great_tower(P, P.mb("tower"))
     curtain(P, P.mb("curtain"))
     mb = P.mb("range")

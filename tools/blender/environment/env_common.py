@@ -256,6 +256,8 @@ class MB:
         edge so that masonry catches the light. `skip` drops faces: 'x-', 'x+', 'y-', 'y+', 'z-', 'z+'."""
         h = (sx / 2, sy / 2, sz / 2)
         b = min(bevel, min(h) * 0.6)
+        if min(sx, sy, sz) < 0.125 and key in ("timber", "oak", "planks", "iron"):
+            b = 0.0  # a chamfer on a thin lath is not seen, and costs four times the vertices
 
         def place(p):
             x, y, z = p
@@ -346,6 +348,8 @@ class MB:
 
     def lathe(self, key, c, profile, seg=16, cap=True, smooth=True, scale=(1.0, 1.0), phase=0.0, **kw):
         """Surface of revolution about +Y. profile is a list of (radius, height) from bottom to top."""
+        if smooth and 5 < seg < 14 and max(r for r, _ in profile) > 0.07:
+            seg = 14  # a round post seen close must not show its sides
         tile = SPECS[key]["tile"]
         tu, tv = tile if isinstance(tile, (tuple, list)) else (tile, tile)
         rref = max(r for r, _ in profile)
@@ -423,7 +427,10 @@ class MB:
                 edge = sub(rings[i][j2], rings[i][j])
                 nn = norm(cross(edge, tangents[i]))
                 verts += [rings[i][j], rings[i][j2]]
-                normals += [nn, nn]
+                if smooth:  # a round section: each normal points out from the path
+                    normals += [norm(sub(rings[i][j], path[i])), norm(sub(rings[i][j2], path[i]))]
+                else:
+                    normals += [nn, nn]
                 uvs += [(along[i] / tu, around[j] / tu), (along[i] / tu, around[j + 1] / tu)]
             for i in range(n - 1):
                 a, b, c, d = 2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1
@@ -527,9 +534,10 @@ def write_glb(path, name, parts):
         attributes = {
             "POSITION": accessor(pos, 5126, "VEC3", 34962, min=pos.min(0).tolist(), max=pos.max(0).tolist()),
             "NORMAL": accessor(nrm, 5126, "VEC3", 34962),
-            "TEXCOORD_0": accessor(uv, 5126, "VEC2", 34962),
             "COLOR_0": accessor(col, 5121, "VEC4", 34962, normalized=True),
         }
+        if "albedo" in SPECS[key] or "normal" in SPECS[key]:  # flat colours need no texture coordinates
+            attributes["TEXCOORD_0"] = accessor(uv, 5126, "VEC2", 34962)
         indices = accessor(idx.astype("<u2"), 5123, "SCALAR", 34963)
         prims.append({"attributes": attributes, "indices": indices, "material": made[key]})
 

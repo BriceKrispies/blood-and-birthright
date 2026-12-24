@@ -55,11 +55,11 @@ def hill(mb, x, z, r, h, key="meadow", tint=None, seg=22, seed=0):
     mb.mesh(key, pts, tris, normals=normals, uvs=[(p[0] / 9.0, p[2] / 9.0) for p in pts], tint=tint)
 
 
-def log(mb, a, b, r, seg=8, tint=None):
+def log(mb, a, b, r, seg=14, tint=None):
     """A felled trunk from a to b, its pale sawn ends showing."""
     ring = [(r * math.cos(2 * math.pi * k / seg), r * math.sin(2 * math.pi * k / seg)) for k in range(seg)]
     d = norm(sub(b, a))
-    mb.sweep("bark", [a, b], ring, (0, 1, 0) if abs(d[1]) < 0.9 else (0, 0, 1))
+    mb.sweep("bark", [a, b], ring, (0, 1, 0) if abs(d[1]) < 0.9 else (0, 0, 1), smooth=True)
     side = norm((-d[2], 0.0, d[0]))
     for p, s in ((a, -1), (b, 1)):
         q = add(p, mul(d, s * 0.012))

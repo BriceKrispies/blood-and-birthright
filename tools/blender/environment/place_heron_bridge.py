@@ -418,6 +418,7 @@ def distance(P, mb):
 
 
 def build(P):
+    P.budget = 40000
     mb = P.mb("bridge")
     arches(mb)
     deck(P, mb)

@@ -240,6 +240,7 @@ def land(P, mb):
 
 
 def build(P):
+    P.budget = 25000
     mb = P.mb("mill")
     windmill(P, mb)
     sacks = P.asset("sack")

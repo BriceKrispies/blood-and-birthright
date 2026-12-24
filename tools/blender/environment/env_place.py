@@ -29,6 +29,7 @@ class Place:
         self.shared = []      # (asset name, position, yaw): tree_a and grove, already built
         self.boxes, self.areas = [], []
         self.spots, self.props, self.seats, self.exits = {}, [], [], []
+        self.budget = 35000   # triangles that contact shading may add
 
     def mb(self, name):
         b = MB(f"{self.name}_{name}")
@@ -96,7 +97,13 @@ class Place:
 
 def write(place):
     from build_all import share_out  # the same packing as the opening set
+    import env_ao
     import env_props
+    placed = [(place.assets[n], pos, deg) for n, pos, deg in place.instances if n in place.assets]
+    env_ao.bake(place.static, placed=placed, near=lambda p: abs(p[0]) < 36.0 and -52.0 < p[2] < 40.0,
+                budget=place.budget)
+    for n, asset in place.assets.items():
+        env_ao.roof_over(asset, [(pos, deg) for m, pos, deg in place.instances if m == n], place.static)
     prefix = place.name
     for f in os.listdir(C.ASSET_DIR):
         if f.startswith(prefix + "_") and f.endswith(".glb"):
@@ -117,7 +124,9 @@ def write(place):
         count[i["asset"]] = count.get(i["asset"], 0) + 1
     props = []
     for name, builder, pos, deg in place.props:
-        tris = env_props.export(name, builder)
+        model = env_props.build(name, builder)
+        env_ao.roof_over(model, [(pos, deg)], place.static)
+        tris = model.export()
         props.append({"name": name, "position": [round(v, 3) for v in pos], "rotation_y_deg": round(deg, 2),
                       "file": f"assets/environment/prop_{name}.glb", "triangles": tris})
     prop_bytes = sum(os.path.getsize(os.path.join(C.ASSET_DIR, f"prop_{p['name']}.glb")) for p in props)
