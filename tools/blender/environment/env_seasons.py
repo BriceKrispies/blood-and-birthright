@@ -5,7 +5,7 @@ import env_ao
 import env_common as C
 from env_place import glb_triangles
 
-SEASONS = ("autumn", "winter", "later")
+SEASONS = ("spring", "autumn", "winter", "later")
 
 
 def pack(place, base, placed=(), near=None):

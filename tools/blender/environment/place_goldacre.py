@@ -93,7 +93,7 @@ def barn(P, mb, sacks):
     for cx, cz, n in ((9.5, -15.6, 14), (19.4, -15.4, 16), (19.6, -10.0, 8), (13.2, -16.0, 9)):
         for i in range(n):
             col, row = i % 4, i // 4
-            with P.during("autumn", "later"):
+            with P.during("spring", "autumn", "later"):
                 P.put(sacks, (cx - 0.82 + 0.55 * col + 0.14 * (row % 2), 0.02 + 0.46 * (row % 3 > 1),
                               cz - 0.3 + 0.5 * (row % 2)), rng.uniform(0, 360))
         P.block(cx, cz, 2.3, 1.3, 0.0, 1.1)
@@ -217,11 +217,19 @@ def stook_asset(P):
 
 def fields(P, mb):
     rng = random.Random(15)
-    E.shade_ground(mb, 0.78, 1.0, 0.2)
-    for x0, x1, z0, z1 in ((3.0, 27.0, 6.0, 30.0), (30.0, 80.0, -20.0, 30.0), (-70.0, -30.0, -44.0, -16.0),
-                           (30.0, 76.0, -70.0, -26.0), (-70.0, -30.0, 14.0, 60.0), (3.0, 60.0, 34.0, 76.0)):
-        E.floor(mb, "field", x0, x1, z0, z1, 0.012, 4.0)
-    mb.shade = None
+    plots = ((3.0, 27.0, 6.0, 30.0), (30.0, 80.0, -20.0, 30.0), (-70.0, -30.0, -44.0, -16.0),
+             (30.0, 76.0, -70.0, -26.0), (-70.0, -30.0, 14.0, 60.0), (3.0, 60.0, 34.0, 76.0))
+    with P.during("autumn", "winter", "later"):
+        ripe = P.mb("fields_reaped")
+    E.shade_ground(ripe, 0.78, 1.0, 0.2)
+    for x0, x1, z0, z1 in plots:
+        E.floor(ripe, "field", x0, x1, z0, z1, 0.012, 4.0)
+    with P.during("spring"):
+        young = P.mb("fields_sown")
+        E.shade_ground(young, 0.84, 1.0, 0.2)
+        for x0, x1, z0, z1 in plots:
+            E.floor(young, "meadow", x0, x1, z0, z1, 0.012, 4.0, tint=(0.8, 1.0, 0.7))
+        R.sown_rows(P, 3.4, 26.6, 6.4, 29.6, seed=5)
     stook = stook_asset(P)
     for i in range(5):
         for j in range(5):
@@ -320,6 +328,10 @@ def build(P):
     fields(P, P.mb("fields"))
     mb = P.mb("land")
     land(P, mb)
+    greens = [(-26.0, 3.0, -21.0, 28.0), (3.0, 26.0, -6.0, 4.5), (-40.0, -28.0, -20.0, 30.0)]
+    built = [(7.0, 22.0, -18.0, -6.5), (-16.0, -4.0, -4.0, 9.0), (-9.0, -2.0, 9.0, 28.0), (20.0, 25.0, -3.5, 1.5)]
+    R.litter(P, greens, 240, seed=4, avoid=built)
+    R.spring_cover(P, greens, 240, seed=5, avoid=built)
     winter(P)
     P.walk(-28.0, 28.0, -23.0, 30.0, 0.0, "land")
     E.fingerpost(P, mb, -4.0, 6.6, (-90.0, 0.0, 90.0))

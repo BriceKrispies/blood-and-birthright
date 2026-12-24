@@ -49,6 +49,12 @@ def window(mb, x, y, z, w=0.6, h=0.9, shutters=False):
             mb.box("timber", (x + sg * (w * 0.75 + 0.07), y, z + 0.04), w * 0.45, h, 0.05, tint=(0.55, 0.75, 0.6))
 
 
+# limewash as households differ: cream, ochre, rose, grey-green, old white, umber
+WASHES = [(0.98, 0.93, 0.82), (1.0, 0.80, 0.52), (0.98, 0.72, 0.62), (0.76, 0.84, 0.70), (0.96, 0.96, 0.92),
+          (0.80, 0.68, 0.52)]
+TIMBERS = [(1.0, 1.0, 1.0), (0.66, 0.66, 0.68), (1.0, 0.72, 0.56), (1.0, 0.90, 0.72)]
+
+
 def framed_wall(mb, width, y0, h, z, windows=(), brace=True):
     """Timber framing laid over plaster on a wall facing +z."""
     for y in (y0 + 0.09, y0 + h - 0.09):
@@ -82,7 +88,7 @@ def pitched_roof(mb, width, depth, eave, rise, roof, over=0.38, gable_key="plast
     ang = math.atan2(ridge - y_edge, half)
     dz = depth + 2 * over
     for sg in (-1, 1):
-        mb.box(roof, (sg * half / 2, (ridge + y_edge) / 2 + 0.05, 0), slope, 0.11, dz, rz=-sg * ang, bevel=0.02)
+        mb.box(roof, (sg * half / 2, (ridge + y_edge) / 2 + 0.05, 0), slope, 0.11, dz, rz=-sg * ang)
         for z in (-dz / 2 + 0.05, dz / 2 - 0.05):
             mb.box("timber", (sg * half / 2, (ridge + y_edge) / 2 - 0.04, z), slope, 0.17, 0.07, rz=-sg * ang)
     mb.box("roof", (0, ridge + 0.11, 0), 0.22, 0.16, dz + 0.04, bevel=0.05)
@@ -97,11 +103,17 @@ def pitched_roof(mb, width, depth, eave, rise, roof, over=0.38, gable_key="plast
                    0.05, rz=-sg * math.atan2(rise * 0.45, width * 0.3))
 
 
+CHIMNEYS = []  # where each pot smokes from, for the market
+
+
 def chimney(mb, x, z, y0, h):
-    mb.box("stone_old", (x, y0 + h / 2, z), 0.55, h, 0.55, bevel=0.02)
-    mb.box("stone", (x, y0 + h + 0.06, z), 0.7, 0.14, 0.7, bevel=0.03)
+    CHIMNEYS.append(mb._xf((x, y0 + h + 0.55, z)))
+    mb.box("stone_old", (x, y0 + h * 0.3, z), 0.55, h * 0.6, 0.55, bevel=0.02)
+    mb.box("stone_old", (x, y0 + h * 0.8, z), 0.54, h * 0.4, 0.54, bevel=0.02, tint=(0.66, 0.62, 0.58))
+    mb.box("stone", (x, y0 + h + 0.06, z), 0.7, 0.14, 0.7, bevel=0.03, tint=(0.46, 0.42, 0.39))
     for dx in (-0.13, 0.13):
-        mb.lathe("roof", (x + dx, y0 + h + 0.13, z), [(0.1, 0.0), (0.08, 0.34), (0.11, 0.38)], seg=8)
+        mb.lathe("roof", (x + dx, y0 + h + 0.13, z), [(0.1, 0.0), (0.08, 0.34), (0.11, 0.38)], seg=8,
+                 tint=(0.45, 0.38, 0.34))
 
 
 def house(mb, w, d, floors, gable_front, roof, rng):
@@ -109,15 +121,22 @@ def house(mb, w, d, floors, gable_front, roof, rng):
     ground = 2.75
     storey = 2.35
     jet = 0.34
-    k = 0.85 + 0.2 * rng.random()
+    k = 0.9 + 0.12 * rng.random()
+    # by the plot, so that neighbours differ without moving anything else that chance decides
+    pick = random.Random(int(abs(w * 977 + d * 131 + floors * 7 + mb.plot()[0] * 53 + mb.plot()[2] * 29)))
+    wash = tuple(min(1.0, c * k) for c in WASHES[pick.randrange(len(WASHES))])
+    wood = TIMBERS[pick.randrange(len(TIMBERS))]
     mb.box("stone_old", (0, ground / 2, 0), w - 0.12, ground, d - 0.12, bevel=0.03)
     mb.box("stone", (0, 0.18, 0), w, 0.36, d, bevel=0.04)
     front = d / 2 - 0.06
     # door under a stone arch, and shop windows with plank shutters let down
     door = -w * 0.24
     mb.box("timber", (door, 1.05, front + 0.02), 0.95, 2.1, 0.08, bevel=0.015)
+    mb.box("stone_old", (door, 0.07, front + 0.34), 1.3, 0.14, 0.5, bevel=0.05, tint=(0.96, 0.94, 0.88))
     for sg in (-1, 1):
-        mb.box("stone", (door + sg * 0.56, 1.08, front + 0.06), 0.18, 2.16, 0.14, bevel=0.025)
+        for y0_, y1_, k_ in ((0.0, 0.8, 0.82), (0.8, 1.45, 0.58), (1.45, 2.16, 1.0)):
+            mb.box("stone", (door + sg * 0.56, (y0_ + y1_) / 2, front + 0.06), 0.18, y1_ - y0_, 0.14, bevel=0.015,
+                   tint=(k_, k_ * 0.97, k_ * 0.92))
         mb.box("stone", (door + sg * 0.3, 2.27, front + 0.06), 0.66, 0.18, 0.14, rz=-sg * 0.32, bevel=0.025)
     window(mb, w * 0.2, 1.45, front, 1.25, 1.0)
     mb.box("timber", (w * 0.2, 0.85, front + 0.28), 1.55, 0.07, 0.5, bevel=0.015)
@@ -129,7 +148,8 @@ def house(mb, w, d, floors, gable_front, roof, rng):
             x = -cw / 2 + 0.3 + 0.8 * i
             mb.box("timber", (x, y - 0.08, 0), 0.14, 0.18, cd + 0.02, skip=("y+", "z-"))
             mb.box("timber", (x, y - 0.27, d / 2 + 0.05), 0.11, 0.3, 0.11, rx=0.55, skip=("y+", "z-"))
-        mb.box("plaster", (0, y + storey / 2, 0), cw - 0.06, storey, cd - 0.06, tint=(k, k * 0.98, k * 0.93))
+        mb.box("plaster", (0, y + storey / 2, 0), cw - 0.06, storey, cd - 0.06, tint=wash)
+        mb.tints["timber"] = wood
         n = max(2, int(round(cw / 0.85)))
         lit = tuple(i for i in range(n) if i % 2 == (1 if n % 2 else 0)) or (0,)
         for turn, width, depth, holes in ((0.0, cw, cd, lit), (math.pi / 2, cd, cw, (1, 4)),
@@ -138,6 +158,7 @@ def house(mb, w, d, floors, gable_front, roof, rng):
             framed_wall(mb, width, y, storey, depth / 2 - 0.03, holes)
             mb.pop()
         y += storey
+    mb.tints.pop("timber", None)
     rise = (cw if gable_front else cd) * 0.56
     if gable_front:
         pitched_roof(mb, cw, cd, y, rise, roof)
@@ -191,8 +212,8 @@ def small_house(mb, x, y, z, w, d, h, yaw, rng):
         pts = [(-w / 2, h, zz), (w / 2, h, zz), (0, ridge, zz)]
         mb.face(key, pts if face > 0 else pts[::-1], tint=wall)
     for level in range(int(h // 2)):
-        for i in range(int(w // 1.8)):
-            px = -w / 2 + w * (i + 0.5) / int(w // 1.8)
+        for i in range(int(w // 2.3)):
+            px = -w / 2 + w * (i + 0.5) / int(w // 2.3)
             py = 1.1 + level * 2.0
             mb.face("window", [(px - 0.25, py - 0.4, d / 2 + 0.03), (px + 0.25, py - 0.4, d / 2 + 0.03),
                                (px + 0.25, py + 0.4, d / 2 + 0.03), (px - 0.25, py + 0.4, d / 2 + 0.03)])
@@ -200,7 +221,7 @@ def small_house(mb, x, y, z, w, d, h, yaw, rng):
         for yy in (h * 0.5, h - 0.1):
             mb.face("timber", [(-w / 2, yy - 0.07, d / 2 + 0.05), (w / 2, yy - 0.07, d / 2 + 0.05),
                               (w / 2, yy + 0.07, d / 2 + 0.05), (-w / 2, yy + 0.07, d / 2 + 0.05)])
-        for px in (-w / 2 + 0.06, 0, w / 2 - 0.06):
+        for px in (-w / 2 + 0.06, w / 2 - 0.06):
             mb.face("timber", [(px - 0.055, h * 0.5, d / 2 + 0.05), (px + 0.055, h * 0.5, d / 2 + 0.05),
                               (px + 0.055, h, d / 2 + 0.05), (px - 0.055, h, d / 2 + 0.05)])
     if rng.random() < 0.55:

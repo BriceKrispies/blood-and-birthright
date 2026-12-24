@@ -26,8 +26,14 @@
   },
   "oakwood_1": {
    "file": "assets/environment/oakwood_1.glb",
-   "triangles": 62650,
-   "bytes": 3304172,
+   "triangles": 65416,
+   "bytes": 3320448,
+   "instances": 1
+  },
+  "oakwood_autumn_1": {
+   "file": "assets/environment/oakwood_autumn_1.glb",
+   "triangles": 2750,
+   "bytes": 153244,
    "instances": 1
   },
   "oakwood_great_oak": {
@@ -36,10 +42,22 @@
    "bytes": 219372,
    "instances": 1
   },
+  "oakwood_tuft_flowers": {
+   "file": "assets/environment/oakwood_tuft_flowers.glb",
+   "triangles": 20,
+   "bytes": 37984,
+   "instances": 125
+  },
+  "oakwood_tuft_grass": {
+   "file": "assets/environment/oakwood_tuft_grass.glb",
+   "triangles": 20,
+   "bytes": 37984,
+   "instances": 125
+  },
   "oakwood_winter_1": {
    "file": "assets/environment/oakwood_winter_1.glb",
-   "triangles": 7044,
-   "bytes": 400800,
+   "triangles": 10767,
+   "bytes": 640456,
    "instances": 1
   },
   "tree_a": {
@@ -3183,6 +3201,16 @@
    "rotation_y_deg": 252.86
   },
   {
+   "asset": "oakwood_autumn_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "autumn"
+  },
+  {
    "asset": "oakwood_winter_1",
    "position": [
     0.0,
@@ -3191,6 +3219,3726 @@
    ],
    "rotation_y_deg": 0.0,
    "when": "winter"
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -18.134,
+    0.0,
+    3.452
+   ],
+   "rotation_y_deg": 292.26,
+   "when": "spring",
+   "scale": [
+    1.22,
+    1.22,
+    1.22
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -10.818,
+    0.0,
+    -12.521
+   ],
+   "rotation_y_deg": 14.63,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -11.359,
+    0.0,
+    -30.9
+   ],
+   "rotation_y_deg": 22.53,
+   "when": "spring",
+   "scale": [
+    1.31,
+    1.31,
+    1.31
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -19.673,
+    0.0,
+    -27.92
+   ],
+   "rotation_y_deg": 92.53,
+   "when": "spring",
+   "scale": [
+    1.21,
+    1.21,
+    1.21
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -5.29,
+    0.0,
+    -26.067
+   ],
+   "rotation_y_deg": 323.48,
+   "when": "spring",
+   "scale": [
+    0.99,
+    0.99,
+    0.99
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -9.079,
+    0.0,
+    20.072
+   ],
+   "rotation_y_deg": 98.03,
+   "when": "spring",
+   "scale": [
+    1.33,
+    1.33,
+    1.33
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    11.917,
+    0.0,
+    -3.712
+   ],
+   "rotation_y_deg": 222.11,
+   "when": "spring",
+   "scale": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -4.689,
+    0.0,
+    -16.782
+   ],
+   "rotation_y_deg": 257.99,
+   "when": "spring",
+   "scale": [
+    0.97,
+    0.97,
+    0.97
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -18.762,
+    0.0,
+    -15.725
+   ],
+   "rotation_y_deg": 99.23,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    6.337,
+    0.0,
+    15.05
+   ],
+   "rotation_y_deg": 272.03,
+   "when": "spring",
+   "scale": [
+    1.3,
+    1.3,
+    1.3
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    11.31,
+    0.0,
+    -16.568
+   ],
+   "rotation_y_deg": 228.23,
+   "when": "spring",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -19.868,
+    0.0,
+    -21.466
+   ],
+   "rotation_y_deg": 8.73,
+   "when": "spring",
+   "scale": [
+    0.93,
+    0.93,
+    0.93
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    12.69,
+    0.0,
+    -23.576
+   ],
+   "rotation_y_deg": 171.07,
+   "when": "spring",
+   "scale": [
+    1.33,
+    1.33,
+    1.33
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    13.33,
+    0.0,
+    -24.007
+   ],
+   "rotation_y_deg": 343.41,
+   "when": "spring",
+   "scale": [
+    1.01,
+    1.01,
+    1.01
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    19.475,
+    0.0,
+    -25.677
+   ],
+   "rotation_y_deg": 90.38,
+   "when": "spring",
+   "scale": [
+    1.04,
+    1.04,
+    1.04
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    15.13,
+    0.0,
+    -6.746
+   ],
+   "rotation_y_deg": 177.65,
+   "when": "spring",
+   "scale": [
+    1.31,
+    1.31,
+    1.31
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    9.198,
+    0.0,
+    -3.595
+   ],
+   "rotation_y_deg": 65.86,
+   "when": "spring",
+   "scale": [
+    1.24,
+    1.24,
+    1.24
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -13.056,
+    0.0,
+    9.4
+   ],
+   "rotation_y_deg": 265.86,
+   "when": "spring",
+   "scale": [
+    1.25,
+    1.25,
+    1.25
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -11.71,
+    0.0,
+    -30.804
+   ],
+   "rotation_y_deg": 278.21,
+   "when": "spring",
+   "scale": [
+    1.13,
+    1.13,
+    1.13
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    21.114,
+    0.0,
+    -15.809
+   ],
+   "rotation_y_deg": 118.01,
+   "when": "spring",
+   "scale": [
+    0.98,
+    0.98,
+    0.98
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    9.53,
+    0.0,
+    17.211
+   ],
+   "rotation_y_deg": 130.27,
+   "when": "spring",
+   "scale": [
+    1.23,
+    1.23,
+    1.23
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    16.497,
+    0.0,
+    -19.314
+   ],
+   "rotation_y_deg": 28.45,
+   "when": "spring",
+   "scale": [
+    0.91,
+    0.91,
+    0.91
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    24.672,
+    0.0,
+    13.008
+   ],
+   "rotation_y_deg": 271.04,
+   "when": "spring",
+   "scale": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    3.517,
+    0.0,
+    -11.955
+   ],
+   "rotation_y_deg": 23.3,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    26.827,
+    0.0,
+    -8.342
+   ],
+   "rotation_y_deg": 198.93,
+   "when": "spring",
+   "scale": [
+    0.98,
+    0.98,
+    0.98
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -13.67,
+    0.0,
+    4.445
+   ],
+   "rotation_y_deg": 352.89,
+   "when": "spring",
+   "scale": [
+    1.29,
+    1.29,
+    1.29
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -12.228,
+    0.0,
+    -23.589
+   ],
+   "rotation_y_deg": 355.62,
+   "when": "spring",
+   "scale": [
+    0.95,
+    0.95,
+    0.95
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -19.88,
+    0.0,
+    10.021
+   ],
+   "rotation_y_deg": 30.27,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -16.295,
+    0.0,
+    -11.107
+   ],
+   "rotation_y_deg": 179.45,
+   "when": "spring",
+   "scale": [
+    1.19,
+    1.19,
+    1.19
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    3.934,
+    0.0,
+    12.535
+   ],
+   "rotation_y_deg": 160.91,
+   "when": "spring",
+   "scale": [
+    0.93,
+    0.93,
+    0.93
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    24.085,
+    0.0,
+    -8.422
+   ],
+   "rotation_y_deg": 150.06,
+   "when": "spring",
+   "scale": [
+    1.14,
+    1.14,
+    1.14
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    8.682,
+    0.0,
+    11.891
+   ],
+   "rotation_y_deg": 242.68,
+   "when": "spring",
+   "scale": [
+    1.21,
+    1.21,
+    1.21
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -4.2,
+    0.0,
+    20.633
+   ],
+   "rotation_y_deg": 304.92,
+   "when": "spring",
+   "scale": [
+    1.17,
+    1.17,
+    1.17
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -17.652,
+    0.0,
+    -20.01
+   ],
+   "rotation_y_deg": 43.62,
+   "when": "spring",
+   "scale": [
+    1.26,
+    1.26,
+    1.26
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -11.786,
+    0.0,
+    -0.009
+   ],
+   "rotation_y_deg": 105.76,
+   "when": "spring",
+   "scale": [
+    1.11,
+    1.11,
+    1.11
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -20.922,
+    0.0,
+    -9.539
+   ],
+   "rotation_y_deg": 134.27,
+   "when": "spring",
+   "scale": [
+    1.21,
+    1.21,
+    1.21
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -10.24,
+    0.0,
+    20.373
+   ],
+   "rotation_y_deg": 71.71,
+   "when": "spring",
+   "scale": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    14.887,
+    0.0,
+    -14.472
+   ],
+   "rotation_y_deg": 88.32,
+   "when": "spring",
+   "scale": [
+    0.88,
+    0.88,
+    0.88
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    3.35,
+    0.0,
+    -6.014
+   ],
+   "rotation_y_deg": 318.3,
+   "when": "spring",
+   "scale": [
+    1.12,
+    1.12,
+    1.12
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    23.863,
+    0.0,
+    -9.064
+   ],
+   "rotation_y_deg": 117.48,
+   "when": "spring",
+   "scale": [
+    1.02,
+    1.02,
+    1.02
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -13.419,
+    0.0,
+    -27.202
+   ],
+   "rotation_y_deg": 357.28,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -17.916,
+    0.0,
+    -13.957
+   ],
+   "rotation_y_deg": 83.3,
+   "when": "spring",
+   "scale": [
+    1.24,
+    1.24,
+    1.24
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -20.996,
+    0.0,
+    -24.529
+   ],
+   "rotation_y_deg": 235.2,
+   "when": "spring",
+   "scale": [
+    1.35,
+    1.35,
+    1.35
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -14.091,
+    0.0,
+    -31.572
+   ],
+   "rotation_y_deg": 36.84,
+   "when": "spring",
+   "scale": [
+    1.06,
+    1.06,
+    1.06
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    16.738,
+    0.0,
+    6.822
+   ],
+   "rotation_y_deg": 294.88,
+   "when": "spring",
+   "scale": [
+    1.26,
+    1.26,
+    1.26
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -14.4,
+    0.0,
+    -12.607
+   ],
+   "rotation_y_deg": 329.18,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -4.87,
+    0.0,
+    22.614
+   ],
+   "rotation_y_deg": 105.72,
+   "when": "spring",
+   "scale": [
+    0.87,
+    0.87,
+    0.87
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -11.807,
+    0.0,
+    -28.19
+   ],
+   "rotation_y_deg": 68.25,
+   "when": "spring",
+   "scale": [
+    1.34,
+    1.34,
+    1.34
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -14.49,
+    0.0,
+    -18.174
+   ],
+   "rotation_y_deg": 209.95,
+   "when": "spring",
+   "scale": [
+    1.31,
+    1.31,
+    1.31
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    5.875,
+    0.0,
+    4.439
+   ],
+   "rotation_y_deg": 134.01,
+   "when": "spring",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    14.678,
+    0.0,
+    6.785
+   ],
+   "rotation_y_deg": 161.68,
+   "when": "spring",
+   "scale": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    22.72,
+    0.0,
+    17.228
+   ],
+   "rotation_y_deg": 280.0,
+   "when": "spring",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -14.033,
+    0.0,
+    -23.646
+   ],
+   "rotation_y_deg": 38.08,
+   "when": "spring",
+   "scale": [
+    1.13,
+    1.13,
+    1.13
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    15.315,
+    0.0,
+    -9.628
+   ],
+   "rotation_y_deg": 223.18,
+   "when": "spring",
+   "scale": [
+    0.92,
+    0.92,
+    0.92
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -16.762,
+    0.0,
+    12.445
+   ],
+   "rotation_y_deg": 132.74,
+   "when": "spring",
+   "scale": [
+    0.88,
+    0.88,
+    0.88
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    22.463,
+    0.0,
+    19.315
+   ],
+   "rotation_y_deg": 73.43,
+   "when": "spring",
+   "scale": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    19.757,
+    0.0,
+    8.308
+   ],
+   "rotation_y_deg": 215.79,
+   "when": "spring",
+   "scale": [
+    1.16,
+    1.16,
+    1.16
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    10.889,
+    0.0,
+    -32.131
+   ],
+   "rotation_y_deg": 73.24,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -15.691,
+    0.0,
+    -18.486
+   ],
+   "rotation_y_deg": 117.81,
+   "when": "spring",
+   "scale": [
+    1.17,
+    1.17,
+    1.17
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    25.913,
+    0.0,
+    -19.583
+   ],
+   "rotation_y_deg": 66.65,
+   "when": "spring",
+   "scale": [
+    0.97,
+    0.97,
+    0.97
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    25.713,
+    0.0,
+    22.145
+   ],
+   "rotation_y_deg": 73.23,
+   "when": "spring",
+   "scale": [
+    1.24,
+    1.24,
+    1.24
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -16.811,
+    0.0,
+    -20.297
+   ],
+   "rotation_y_deg": 197.3,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -17.117,
+    0.0,
+    1.948
+   ],
+   "rotation_y_deg": 36.5,
+   "when": "spring",
+   "scale": [
+    1.02,
+    1.02,
+    1.02
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    22.17,
+    0.0,
+    13.11
+   ],
+   "rotation_y_deg": 198.05,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    21.991,
+    0.0,
+    -30.457
+   ],
+   "rotation_y_deg": 32.81,
+   "when": "spring",
+   "scale": [
+    0.89,
+    0.89,
+    0.89
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    24.744,
+    0.0,
+    -9.531
+   ],
+   "rotation_y_deg": 250.35,
+   "when": "spring",
+   "scale": [
+    1.03,
+    1.03,
+    1.03
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    13.951,
+    0.0,
+    -27.644
+   ],
+   "rotation_y_deg": 101.99,
+   "when": "spring",
+   "scale": [
+    0.97,
+    0.97,
+    0.97
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    10.313,
+    0.0,
+    -8.975
+   ],
+   "rotation_y_deg": 343.15,
+   "when": "spring",
+   "scale": [
+    0.97,
+    0.97,
+    0.97
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    11.5,
+    0.0,
+    11.626
+   ],
+   "rotation_y_deg": 203.95,
+   "when": "spring"
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    19.395,
+    0.0,
+    7.23
+   ],
+   "rotation_y_deg": 149.92,
+   "when": "spring",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -18.128,
+    0.0,
+    17.672
+   ],
+   "rotation_y_deg": 358.78,
+   "when": "spring"
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    5.508,
+    0.0,
+    19.704
+   ],
+   "rotation_y_deg": 70.99,
+   "when": "spring",
+   "scale": [
+    1.2,
+    1.2,
+    1.2
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    17.774,
+    0.0,
+    10.658
+   ],
+   "rotation_y_deg": 73.32,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    5.275,
+    0.0,
+    -32.573
+   ],
+   "rotation_y_deg": 324.59,
+   "when": "spring",
+   "scale": [
+    1.03,
+    1.03,
+    1.03
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    17.592,
+    0.0,
+    14.005
+   ],
+   "rotation_y_deg": 295.33,
+   "when": "spring",
+   "scale": [
+    1.02,
+    1.02,
+    1.02
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    12.411,
+    0.0,
+    20.563
+   ],
+   "rotation_y_deg": 317.82,
+   "when": "spring",
+   "scale": [
+    1.05,
+    1.05,
+    1.05
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    7.065,
+    0.0,
+    8.785
+   ],
+   "rotation_y_deg": 58.52,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -16.43,
+    0.0,
+    -0.16
+   ],
+   "rotation_y_deg": 198.56,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -13.039,
+    0.0,
+    -25.66
+   ],
+   "rotation_y_deg": 327.53,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    10.491,
+    0.0,
+    12.705
+   ],
+   "rotation_y_deg": 223.99,
+   "when": "spring"
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    24.607,
+    0.0,
+    -20.381
+   ],
+   "rotation_y_deg": 181.61,
+   "when": "spring",
+   "scale": [
+    0.88,
+    0.88,
+    0.88
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    14.04,
+    0.0,
+    14.105
+   ],
+   "rotation_y_deg": 101.99,
+   "when": "spring",
+   "scale": [
+    1.09,
+    1.09,
+    1.09
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -20.925,
+    0.0,
+    11.754
+   ],
+   "rotation_y_deg": 333.18,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -12.004,
+    0.0,
+    7.611
+   ],
+   "rotation_y_deg": 176.58,
+   "when": "spring",
+   "scale": [
+    1.24,
+    1.24,
+    1.24
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    10.15,
+    0.0,
+    -17.45
+   ],
+   "rotation_y_deg": 348.08,
+   "when": "spring",
+   "scale": [
+    0.91,
+    0.91,
+    0.91
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    21.607,
+    0.0,
+    -29.817
+   ],
+   "rotation_y_deg": 45.59,
+   "when": "spring",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    8.212,
+    0.0,
+    -24.692
+   ],
+   "rotation_y_deg": 351.2,
+   "when": "spring",
+   "scale": [
+    1.07,
+    1.07,
+    1.07
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    14.693,
+    0.0,
+    -16.148
+   ],
+   "rotation_y_deg": 19.21,
+   "when": "spring",
+   "scale": [
+    1.31,
+    1.31,
+    1.31
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    24.812,
+    0.0,
+    -19.703
+   ],
+   "rotation_y_deg": 139.64,
+   "when": "spring",
+   "scale": [
+    1.3,
+    1.3,
+    1.3
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    14.639,
+    0.0,
+    -17.635
+   ],
+   "rotation_y_deg": 223.32,
+   "when": "spring",
+   "scale": [
+    1.25,
+    1.25,
+    1.25
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    13.309,
+    0.0,
+    -17.001
+   ],
+   "rotation_y_deg": 57.7,
+   "when": "spring",
+   "scale": [
+    1.23,
+    1.23,
+    1.23
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    25.538,
+    0.0,
+    -12.023
+   ],
+   "rotation_y_deg": 79.95,
+   "when": "spring",
+   "scale": [
+    1.02,
+    1.02,
+    1.02
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    24.612,
+    0.0,
+    8.932
+   ],
+   "rotation_y_deg": 304.69,
+   "when": "spring",
+   "scale": [
+    1.26,
+    1.26,
+    1.26
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    25.582,
+    0.0,
+    -7.8
+   ],
+   "rotation_y_deg": 65.87,
+   "when": "spring",
+   "scale": [
+    0.92,
+    0.92,
+    0.92
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -18.689,
+    0.0,
+    -8.241
+   ],
+   "rotation_y_deg": 143.91,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -16.428,
+    0.0,
+    -28.905
+   ],
+   "rotation_y_deg": 138.09,
+   "when": "spring",
+   "scale": [
+    0.87,
+    0.87,
+    0.87
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    21.598,
+    0.0,
+    -6.089
+   ],
+   "rotation_y_deg": 88.94,
+   "when": "spring",
+   "scale": [
+    1.2,
+    1.2,
+    1.2
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -7.394,
+    0.0,
+    3.974
+   ],
+   "rotation_y_deg": 323.03,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -4.226,
+    0.0,
+    21.183
+   ],
+   "rotation_y_deg": 202.44,
+   "when": "spring",
+   "scale": [
+    1.22,
+    1.22,
+    1.22
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -2.902,
+    0.0,
+    -10.698
+   ],
+   "rotation_y_deg": 13.73,
+   "when": "spring",
+   "scale": [
+    1.26,
+    1.26,
+    1.26
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    26.747,
+    0.0,
+    -8.027
+   ],
+   "rotation_y_deg": 42.38,
+   "when": "spring",
+   "scale": [
+    1.13,
+    1.13,
+    1.13
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -12.801,
+    0.0,
+    -4.126
+   ],
+   "rotation_y_deg": 198.02,
+   "when": "spring",
+   "scale": [
+    1.14,
+    1.14,
+    1.14
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -17.281,
+    0.0,
+    -15.163
+   ],
+   "rotation_y_deg": 110.24,
+   "when": "spring",
+   "scale": [
+    1.03,
+    1.03,
+    1.03
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    2.487,
+    0.0,
+    -16.378
+   ],
+   "rotation_y_deg": 209.74,
+   "when": "spring",
+   "scale": [
+    1.03,
+    1.03,
+    1.03
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -20.656,
+    0.0,
+    -14.436
+   ],
+   "rotation_y_deg": 237.18,
+   "when": "spring",
+   "scale": [
+    1.05,
+    1.05,
+    1.05
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    14.807,
+    0.0,
+    -31.071
+   ],
+   "rotation_y_deg": 157.81,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    20.921,
+    0.0,
+    22.462
+   ],
+   "rotation_y_deg": 222.8,
+   "when": "spring",
+   "scale": [
+    1.07,
+    1.07,
+    1.07
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -15.954,
+    0.0,
+    -30.783
+   ],
+   "rotation_y_deg": 84.69,
+   "when": "spring",
+   "scale": [
+    1.22,
+    1.22,
+    1.22
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    8.761,
+    0.0,
+    -29.113
+   ],
+   "rotation_y_deg": 280.79,
+   "when": "spring",
+   "scale": [
+    1.05,
+    1.05,
+    1.05
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -3.683,
+    0.0,
+    12.863
+   ],
+   "rotation_y_deg": 64.64,
+   "when": "spring",
+   "scale": [
+    1.06,
+    1.06,
+    1.06
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -18.162,
+    0.0,
+    18.474
+   ],
+   "rotation_y_deg": 38.55,
+   "when": "spring",
+   "scale": [
+    0.87,
+    0.87,
+    0.87
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    19.51,
+    0.0,
+    -30.316
+   ],
+   "rotation_y_deg": 155.02,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -7.924,
+    0.0,
+    -9.182
+   ],
+   "rotation_y_deg": 159.11,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -3.171,
+    0.0,
+    2.529
+   ],
+   "rotation_y_deg": 14.68,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    4.01,
+    0.0,
+    20.268
+   ],
+   "rotation_y_deg": 29.61,
+   "when": "spring",
+   "scale": [
+    1.2,
+    1.2,
+    1.2
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -4.607,
+    0.0,
+    -7.589
+   ],
+   "rotation_y_deg": 279.95,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -10.492,
+    0.0,
+    18.893
+   ],
+   "rotation_y_deg": 19.54,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -18.545,
+    0.0,
+    -3.493
+   ],
+   "rotation_y_deg": 136.03,
+   "when": "spring",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -18.92,
+    0.0,
+    -23.959
+   ],
+   "rotation_y_deg": 49.03,
+   "when": "spring",
+   "scale": [
+    1.27,
+    1.27,
+    1.27
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -17.166,
+    0.0,
+    -15.528
+   ],
+   "rotation_y_deg": 358.6,
+   "when": "spring",
+   "scale": [
+    1.2,
+    1.2,
+    1.2
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -6.57,
+    0.0,
+    -16.762
+   ],
+   "rotation_y_deg": 293.4,
+   "when": "spring",
+   "scale": [
+    0.91,
+    0.91,
+    0.91
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    6.447,
+    0.0,
+    -22.59
+   ],
+   "rotation_y_deg": 353.42,
+   "when": "spring",
+   "scale": [
+    1.07,
+    1.07,
+    1.07
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -16.241,
+    0.0,
+    -32.141
+   ],
+   "rotation_y_deg": 344.39,
+   "when": "spring",
+   "scale": [
+    1.3,
+    1.3,
+    1.3
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    15.776,
+    0.0,
+    -27.316
+   ],
+   "rotation_y_deg": 59.44,
+   "when": "spring",
+   "scale": [
+    1.23,
+    1.23,
+    1.23
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    25.366,
+    0.0,
+    -29.812
+   ],
+   "rotation_y_deg": 335.01,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    12.372,
+    0.0,
+    13.405
+   ],
+   "rotation_y_deg": 126.32,
+   "when": "spring",
+   "scale": [
+    1.22,
+    1.22,
+    1.22
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    11.434,
+    0.0,
+    13.627
+   ],
+   "rotation_y_deg": 57.16,
+   "when": "spring",
+   "scale": [
+    1.29,
+    1.29,
+    1.29
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    26.561,
+    0.0,
+    -22.719
+   ],
+   "rotation_y_deg": 99.0,
+   "when": "spring",
+   "scale": [
+    1.25,
+    1.25,
+    1.25
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    18.961,
+    0.0,
+    16.084
+   ],
+   "rotation_y_deg": 51.69,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -14.397,
+    0.0,
+    -29.954
+   ],
+   "rotation_y_deg": 331.17,
+   "when": "spring",
+   "scale": [
+    0.91,
+    0.91,
+    0.91
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -19.656,
+    0.0,
+    8.49
+   ],
+   "rotation_y_deg": 94.63,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -17.898,
+    0.0,
+    -28.269
+   ],
+   "rotation_y_deg": 114.87,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    22.893,
+    0.0,
+    16.74
+   ],
+   "rotation_y_deg": 65.55,
+   "when": "spring",
+   "scale": [
+    0.89,
+    0.89,
+    0.89
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -16.398,
+    0.0,
+    -16.589
+   ],
+   "rotation_y_deg": 337.11,
+   "when": "spring",
+   "scale": [
+    1.17,
+    1.17,
+    1.17
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -18.007,
+    0.0,
+    -8.034
+   ],
+   "rotation_y_deg": 322.35,
+   "when": "spring",
+   "scale": [
+    0.89,
+    0.89,
+    0.89
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -2.726,
+    0.0,
+    21.467
+   ],
+   "rotation_y_deg": 282.55,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    8.111,
+    0.0,
+    -4.03
+   ],
+   "rotation_y_deg": 191.06,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -14.225,
+    0.0,
+    -32.94
+   ],
+   "rotation_y_deg": 129.52,
+   "when": "spring",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -11.982,
+    0.0,
+    -4.845
+   ],
+   "rotation_y_deg": 199.86,
+   "when": "spring",
+   "scale": [
+    1.12,
+    1.12,
+    1.12
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -11.41,
+    0.0,
+    -32.723
+   ],
+   "rotation_y_deg": 317.71,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -19.295,
+    0.0,
+    -10.627
+   ],
+   "rotation_y_deg": 357.46,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -20.573,
+    0.0,
+    -15.962
+   ],
+   "rotation_y_deg": 141.93,
+   "when": "spring",
+   "scale": [
+    1.24,
+    1.24,
+    1.24
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -9.874,
+    0.0,
+    -3.365
+   ],
+   "rotation_y_deg": 95.31,
+   "when": "spring",
+   "scale": [
+    1.34,
+    1.34,
+    1.34
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    18.439,
+    0.0,
+    -11.52
+   ],
+   "rotation_y_deg": 207.85,
+   "when": "spring"
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    11.348,
+    0.0,
+    10.197
+   ],
+   "rotation_y_deg": 275.27,
+   "when": "spring",
+   "scale": [
+    1.04,
+    1.04,
+    1.04
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    5.587,
+    0.0,
+    17.759
+   ],
+   "rotation_y_deg": 63.63,
+   "when": "spring",
+   "scale": [
+    1.21,
+    1.21,
+    1.21
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    3.095,
+    0.0,
+    -7.941
+   ],
+   "rotation_y_deg": 17.38,
+   "when": "spring",
+   "scale": [
+    1.25,
+    1.25,
+    1.25
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    17.056,
+    0.0,
+    17.943
+   ],
+   "rotation_y_deg": 91.31,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    5.343,
+    0.0,
+    13.951
+   ],
+   "rotation_y_deg": 354.26,
+   "when": "spring",
+   "scale": [
+    1.12,
+    1.12,
+    1.12
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    22.873,
+    0.0,
+    -8.86
+   ],
+   "rotation_y_deg": 238.93,
+   "when": "spring",
+   "scale": [
+    0.97,
+    0.97,
+    0.97
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    16.017,
+    0.0,
+    20.964
+   ],
+   "rotation_y_deg": 0.64,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    19.333,
+    0.0,
+    -26.102
+   ],
+   "rotation_y_deg": 53.77,
+   "when": "spring",
+   "scale": [
+    1.14,
+    1.14,
+    1.14
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -18.471,
+    0.0,
+    -12.8
+   ],
+   "rotation_y_deg": 155.6,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -5.119,
+    0.0,
+    -1.722
+   ],
+   "rotation_y_deg": 322.4,
+   "when": "spring",
+   "scale": [
+    0.87,
+    0.87,
+    0.87
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    17.656,
+    0.0,
+    -12.58
+   ],
+   "rotation_y_deg": 81.81,
+   "when": "spring",
+   "scale": [
+    1.16,
+    1.16,
+    1.16
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    2.083,
+    0.0,
+    -9.069
+   ],
+   "rotation_y_deg": 8.02,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    14.574,
+    0.0,
+    -16.944
+   ],
+   "rotation_y_deg": 127.79,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    3.651,
+    0.0,
+    -10.896
+   ],
+   "rotation_y_deg": 128.57,
+   "when": "spring",
+   "scale": [
+    0.92,
+    0.92,
+    0.92
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -19.585,
+    0.0,
+    -18.129
+   ],
+   "rotation_y_deg": 210.09,
+   "when": "spring",
+   "scale": [
+    1.12,
+    1.12,
+    1.12
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    7.13,
+    0.0,
+    -10.805
+   ],
+   "rotation_y_deg": 73.51,
+   "when": "spring",
+   "scale": [
+    1.14,
+    1.14,
+    1.14
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    13.855,
+    0.0,
+    11.269
+   ],
+   "rotation_y_deg": 170.96,
+   "when": "spring",
+   "scale": [
+    0.87,
+    0.87,
+    0.87
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    19.092,
+    0.0,
+    -9.991
+   ],
+   "rotation_y_deg": 337.17,
+   "when": "spring",
+   "scale": [
+    0.93,
+    0.93,
+    0.93
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    18.069,
+    0.0,
+    -30.676
+   ],
+   "rotation_y_deg": 53.75,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -16.175,
+    0.0,
+    8.62
+   ],
+   "rotation_y_deg": 229.76,
+   "when": "spring",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -10.213,
+    0.0,
+    -32.302
+   ],
+   "rotation_y_deg": 281.58,
+   "when": "spring",
+   "scale": [
+    1.02,
+    1.02,
+    1.02
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -15.893,
+    0.0,
+    4.632
+   ],
+   "rotation_y_deg": 95.13,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    18.893,
+    0.0,
+    -24.274
+   ],
+   "rotation_y_deg": 232.18,
+   "when": "spring",
+   "scale": [
+    1.11,
+    1.11,
+    1.11
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    13.617,
+    0.0,
+    -19.01
+   ],
+   "rotation_y_deg": 126.12,
+   "when": "spring",
+   "scale": [
+    1.16,
+    1.16,
+    1.16
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -4.02,
+    0.0,
+    -21.842
+   ],
+   "rotation_y_deg": 159.75,
+   "when": "spring",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    24.47,
+    0.0,
+    4.333
+   ],
+   "rotation_y_deg": 264.07,
+   "when": "spring",
+   "scale": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -5.422,
+    0.0,
+    21.214
+   ],
+   "rotation_y_deg": 325.26,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -15.896,
+    0.0,
+    -21.249
+   ],
+   "rotation_y_deg": 191.35,
+   "when": "spring",
+   "scale": [
+    1.02,
+    1.02,
+    1.02
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    7.057,
+    0.0,
+    15.048
+   ],
+   "rotation_y_deg": 85.56,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -11.043,
+    0.0,
+    20.353
+   ],
+   "rotation_y_deg": 280.39,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -5.416,
+    0.0,
+    -4.51
+   ],
+   "rotation_y_deg": 198.33,
+   "when": "spring",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    18.88,
+    0.0,
+    8.396
+   ],
+   "rotation_y_deg": 51.22,
+   "when": "spring",
+   "scale": [
+    0.91,
+    0.91,
+    0.91
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    13.667,
+    0.0,
+    4.472
+   ],
+   "rotation_y_deg": 218.91,
+   "when": "spring",
+   "scale": [
+    1.08,
+    1.08,
+    1.08
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -11.658,
+    0.0,
+    -7.757
+   ],
+   "rotation_y_deg": 230.97,
+   "when": "spring",
+   "scale": [
+    1.25,
+    1.25,
+    1.25
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -18.327,
+    0.0,
+    -13.738
+   ],
+   "rotation_y_deg": 62.87,
+   "when": "spring",
+   "scale": [
+    0.97,
+    0.97,
+    0.97
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -5.036,
+    0.0,
+    -32.902
+   ],
+   "rotation_y_deg": 108.1,
+   "when": "spring",
+   "scale": [
+    0.83,
+    0.83,
+    0.83
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    22.978,
+    0.0,
+    -29.399
+   ],
+   "rotation_y_deg": 320.17,
+   "when": "spring",
+   "scale": [
+    1.23,
+    1.23,
+    1.23
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    19.113,
+    0.0,
+    21.13
+   ],
+   "rotation_y_deg": 257.54,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -13.928,
+    0.0,
+    -10.998
+   ],
+   "rotation_y_deg": 304.0,
+   "when": "spring",
+   "scale": [
+    1.21,
+    1.21,
+    1.21
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    16.14,
+    0.0,
+    10.853
+   ],
+   "rotation_y_deg": 167.5,
+   "when": "spring",
+   "scale": [
+    1.21,
+    1.21,
+    1.21
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -15.772,
+    0.0,
+    -30.297
+   ],
+   "rotation_y_deg": 162.9,
+   "when": "spring",
+   "scale": [
+    0.92,
+    0.92,
+    0.92
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -5.141,
+    0.0,
+    -17.005
+   ],
+   "rotation_y_deg": 37.9,
+   "when": "spring",
+   "scale": [
+    0.93,
+    0.93,
+    0.93
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    7.984,
+    0.0,
+    9.049
+   ],
+   "rotation_y_deg": 13.97,
+   "when": "spring",
+   "scale": [
+    0.98,
+    0.98,
+    0.98
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    6.746,
+    0.0,
+    -21.8
+   ],
+   "rotation_y_deg": 269.88,
+   "when": "spring",
+   "scale": [
+    1.18,
+    1.18,
+    1.18
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    23.222,
+    0.0,
+    19.427
+   ],
+   "rotation_y_deg": 304.32,
+   "when": "spring",
+   "scale": [
+    1.19,
+    1.19,
+    1.19
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    24.836,
+    0.0,
+    -4.779
+   ],
+   "rotation_y_deg": 95.76,
+   "when": "spring",
+   "scale": [
+    1.1,
+    1.1,
+    1.1
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    19.989,
+    0.0,
+    -31.516
+   ],
+   "rotation_y_deg": 156.98,
+   "when": "spring",
+   "scale": [
+    1.23,
+    1.23,
+    1.23
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    13.272,
+    0.0,
+    -10.42
+   ],
+   "rotation_y_deg": 188.37,
+   "when": "spring",
+   "scale": [
+    0.95,
+    0.95,
+    0.95
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    9.155,
+    0.0,
+    -31.531
+   ],
+   "rotation_y_deg": 231.12,
+   "when": "spring",
+   "scale": [
+    1.33,
+    1.33,
+    1.33
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    5.055,
+    0.0,
+    12.971
+   ],
+   "rotation_y_deg": 78.12,
+   "when": "spring",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -15.342,
+    0.0,
+    8.386
+   ],
+   "rotation_y_deg": 5.48,
+   "when": "spring",
+   "scale": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    8.244,
+    0.0,
+    16.464
+   ],
+   "rotation_y_deg": 85.0,
+   "when": "spring",
+   "scale": [
+    1.21,
+    1.21,
+    1.21
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -10.411,
+    0.0,
+    -10.915
+   ],
+   "rotation_y_deg": 340.09,
+   "when": "spring",
+   "scale": [
+    1.21,
+    1.21,
+    1.21
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -17.929,
+    0.0,
+    -21.359
+   ],
+   "rotation_y_deg": 117.67,
+   "when": "spring",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    13.93,
+    0.0,
+    8.18
+   ],
+   "rotation_y_deg": 118.28,
+   "when": "spring",
+   "scale": [
+    0.93,
+    0.93,
+    0.93
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    25.915,
+    0.0,
+    12.549
+   ],
+   "rotation_y_deg": 326.72,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -17.344,
+    0.0,
+    -27.92
+   ],
+   "rotation_y_deg": 249.42,
+   "when": "spring",
+   "scale": [
+    1.17,
+    1.17,
+    1.17
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -19.269,
+    0.0,
+    -19.609
+   ],
+   "rotation_y_deg": 352.44,
+   "when": "spring",
+   "scale": [
+    1.06,
+    1.06,
+    1.06
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -10.177,
+    0.0,
+    16.686
+   ],
+   "rotation_y_deg": 302.3,
+   "when": "spring",
+   "scale": [
+    1.18,
+    1.18,
+    1.18
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    12.32,
+    0.0,
+    -20.583
+   ],
+   "rotation_y_deg": 308.71,
+   "when": "spring",
+   "scale": [
+    1.04,
+    1.04,
+    1.04
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    11.422,
+    0.0,
+    -22.854
+   ],
+   "rotation_y_deg": 260.86,
+   "when": "spring",
+   "scale": [
+    1.11,
+    1.11,
+    1.11
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -15.727,
+    0.0,
+    21.19
+   ],
+   "rotation_y_deg": 110.79,
+   "when": "spring",
+   "scale": [
+    0.92,
+    0.92,
+    0.92
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -11.435,
+    0.0,
+    2.259
+   ],
+   "rotation_y_deg": 224.14,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    7.183,
+    0.0,
+    9.149
+   ],
+   "rotation_y_deg": 327.88,
+   "when": "spring",
+   "scale": [
+    0.88,
+    0.88,
+    0.88
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -13.405,
+    0.0,
+    -8.032
+   ],
+   "rotation_y_deg": 9.68,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    22.368,
+    0.0,
+    20.585
+   ],
+   "rotation_y_deg": 334.42,
+   "when": "spring",
+   "scale": [
+    0.99,
+    0.99,
+    0.99
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -20.387,
+    0.0,
+    6.733
+   ],
+   "rotation_y_deg": 51.06,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    13.358,
+    0.0,
+    15.156
+   ],
+   "rotation_y_deg": 14.99,
+   "when": "spring",
+   "scale": [
+    1.18,
+    1.18,
+    1.18
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -13.561,
+    0.0,
+    18.902
+   ],
+   "rotation_y_deg": 228.2,
+   "when": "spring",
+   "scale": [
+    1.18,
+    1.18,
+    1.18
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    22.531,
+    0.0,
+    22.473
+   ],
+   "rotation_y_deg": 265.24,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -18.928,
+    0.0,
+    -24.355
+   ],
+   "rotation_y_deg": 212.57,
+   "when": "spring"
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    19.052,
+    0.0,
+    -4.755
+   ],
+   "rotation_y_deg": 294.32,
+   "when": "spring",
+   "scale": [
+    1.25,
+    1.25,
+    1.25
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    18.184,
+    0.0,
+    -10.056
+   ],
+   "rotation_y_deg": 320.86,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -10.521,
+    0.0,
+    -30.785
+   ],
+   "rotation_y_deg": 312.41,
+   "when": "spring",
+   "scale": [
+    1.3,
+    1.3,
+    1.3
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    7.814,
+    0.0,
+    -5.402
+   ],
+   "rotation_y_deg": 339.96,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    9.595,
+    0.0,
+    -29.161
+   ],
+   "rotation_y_deg": 74.06,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -8.91,
+    0.0,
+    6.121
+   ],
+   "rotation_y_deg": 12.39,
+   "when": "spring",
+   "scale": [
+    1.27,
+    1.27,
+    1.27
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -19.663,
+    0.0,
+    -3.632
+   ],
+   "rotation_y_deg": 292.33,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    11.702,
+    0.0,
+    -26.293
+   ],
+   "rotation_y_deg": 297.02,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -2.78,
+    0.0,
+    3.096
+   ],
+   "rotation_y_deg": 103.45,
+   "when": "spring",
+   "scale": [
+    0.85,
+    0.85,
+    0.85
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    13.407,
+    0.0,
+    8.461
+   ],
+   "rotation_y_deg": 35.23,
+   "when": "spring",
+   "scale": [
+    1.22,
+    1.22,
+    1.22
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -2.748,
+    0.0,
+    6.461
+   ],
+   "rotation_y_deg": 73.8,
+   "when": "spring",
+   "scale": [
+    0.98,
+    0.98,
+    0.98
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -20.586,
+    0.0,
+    -5.095
+   ],
+   "rotation_y_deg": 152.56,
+   "when": "spring",
+   "scale": [
+    0.81,
+    0.81,
+    0.81
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    12.5,
+    0.0,
+    -25.282
+   ],
+   "rotation_y_deg": 92.41,
+   "when": "spring",
+   "scale": [
+    0.96,
+    0.96,
+    0.96
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    25.129,
+    0.0,
+    -26.196
+   ],
+   "rotation_y_deg": 257.67,
+   "when": "spring"
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -14.577,
+    0.0,
+    -9.449
+   ],
+   "rotation_y_deg": 115.5,
+   "when": "spring",
+   "scale": [
+    1.33,
+    1.33,
+    1.33
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    6.952,
+    0.0,
+    -9.088
+   ],
+   "rotation_y_deg": 181.35,
+   "when": "spring",
+   "scale": [
+    1.27,
+    1.27,
+    1.27
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    14.622,
+    0.0,
+    -26.843
+   ],
+   "rotation_y_deg": 222.58,
+   "when": "spring",
+   "scale": [
+    0.82,
+    0.82,
+    0.82
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    9.481,
+    0.0,
+    19.58
+   ],
+   "rotation_y_deg": 148.65,
+   "when": "spring",
+   "scale": [
+    1.04,
+    1.04,
+    1.04
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -16.793,
+    0.0,
+    9.586
+   ],
+   "rotation_y_deg": 278.29,
+   "when": "spring",
+   "scale": [
+    0.99,
+    0.99,
+    0.99
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -2.913,
+    0.0,
+    -5.237
+   ],
+   "rotation_y_deg": 253.68,
+   "when": "spring",
+   "scale": [
+    1.1,
+    1.1,
+    1.1
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -16.757,
+    0.0,
+    -9.646
+   ],
+   "rotation_y_deg": 77.97,
+   "when": "spring",
+   "scale": [
+    1.27,
+    1.27,
+    1.27
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    25.719,
+    0.0,
+    -28.609
+   ],
+   "rotation_y_deg": 32.72,
+   "when": "spring",
+   "scale": [
+    1.25,
+    1.25,
+    1.25
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -16.954,
+    0.0,
+    21.551
+   ],
+   "rotation_y_deg": 61.33,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -20.015,
+    0.0,
+    -29.632
+   ],
+   "rotation_y_deg": 72.73,
+   "when": "spring",
+   "scale": [
+    1.22,
+    1.22,
+    1.22
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -3.935,
+    0.0,
+    16.481
+   ],
+   "rotation_y_deg": 352.03,
+   "when": "spring",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    26.938,
+    0.0,
+    -5.052
+   ],
+   "rotation_y_deg": 176.7,
+   "when": "spring",
+   "scale": [
+    1.07,
+    1.07,
+    1.07
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -17.475,
+    0.0,
+    19.409
+   ],
+   "rotation_y_deg": 286.84,
+   "when": "spring",
+   "scale": [
+    0.9,
+    0.9,
+    0.9
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    2.797,
+    0.0,
+    -13.067
+   ],
+   "rotation_y_deg": 178.05,
+   "when": "spring",
+   "scale": [
+    0.99,
+    0.99,
+    0.99
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -13.896,
+    0.0,
+    -14.425
+   ],
+   "rotation_y_deg": 299.46,
+   "when": "spring",
+   "scale": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    -20.945,
+    0.0,
+    -17.331
+   ],
+   "rotation_y_deg": 339.79,
+   "when": "spring",
+   "scale": [
+    0.96,
+    0.96,
+    0.96
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    6.978,
+    0.0,
+    10.776
+   ],
+   "rotation_y_deg": 77.3,
+   "when": "spring",
+   "scale": [
+    1.18,
+    1.18,
+    1.18
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    21.728,
+    0.0,
+    12.217
+   ],
+   "rotation_y_deg": 179.39,
+   "when": "spring",
+   "scale": [
+    0.86,
+    0.86,
+    0.86
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    -12.004,
+    0.0,
+    -12.128
+   ],
+   "rotation_y_deg": 229.15,
+   "when": "spring",
+   "scale": [
+    0.84,
+    0.84,
+    0.84
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_flowers",
+   "position": [
+    6.633,
+    0.0,
+    10.921
+   ],
+   "rotation_y_deg": 283.65,
+   "when": "spring",
+   "scale": [
+    1.18,
+    1.18,
+    1.18
+   ]
+  },
+  {
+   "asset": "oakwood_tuft_grass",
+   "position": [
+    2.727,
+    0.0,
+    11.805
+   ],
+   "rotation_y_deg": 283.3,
+   "when": "spring",
+   "scale": [
+    1.15,
+    1.15,
+    1.15
+   ]
   }
  ],
  "collision_boxes": [
@@ -6064,9 +9812,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 156694,
+  "instanced_triangles": 163183,
   "limit_triangles": 300000,
-  "total_bytes": 4276476,
+  "total_bytes": 4522624,
   "limit_total_bytes": 8388608
  }
 }

@@ -287,6 +287,10 @@ def build(P):
     village(P, P.mb("village"))
     mb = P.mb("wood")
     wood(P, mb)
+    greens = [(-21.0, -2.0, -33.0, 23.0), (2.0, 27.0, -33.0, -3.0), (2.0, 26.0, 4.0, 23.0)]
+    built = [(-4.0, 4.0, -34.0, -17.0)]
+    R.litter(P, greens, 300, seed=6, avoid=built)
+    R.spring_cover(P, greens, 250, seed=7, avoid=built)
     winter(P)
     P.walk(-22.0, 27.5, -34.0, 24.0, 0.0, "clearing")
     E.fingerpost(P, mb, 2.2, 14.0, (0.0,))
