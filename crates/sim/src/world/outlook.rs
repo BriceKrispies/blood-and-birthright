@@ -242,6 +242,18 @@ pub fn meanwhile(w: &World, from: usize, grain: i32, treasury: Money) -> Vec<Str
             e.kind,
             Death { of } if of == EDRIC
         ) || matches!(e.kind, OfficeLapsed { was } if was == EDRIC);
+        // One feeling in most places is the feeling of the Vale, and is said once.
+        if let TownMood { delta, why, .. } = &e.kind {
+            let same = |k: &EventKind| matches!(k, TownMood { delta: d, why: y, .. } if y == why && (*d > 0) == (*delta > 0));
+            if w.history.iter().skip(from).filter(|e| same(&e.kind)).count() > 3 {
+                let feeling = if *delta > 0 { "took heart" } else { "grumbled" };
+                let line = format!("The whole Vale {feeling} over {why}.");
+                if !out.contains(&line) {
+                    out.push(line);
+                }
+                continue;
+            }
+        }
         if told && !his_death {
             let line = w.describe(e);
             if !out.contains(&line) {

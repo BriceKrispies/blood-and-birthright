@@ -204,6 +204,16 @@ fn bargain_route_is_fast_needs_a_defence_and_leaves_its_bill() {
             .any(|p| p.term == Term::RestoreTolls && p.status == Status::Kept)
     );
     years(&mut w, &[2]);
+    let asked = w
+        .decisions
+        .values()
+        .find(|d| d.title.contains("Heron Bridge"))
+        .expect("the winter's question about the bridge");
+    assert!(
+        asked.prompt.contains("old arrangement"),
+        "asked as if the tolls were not running: {}",
+        asked.prompt
+    );
     assert!(
         w.toll_totals().diverted.0 > 0,
         "the company still takes its tenth"

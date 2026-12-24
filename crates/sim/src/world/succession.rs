@@ -526,24 +526,109 @@ fn gold(n: i64) -> Money {
     Money::gold(n)
 }
 
+/// How the first winter's question about the bridge is put: with the barrier up since the old lord died, or with the
+/// new Warden's own tolls already running.
+struct BridgeSoFar {
+    prompt: &'static str,
+    says: &'static str,
+    replies: [&'static str; 3],
+    /// What is said, what it costs and how it is told afterwards.
+    open: [&'static str; 3],
+    /// What is said and how it is told afterwards.
+    free: [&'static str; 2],
+    wait: [&'static str; 3],
+}
+
+impl BridgeSoFar {
+    fn of(w: &World) -> Self {
+        let shut = BridgeSoFar {
+            prompt: "The carters want an answer before the thaw. So does the man who counted the takings.",
+            says: "Carters want to know before the thaw, my lord. So do I, that did the counting.",
+            replies: [
+                "Then I'll count true, and so will the other one.",
+                "Free, then. There's carts will bless you, and piers that won't.",
+                "Spring. I've waited on lords before.",
+            ],
+            open: [
+                "Tolls again, counted in the open by two clerks.",
+                "Fifteen gold to set up. Carters and the guild will grumble; Beran loses his share.",
+                "He reopened the bridge with two clerks counting and the door left open.",
+            ],
+            free: [
+                "Keep the bridge free and carry the piers ourselves.",
+                "He left the bridge free and paid for its piers out of his own rents.",
+            ],
+            wait: [
+                "Put it off until spring.",
+                "Nothing now. Everyone concerned takes it as an answer.",
+                "He put off the question of the bridge, and it stayed put off.",
+            ],
+        };
+        let lifted = [
+            "Lift the toll and carry the piers ourselves.",
+            "He lifted his own toll before the thaw and paid for the piers out of his own rents.",
+        ];
+        match (w.tolls_active, w.skimmed) {
+            (false, _) => shut,
+            (true, false) => BridgeSoFar {
+                prompt: "The open count has run since the vote on borrowed clerks. The carters ask whether it is to last.",
+                says: "Your clerk's count and mine agree, my lord. First time in years. Carters ask if it's to last.",
+                replies: [
+                    "Two clerks, then, and paid. I'll have someone to argue with.",
+                    "You open it and you lift it. There's carts will bless you, and piers that won't.",
+                    "I'll tell them you're thinking. They'll know what that means.",
+                ],
+                open: [
+                    "It is to last. Two clerks of our own, and the door open.",
+                    "Fifteen gold to set up. Carters and the guild will grumble; Beran loses his share.",
+                    "He put two clerks on the bridge for good, counting with the door left open.",
+                ],
+                free: lifted,
+                wait: [
+                    "Ask me again in spring.",
+                    "Nothing now. Everyone concerned takes it as an answer.",
+                    "He would not say whether the open count was to last.",
+                ],
+            },
+            (true, true) => BridgeSoFar {
+                prompt: "The tolls have run since the vote on the old arrangement, and the ferryman still counts carts.",
+                says: "I still count them over, my lord. Ten go in the box and six come out. Same as your father's time.",
+                replies: [
+                    "Then I'll count true, and so will the other one.",
+                    "Nothing in the box, nothing out of it. That's one way.",
+                    "Aye. That's what he said, too.",
+                ],
+                open: [
+                    "Then we count in the open, from today, with two clerks.",
+                    "Fifteen gold to set up. Carters and the guild will grumble; Beran loses his share.",
+                    "He was told the box was light, and put two clerks on it with the door left open.",
+                ],
+                free: lifted,
+                wait: [
+                    "Let it lie until spring.",
+                    "Nothing now. Everyone concerned takes it as an answer.",
+                    "He was told the box was light, and let it lie.",
+                ],
+            },
+        }
+    }
+}
+
 /// Winter for a Warden: the bridge, the masons' old debt, and bread.
 fn warden_winter(w: &mut World) {
     use person::*;
     use place::*;
+    // What is asked depends on what the bridge has been doing since the vote.
+    let bridge = BridgeSoFar::of(w);
     open_decision(
         w,
         Put {
             title: "The settlement of Heron Bridge",
-            prompt: "The carters want an answer before the thaw. So does the man who counted the takings.",
+            prompt: bridge.prompt,
             at: Spot::Tollhouse,
             weeks: 2,
             by: {
-                let replies = [
-                    "Then I'll count true, and so will the other one.",
-                    "Free, then. There's carts will bless you, and piers that won't.",
-                    "Spring. I've waited on lords before.",
-                ];
-                let says = "Carters want to know before the thaw, my lord. So do I, that did the counting.";
+                let (says, replies) = (bridge.says, bridge.replies);
                 let mut by = vec![voice(FERRYMAN, "", says, replies)];
                 by.extend(folk(
                     w,
@@ -556,9 +641,9 @@ fn warden_winter(w: &mut World) {
             },
             choices: vec![
                 choice(
-                    "Tolls again, counted in the open by two clerks.",
-                    "Fifteen gold to set up. Carters and the guild will grumble; Beran loses his share.",
-                    "He reopened the bridge with two clerks counting and the door left open.",
+                    bridge.open[0],
+                    bridge.open[1],
+                    bridge.open[2],
                     vec![Need::Funds(gold(15))],
                     vec![
                         Effect::Spend(gold(15)),
@@ -570,9 +655,9 @@ fn warden_winter(w: &mut World) {
                     ],
                 ),
                 choice(
-                    "Keep the bridge free and carry the piers ourselves.",
+                    bridge.free[0],
                     "Forty gold now and three a month from the Keep's receipts. The town will remember it.",
-                    "He left the bridge free and paid for its piers out of his own rents.",
+                    bridge.free[1],
                     vec![Need::Funds(gold(40))],
                     vec![
                         Effect::Spend(gold(40)),
@@ -588,9 +673,9 @@ fn warden_winter(w: &mut World) {
                     ],
                 ),
                 choice(
-                    "Put it off until spring.",
-                    "Nothing now. Everyone concerned takes it as an answer.",
-                    "He put off the question of the bridge, and it stayed put off.",
+                    bridge.wait[0],
+                    bridge.wait[1],
+                    bridge.wait[2],
                     vec![],
                     vec![Effect::Influence(-8), likes(BERAN, -10)],
                 ),
