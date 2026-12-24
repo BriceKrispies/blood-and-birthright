@@ -27,6 +27,8 @@ pub struct Mark {
     pub yaw: f32,
     pub seated: bool,
     pub speaking: bool,
+    /// Speaking to give a vote, with a raised hand.
+    pub voting: bool,
 }
 
 const LETTER: &str = "characters/letter.glb";
@@ -149,6 +151,8 @@ pub struct Cast {
     was_offered: bool,
     /// How the letter lay in his fingers when hers let go.
     caught: Option<Mat4>,
+    /// Who gave a vote last, and when.
+    voted: Option<(PersonId, f32)>,
     /// Where his fingers meet the letter.
     met: Vec3,
     /// Where the letter was drawn last.
@@ -203,6 +207,12 @@ impl Cast {
         self.was_offered = offered;
         let since = self.taken.map_or(f32::MAX, |t| seconds - t);
 
+        let voting = marks.iter().find(|m| m.voting).map(|m| m.who);
+        if self.voted.map(|(who, _)| who) != voting {
+            self.voted = voting.map(|who| (who, seconds));
+        }
+        let raised = self.voted.map_or(0.0, |(_, at)| seconds - at);
+
         let mut sheet = nowhere();
         let (mut caught, last) = (self.caught, self.last);
         let mut offered_at = None;
@@ -237,6 +247,10 @@ impl Cast {
             };
             if let Some(c) = model.clip(busy).or_else(|| model.clip("idle")) {
                 pose.blend(c, own, true, 1.0);
+            }
+            if let (Some(c), true) = (model.clip("sit_raise_hand"), m.seated && m.voting) {
+                let on = ramp(0.0, 0.3, raised) * (1.0 - ramp(c.duration - 0.3, c.duration, raised));
+                pose.blend(c, raised, false, on);
             }
             let mut worry = 0.0;
             // Only on her feet: at the council's table she holds nothing out.
@@ -383,6 +397,7 @@ pub fn watch(scene: &str) -> Vec<Mark> {
         yaw: p.3,
         seated: false,
         speaking: false,
+        voting: false,
     };
     posts.iter().enumerate().map(mark).collect()
 }

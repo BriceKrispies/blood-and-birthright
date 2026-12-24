@@ -361,6 +361,8 @@ struct App {
     /// Where to put models that are still on their way.
     expected: Vec<(String, Vec<Instance>)>,
     cast: Cast,
+    /// Everyone in the picture before the player left for the next place.
+    seen: Vec<Mark>,
     sound: Soundscape,
     started: Instant,
     last: Instant,
@@ -548,10 +550,11 @@ impl App {
         };
         let Some(g) = &mut self.graphics else { return };
         let sitting = self.ui.top() == ui::Screen::Sitting && self.sky == Sky::Indoors;
-        let speaking = if sitting {
-            staging::speaker(&self.game.world)
+        let (speaking, voting) = if sitting {
+            staging::floor(&self.game.world).unzip()
         } else {
-            self.ui.sel.talk.filter(|_| self.ui.top() == ui::Screen::Dialogue)
+            let talk = self.ui.sel.talk;
+            (talk.filter(|_| self.ui.top() == ui::Screen::Dialogue), None)
         };
         if sitting && let Some(p) = self.game.layout.seats.get(7) {
             // The house stands to be heard, before the table.
@@ -565,9 +568,16 @@ impl App {
                 yaw: s.yaw,
                 seated: s.seated,
                 speaking: speaking == Some(s.who),
+                voting: speaking == Some(s.who) && voting == Some(true),
             })
             .collect();
         marks.extend(cast::watch(self.scene));
+        if self.waiting {
+            // The clock is already at the next place, the picture not yet.
+            marks.clone_from(&self.seen);
+        } else {
+            self.seen.clone_from(&marks);
+        }
         for (_, item, batch) in &self.evidence {
             if let Some(b) = batch {
                 // What the player carries no longer lies there.
@@ -613,6 +623,7 @@ impl App {
                 yaw: w.yaw,
                 seated: false,
                 speaking: false,
+                voting: false,
             };
             let chairs = &self.game.layout.seats[..self.game.layout.seats.len().min(7)];
             let table = chairs.iter().map(|p| p.at).sum::<Vec3>() / chairs.len().max(1) as f32;
@@ -910,6 +921,7 @@ pub fn run() {
         waiting: false,
         expected: vec![],
         cast: Cast::default(),
+        seen: vec![],
         sound: Soundscape::default(),
         started: Instant::now(),
         last: Instant::now(),

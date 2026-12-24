@@ -87,7 +87,7 @@ impl Light {
             sky: Vec3::new(0.42, 0.40, 0.42) * 0.7,
             ground: Vec3::new(0.50, 0.34, 0.20) * 0.8,
             haze: 0.0,
-            exposure: 0.9,
+            exposure: 1.08,
             ..Light::afternoon()
         }
     }
