@@ -1455,6 +1455,14 @@ mod tests {
         })
     }
 
+    /// Every line can be answered: a beat with nothing to say back reads as broken.
+    #[test]
+    fn every_line_has_something_to_say_back() {
+        for l in LINES {
+            assert!(!l.says.is_empty(), "{}", l.text);
+        }
+    }
+
     #[test]
     fn speech_is_marked_one_way() {
         for l in LINES {

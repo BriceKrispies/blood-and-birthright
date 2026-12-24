@@ -245,7 +245,7 @@ pub fn unmet(w: &World, need: &Need) -> Option<&'static str> {
     match need {
         Need::Funds(m) => (w.treasury < *m).then_some("The treasury cannot bear it."),
         Need::Influence(n) => (w.influence < *n).then_some("The house has not the influence."),
-        Need::Reserve(n) => (w.grain.reserve < *n).then_some("No reserve was ever set aside."),
+        Need::Reserve(n) => (w.grain.reserve < *n).then_some("No reserve was set aside."),
         Need::Holds(i) => (w.holder.get(i) != Some(&w.player)).then_some("You do not have the paper for it."),
     }
 }
@@ -780,7 +780,7 @@ fn warden_winter(w: &mut World) {
             },
             choices: vec![
                 choice(
-                    "Open the reserve.",
+                    "Open the reserve, if there is one.",
                     "Spends the grain you locked away. There will be none for another bad year.",
                     "In the hard weeks he broke open the reserve and fed the lanes.",
                     vec![Need::Reserve(1)],
