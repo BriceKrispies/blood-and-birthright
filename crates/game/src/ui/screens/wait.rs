@@ -3,7 +3,7 @@ use super::super::draw::Rect;
 use super::super::text::{Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx};
-use super::super::{Ask, Tap};
+use super::super::{Ask, Layout, Tap};
 use super::affairs;
 use super::kit::{self, Opt};
 use super::place_index;
@@ -44,7 +44,15 @@ pub fn travel(cx: &mut Cx<'_>) {
             })
             .collect();
         let mut note = format!("{}, arriving {}.", kit::span(minutes), kit::clock(arrive));
-        if !found.is_empty() {
+        if cx.layout == Layout::Phone {
+            // A phone has a line for each: one name, and how many besides.
+            note = format!("{}, at {}.", kit::span(minutes), kit::clock(arrive));
+            match found.as_slice() {
+                [] => {}
+                [only] => note = format!("{note} {}.", capital(only)),
+                [first, rest @ ..] => note = format!("{note} {} +{}.", capital(first), rest.len()),
+            }
+        } else if !found.is_empty() {
             note = format!("{note} Usually there: {}.", found.join(", "));
         }
         let mut o = kit::act_then(cx, name, action, vec![Tap::Home]);
@@ -52,6 +60,9 @@ pub fn travel(cx: &mut Cx<'_>) {
             o.note = note;
         }
         opts.push(o);
+    }
+    if cx.layout == Layout::Phone {
+        return travel_across(cx, opts, section);
     }
     // The holdings stand in a column, their spots beside them.
     let tabs = cx.t(130.0).min(170.0);
@@ -70,6 +81,42 @@ pub fn travel(cx: &mut Cx<'_>) {
         body.w() - tabs - 8.0,
         body.h(),
     );
+    kit::options(cx, list, opts, 1);
+}
+
+fn capital(name: &str) -> String {
+    let mut name = name.to_string();
+    name[..1].make_ascii_uppercase();
+    name
+}
+
+/// A phone's travel: the holdings in a row across the top with the way out, and under them every spot of one
+/// at once.
+fn travel_across(cx: &mut Cx<'_>, opts: Vec<Opt>, section: usize) {
+    let area = kit::safe(cx).inset(4.0);
+    let pad = 8.0;
+    let wide = area.w() - 2.0 * pad;
+    let room = area.h() - 2.0 * pad - 54.0;
+    let tall = (2.0 * pad + 54.0 + kit::height_across(cx, &opts, wide, 0.0).min(room)).min(area.h());
+    let panel = Rect::new(area.min.x, area.max.y - tall, area.w(), tall);
+    cx.panel(panel);
+    let inner = panel.inset(pad);
+    // Each tab as wide as its name asks, so that no name is broken, and the way out after them.
+    let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Medium, theme::INK);
+    let names = place::ALL.map(bb_sim::ids::place_name);
+    let asked = names.map(|n| cx.text.measure(n, &st, None).x);
+    let out = 88.0;
+    let spare = ((inner.w() - out - 5.0 * 4.0 - asked.iter().sum::<f32>()) / 5.0).max(0.0);
+    let mut x = inner.min.x;
+    for (i, p) in place::ALL.into_iter().enumerate() {
+        let r = Rect::new(x, inner.min.y, asked[i] + spare, 48.0);
+        let b = Btn::tap(Tap::Section(i)).tab(i == section);
+        cx.button(&format!("to-{}", p.0), r, names[i], b);
+        x = r.max.x + 4.0;
+    }
+    let leave = Rect::new(inner.max.x - out, inner.min.y, out, 48.0);
+    cx.button("leave", leave, "Leave", Btn::tap(Tap::Home).key("Esc"));
+    let list = Rect::new(inner.min.x, inner.min.y + 54.0, inner.w(), inner.h() - 54.0);
     kit::options(cx, list, opts, 1);
 }
 
@@ -104,8 +151,12 @@ pub fn wait(cx: &mut Cx<'_>) {
     }
     let hours = choices.into_iter().map(|(label, t)| kit::until(cx, label, t));
     let opts: Vec<Opt> = onward.into_iter().chain(hours).collect();
-    let wide = cx.t(400.0).min(520.0);
-    let tall = kit::options_height(cx, &opts, wide - 18.0);
+    let mut wide = cx.t(400.0).min(520.0);
+    let room = kit::safe(cx).h() - 80.0;
+    if kit::crowded(cx, &opts, wide - 18.0, room) {
+        wide = kit::safe(cx).w() - 8.0;
+    }
+    let tall = kit::height_across(cx, &opts, wide - 18.0, room);
     let body = kit::side(cx, "Wait", Some(("Leave", Tap::Home)), wide, tall);
     kit::options(cx, body, opts, 1);
 }

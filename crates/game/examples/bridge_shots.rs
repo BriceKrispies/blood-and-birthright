@@ -1,6 +1,6 @@
 //! The bridge as the game draws it, with the interface over it: the table, those round it and each ending, seen
 //! by the same camera the game uses. For the developer's eyes.
-//! Usage: `cargo run -p bb-game --example bridge_shots -- <out> [720p|phone]`
+//! Usage: `cargo run -p bb-game --example bridge_shots -- <out> [720p|phone|small]`
 mod offscreen;
 use bb_game::app::Campaign;
 use bb_game::asset::Model;
@@ -74,7 +74,8 @@ fn picture(set: &Set<'_>, game: &mut Campaign, ui: &mut Ui, label: &str) {
         r.add_batch(id, instances, false);
     }
     if spot == Spot::Tollhouse {
-        for piece in dressing::shown(&game.world) {
+        let at_table = matches!(ui.stage(&game.world), Stage::Table | Stage::AtTable(_));
+        for piece in dressing::shown(&game.world, at_table) {
             let id = r.add_model(&dressing::model(*piece));
             r.add_batch(id, vec![Instance::at(Mat4::IDENTITY)], false);
         }
@@ -151,7 +152,7 @@ fn picture(set: &Set<'_>, game: &mut Campaign, ui: &mut Ui, label: &str) {
     let behind = image::open(&path).expect("the picture").to_rgba8();
 
     let mut vp = Viewport::new(size.0, size.1, density);
-    if set.name == "phone" {
+    if set.name != "720p" {
         (vp.safe.left, vp.safe.right, vp.safe.bottom) = (47.0, 47.0, 21.0);
     }
     let input = UiInput {
@@ -187,7 +188,11 @@ fn main() {
     let only = std::env::args().nth(2);
     std::fs::create_dir_all(&out).expect("an output folder");
     let faces = std::fs::read("assets/portraits.png").ok();
-    for (name, size) in [("720p", (1280, 720, 1.0)), ("phone", (844, 390, 2.0))] {
+    for (name, size) in [
+        ("720p", (1280, 720, 1.0)),
+        ("phone", (844, 390, 2.0)),
+        ("small", (740, 360, 2.0)),
+    ] {
         if only.as_deref().is_some_and(|o| o != name) {
             continue;
         }
