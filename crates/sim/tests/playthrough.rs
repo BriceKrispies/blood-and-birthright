@@ -210,7 +210,7 @@ fn bargain_route_is_fast_needs_a_defence_and_leaves_its_bill() {
         .find(|d| d.title.contains("Heron Bridge"))
         .expect("the winter's question about the bridge");
     assert!(
-        asked.prompt.contains("old arrangement"),
+        asked.prompt.contains("six come out"),
         "asked as if the tolls were not running: {}",
         asked.prompt
     );
