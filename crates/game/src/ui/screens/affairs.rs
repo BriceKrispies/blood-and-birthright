@@ -1,0 +1,321 @@
+//! The house's business: what waits for an answer, what has been promised, the passing of time, the bridge and
+//! the family.
+use super::super::Tap;
+use super::super::draw::Rect;
+use super::super::text::{Face, TextStyle};
+use super::super::theme;
+use super::super::widgets::{Btn, Cx};
+use super::kit::{self, Opt};
+use bb_sim::ids::{item, person::*};
+use bb_sim::world::charter;
+use bb_sim::world::journal::item_name;
+use bb_sim::world::promises::{Pledge, Status};
+use bb_sim::world::succession::{CharterOption, Milestone, Phase, unmet};
+use bb_sim::{Action, Spot};
+
+pub const WAITING: usize = 0;
+pub const PROMISES: usize = 1;
+pub const TIME: usize = 2;
+pub const BRIDGE: usize = 3;
+pub const FAMILY: usize = 4;
+
+const SECTIONS: [(&str, &str); 5] = [
+    ("aff-waiting", "Waiting"),
+    ("aff-promises", "Promises"),
+    ("aff-time", "Time"),
+    ("aff-bridge", "Bridge"),
+    ("aff-family", "Family"),
+];
+
+pub fn draw(cx: &mut Cx<'_>) {
+    let body = kit::frame(cx, "Affairs of the house", Some(("Leave", Tap::Home)));
+    let section = cx.sel.section.min(FAMILY);
+    let tw = (body.w() - 4.0 * 4.0) / 5.0;
+    for (i, (key, label)) in SECTIONS.iter().enumerate() {
+        let r = Rect::new(body.min.x + i as f32 * (tw + 4.0), body.min.y, tw, 48.0);
+        cx.button(key, r, label, Btn::tap(Tap::Section(i)).primary_if(i == section));
+    }
+    let r = Rect::new(body.min.x, body.min.y + 54.0, body.w(), body.h() - 54.0);
+    match section {
+        PROMISES => promises(cx, r),
+        TIME => time(cx, r),
+        BRIDGE => bridge(cx, r),
+        FAMILY => family(cx, r),
+        _ => waiting(cx, r),
+    }
+}
+
+/// A heading of running text above a list of choices.
+fn lead_and(cx: &mut Cx<'_>, r: Rect, lead: &[String], share: f32, opts: Vec<Opt>, columns: usize) {
+    if opts.is_empty() {
+        return kit::text(cx, r, lead, theme::INK);
+    }
+    let tall = (r.h() * share).max(48.0);
+    kit::text(cx, Rect::new(r.min.x, r.min.y, r.w(), tall), lead, theme::INK);
+    let list = Rect::new(r.min.x, r.min.y + tall + 6.0, r.w(), r.h() - tall - 6.0);
+    kit::options(cx, list, opts, columns);
+}
+
+fn waiting(cx: &mut Cx<'_>, r: Rect) {
+    let w = cx.world;
+    let open: Vec<_> = w.decisions.iter().filter(|(_, d)| d.answer.is_none()).collect();
+    if open.is_empty() {
+        let line = "Nothing waits for your answer.".to_string();
+        return kit::text(cx, r, &[line], theme::INK);
+    }
+    let pick = cx.sel.pick % open.len();
+    let (&id, d) = open[pick];
+    let lead = vec![
+        format!("{} ({} of {}). {}", d.title, pick + 1, open.len(), d.prompt),
+        format!("To be settled at {}, by {}.", d.at.name(), d.deadline.date()),
+    ];
+    let mut way = Vec::new();
+    if w.player_spot != d.at {
+        let go = Action::Travel { to: d.at };
+        let mut o = kit::act(cx, "Go there", go).primary();
+        o.note = String::new();
+        way.push(o);
+    }
+    if open.len() > 1 {
+        way.push(Opt::new(
+            "next-matter",
+            "Next matter",
+            "",
+            Tap::Pick((pick + 1) % open.len()),
+        ));
+    }
+    // The matter and the way there on the left, the answers on the right.
+    let (left, right) = r.split_left(r.w() * 0.46);
+    let right = Rect::new(right.min.x + 10.0, right.min.y, right.w() - 10.0, right.h());
+    let foot = if way.is_empty() { 0.0 } else { 58.0 };
+    let words = Rect::new(left.min.x, left.min.y, left.w(), left.h() - foot);
+    kit::text(cx, words, &lead, theme::INK);
+    if !way.is_empty() {
+        let columns = way.len();
+        let at = Rect::new(left.min.x, left.max.y - 52.0, left.w(), 52.0);
+        kit::options(cx, at, way, columns);
+    }
+    let mut opts = Vec::new();
+    for (n, c) in d.choices.iter().enumerate() {
+        let action = Action::Decide { id, option: n as u8 };
+        let mut o = kit::act(cx, c.label.clone(), action);
+        o.note = if let Some(why) = c.needs.iter().find_map(|need| unmet(w, need)) {
+            format!("{} {why}", c.cost)
+        } else if w.player_spot != d.at {
+            format!("{} Settle it in person.", c.cost)
+        } else {
+            c.cost.clone()
+        };
+        opts.push(o);
+    }
+    kit::options(cx, right, opts, 1);
+}
+
+fn promises(cx: &mut Cx<'_>, r: Rect) {
+    let w = cx.world;
+    let mut lead: Vec<String> = w
+        .promises
+        .values()
+        .map(|p| {
+            let state = match p.status {
+                Status::Made => format!("due {}", p.term.due().date()),
+                Status::Due => "DUE NOW".to_string(),
+                Status::Kept => "kept".to_string(),
+                Status::Broken => "broken".to_string(),
+            };
+            format!(
+                "To {}: {}. {state}.",
+                w.people[&p.to].name,
+                kit::term_words(p.term)
+            )
+        })
+        .collect();
+    if lead.is_empty() {
+        lead.push("The house has given no promises. They are made face to face.".to_string());
+    }
+    lead.push(format!(
+        "Goldacre stores: {} measures, {} of them locked away.",
+        w.grain.stock, w.grain.reserve
+    ));
+    let mut opts = Vec::new();
+    for (what, label, spot) in [
+        (
+            Pledge::GrainReserve,
+            "Lock away the grain reserve",
+            Spot::GrainStores,
+        ),
+        (Pledge::Chapel, "Pay for the chapel roof", Spot::Chapel),
+    ] {
+        let due = w
+            .promises
+            .values()
+            .any(|p| p.term.pledge() == what && matches!(p.status, Status::Made | Status::Due));
+        if !due {
+            continue;
+        }
+        let action = Action::Endow { what };
+        if w.check(w.player, &action).is_err() && w.player_spot != spot {
+            let go = Action::Travel { to: spot };
+            opts.push(kit::act(cx, format!("Go to {}", spot.name()), go));
+        }
+        opts.push(kit::act(cx, label, action));
+    }
+    lead_and(cx, r, &lead, 0.5, opts, 2);
+}
+
+fn time(cx: &mut Cx<'_>, r: Rect) {
+    let w = cx.world;
+    let mut lead = vec![format!("Today is {}.", w.now.date())];
+    lead.extend(kit::pending(w));
+    let mut opts = Vec::new();
+    if let Some(m) = Milestone::ALL.into_iter().find(|m| m.time() > w.now)
+        && w.phase() != Phase::Heir
+    {
+        let action = Action::AdvanceTo { to: m };
+        let label = format!("Let time pass to: {}", kit::milestone_name(m));
+        let mut o = kit::act(cx, label, action).primary();
+        if o.enabled {
+            o.note = format!("Until {}. You will be asked to confirm.", m.time().date());
+        }
+        opts.push(o);
+    } else {
+        lead.push("There is no more time to let pass: the bridge is yours to settle.".to_string());
+    }
+    lead_and(cx, r, &lead, 0.6, opts, 1);
+}
+
+fn charter_label(o: CharterOption) -> &'static str {
+    match o {
+        CharterOption::RenewToHolt => "Renew the company's lease",
+        CharterOption::ReturnToCrown => "Return the bridge to the Crown",
+        CharterOption::BuyOut => "Buy the company out",
+        CharterOption::SharedLease => "Share the bridge with the guild",
+        CharterOption::FreeBridge => "Free the bridge of its toll",
+    }
+}
+
+fn bridge(cx: &mut Cx<'_>, r: Rect) {
+    let w = cx.world;
+    let totals = w.toll_totals();
+    let mut lead = vec![format!(
+        "Tolls {}. Collected {}, diverted {}, held for the piers {}, costs {}, received {} gold. Treasury {} gold.",
+        if w.tolls_active { "running" } else { "suspended" },
+        totals.collected.whole_gold(),
+        totals.diverted.whole_gold(),
+        totals.repairs.whole_gold(),
+        totals.costs.whole_gold(),
+        totals.received.whole_gold(),
+        w.treasury.whole_gold(),
+    )];
+    let mut opts = Vec::new();
+    let go = |cx: &Cx<'_>, opts: &mut Vec<Opt>| {
+        if cx.world.player_spot != Spot::Tollhouse {
+            let a = Action::Travel { to: Spot::Tollhouse };
+            opts.push(kit::act(cx, "Go to the tollhouse", a).primary());
+        }
+    };
+    if w.phase() == Phase::Heir {
+        let c = charter::case(w);
+        if !c.heard_claim {
+            lead.push("Piers Holt claims the bridge. Hear him out before anything can be bound.".to_string());
+        } else {
+            let names: Vec<&str> = c.witnesses.iter().map(|p| w.people[p].name.as_str()).collect();
+            let papers: Vec<&str> = item::EVIDENCE
+                .into_iter()
+                .filter(|i| w.holder.get(i) == Some(&w.player))
+                .map(item_name)
+                .collect();
+            let list = |v: &[&str]| {
+                if v.is_empty() {
+                    "none".to_string()
+                } else {
+                    v.join(", ")
+                }
+            };
+            lead.push(format!("Witnesses who have told you: {}.", list(&names)));
+            lead.push(format!("Papers in your hand: {}.", list(&papers)));
+            lead.push(format!(
+                "Holt's price to be gone: {} gold. {}",
+                c.price.whole_gold(),
+                if c.proof {
+                    "The Crown would hear what you have."
+                } else {
+                    "Not yet enough for the Crown."
+                }
+            ));
+        }
+        go(cx, &mut opts);
+        opts.push(Opt::new(
+            "find-piers",
+            "Speak with Piers Holt",
+            "",
+            Tap::Talk(PIERS),
+        ));
+        for o in [CharterOption::BuyOut, CharterOption::SharedLease] {
+            let label = format!("Put to Holt: {}", charter_label(o).to_lowercase());
+            opts.push(kit::act(cx, label, Action::Negotiate { option: o }));
+        }
+        for o in [
+            CharterOption::RenewToHolt,
+            CharterOption::ReturnToCrown,
+            CharterOption::BuyOut,
+            CharterOption::SharedLease,
+            CharterOption::FreeBridge,
+        ] {
+            let label = format!("Seal it: {}", charter_label(o).to_lowercase());
+            opts.push(kit::act(cx, label, Action::SettleCharter { option: o }));
+        }
+    } else {
+        if !w.tolls_active {
+            go(cx, &mut opts);
+        }
+        let honest = Action::EnactTolls { honest: true };
+        let old = Action::EnactTolls { honest: false };
+        opts.push(kit::act(cx, "Reopen the tolls with an open count", honest));
+        opts.push(kit::act(cx, "Reopen the tolls on the old arrangement", old));
+    }
+    lead_and(cx, r, &lead, 0.36, opts, 2);
+}
+
+fn family(cx: &mut Cx<'_>, r: Rect) {
+    let w = cx.world;
+    let a = if w.player == HUGH_VALE { HUGH_VALE } else { YSABEL };
+    let name = w.people[&a].name.clone();
+    if let Some(spouse) = w.people[&a].spouse {
+        let line = format!("{name} is married to {}.", w.people[&spouse].name);
+        return kit::text(cx, r, &[line], theme::INK);
+    }
+    let mut matches: Vec<_> = w
+        .residents()
+        .filter(|(b, _)| w.check(w.player, &Action::ArrangeMarriage { a, b: **b }).is_ok())
+        .collect();
+    matches.sort_by_key(|(id, p)| (-p.opinion, id.0));
+    let opts: Vec<Opt> = matches
+        .into_iter()
+        .take(6)
+        .map(|(&b, p)| {
+            let label = format!(
+                "{}, {}, {}",
+                p.name,
+                w.now.year() - p.born,
+                kit::role(w, b).to_lowercase()
+            );
+            let mut o = kit::act(cx, label, Action::ArrangeMarriage { a, b });
+            o.note = format!("Opinion of the house {:+}. Dowry 30 gold.", p.opinion);
+            o
+        })
+        .collect();
+    let lead = if opts.is_empty() {
+        if w.treasury.whole_gold() < 30 {
+            "The treasury cannot pay a dowry.".to_string()
+        } else {
+            format!("There is no match to arrange for {name} now.")
+        }
+    } else {
+        format!("A marriage for {name}.")
+    };
+    let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Italic, theme::INK);
+    let h = cx.paragraph(r, &lead, st);
+    let list = Rect::new(r.min.x, r.min.y + h + 8.0, r.w(), r.h() - h - 8.0);
+    kit::options(cx, list, opts, 2);
+}

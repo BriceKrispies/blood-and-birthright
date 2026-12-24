@@ -610,6 +610,12 @@ pub(crate) fn present_to_audit(w: &mut World, actor: PersonId, item: ItemId, cau
 }
 
 impl World {
+    /// What the keeper of a piece would ask for it now, or `None` while they would not part with it.
+    pub fn obtain_fee(&self, actor: PersonId, object: ItemId) -> Option<Money> {
+        self.holder.get(&object)?;
+        obtain_terms(self, actor, object).ok()
+    }
+
     /// Where the holder of a piece is now. `None` once it is lost.
     pub fn evidence_spot(&self, object: ItemId) -> Option<Spot> {
         self.holder.get(&object).map(|h| self.locate(*h))

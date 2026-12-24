@@ -1,0 +1,463 @@
+//! Pictures of the campaign screens, reached by pressing their controls, in the phone and 720p layouts, through
+//! the installed Vulkan driver (lavapipe on the test machine). The street behind them is not drawn.
+//!
+//! Usage: `cargo run -p bb-game --example ui_campaign_shots -- <output directory>`
+use bb_game::app::Campaign;
+use bb_game::store::{Memory, Store};
+use bb_game::ui::input::{Phase, PointerEvent};
+use bb_game::ui::{Nav, Screen, Ui, UiInput, Viewport, gpu::UiRenderer, id};
+use bb_sim::ids::{item, person::*};
+use bb_sim::world::council::{Answer, CouncilMove, Theme};
+use bb_sim::world::dialogue::Topic;
+use bb_sim::world::succession::{CharterOption, Milestone};
+use bb_sim::{Action, PersonId, Spot, Time};
+
+const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
+struct Shooter<'a> {
+    device: &'a wgpu::Device,
+    queue: &'a wgpu::Queue,
+    out: &'a str,
+    size: (&'a str, u32, u32, f32),
+    game: Campaign,
+    ui: Ui,
+}
+
+impl Shooter<'_> {
+    fn viewport(&self) -> Viewport {
+        let (_, w, h, p) = self.size;
+        Viewport::new((w as f32 * p) as u32, (h as f32 * p) as u32, p)
+    }
+
+    fn frame(&mut self, pointers: Vec<PointerEvent>) -> bb_game::ui::draw::DrawList {
+        self.game.tell(&mut self.ui);
+        let input = UiInput {
+            pointers,
+            dt: 1.0 / 30.0,
+            ..UiInput::default()
+        };
+        let vp = self.viewport();
+        let out = self.ui.frame(&input, &self.game.world, vp);
+        for command in out.commands {
+            self.game.obey(&mut self.ui, command);
+        }
+        out.draw
+    }
+
+    /// Escape, as the keys do it.
+    fn frame_back(&mut self) {
+        self.game.tell(&mut self.ui);
+        let input = UiInput {
+            nav: vec![Nav::Back],
+            ..UiInput::default()
+        };
+        let vp = self.viewport();
+        let _ = self.ui.frame(&input, &self.game.world, vp);
+    }
+
+    fn shot(&mut self, name: &str) {
+        self.frame(Vec::new());
+        let list = self.frame(Vec::new());
+        let (size, w, h, p) = self.size;
+        let (w, h) = ((w as f32 * p) as u32, (h as f32 * p) as u32);
+        let pixels = render(self.device, self.queue, &mut self.ui, &list, w, h);
+        let file = format!("{}/{name}-{size}.png", self.out);
+        image::RgbaImage::from_raw(w, h, pixels)
+            .expect("image size")
+            .save(&file)
+            .expect("write png");
+        eprintln!("wrote {file}");
+    }
+
+    fn press(&mut self, key: &str) {
+        for _ in 0..8 {
+            self.frame(Vec::new());
+            self.frame(Vec::new());
+            let want = id(key);
+            if let Some(at) = self
+                .ui
+                .hits()
+                .iter()
+                .find(|h| h.id == want)
+                .map(|h| h.rect.center())
+            {
+                let touch = |phase| PointerEvent {
+                    id: 1,
+                    phase,
+                    pos: at,
+                };
+                self.frame(vec![touch(Phase::Down), touch(Phase::Up)]);
+                self.frame(Vec::new());
+                return;
+            }
+            let more = id("more");
+            let Some(at) = self
+                .ui
+                .hits()
+                .iter()
+                .find(|h| h.id == more)
+                .map(|h| h.rect.center())
+            else {
+                break;
+            };
+            let touch = |phase| PointerEvent {
+                id: 1,
+                phase,
+                pos: at,
+            };
+            self.frame(vec![touch(Phase::Down), touch(Phase::Up)]);
+        }
+        panic!("no control '{key}' on {:?}", self.ui.top());
+    }
+
+    fn act(&mut self, action: Action) {
+        self.press(&format!("act-{action:?}"));
+        if self.ui.top() == Screen::Confirm {
+            self.press("confirm-yes");
+        }
+    }
+
+    /// Does something through the simulation alone, to get on to the next picture.
+    fn skip(&mut self, action: Action) {
+        let me = self.game.world.player;
+        self.game
+            .world
+            .apply(me, action.clone())
+            .unwrap_or_else(|e| panic!("{action:?}: {e}"));
+    }
+
+    fn to(&mut self, spot: Spot) {
+        if self.game.world.player_spot != spot {
+            self.skip(Action::Travel { to: spot });
+        }
+    }
+
+    fn at(&mut self, day: u32, hour: u32) {
+        self.skip(Action::WaitUntil {
+            at: Time::at(1462, 10, day, hour, 0),
+        });
+    }
+
+    fn talk(&mut self, who: PersonId) {
+        self.press("hud-people");
+        self.press(&format!("person-{}", who.0));
+    }
+
+    fn get(&mut self, object: bb_sim::ItemId) {
+        self.skip(Action::Obtain { item: object });
+        self.skip(Action::Inspect { item: object });
+    }
+
+    fn campaign(&mut self) {
+        let letter = item::YSABEL_LETTER;
+        self.shot("01-title");
+        self.press("title-new");
+        self.shot("02-street-offer");
+        self.press("talk");
+        self.shot("03-talk-ysabel");
+        self.act(Action::TakeOfferedItem {
+            item: letter,
+            from: YSABEL,
+        });
+        self.shot("04-talk-answer-seal");
+        self.press("leave");
+        self.shot("05-street-letter-card");
+        self.act(Action::ReadItem { item: letter });
+        self.shot("06-letter");
+        self.press("leave");
+        for (open, name) in [
+            ("minimap", "06a-estates"),
+            ("vote-tracker", "06b-council"),
+            ("hud-dynasty", "06c-dynasty"),
+            ("hud-journal", "06d-journal"),
+        ] {
+            self.press(open);
+            self.shot(name);
+            self.frame_back();
+        }
+        self.press("hud-people");
+        self.shot("07-people");
+        self.press("leave");
+        self.press("hud-travel");
+        self.shot("08-travel");
+        self.press("leave");
+        self.press("hud-wait");
+        self.shot("09-wait");
+        self.press("leave");
+
+        self.to(Spot::FerryLanding);
+        self.get(item::FERRY_BOOK);
+        self.at(15, 8);
+        self.to(Spot::Guildhall);
+        self.skip(Action::Talk {
+            with: CLERK,
+            topic: Topic::Ledger,
+        });
+        self.get(item::GUILD_REGISTER);
+        self.press("hud-things");
+        self.press(&format!("thing-{}", item::FERRY_BOOK.0));
+        self.shot("10-things");
+        self.act(Action::Compare {
+            a: item::FERRY_BOOK,
+            b: item::GUILD_REGISTER,
+        });
+        self.press("thing-case");
+        self.shot("11-case");
+        self.act(Action::Accuse {
+            subject: bb_sim::world::toll::Subject::Beran,
+        });
+        self.press("leave");
+        self.talk(AGNES);
+        self.press("tab-matters");
+        self.shot("12-matters");
+        self.press("leave");
+        self.press("hud-affairs");
+        self.press("aff-promises");
+        self.shot("13-promises");
+        self.press("leave");
+        self.press("hud-menu");
+        self.press("pause-save");
+        self.press("slot-0");
+        self.shot("14-pause");
+        self.press("pause-load");
+        self.shot("15-load");
+        self.press("leave");
+        self.press("pause-resume");
+
+        self.at(17, 9);
+        self.to(Spot::CouncilChamber);
+        let open = self.game.world.vote_at.plus_minutes(-45);
+        self.skip(Action::WaitUntil { at: open });
+        self.shot("16-chamber-street");
+        self.press("take-seat");
+        self.shot("17-sitting-arrivals");
+        self.act(Action::Council {
+            step: CouncilMove::Open,
+        });
+        self.shot("18-sitting-address");
+        self.act(Action::Council {
+            step: CouncilMove::Speak(Theme::Candour),
+        });
+        self.shot("19-sitting-challenge");
+        self.act(Action::Council {
+            step: CouncilMove::Answer(Answer::Admit),
+        });
+        self.shot("20-sitting-evidence");
+        self.act(Action::Council {
+            step: CouncilMove::Rest,
+        });
+        for _ in 0..3 {
+            self.act(Action::Council {
+                step: CouncilMove::Call,
+            });
+        }
+        self.shot("21-sitting-voting");
+        while self.game.world.session.is_some() {
+            self.act(Action::Council {
+                step: CouncilMove::Call,
+            });
+        }
+        self.shot("22-sitting-result");
+        self.press("rise");
+        self.skip(Action::AdvanceTo {
+            to: Milestone::Winter1462,
+        });
+        self.press("hud-affairs");
+        self.shot("23-decision");
+        self.press("aff-time");
+        self.shot("24-time");
+        self.act_until_hugh();
+        self.shot("25-heir");
+        self.press("heir-go");
+        self.shot("26-street-hugh");
+        for (open, name) in [
+            ("hud-dynasty", "26a-dynasty-hugh"),
+            ("minimap", "26b-estates-hugh"),
+        ] {
+            self.press(open);
+            self.shot(name);
+            self.frame_back();
+        }
+        self.press("hud-affairs");
+        self.press("aff-family");
+        self.shot("27-family");
+        self.press("aff-bridge");
+        self.shot("28-bridge");
+        self.press("leave");
+        self.to(Spot::Tollhouse);
+        self.skip(Action::Talk {
+            with: PIERS,
+            topic: Topic::Charter,
+        });
+        self.press("hud-affairs");
+        self.press("aff-bridge");
+        self.act(Action::SettleCharter {
+            option: CharterOption::RenewToHolt,
+        });
+        self.shot("29-ending");
+        self.press("end-credits");
+        self.shot("30-credits");
+    }
+
+    /// The remaining years, answering whatever must be answered with its last choice.
+    fn act_until_hugh(&mut self) {
+        for m in Milestone::ALL {
+            let waiting: Vec<_> = self
+                .game
+                .world
+                .decisions
+                .iter()
+                .filter(|(_, d)| d.answer.is_none() && self.game.world.player == EDRIC)
+                .map(|(id, d)| (*id, d.at, d.choices.len() as u8))
+                .collect();
+            for (decision, spot, count) in waiting {
+                self.to(spot);
+                if self.game.world.decisions[&decision].answer.is_none() {
+                    self.skip(Action::Decide {
+                        id: decision,
+                        option: count - 1,
+                    });
+                }
+            }
+            if self.game.world.now < m.time() {
+                self.skip(Action::AdvanceTo { to: m });
+            }
+        }
+        self.frame(Vec::new());
+    }
+}
+
+fn main() {
+    let out = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "campaign-shots".to_string());
+    std::fs::create_dir_all(&out).expect("create output directory");
+    pollster::block_on(run(&out));
+}
+
+async fn run(out: &str) {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let adapter = instance
+        .request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::LowPower,
+            force_fallback_adapter: false,
+            compatible_surface: None,
+            apply_limit_buckets: false,
+        })
+        .await
+        .expect("no Vulkan adapter; is the llvmpipe (lavapipe) driver installed?");
+    let (device, queue) = adapter
+        .request_device(&wgpu::DeviceDescriptor::default())
+        .await
+        .expect("device");
+    for size in [("phone", 844, 390, 2.0), ("720p", 1280, 720, 1.0)] {
+        let mut shooter = Shooter {
+            device: &device,
+            queue: &queue,
+            out,
+            size,
+            game: Campaign::new(Store::new(Box::new(Memory::default()))),
+            ui: Ui::new(),
+        };
+        shooter.campaign();
+    }
+}
+
+fn render(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    ui: &mut Ui,
+    list: &bb_game::ui::draw::DrawList,
+    w: u32,
+    h: u32,
+) -> Vec<u8> {
+    let target = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("shot"),
+        size: wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+        texture_binding_view_dimension: Some(wgpu::TextureViewDimension::D2),
+    });
+    let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+    let mut renderer = UiRenderer::new(device, FORMAT, 1024);
+    renderer.prepare(device, queue, list, ui.atlas_mut(), (w, h));
+    // Tone-mapped background: the shot is the interface alone over a dark field.
+    let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("shot") });
+    {
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("ui"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color {
+                        r: 0.04,
+                        g: 0.06,
+                        b: 0.09,
+                        a: 1.0,
+                    }),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        renderer.draw(&mut pass, list, (w, h));
+    }
+    let row = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+    let buf = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("readback"),
+        size: (row * h) as u64,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    enc.copy_texture_to_buffer(
+        wgpu::TexelCopyTextureInfo {
+            texture: &target,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        wgpu::TexelCopyBufferInfo {
+            buffer: &buf,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(row),
+                rows_per_image: Some(h),
+            },
+        },
+        wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        },
+    );
+    queue.submit(Some(enc.finish()));
+    let slice = buf.slice(..);
+    let (tx, rx) = std::sync::mpsc::channel();
+    slice.map_async(wgpu::MapMode::Read, move |r| {
+        let _ = tx.send(r);
+    });
+    device.poll(wgpu::PollType::wait_indefinitely()).expect("poll");
+    rx.recv().expect("map").expect("map ok");
+    let data = slice.get_mapped_range().expect("mapped range");
+    let mut out = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h as usize {
+        let start = y * row as usize;
+        out.extend_from_slice(&data[start..start + (w * 4) as usize]);
+    }
+    drop(data);
+    buf.unmap();
+    out
+}

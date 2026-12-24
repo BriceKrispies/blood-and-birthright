@@ -6,10 +6,11 @@ use crate::{
     input::{Command, Device, Input},
     render::{Instance, Light, Quality, Renderer},
     scene::Scene,
+    store::Store,
     street::{Place, Walker},
-    ui::{self, StartKind, Ui, UiCommand, UiInput, Viewport, gpu::UiRenderer},
+    ui::{self, StartKind, Ui, UiCommand, UiInput, Viewport, gpu::UiRenderer, screens::people},
 };
-use bb_sim::{PersonId, World, ids::person::YSABEL};
+use bb_sim::{Action, World};
 use glam::{Mat4, Vec2, Vec3};
 use std::sync::Arc;
 use web_time::Instant;
@@ -26,6 +27,9 @@ enum Arrived {
     Graphics(Box<Graphics>),
     File(String, Result<Vec<u8>, String>),
     Failed(String),
+    /// The page was hidden or is being left.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    Hidden,
 }
 
 struct Graphics {
@@ -99,16 +103,169 @@ struct Actor {
     batch: usize,
 }
 
+/// The running campaign and what the shell keeps beside it. It carries out what the interface asks, so that
+/// the same code serves the window and the tests.
+pub struct Campaign {
+    pub world: World,
+    pub walker: Walker,
+    pub store: Store,
+    /// A campaign has been started or loaded, so there is something worth saving.
+    started: bool,
+    /// Real seconds not yet turned into a minute of the world's day.
+    unspent: f32,
+    pub quitting: bool,
+}
+
+/// Acts after which the game saves itself.
+fn worth_saving(action: &Action) -> bool {
+    !matches!(
+        action,
+        Action::Talk { .. } | Action::Inspect { .. } | Action::Compare { .. } | Action::WaitUntil { .. }
+    )
+}
+
+impl Campaign {
+    pub fn new(store: Store) -> Self {
+        Campaign {
+            world: World::new(1462),
+            walker: Walker::opening(),
+            store,
+            started: false,
+            unspent: 0.0,
+            quitting: false,
+        }
+    }
+
+    /// Gives the interface the settings kept from last time.
+    pub fn restore(&self, ui: &mut Ui) {
+        if let Some(settings) = self.store.settings() {
+            ui.settings = settings;
+        }
+        self.tell(ui);
+    }
+
+    /// What the interface needs to know from outside the world: who is faced, and what is saved.
+    pub fn tell(&self, ui: &mut Ui) {
+        ui.reach = people::in_reach(&self.world, self.walker.at, self.walker.facing());
+        if ui.sel.saves != self.store.slots() {
+            ui.sel.saves = self.store.slots().to_vec();
+        }
+    }
+
+    /// Saves the moment, for a lost focus, a hidden page or a closing window.
+    pub fn suspend(&mut self) {
+        if self.started
+            && self.world.ending.is_none()
+            && let Err(e) = self.store.autosave(&self.world)
+        {
+            log::error!("autosave: {e}");
+        }
+    }
+
+    /// The world's day goes on while the player is on the street.
+    pub fn pass(&mut self, ui: &Ui, dt: f32) {
+        if !ui.on_street() || self.world.session.is_some() {
+            return;
+        }
+        self.unspent += dt;
+        while self.unspent >= MINUTE {
+            self.unspent -= MINUTE;
+            self.world.advance(1);
+        }
+    }
+
+    fn arrive(&mut self) {
+        self.walker = Walker::opening();
+    }
+
+    fn open(&mut self, ui: &mut Ui, world: World) {
+        self.world = world;
+        self.arrive();
+        self.unspent = 0.0;
+        self.started = true;
+        ui.enter_game();
+    }
+
+    /// Carries out what the interface asks for. The world decides whether an action is allowed.
+    pub fn obey(&mut self, ui: &mut Ui, command: UiCommand) {
+        match command {
+            UiCommand::Act { actor, action } => match self.world.apply(actor, action.clone()) {
+                Ok(_) => {
+                    if matches!(action, Action::Travel { .. } | Action::AdvanceTo { .. }) {
+                        self.arrive();
+                    }
+                    if worth_saving(&action) {
+                        self.suspend();
+                    }
+                }
+                Err(refusal) => ui.refused(refusal.to_string()),
+            },
+            UiCommand::Start(StartKind::NewGame) => {
+                self.open(ui, World::new(self.world.seed));
+            }
+            UiCommand::Start(StartKind::Continue) => match self.store.latest() {
+                Some(slot) => self.obey(ui, UiCommand::Load(slot)),
+                None => ui.say("There is no saved game to continue.".into()),
+            },
+            UiCommand::Start(StartKind::Load) => {}
+            UiCommand::Load(slot) => match self.store.load(slot) {
+                Ok(world) => {
+                    self.open(ui, world);
+                    ui.sel.news = recap(&self.world);
+                }
+                Err(why) => ui.say(why),
+            },
+            UiCommand::Save(slot) => match self.store.save(slot, &self.world) {
+                Ok(()) => ui.say(format!("Saved as {}.", slot.title())),
+                Err(why) => ui.say(format!("Not saved: {why}.")),
+            },
+            UiCommand::Approach(who) => {
+                if let Some(at) = people::beside(&self.world, who) {
+                    self.walker.at = at;
+                    (self.walker.yaw, self.walker.look_yaw, self.walker.speed) = (0.0, 0.0, 0.0);
+                }
+            }
+            UiCommand::Settings(settings) => {
+                if let Err(e) = self.store.save_settings(&settings) {
+                    log::error!("settings: {e}");
+                }
+            }
+            UiCommand::ToTitle => {
+                self.suspend();
+                self.started = false;
+            }
+            UiCommand::Quit => {
+                self.suspend();
+                self.quitting = true;
+            }
+            UiCommand::Resume => {}
+        }
+        self.tell(ui);
+    }
+}
+
+/// On coming back: the date, the next appointment and what is owed, from what the character knows.
+fn recap(world: &World) -> Vec<String> {
+    let mut lines = vec![format!("It is {}.", ui::screens::kit::when(world.now))];
+    if !world.council_done {
+        lines.push(format!(
+            "The council votes {}.",
+            ui::screens::kit::when(world.vote_at)
+        ));
+    }
+    lines.extend(ui::screens::kit::pending(world));
+    lines
+}
+
 struct App {
     proxy: EventLoopProxy<Arrived>,
     window: Option<Arc<Window>>,
     graphics: Option<Graphics>,
     input: Input,
-    world: World,
+    game: Campaign,
     place: Place,
     /// Where to put models that are still on their way.
     expected: Vec<(String, Vec<Instance>)>,
-    walker: Walker,
     player: Option<Actor>,
     started: Instant,
     last: Instant,
@@ -121,20 +278,13 @@ struct App {
     claimed: Vec<u64>,
     cursor: Vec2,
     mouse_held: bool,
-    /// Real seconds not yet turned into a minute of the world's day.
-    unspent: f32,
-    quitting: bool,
 }
 
-/// Where Ysabel waits when the game begins.
-const YSABEL_SPOT: Vec3 = Vec3::new(0.85, 0.0, -0.55);
 const SCENE: &str = "environment/crownmarket.json";
 /// The mouse, among the touch identities.
 const MOUSE: u64 = u64::MAX;
 /// Real seconds to one minute of the world's day while walking.
 const MINUTE: f32 = 2.0;
-/// How near a person must be to deal with them, in metres.
-const REACH: f32 = 2.2;
 /// Longest step the game takes at once, so that a pause never throws the player across the street.
 const LONGEST_FRAME: f32 = 0.1;
 
@@ -187,13 +337,13 @@ impl App {
 
     fn update(&mut self, dt: f32) {
         let look = self.input.take_look();
-        self.walker.look(look);
-        self.ui.reach = self.person_in_reach();
+        self.game.walker.look(look);
+        self.game.tell(&mut self.ui);
         for c in self.input.take_commands() {
             use ui::Nav;
             match c {
                 Command::Interact => {
-                    if let Some(c) = self.ui.interact(&self.world) {
+                    if let Some(c) = self.ui.interact(&self.game.world) {
                         self.obey(c);
                     }
                 }
@@ -212,13 +362,9 @@ impl App {
             }
             return;
         }
-        self.unspent += dt;
-        while self.unspent >= MINUTE {
-            self.unspent -= MINUTE;
-            self.world.advance(1);
-        }
+        self.game.pass(&self.ui, dt);
         let (want, run) = self.input.movement();
-        self.walker.update(&self.place, want, run, dt);
+        self.game.walker.update(&self.place, want, run, dt);
     }
 
     fn draw(&mut self, dt: f32) {
@@ -235,7 +381,7 @@ impl App {
         };
         let Some(g) = &mut self.graphics else { return };
         if let Some(a) = &self.player {
-            let w = &self.walker;
+            let w = &self.game.walker;
             let mut pose = Pose::rest(&a.model);
             if let Some(c) = a.model.clip("idle") {
                 pose.blend(c, seconds, true, 1.0);
@@ -283,9 +429,9 @@ impl App {
         };
         let view = texture.texture.create_view(&Default::default());
         g.renderer
-            .render(&view, &self.walker.camera(), &Light::afternoon(), seconds);
+            .render(&view, &self.game.walker.camera(), &Light::afternoon(), seconds);
         let size = (g.config.width, g.config.height);
-        let out = self.ui.frame(&self.ui_input, &self.world, viewport);
+        let out = self.ui.frame(&self.ui_input, &self.game.world, viewport);
         g.interface.prepare(
             &g.renderer.device,
             &g.renderer.queue,
@@ -339,28 +485,15 @@ impl App {
         Viewport::new(w, h, self.density())
     }
 
-    fn person_in_reach(&self) -> Option<PersonId> {
-        let near = |at: Vec3| at.distance(self.walker.at) < REACH;
-        near(YSABEL_SPOT).then_some(YSABEL)
-    }
-
-    /// Carries out what the interface asks for. The world decides whether an action is allowed.
     fn obey(&mut self, command: UiCommand) {
-        match command {
-            UiCommand::Act { actor, action } => {
-                if let Err(refusal) = self.world.apply(actor, action) {
-                    log::warn!("{refusal}");
-                }
-            }
-            UiCommand::Start(StartKind::NewGame) => {
-                self.world = World::new(self.world.seed);
-                self.walker = Walker::opening();
-                self.unspent = 0.0;
-                self.input.release_all();
-            }
-            UiCommand::Quit => self.quitting = true,
-            UiCommand::Settings(_) => self.scale_input(),
-            UiCommand::Start(_) | UiCommand::Resume | UiCommand::ToTitle => {}
+        match &command {
+            UiCommand::Start(StartKind::NewGame) | UiCommand::Load(_) => self.input.release_all(),
+            _ => {}
+        }
+        let settings = matches!(command, UiCommand::Settings(_));
+        self.game.obey(&mut self.ui, command);
+        if settings {
+            self.scale_input();
         }
     }
 
@@ -424,16 +557,23 @@ impl ApplicationHandler<Arrived> for App {
                 }
             }
             Arrived::Failed(e) => report(&e),
+            Arrived::Hidden => {
+                self.input.release_all();
+                self.game.suspend();
+            }
         }
     }
 
     fn window_event(&mut self, events: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         use ui::input::Phase;
-        if self.quitting {
+        if self.game.quitting {
             events.exit();
         }
         match event {
-            WindowEvent::CloseRequested => events.exit(),
+            WindowEvent::CloseRequested => {
+                self.game.suspend();
+                events.exit();
+            }
             WindowEvent::Resized(s) => {
                 if let Some(g) = &mut self.graphics {
                     g.resize(s.width, s.height);
@@ -445,9 +585,13 @@ impl ApplicationHandler<Arrived> for App {
                 if !on {
                     self.input.release_all();
                     self.grab(false);
+                    self.game.suspend();
                 }
             }
-            WindowEvent::Occluded(true) => self.input.release_all(),
+            WindowEvent::Occluded(true) => {
+                self.input.release_all();
+                self.game.suspend();
+            }
             WindowEvent::Touch(t) => {
                 let width = self.graphics.as_ref().map_or(1.0, |g| g.config.width as f32);
                 let at = Vec2::new(t.location.x as f32, t.location.y as f32);
@@ -530,31 +674,56 @@ impl ApplicationHandler<Arrived> for App {
 
 pub fn run() {
     let events = EventLoop::with_user_event().build().expect("an event loop");
+    let game = Campaign::new(Store::platform());
+    let mut interface = Ui::new();
+    game.restore(&mut interface);
+    watch_page(events.create_proxy());
     let app = App {
         proxy: events.create_proxy(),
         window: None,
         graphics: None,
         input: Input::default(),
-        world: World::new(1462),
+        game,
         place: opening_ground(),
         expected: vec![],
-        walker: Walker::opening(),
         player: None,
         started: Instant::now(),
         last: Instant::now(),
         focused: true,
         grabbed: false,
-        ui: Ui::new(),
+        ui: interface,
         ui_input: UiInput::default(),
         claimed: vec![],
         cursor: Vec2::ZERO,
         mouse_held: false,
-        unspent: 0.0,
-        quitting: false,
     };
-    log::info!("{}", app.world.now.date());
+    log::info!("{}", app.game.world.now.date());
     start(events, app);
 }
+
+/// In the browser, a page that is hidden or left must save: the system may close it without another word.
+#[cfg(target_arch = "wasm32")]
+fn watch_page(proxy: EventLoopProxy<Arrived>) {
+    use wasm_bindgen::{JsCast, closure::Closure};
+    let Some(window) = web_sys::window() else { return };
+    let Some(document) = window.document() else { return };
+    let page = document.clone();
+    let tell = proxy.clone();
+    let hidden = Closure::<dyn FnMut()>::new(move || {
+        if page.visibility_state() == web_sys::VisibilityState::Hidden {
+            let _ = tell.send_event(Arrived::Hidden);
+        }
+    });
+    let left = Closure::<dyn FnMut()>::new(move || {
+        let _ = proxy.send_event(Arrived::Hidden);
+    });
+    let _ = document.add_event_listener_with_callback("visibilitychange", hidden.as_ref().unchecked_ref());
+    let _ = window.add_event_listener_with_callback("pagehide", left.as_ref().unchecked_ref());
+    hidden.forget();
+    left.forget();
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn watch_page(_: EventLoopProxy<Arrived>) {}
 
 /// Floor of the arcade until the environment's own description is loaded.
 fn opening_ground() -> Place {

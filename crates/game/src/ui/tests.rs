@@ -90,7 +90,13 @@ fn a_disabled_control_says_why_when_tapped() {
     let world = World::new(1);
     let mut ui = Ui::new();
     ui.frame(&UiInput::default(), &world, phone());
-    let at = centre_of(&ui, "title-credits");
+    // The place the player already stands in cannot be travelled to.
+    ui.open(Screen::Travel);
+    ui.frame(&UiInput::default(), &world, phone());
+    let here = bb_sim::Action::Travel {
+        to: world.player_spot,
+    };
+    let at = centre_of(&ui, &format!("act-{here:?}"));
     ui.frame(&input(vec![down(1, at), up(1, at)]), &world, phone());
     let out = ui.frame(&UiInput::default(), &world, phone());
     assert!(out.commands.is_empty(), "a disabled control does nothing");
@@ -111,6 +117,13 @@ fn every_phone_button_is_at_least_48_dp() {
         Screen::Journal,
         Screen::Pause,
         Screen::Settings,
+        Screen::People,
+        Screen::Satchel,
+        Screen::Travel,
+        Screen::Wait,
+        Screen::Affairs,
+        Screen::Credits,
+        Screen::Saves,
     ];
     for s in screens {
         ui.open(s);
@@ -225,5 +238,9 @@ fn enter_on_the_title_starts_a_game_and_the_letter_can_be_taken_only_in_reach() 
         panic!("Ysabel holds out the letter");
     };
     world.apply(actor, action).expect("the letter can be taken");
-    assert!(ui.interact(&world).is_none(), "she no longer holds it");
+    assert!(
+        matches!(ui.interact(&world), Some(UiCommand::Approach(_))),
+        "with nothing held out, the key speaks"
+    );
+    assert_eq!(ui.top(), Screen::Dialogue);
 }

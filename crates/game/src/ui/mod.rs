@@ -19,7 +19,8 @@ pub mod widgets;
 #[cfg(test)]
 mod tests;
 
-use bb_sim::{Action, EventId, ItemId, PersonId, PlaceId, World};
+use crate::store::{Slot, SlotInfo};
+use bb_sim::{Action, EventId, EventKind, ItemId, PersonId, PlaceId, World};
 use draw::{DrawList, Rect};
 use glam::Vec2;
 use std::collections::HashMap;
@@ -151,7 +152,8 @@ impl Default for UiInput {
 }
 
 /// Settings the player edits here. The shell stores them.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Settings {
     pub text_scale: f32,
     pub sensitivity: f32,
@@ -202,6 +204,10 @@ pub enum UiCommand {
     Quit,
     /// The settings changed. Stored by the shell.
     Settings(Settings),
+    /// Walk up to someone in order to speak with them.
+    Approach(PersonId),
+    Save(Slot),
+    Load(Slot),
 }
 
 #[derive(Clone, Debug)]
@@ -226,6 +232,28 @@ pub enum Screen {
     Dialogue,
     Pause,
     Settings,
+    /// Who is here, and where others can usually be found.
+    People,
+    /// The things the player carries, and what can be done with them.
+    Satchel,
+    /// Ysabel's letter, opened.
+    Letter,
+    /// The council at its table.
+    Sitting,
+    Travel,
+    Wait,
+    /// A question before something that cannot be taken back.
+    Confirm,
+    /// Decisions, promises, the bridge and the passing of time.
+    Affairs,
+    Chronicle,
+    /// A rider's news.
+    News,
+    /// The house passes to Hugh.
+    Heir,
+    Ending,
+    Credits,
+    Saves,
 }
 
 impl Screen {
@@ -281,6 +309,41 @@ pub enum Tap {
     },
     /// Several taps in order.
     Seq(Vec<Tap>),
+    /// Opens the conversation with someone.
+    Talk(PersonId),
+    /// Keeps what was said on screen after a reply.
+    Answer {
+        said: String,
+        answer: String,
+    },
+    /// Clears the answer, or turns to the speaker's next matter.
+    Beat(usize),
+    /// A page of the list of choices.
+    Page(usize),
+    /// A page of long text.
+    Leaf(usize),
+    /// A section of a screen.
+    Section(usize),
+    /// Which of several (a decision waiting, an object carried).
+    Pick(usize),
+    /// Asks first.
+    Ask(Box<Ask>),
+    /// Back to the street.
+    Home,
+    /// Opens the save list, to write (`true`) or to read.
+    Saves(bool),
+    /// Keep the letter for later: the card goes away.
+    Later,
+    /// Puts away the news banner.
+    Dismiss,
+}
+
+/// A question asked before an act.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ask {
+    pub title: String,
+    pub lines: Vec<String>,
+    pub yes: Tap,
 }
 
 /// Selections the screens show.
@@ -291,6 +354,23 @@ pub struct Selection {
     pub entry: Option<EventId>,
     pub filter: JournalFilter,
     pub item: Option<ItemId>,
+    pub talk: Option<PersonId>,
+    pub beat: usize,
+    /// What the player just said, and what came back.
+    pub answer: Option<(String, String)>,
+    pub page: usize,
+    pub leaf: usize,
+    pub section: usize,
+    pub pick: usize,
+    pub ask: Option<Ask>,
+    pub saves: Vec<SlotInfo>,
+    /// Writing a save rather than reading one.
+    pub saving: bool,
+    pub letter_later: bool,
+    /// What has just changed, oldest first.
+    pub news: Vec<String>,
+    /// The rider's news being shown.
+    pub rider: Option<EventId>,
 }
 
 impl Default for Selection {
@@ -301,6 +381,19 @@ impl Default for Selection {
             entry: None,
             filter: JournalFilter::All,
             item: None,
+            talk: None,
+            beat: 0,
+            answer: None,
+            page: 0,
+            leaf: 0,
+            section: 0,
+            pick: 0,
+            ask: None,
+            saves: Vec::new(),
+            saving: false,
+            letter_later: false,
+            news: Vec::new(),
+            rider: None,
         }
     }
 }
@@ -369,7 +462,24 @@ pub struct Ui {
     time: f32,
     layout: Layout,
     ppdp: f32,
+    /// What has been noticed of the running campaign.
+    seen: Watch,
 }
+
+/// What the interface has already told the player about.
+#[derive(Default)]
+struct Watch {
+    /// Set when a campaign starts or is loaded: what is in it already is not news.
+    fresh: bool,
+    events: Vec<bool>,
+    player: Option<PersonId>,
+    treasury: i64,
+    influence: i32,
+    age: f32,
+}
+
+/// How long the news stays on screen, in seconds.
+const NEWS_SECONDS: f32 = 14.0;
 
 impl Default for Ui {
     fn default() -> Self {
@@ -396,6 +506,10 @@ impl Ui {
             time: 0.0,
             layout: Layout::Desktop,
             ppdp: 1.0,
+            seen: Watch {
+                fresh: true,
+                ..Watch::default()
+            },
         }
     }
 
@@ -427,14 +541,36 @@ impl Ui {
         self.top() == Screen::Hud
     }
 
-    /// What the interact key does now: the same as tapping the card.
-    pub fn interact(&self, world: &World) -> Option<UiCommand> {
+    /// What the interact key does now: the same as tapping the card. Taking is a command for the shell;
+    /// speaking opens the conversation here.
+    pub fn interact(&mut self, world: &World) -> Option<UiCommand> {
         let from = self.reach.filter(|_| self.on_street())?;
-        let (item, _) = world
+        let offered = world
             .offers
             .iter()
-            .find(|(i, to)| **to == world.player && world.holder.get(i) == Some(&from))?;
-        Some(screens::hud::take(*item, from))
+            .find(|(i, to)| **to == world.player && world.holder.get(i) == Some(&from));
+        if let Some((item, _)) = offered {
+            return Some(screens::hud::take(*item, from));
+        }
+        let mut commands = Vec::new();
+        self.apply_tap(Tap::Talk(from), &mut commands);
+        Some(UiCommand::Approach(from))
+    }
+
+    /// The control that keyboard focus is on.
+    pub fn focused(&self) -> Option<u64> {
+        self.focus
+    }
+
+    /// The shell could not do what was asked: say why and take back the answer shown.
+    pub fn refused(&mut self, why: String) {
+        self.sel.answer = None;
+        self.say(why);
+    }
+
+    /// A short line at the foot of the screen.
+    pub fn say(&mut self, what: String) {
+        self.notice = Some((what, 4.0));
     }
 
     /// Registers the image for a person's portrait. Until one is registered the interface draws a silhouette.
@@ -466,6 +602,10 @@ impl Ui {
         }
         self.pointer_events(input, &mut commands, &mut haptic);
         self.integrate_momentum(input.dt);
+        // Commands just issued are applied by the shell after this frame; the next one reads the result.
+        if commands.is_empty() {
+            self.watch(world, input.dt);
+        }
 
         let size = vp.size_dp();
         let mut list = DrawList::new(vp.px_per_dp, self.text.atlas.white_uv());
@@ -510,10 +650,146 @@ impl Ui {
         }
     }
 
+    /// Notices what has changed in the campaign, and opens the screens that must open by themselves.
+    fn watch(&mut self, world: &World, dt: f32) {
+        if self.stack.first() != Some(&Screen::Hud) {
+            return;
+        }
+        let w = &mut self.seen;
+        w.age += dt;
+        if w.age > NEWS_SECONDS {
+            self.sel.news.clear();
+        }
+        let player = world.player;
+        w.events.resize(world.history.len(), false);
+        let mut fresh_news = Vec::new();
+        let mut rider = None;
+        // A cause is given once, however many things followed from it.
+        let mut explained = Vec::new();
+        for (i, e) in world.history.iter().enumerate() {
+            if w.events[i] || !e.known_by.contains(&player) {
+                continue;
+            }
+            w.events[i] = true;
+            if w.fresh {
+                continue;
+            }
+            match &e.kind {
+                EventKind::Travelled { .. }
+                | EventKind::Waited { .. }
+                | EventKind::Talked { .. }
+                | EventKind::SessionOpened { .. }
+                | EventKind::Spoke { .. }
+                | EventKind::Answered { .. }
+                | EventKind::Addressed { .. }
+                | EventKind::VoteCast { .. }
+                | EventKind::Census { .. } => {}
+                // The letter has a page of its own.
+                EventKind::LetterRead { .. } => {}
+                EventKind::MessengerArrived { from, about }
+                    if *from == bb_sim::ids::person::HERALD && !about.is_empty() =>
+                {
+                    rider = Some(e.id);
+                }
+                _ => {
+                    let mut line = world.describe(e);
+                    let because = e
+                        .causes
+                        .iter()
+                        .filter_map(|c| world.history.get(c.0 as usize))
+                        .find(|c| c.known_by.contains(&player) && !explained.contains(&c.id))
+                        .filter(|c| {
+                            !matches!(c.kind, EventKind::Talked { .. } | EventKind::LetterRead { .. })
+                        });
+                    if let Some(c) = because
+                        && !matches!(e.kind, EventKind::MindChanged { .. })
+                    {
+                        explained.push(c.id);
+                        let why = world.describe(c);
+                        if why != line {
+                            line = format!("{line} Because: {why}");
+                        }
+                    }
+                    fresh_news.push(line);
+                }
+            }
+        }
+        if !w.fresh {
+            let gold = world.treasury.whole_gold() - w.treasury;
+            if gold != 0 {
+                fresh_news.push(format!("Treasury {gold:+} gold."));
+            }
+            let influence = world.influence - w.influence;
+            if influence != 0 {
+                fresh_news.push(format!("Influence {influence:+}."));
+            }
+        }
+        let inherited = !w.fresh && w.player.is_some_and(|p| p != player);
+        if w.fresh {
+            self.sel.news.clear();
+        }
+        w.fresh = false;
+        w.player = Some(player);
+        w.treasury = world.treasury.whole_gold();
+        w.influence = world.influence;
+        if !fresh_news.is_empty() {
+            w.age = 0.0;
+            self.sel.news = fresh_news;
+        }
+
+        if let Some(event) = rider {
+            self.sel.rider = Some(event);
+            self.sel.leaf = 0;
+            self.stack = vec![Screen::Hud, Screen::News];
+        }
+        if inherited {
+            self.sel.leaf = 0;
+            self.sel.talk = None;
+            self.sel.news.clear();
+            self.stack = vec![Screen::Hud, Screen::Heir];
+        }
+        let shows = |s: &[Screen]| self.stack.iter().any(|x| s.contains(x));
+        if world.ending.is_some() {
+            if !shows(&[Screen::Ending]) {
+                self.sel.leaf = 0;
+                self.stack = vec![Screen::Hud, Screen::Ending];
+            }
+        } else if world.session.is_some()
+            && world.player_spot == bb_sim::Spot::CouncilChamber
+            && !shows(&[Screen::Sitting])
+        {
+            self.sel.page = 0;
+            self.stack = vec![Screen::Hud, Screen::Sitting];
+        }
+    }
+
+    /// A campaign has started or been loaded: go to the street with nothing left over from before.
+    pub fn enter_game(&mut self) {
+        let saves = std::mem::take(&mut self.sel.saves);
+        self.sel = Selection {
+            saves,
+            ..Selection::default()
+        };
+        self.sel.person = Some(bb_sim::ids::person::YSABEL);
+        self.stack = vec![Screen::Hud];
+        self.seen = Watch {
+            fresh: true,
+            ..Watch::default()
+        };
+        self.focus = None;
+    }
+
     /// Replaces the stack after a command the shell has accepted.
     pub fn accepted(&mut self, cmd: &UiCommand) {
         match cmd {
-            UiCommand::Start(_) => self.stack = vec![Screen::Hud],
+            UiCommand::Start(StartKind::NewGame) => self.enter_game(),
+            // The shell moves on once a save has been read; loading shows the list first.
+            UiCommand::Start(StartKind::Load) => {
+                self.sel.saving = false;
+                self.stack.push(Screen::Saves);
+                self.fresh_screen();
+            }
+            UiCommand::Start(StartKind::Continue) => {}
             UiCommand::Resume => {
                 if self.stack.last() == Some(&Screen::Pause) {
                     self.stack.pop();
@@ -576,8 +852,13 @@ impl Ui {
                 if self.top() == Screen::Hud {
                     self.stack.push(Screen::Pause);
                 } else if self.top() == Screen::Pause {
+                    self.accepted(&UiCommand::Resume);
                     commands.push(UiCommand::Resume);
+                } else if matches!(self.top(), Screen::Sitting | Screen::Ending) {
+                    // The table and the last page are left by their own buttons.
+                    self.stack.push(Screen::Pause);
                 } else if self.stack.len() > 1 {
+                    self.sel.page = 0;
                     self.stack.pop();
                 }
             }
@@ -652,6 +933,11 @@ impl Ui {
             Tap::Push(s) => {
                 if self.stack.last() != Some(&s) {
                     self.stack.push(s);
+                    self.fresh_screen();
+                    // Opened from elsewhere, a conversation is with whoever holds something out or is near.
+                    if s == Screen::Dialogue {
+                        self.sel.talk = None;
+                    }
                 }
             }
             Tap::Replace(s) => {
@@ -698,7 +984,60 @@ impl Ui {
                     self.apply_tap(t, commands);
                 }
             }
+            Tap::Talk(who) => {
+                self.sel.talk = Some(who);
+                self.sel.person = Some(who);
+                if self.stack.last() != Some(&Screen::Dialogue) {
+                    self.stack.push(Screen::Dialogue);
+                }
+                self.fresh_screen();
+            }
+            Tap::Answer { said, answer } => {
+                self.sel.answer = Some((said, answer));
+                self.sel.page = 0;
+            }
+            Tap::Beat(n) => {
+                self.sel.answer = None;
+                self.sel.beat = n;
+                self.sel.page = 0;
+            }
+            Tap::Page(n) => self.sel.page = n,
+            Tap::Leaf(n) => self.sel.leaf = n,
+            Tap::Section(n) => {
+                self.sel.section = n;
+                self.sel.page = 0;
+                self.sel.pick = 0;
+                self.sel.answer = None;
+            }
+            Tap::Pick(n) => {
+                self.sel.pick = n;
+                self.sel.page = 0;
+                self.sel.leaf = 0;
+            }
+            Tap::Ask(ask) => {
+                self.sel.ask = Some(*ask);
+                self.stack.push(Screen::Confirm);
+            }
+            Tap::Home => {
+                if self.stack.first() == Some(&Screen::Hud) {
+                    self.stack.truncate(1);
+                }
+                self.sel.answer = None;
+            }
+            Tap::Saves(writing) => {
+                self.sel.saving = writing;
+                self.stack.push(Screen::Saves);
+                self.fresh_screen();
+            }
+            Tap::Later => self.sel.letter_later = true,
+            Tap::Dismiss => self.sel.news.clear(),
         }
+    }
+
+    /// A screen opens at its beginning.
+    fn fresh_screen(&mut self) {
+        let s = &mut self.sel;
+        (s.page, s.leaf, s.section, s.pick, s.beat, s.answer) = (0, 0, 0, 0, 0, None);
     }
 
     fn region_rect(&self, key: u64) -> Option<Rect> {
