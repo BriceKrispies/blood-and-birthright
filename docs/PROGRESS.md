@@ -42,10 +42,10 @@ here, with the reason). Record facts, never estimates of duration.
 | --- | --- | --- | --- |
 | 2 | Visual checklist | in progress | `docs/REFERENCES.md`; no captures to compare yet |
 | 3 | Opening encounter and letter handoff | in progress | drawn with herald, guards and townspeople; both hands on the letter inspected at four moments with `examples/stage.rs`; arm reach tested in `cast.rs` |
-| 4 | Five locations, interiors, roads, ferry | in progress | all six scenes built and pictured with `examples/shot.rs`; council chamber, Heron Bridge and guildhall visited in the game window, the last on foot through a door; the rest not yet visited in play; the ferry cannot be ridden |
+| 4 | Five locations, interiors, roads, ferry | in progress | all six scenes visited in play in a desktop window; council chamber and Heron Bridge also by touch in emulated phone Chromium; the ferry cannot be ridden |
 | 4 | Toll investigation with four pieces of evidence | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; evidence objects not yet used in the world |
 | 4 | Routes: Beran, Maud, Agnes, losing or declining | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window |
-| 4 | Live council and vote, including absence | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; not staged in the chamber |
+| 4 | Live council and vote, including absence | in progress | headless tests in `crates/sim/tests`; staged in the chamber and played in a desktop window to the first vote, before the camera learned to follow each voter; the councillors do not sit down yet; not yet played on the phone |
 | 4 | Winter as Warden and in opposition | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; winter light and snow drawn in four places with `examples/stage.rs`, not yet seen in play |
 | 4 | Years between, Edric's death, play as Hugh | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; no model of Hugh, no changed town |
 | 4 | Three or more endings with causes from the run | in progress | headless tests in `crates/sim/tests`; six endings; ending book drawn and inspected |
