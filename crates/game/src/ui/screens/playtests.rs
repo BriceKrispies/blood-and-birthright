@@ -281,9 +281,6 @@ impl Player {
     fn say(&mut self, action: Action) {
         let key = Self::act_key(&action);
         assert_eq!(self.ui.top(), Screen::Dialogue);
-        if self.shows("continue") {
-            self.press("continue");
-        }
         for _ in 0..8 {
             if self.find(&key) {
                 return self.does(action);
