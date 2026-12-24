@@ -151,7 +151,12 @@ pub fn news(cx: &mut Cx<'_>, r: Rect) {
     cx.hot("news", r);
     cx.hit(
         "news",
-        r,
+        Rect::new(
+            r.min.x,
+            r.min.y,
+            r.w() - if more > 0 { tail + 4.0 } else { 0.0 },
+            r.h(),
+        ),
         Tap::Seq(vec![Tap::Dismiss, Tap::Push(Screen::Journal), Tap::Entry(entry)]),
         true,
     );
@@ -159,7 +164,6 @@ pub fn news(cx: &mut Cx<'_>, r: Rect) {
         let st = TextStyle::new(cx.t(16.0), Face::Medium, theme::GOLD_LIGHT.alpha(alpha));
         let at = Rect::new(r.max.x - tail - 4.0, r.min.y, tail, r.h());
         cx.label(at, &format!("{more} more"), st);
-        // Registered after the line, so that it is the part pressed.
         cx.hit("news-more", at, Tap::NextNews, true);
     }
 }
