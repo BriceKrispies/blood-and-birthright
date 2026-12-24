@@ -20,8 +20,8 @@
  "assets": {
   "goldacre_1": {
    "file": "assets/environment/goldacre_1.glb",
-   "triangles": 44296,
-   "bytes": 2507880,
+   "triangles": 44034,
+   "bytes": 2474136,
    "instances": 1
   },
   "goldacre_autumn_1": {
@@ -38,8 +38,8 @@
   },
   "goldacre_sack": {
    "file": "assets/environment/goldacre_sack.glb",
-   "triangles": 194,
-   "bytes": 19612,
+   "triangles": 156,
+   "bytes": 4452,
    "instances": 141
   },
   "goldacre_spring_1": {
@@ -50,8 +50,8 @@
   },
   "goldacre_spring_autumn_later_1": {
    "file": "assets/environment/goldacre_spring_autumn_later_1.glb",
-   "triangles": 970,
-   "bytes": 56328,
+   "triangles": 780,
+   "bytes": 17772,
    "instances": 3
   },
   "goldacre_stook": {
@@ -63,13 +63,13 @@
   "goldacre_store_empty": {
    "file": "assets/environment/goldacre_store_empty.glb",
    "triangles": 584,
-   "bytes": 155428,
+   "bytes": 144824,
    "instances": 1
   },
   "goldacre_store_full": {
    "file": "assets/environment/goldacre_store_full.glb",
-   "triangles": 13276,
-   "bytes": 724264,
+   "triangles": 10692,
+   "bytes": 309568,
    "instances": 1
   },
   "goldacre_tuft_flowers": {
@@ -86,8 +86,8 @@
   },
   "goldacre_winter_1": {
    "file": "assets/environment/goldacre_winter_1.glb",
-   "triangles": 9602,
-   "bytes": 572776,
+   "triangles": 9565,
+   "bytes": 567884,
    "instances": 1
   },
   "grove": {
@@ -12847,12 +12847,12 @@
   {
    "center": [
     10.25,
-    1.8,
+    1.715,
     -8.0
    ],
    "size": [
     4.5,
-    3.6,
+    3.43,
     0.3
    ],
    "yaw_deg": 0.0
@@ -12860,12 +12860,12 @@
   {
    "center": [
     18.75,
-    1.8,
+    1.715,
     -8.0
    ],
    "size": [
     4.5,
-    3.6,
+    3.43,
     0.3
    ],
    "yaw_deg": 0.0
@@ -12873,12 +12873,12 @@
   {
    "center": [
     14.5,
-    1.8,
+    1.715,
     -17.0
    ],
    "size": [
     13.0,
-    3.6,
+    3.43,
     0.3
    ],
    "yaw_deg": 0.0
@@ -15728,7 +15728,7 @@
     -7.82
    ],
    "rotation_y_deg": -131.0,
-   "triangles": 124,
+   "triangles": 316,
    "closed_rotation_y_deg": 0.0,
    "axis": [
     0,
@@ -15745,7 +15745,7 @@
     -7.82
    ],
    "rotation_y_deg": -49.0,
-   "triangles": 124,
+   "triangles": 316,
    "closed_rotation_y_deg": -180.0,
    "axis": [
     0,
@@ -15755,9 +15755,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 153814,
+  "instanced_triangles": 151960,
   "limit_triangles": 300000,
-  "total_bytes": 4378028,
+  "total_bytes": 3993820,
   "limit_total_bytes": 8388608
  }
 }

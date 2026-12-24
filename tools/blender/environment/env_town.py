@@ -9,6 +9,7 @@ import env_city as C
 import env_country as R
 import env_moving
 import env_place as E
+import env_things as T
 import env_props as PR
 import env_winter
 import env_later as L
@@ -152,10 +153,7 @@ def lanes(P, mb):
             z = -2.5 + 1.05 * i
             drop = 0.45 + 0.2 * (i % 2)
             top = SQ + 3.34
-            wash.face("cloth", [(x, top, z - 0.22), (x, top, z + 0.22), (x, top - drop, z + 0.3), (x, top - drop, z - 0.27)],
-                    tint=col)
-            wash.face("cloth", [(x, top - drop, z - 0.27), (x, top - drop, z + 0.3), (x, top, z + 0.22), (x, top, z - 0.22)],
-                    tint=col)
+            T.sheet(wash, (x, top, z - 0.3), (x, top, z + 0.3), drop, col, 3 * i + x)
     gatehouse(P, mb)
     E.fingerpost(P, mb, 16.45, -2.85, (90.0,), y=SQ)
     E.barrel(mb, 11.6, SQ, -2.85)

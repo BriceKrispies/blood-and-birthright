@@ -34,6 +34,51 @@ pub struct Standing {
     pub seated: bool,
 }
 
+/// Whether two spots are drawn in one scene. Spots of a place share a scene, but the council has a room of its own.
+pub fn same_scene(a: Spot, b: Spot) -> bool {
+    crate::scene::file(a) == crate::scene::file(b)
+}
+
+/// How far a short walk in the open goes, in metres.
+const EARSHOT: f32 = 12.0;
+
+/// Spots behind walls of their own: from outside nobody in them is in sight, nor anyone outside from within.
+fn walled(s: Spot) -> bool {
+    matches!(
+        s,
+        Spot::Guildhall | Spot::CouncilChamber | Spot::Archive | Spot::Chapel
+    )
+}
+
+/// Everyone who can be dealt with from `at`, where the player stands: whoever is at the player's own spot, and
+/// whoever stands a short walk off in the open in the same scene. The great come before the townsfolk, and each
+/// the nearest first. The People list, the card and the talk page all go by this and by nothing else.
+pub fn within_reach(w: &World, l: &Layout, at: Vec3) -> Vec<PersonId> {
+    let placed = standing(w, l);
+    let far = |who| placed.iter().find(|s| s.who == who).map(|s| (s.at - at).length());
+    // Whoever has no place on the floor is still at the spot, after those who can be seen.
+    let mut found: Vec<(bool, f32, PersonId)> = at_spot(w, w.player_spot)
+        .into_iter()
+        .map(|who| (townsfolk(w, who), far(who).unwrap_or(f32::MAX), who))
+        .collect();
+    let here = w.player_spot;
+    for s in &placed {
+        let open = s.spot != here && same_scene(s.spot, here) && !walled(s.spot) && !walled(here);
+        let d = (s.at - at).length();
+        // And nobody the player could not then walk up to.
+        let go = Action::Travel { to: s.spot };
+        if open && d <= EARSHOT && w.locate(s.who) == s.spot && w.check(w.player, &go).is_ok() {
+            found.push((townsfolk(w, s.who), d, s.who));
+        }
+    }
+    found.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    found.into_iter().map(|f| f.2).collect()
+}
+
+fn townsfolk(w: &World, who: PersonId) -> bool {
+    who.0 >= FIRST_RESIDENT && w.held_by_a_matter(who).is_none()
+}
+
 /// The living people at a spot: the principals first, then townspeople. The player is not listed.
 pub fn at_spot(w: &World, spot: Spot) -> Vec<PersonId> {
     let mut principals = Vec::new();
@@ -215,11 +260,12 @@ fn as_usual(w: &World, l: &Layout) -> Vec<Standing> {
     out
 }
 
-/// The nearest person in front of the player, close enough to deal with and at the same spot.
+/// The nearest person in front of the player, close enough to deal with.
 pub fn in_reach(w: &World, l: &Layout, at: Vec3, facing: Vec3) -> Option<PersonId> {
+    let near_enough = within_reach(w, l, at);
     standing(w, l)
         .into_iter()
-        .filter(|s| s.spot == w.player_spot)
+        .filter(|s| near_enough.contains(&s.who))
         .filter_map(|s| {
             let to = s.at - at;
             let flat = Vec3::new(to.x, 0.0, to.z);
@@ -255,7 +301,7 @@ pub fn greeting(w: &World, l: &Layout, at: Vec3) -> Option<f32> {
 pub fn beside(w: &World, l: &Layout, who: PersonId) -> Option<(Vec3, f32)> {
     let s = standing(w, l)
         .into_iter()
-        .find(|s| s.who == who && s.spot == w.player_spot)?;
+        .find(|s| s.who == who && same_scene(s.spot, w.player_spot))?;
     let (sin, cos) = s.yaw.sin_cos();
     Some((
         // A little to the left, so that the player's back does not hide them.
@@ -290,7 +336,7 @@ pub fn draw(cx: &mut Cx<'_>) {
     if elsewhere {
         for (&id, p) in &w.people {
             let known = id.0 < FIRST_RESIDENT && ![ALDREN, HUGH_VALE, HERALD].contains(&id);
-            if !known || !p.alive || id == w.player || w.locate(id) == w.player_spot {
+            if !known || !p.alive || id == w.player || cx.is_here(id) {
                 continue;
             }
             let note = format!("At this hour, usually at {}.", usually(w, id).name());
@@ -302,7 +348,7 @@ pub fn draw(cx: &mut Cx<'_>) {
             ));
         }
     } else {
-        for id in at_spot(w, w.player_spot) {
+        for id in cx.company() {
             let note = kit::role(w, id);
             let name = w.people[&id].name.clone();
             opts.push(Opt::new(format!("person-{}", id.0), name, note, speak(id)));
@@ -466,6 +512,51 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn nobody_listed_as_here_is_then_called_away_and_the_guildhall_is_not_the_arcade() {
+        use crate::app::Campaign;
+        use crate::store::{Memory, Store};
+        use crate::ui::UiCommand;
+        use bb_sim::ids::person::{AGNES, BERAN, YSABEL};
+        let file = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/environment/crownmarket.json"
+        );
+        let scene = Scene::parse(&std::fs::read(file).unwrap(), Season::Autumn).unwrap();
+        let mut g = Campaign::new(Store::new(Box::new(Memory::default())));
+        g.layout = scene.layout;
+        let world = g.world.clone();
+        assert_eq!(world.locate(BERAN), Spot::Guildhall);
+        assert_eq!(world.locate(AGNES), Spot::Guildhall);
+        let mut listed = 0;
+        for spot in [Spot::Arcade, Spot::Market] {
+            let posts = &g.layout.spots[&spot];
+            let stood: Vec<Vec3> = posts.stand.iter().chain([&posts.arrive]).map(|p| p.at).collect();
+            for at in stood.into_iter().chain([Vec3::ZERO]) {
+                let mut w = world.clone();
+                w.player_spot = spot;
+                let here = within_reach(&w, &g.layout, at);
+                assert!(!here.contains(&BERAN) && !here.contains(&AGNES), "{spot:?} {at}");
+                // Over the line between two spots, she is still in front of him.
+                if at == Vec3::ZERO {
+                    assert!(here.contains(&YSABEL), "{spot:?}");
+                }
+                for who in here {
+                    g.world = w.clone();
+                    let mut ui = crate::ui::Ui::new();
+                    g.obey(&mut ui, UiCommand::Approach(who));
+                    assert_eq!(
+                        g.world.locate(who),
+                        g.world.player_spot,
+                        "{who:?} from {spot:?} {at}"
+                    );
+                    listed += 1;
+                }
+            }
+        }
+        assert!(listed > 20, "{listed}");
     }
 
     #[test]

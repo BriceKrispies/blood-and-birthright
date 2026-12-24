@@ -207,6 +207,19 @@ impl World {
         &self.people[&who].name
     }
 
+    /// Whose tables were bare first. The Pikes are the family Lady Maud buries for.
+    fn short_households(&self) -> String {
+        let other = self
+            .residents()
+            .filter(|(_, p)| p.home.place() == crate::ids::place::GOLDACRE)
+            .filter_map(|(_, p)| p.name.rsplit(' ').next())
+            .find(|n| *n != "Pike");
+        match other {
+            Some(name) => format!("The Pikes and the {name}s"),
+            None => "The Pikes".into(),
+        }
+    }
+
     fn decision_title(&self, id: super::succession::DecisionId) -> String {
         self.decisions
             .get(&id)
@@ -342,9 +355,10 @@ impl World {
             ),
             ShipmentDelayed { .. } => "A grain cart was held at the toll.".into(),
             MillerComplained { .. } => "The Crownmarket miller complained of late grain.".into(),
-            Famine { measures } => {
-                format!("The winter wanted {measures} measures more than Goldacre had. People went hungry.")
-            }
+            Famine { measures } => format!(
+                "The winter wanted {measures} measures more than Goldacre had. {} at Goldacre went short first, and the lanes in town after them.",
+                self.short_households()
+            ),
             Appointed { by, to, office } => {
                 if *by == crate::ids::person::ROLF {
                     format!(
@@ -436,6 +450,17 @@ impl World {
             }
             CharterSettled { option, .. } => format!("The bridge was {}.", charter_text(*option)),
             Ended { ending } => ending_title(*ending).into(),
+            Approached {
+                who,
+                office,
+                held,
+                oath,
+                chair,
+            } => format!(
+                "Word from {}: \u{201c}{}\u{201d}",
+                self.name(*who),
+                super::electors::approach_words(*who, *office, *held, *oath, *chair)
+            ),
             LeaningLearned { who, leaning } => {
                 format!("{} said {}.", self.name(*who), stance_text(*leaning))
             }

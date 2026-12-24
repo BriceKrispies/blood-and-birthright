@@ -35,6 +35,10 @@ Root manifests, `docs/PROGRESS.md` and everything else belong to the coordinator
   Red is the distance to stone, green where a pier meets the current, blue the nearness of a hull; foam lies at stone only.
 - A material that names a kind of surface in `crates/game/src/render/surface.rs` gets that surface's grain and wear from the
   renderer. A new kind of wall, wood or cloth needs a line there.
+- Things that move without being a part of their own say how in the first word of the material's name: `wind_` cloth hung
+  by its upper edge, `swing_` a stiff thing hung up, `fly_` a flag, `afloat_` a hull on the river. Their vertex alpha is
+  the distance from the fastening, not the height. `canopy`, `leaves`, `tuft`, `smoke`, `flame` and `ember` move by name.
+- Every `flame` is a lamp: the renderer finds flames in the models and lets the nearest light walls, ground and people.
 - PBR metallic-roughness. Embedded textures are power-of-two JPEG, or PNG when alpha is needed, at most 1024 per side
   for phones, 2048 for a hero's face or costume. No Draco or meshopt compression.
 - Characters: at most 35k triangles for a hero, 23k for any other named person, 18k for a townsperson, 4k for a crowd LOD
@@ -52,6 +56,24 @@ Root manifests, `docs/PROGRESS.md` and everything else belong to the coordinator
 - Expressions are shape keys: `blink`, `brow_worry`, `brow_down`, `smile`, `frown`, `lips_part`, `mouth_oh`, `mouth_wide`.
 - Clips are named `idle`, `walk`, `run`, `talk`, and `ysabel_offer`, `edric_take` and so on. 30 keys a second,
   in place, looped clips have identical first and last poses.
+
+## Levels of quality
+
+`Quality` in `crates/game/src/render/mod.rs`. `Quality::start` picks the level: `PHONE` in a browser that has only WebGL2 or
+whose window's short side is under 600 points, `BROWSER` in any other browser, `DESKTOP` in the program for computers.
+
+| | `PHONE` | `BROWSER` | `DESKTOP` |
+|---|---|---|---|
+| World's resolution, of the window's | 0.7 | 0.7 | 1 |
+| Shadow map, pixels a side | 1024 | 1024 | 2048 |
+| Shadows reach, near and far layer, m | 9, 70 | 9, 70 | 12, 110 |
+| Mirror in the river, of the world's resolution | 0.22 | 0.3 | 0.5 |
+| Frames between two mirrors | 3 | 2 | 1 |
+| Flames that light what is near them | 3 | 4 | 6 |
+
+`Renderer::pace` is told how long each frame took. When frames slower than 28 a second outnumber the quick ones by 90, it
+takes one step down: first the mirror goes (the river then shows the sky, not the banks), then the resolution falls by a
+fifth at a time until it is at most 0.6 of the window's. It never goes up again. Stops of over 0.2 s are loading and do not count.
 
 ## The opening set
 
@@ -88,7 +110,7 @@ Every scene has `spots`: the `Spot` name to `arrive` (`position`, `yaw_deg`) and
 counter-clockwise seen from above. `council.json` also has `seats`: seven places at the table, and the challenger's place.
 `moving` lists parts that move, each with `name`, `file`, `position` (its pivot), `rotation_y_deg` at rest, and `when`
 if needed. A door is open at rest and also has `closed_rotation_y_deg`. Sails have `axis` and no closed angle. A ferry
-has `end`, its far mooring. The static models leave these parts out. `crates/game/src/moving.rs` moves them; the deck and
+has `end`, its far mooring. A hen has `pecks`. The static models leave these parts out. `crates/game/src/moving.rs` moves them; the deck and
 rails of the ferry are the walkable area and collision boxes that lie over it. In winter Goldacre shows
 `goldacre_store_full` while the simulation holds a grain reserve, else `goldacre_store_empty`.
 

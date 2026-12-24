@@ -47,7 +47,7 @@ struct Graphics {
 }
 
 impl Graphics {
-    async fn new(window: Arc<Window>, quality: Quality) -> Result<Self, String> {
+    async fn new(window: Arc<Window>) -> Result<Self, String> {
         let descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
         // Falls back to WebGL2 when the browser offers WebGPU but has no adapter for it.
         let instance = wgpu::util::new_instance_with_webgpu_detection(descriptor).await;
@@ -78,6 +78,9 @@ impl Graphics {
             }
         });
         let size = window.inner_size();
+        let short_side = size.width.min(size.height) as f32 / window.scale_factor() as f32;
+        let webgl = adapter.get_info().backend == wgpu::Backend::Gl;
+        let quality = Quality::start(cfg!(target_arch = "wasm32"), webgl, short_side);
         let limit = device.limits().max_texture_dimension_2d;
         let (w, h) = (size.width.clamp(1, limit), size.height.clamp(1, limit));
         let mut config = surface
@@ -166,6 +169,7 @@ impl Campaign {
     /// What the interface needs to know from outside the world: who is faced, and what is saved.
     pub fn tell(&self, ui: &mut Ui) {
         ui.reach = people::in_reach(&self.world, &self.layout, self.walker.at, self.walker.ahead());
+        ui.company = Some(people::within_reach(&self.world, &self.layout, self.walker.at));
         // The compass runs clockwise from north, which lies 25 degrees right of -Z; yaw grows to the left.
         ui.heading = -25f32.to_radians() - self.walker.look_yaw;
         ui.position = Some(Vec2::new(self.walker.at.x, self.walker.at.z));
@@ -317,6 +321,12 @@ impl Campaign {
                 Err(why) => ui.say(format!("Not saved: {why}.")),
             },
             UiCommand::Approach(who) => {
+                // Walking up to someone at the next spot takes the player there, as walking does.
+                let spot = self.world.locate(who);
+                if spot != self.world.player_spot && scene::file(spot) == scene::file(self.world.player_spot)
+                {
+                    self.leave_for(ui, spot);
+                }
                 if let Some((at, yaw)) = people::beside(&self.world, &self.layout, who) {
                     self.walker = Walker::arriving(at, yaw);
                 }
@@ -661,9 +671,10 @@ impl App {
         {
             marks.push(staging::beside(who, self.game.walker.at, self.game.walker.yaw));
         }
-        // Where a place is full, whoever is spoken to steps up to the player.
+        // Where a place is full, whoever is spoken to steps up to the player. Someone asked after from afar does not.
         if let (Some(who), Stage::Speaker(_), false) = (speaking, scene_of, sitting)
             && !marks.iter().any(|m| m.who == who)
+            && self.game.world.locate(who) == self.game.world.player_spot
         {
             marks.push(staging::beside(who, self.game.walker.at, self.game.walker.yaw));
         }
@@ -880,14 +891,9 @@ impl ApplicationHandler<Arrived> for App {
         };
         self.window = Some(window.clone());
         self.scale_input();
-        let quality = if cfg!(target_arch = "wasm32") {
-            Quality::PHONE
-        } else {
-            Quality::DESKTOP
-        };
         let proxy = self.proxy.clone();
         spawn(async move {
-            let _ = proxy.send_event(match Graphics::new(window, quality).await {
+            let _ = proxy.send_event(match Graphics::new(window).await {
                 Ok(g) => Arrived::Graphics(Box::new(g)),
                 Err(e) => Arrived::Failed(e),
             });
@@ -1029,6 +1035,9 @@ impl ApplicationHandler<Arrived> for App {
                 self.last = now;
                 self.update(dt);
                 self.draw(dt);
+                if let Some(g) = &mut self.graphics {
+                    g.renderer.pace(dt);
+                }
                 if let Some(w) = &self.window {
                     w.request_redraw();
                 }

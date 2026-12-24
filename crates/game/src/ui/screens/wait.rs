@@ -9,6 +9,8 @@ use super::kit::{self, Opt};
 use super::place_index;
 use bb_sim::ids::{person::*, place};
 use bb_sim::world::options::SPOTS;
+use bb_sim::world::outlook;
+use bb_sim::world::succession::Milestone;
 use bb_sim::{Action, Time};
 
 pub fn travel(cx: &mut Cx<'_>) {
@@ -54,6 +56,9 @@ pub fn travel(cx: &mut Cx<'_>) {
             }
         } else if !found.is_empty() {
             note = format!("{note} Usually there: {}.", found.join(", "));
+        }
+        if kit::misses_vote(w, &action) {
+            note.push_str(" The council votes without you.");
         }
         let mut o = kit::act_then(cx, name, action, vec![Tap::Home]);
         if o.enabled {
@@ -150,7 +155,7 @@ pub fn wait(cx: &mut Cx<'_>) {
         choices.push(("Until the chamber opens", open));
     }
     let hours = choices.into_iter().map(|(label, t)| kit::until(cx, label, t));
-    let opts: Vec<Opt> = onward.into_iter().chain(hours).collect();
+    let opts: Vec<Opt> = onward.into_iter().chain(next_matter(cx)).chain(hours).collect();
     let mut wide = cx.t(400.0).min(520.0);
     let room = kit::safe(cx).h() - 80.0;
     if kit::crowded(cx, &opts, wide - 18.0, room) {
@@ -159,6 +164,42 @@ pub fn wait(cx: &mut Cx<'_>) {
     let tall = kit::height_across(cx, &opts, wide - 18.0, room);
     let body = kit::side(cx, "Wait", Some(("Leave", Tap::Home)), wide, tall);
     kit::options(cx, body, opts, 1);
+}
+
+/// Once the vote is done: the hours to the next thing that wants an answer, by name. It stops the morning before
+/// the day, while there is still time to act, and at the turn of a season that brings new matters.
+fn next_matter(cx: &Cx<'_>) -> Option<Opt> {
+    let w = cx.world;
+    if !w.council_done {
+        return None;
+    }
+    let dated: Vec<_> = outlook::aims(w)
+        .into_iter()
+        .filter(|a| !matches!(a.goto, outlook::Goto::Time | outlook::Goto::Chamber))
+        .filter_map(|a| a.date.map(|d| (d, a.title)))
+        .collect();
+    let season = Milestone::ALL.into_iter().find(|m| m.time() > w.now)?.time();
+    let (due, name) = dated
+        .into_iter()
+        .filter(|(due, _)| *due < season)
+        .min_by_key(|(due, _)| *due)
+        .map_or_else(|| (season, None), |(due, name)| (due, Some(name)));
+    let label = "Until the next matter is due";
+    let Some(name) = name else {
+        // Nothing has a day before the season turns, so the season is the next thing.
+        let mut o = kit::until(cx, label, season);
+        o.note = format!("New matters on {}.", season.date());
+        return Some(o);
+    };
+    let day = due.plus_days(-1).date();
+    let eve = Time::at(day.year, day.month, day.day, 8, 0);
+    if eve <= w.now {
+        let why = format!("{name} is due {}.", due.date());
+        return Some(Opt::new("next-due", label, "", Tap::None).refused(why));
+    }
+    let mut o = kit::until(cx, label, eve);
+    o.note = format!("{name}, due {}. Until {}.", due.date(), kit::when(eve));
+    Some(o)
 }
 
 /// The question before something that costs an appointment or cannot be undone.
@@ -190,4 +231,25 @@ pub fn confirm(cx: &mut Cx<'_>) {
         "Yes, go on",
         Btn::tap(Tap::Seq(vec![Tap::Pop, yes])),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::kit;
+    use bb_sim::{Action, Time, World};
+
+    #[test]
+    fn waiting_past_the_vote_says_that_rolf_wins_unless_four_hold() {
+        let w = World::new(1);
+        let past = Action::WaitUntil {
+            at: Time::at(1462, 10, 17, 12, 15),
+        };
+        let told = kit::crossings(&w, &past).join(" ");
+        assert!(told.contains("Rolf wins unless four of the seven hold"), "{told}");
+        assert!(told.contains("2 you count on are not bound"), "{told}");
+        let short = Action::WaitUntil {
+            at: Time::at(1462, 10, 15, 8, 0),
+        };
+        assert!(kit::crossings(&w, &short).is_empty());
+    }
 }

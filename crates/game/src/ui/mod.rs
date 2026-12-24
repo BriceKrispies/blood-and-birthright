@@ -523,6 +523,9 @@ pub struct Ui {
     pub text: TextSystem,
     /// The person close enough to deal with, set by the shell each frame.
     pub reach: Option<PersonId>,
+    /// Everyone who can be dealt with from where the player stands, set by the shell each frame. `None` without
+    /// a shell, when it is whoever is at the player's spot.
+    pub company: Option<Vec<PersonId>>,
     /// Where the player is bound while the picture is dark between places, and `None` otherwise. Set by the
     /// shell; while it is set the street shows the journey and offers nothing.
     pub travelling: Option<bb_sim::Spot>,
@@ -594,6 +597,7 @@ impl Ui {
         Ui {
             text: TextSystem::new(),
             reach: None,
+            company: None,
             heading: -0.436,
             position: None,
             plan: plan::Plan::default(),
@@ -770,6 +774,7 @@ impl Ui {
                     time: self.time,
                     stack: &self.stack,
                     reach: self.reach,
+                    company: self.company.as_deref(),
                     heading: self.heading,
                     position: self.position,
                     person_at: self.person_at,
@@ -890,6 +895,11 @@ impl Ui {
                 {
                     rider = Some(e.id);
                 }
+                // Word of an offer goes to the head of the strip: it can still be answered.
+                EventKind::Approached { .. } => {
+                    let line = screens::words::news_line(world, e);
+                    fresh_news.splice(0..0, line);
+                }
                 _ => fresh_news.extend(screens::words::news_line(world, e)),
             }
         }
@@ -915,7 +925,7 @@ impl Ui {
                 Some((id, option)) => {
                     changes.extend(screens::words::changed_by(world, id, option));
                     if !changes.is_empty() {
-                        fresh_news.insert(0, changes.join(" "));
+                        fresh_news.insert(0, changes.join("\n"));
                     }
                 }
                 None => fresh_news.extend(changes),
@@ -1233,6 +1243,13 @@ impl Ui {
             self.focus = None;
             return;
         }
+        // Nothing is highlighted yet: the first key lights what Enter would take, and the next one moves on from it.
+        if self.focus.is_none()
+            && let Some(c) = self.chosen_for_enter().filter(|c| buttons.contains(c))
+        {
+            self.focus = Some(c);
+            return;
+        }
         let from = self.focus.or_else(|| self.chosen_for_enter());
         let cur = from.and_then(|f| buttons.iter().position(|&b| b == f));
         let n = buttons.len() as i32;
@@ -1393,6 +1410,7 @@ impl Ui {
                 self.sel.answer = None;
                 self.sel.matter = None;
                 self.sel.scene = None;
+                self.notice = None;
             }
             Tap::Saves(writing) => {
                 self.sel.saving = writing;
@@ -1412,6 +1430,8 @@ impl Ui {
     fn fresh_screen(&mut self) {
         let s = &mut self.sel;
         (s.page, s.leaf, s.section, s.pick, s.beat, s.answer) = (0, 0, 0, 0, 0, None);
+        // A line said on the last screen does not follow the player onto the next.
+        self.notice = None;
     }
 
     fn region_rect(&self, key: u64) -> Option<Rect> {

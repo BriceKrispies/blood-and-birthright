@@ -1,6 +1,7 @@
 """What the renderer has to know about a point besides its colour, baked when a place is written:
 - vertex alpha is the height above the ground at the foot of the thing, from which mud, moss and the shade of a
   corner are drawn; on window panes it is a number that says whether the room behind is lit after dark;
+- on what the wind moves it is how far below its fastening a point hangs, or for a flag how far from the pole;
 - the river's texture is a map of its banks: red the distance from the nearest wall, bank or pier, green the
   water that piles up on the side of a pier that meets the current (which runs toward +X), blue how near a hull
   or a mooring post is."""
@@ -22,7 +23,8 @@ PANES = {"window", "glass", "glow_window"}
 LOW, STEP = -1.0, 0.05  # alpha 0 is a metre below the ground; the shader's `place` turns this round
 SHORE = 8.0             # metres at which the map of the banks ends, as in the shader
 HULL = 1.6              # metres at which a boat is no longer felt
-FLOATS = {"timber", "oak", "planks", "bark", "iron", "cloth"}
+FLOATS = {"timber", "oak", "planks", "bark", "iron", "cloth", "board"}
+FLOATS |= {"afloat_" + k for k in FLOATS}
 _ground = [None]
 
 
@@ -58,7 +60,11 @@ def _height(tree, p, n):
 def mark(parts):
     """Give every part of a set its alpha."""
     tree = _ground[0]
+    for how in ("wind_", "swing_", "fly_"):
+        _hung(how, {k: p for k, p in parts.items() if k.startswith(how)})
     for key, p in parts.items():
+        if key.startswith(("wind_", "swing_", "fly_")):
+            continue
         if key in PANES:
             p["high"] = _rooms(p)
         elif tree is not None and key not in ("water", "smoke"):
@@ -69,10 +75,70 @@ def mark(parts):
                 if k not in seen:
                     seen[k] = _alpha(_height(tree, pos, nrm))
                 out.append(seen[k])
+            _drop_soles(p)
+
+
+def _drop_soles(p):
+    """Forget the undersides of things that stand on the ground: nobody sees them, and they cost as much as a side."""
+    idx, nrm, high = p["idx"], p["nrm"], p["high"]
+    foot = _alpha(0.05)
+    kept = []
+    for i in range(0, len(idx), 3):
+        t = idx[i:i + 3]
+        if not all(nrm[j][1] < -0.95 and high[j] <= foot for j in t):
+            kept += t
+    p["idx"] = kept
+
+
+def _hung(how, parts):
+    """How far each point is from where its thing hangs. Pieces that touch hang together."""
+    pieces = []  # box, and which points of which part
+    for p in parts.values():
+        p["high"] = [0.0] * len(p["pos"])
+        roots = _connected(p)
+        byroot = {}
+        for i, r in enumerate(roots):
+            byroot.setdefault(r, []).append(i)
+        for points in byroot.values():
+            q = [p["pos"][i] for i in points]
+            pieces.append(([min(c) for c in zip(*q)], [max(c) for c in zip(*q)], [(p, points)]))
+    pieces.sort(key=lambda b: b[0][0])
+    of = list(range(len(pieces)))
+
+    def find(a):
+        while of[a] != a:
+            a = of[a]
+        return a
+
+    for i, (lo, hi, _) in enumerate(pieces):
+        for j in range(i + 1, len(pieces)):
+            lo2, hi2, _ = pieces[j]
+            if lo2[0] > hi[0] + 0.02:
+                break
+            if all(lo[k] <= hi2[k] + 0.02 and lo2[k] <= hi[k] + 0.02 for k in (1, 2)):
+                of[find(j)] = find(i)
+    things = {}
+    for i, b in enumerate(pieces):
+        things.setdefault(find(i), []).append(b)
+    for thing in things.values():
+        top = max(b[1][1] for b in thing)
+        p, points = thing[0][2][0]
+        pole = p["pos"][min(points)]
+        for _, _, members in thing:
+            for p, points in members:
+                for i in points:
+                    x, y, z = p["pos"][i]
+                    give = math.hypot(x - pole[0], z - pole[2]) if how == "fly_" else top - y
+                    p["high"][i] = _alpha(give + LOW)
 
 
 def _rooms(p):
     """One number for every connected pane."""
+    return [random.Random(zlib.crc32(repr(r).encode())).random() for r in _connected(p)]
+
+
+def _connected(p):
+    """For each point one that stands for all that are joined to it."""
     of = {}
 
     def find(a):
@@ -87,7 +153,7 @@ def _rooms(p):
         a = find(at[idx[i]])
         for j in (1, 2):
             of[find(at[idx[i + j]])] = a
-    return [random.Random(zlib.crc32(repr(find(q)).encode())).random() for q in at]
+    return [find(q) for q in at]
 
 
 def river(name, builders):

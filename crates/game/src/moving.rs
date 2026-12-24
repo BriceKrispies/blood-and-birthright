@@ -2,7 +2,7 @@
 //! once the player stands on it.
 use crate::render::Instance;
 use crate::street::Place;
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 use serde::Deserialize;
 
 #[derive(Clone, Debug, Deserialize)]
@@ -18,9 +18,13 @@ pub struct Moving {
     /// The far mooring of a ferry.
     #[serde(default)]
     end: Option<[f32; 3]>,
+    /// A hen: it scratches about near its place.
+    #[serde(default)]
+    pecks: bool,
     #[serde(default)]
     pub when: Option<crate::scene::Season>,
-    /// How far a door has opened, 0 to 1; metres a ferry has gone; the angle of a sail.
+    /// How far a door has opened, 0 to 1; metres a ferry has gone; the angle of a sail; the age of a hen,
+    /// in seconds.
     #[serde(skip)]
     gone: f32,
     /// Seconds the player has stood on the ferry.
@@ -45,6 +49,39 @@ pub struct Ride {
     /// How far the deck under their feet moved.
     pub carried: Vec3,
     pub crossed: bool,
+}
+
+/// How long a hen feeds on one spot before it walks to the next, and how long that walk takes, in seconds.
+const FEEDING: f32 = 6.5;
+const STROLL: f32 = 1.4;
+/// How far it strays, in metres.
+const RANGE: f32 = 0.55;
+
+/// Where a hen is at a time, which way it looks (radians from +Z toward +X) and how far it has bent down (radians).
+fn hen(home: Vec3, age: f32) -> (Vec3, f32, f32) {
+    let own = (home.x * 12.99 + home.z * 78.23).sin().abs() * 40.0;
+    let age = age + own * 3.0;
+    let turn = (age / FEEDING).floor();
+    let into = age - turn * FEEDING;
+    let spot = |n: f32| Vec2::from_angle(n * 2.4 + own) * RANGE * (0.3 + 0.7 * (n * 1.7 + own).sin().abs());
+    let (from, to) = (spot(turn - 1.0), spot(turn));
+    let looks = |a: Vec2, b: Vec2| (b.x - a.x).atan2(b.y - a.y);
+    let gone = (into / STROLL).min(1.0);
+    let was = looks(spot(turn - 2.0), from);
+    let round = (looks(from, to) - was + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+        - std::f32::consts::PI;
+    let yaw = was + round * (gone * 4.0).min(1.0);
+    let fed = into - STROLL;
+    // Two bouts of three quick pecks, and a look round after each.
+    let bout = (fed % 2.5).max(0.0);
+    let bent = if fed > 0.0 && bout < 1.6 {
+        let down = (bout / 0.25).min((1.6 - bout) / 0.3).clamp(0.0, 1.0);
+        down * (0.85 + 0.25 * (bout * 11.0).sin())
+    } else {
+        0.06 * (into * 18.0).sin() * f32::from(gone < 1.0)
+    };
+    let at = from.lerp(to, gone);
+    (home + Vec3::new(at.x, 0.0, at.y), yaw, bent)
 }
 
 impl Moving {
@@ -81,6 +118,8 @@ impl Moving {
         } else if self.closed_rotation_y_deg.is_some() {
             let near = Vec3::from(self.position).distance(player) < NEAR || self.file.contains("gate");
             self.gone = (self.gone + if near { dt } else { -dt }).clamp(0.0, 1.0);
+        } else if self.pecks {
+            self.gone += dt;
         } else {
             self.gone = (self.gone + 0.35 * dt) % std::f32::consts::TAU;
         }
@@ -88,6 +127,14 @@ impl Moving {
     }
 
     pub fn instance(&self) -> Instance {
+        if self.pecks {
+            let (at, yaw, bent) = hen(self.position.into(), self.gone);
+            // It bends at the hips, above its feet.
+            let hips = Vec3::new(0.0, 0.09, 0.0);
+            let bend =
+                Mat4::from_translation(hips) * Mat4::from_rotation_x(bent) * Mat4::from_translation(-hips);
+            return Instance::at(Mat4::from_translation(at) * Mat4::from_rotation_y(yaw) * bend);
+        }
         let rest = self.rotation_y_deg.to_radians();
         let at = self.deck().unwrap_or(self.position.into());
         let turn = match (self.closed_rotation_y_deg, self.axis) {
@@ -145,5 +192,25 @@ mod tests {
         }
         assert_eq!(crossed, 1);
         assert!(w.at.z < -15.0 && (w.at.y + 3.6).abs() < 0.1, "{}", w.at);
+    }
+
+    #[test]
+    fn a_hen_stays_near_its_place_and_never_jumps() {
+        let home = Vec3::new(-10.4, 0.0, 5.2);
+        let mut last = hen(home, 0.0);
+        let mut pecked = 0;
+        for i in 1..6000 {
+            let now = hen(home, i as f32 / 60.0);
+            assert!(now.0.distance(home) <= RANGE + 1e-3);
+            assert!(
+                now.0.distance(last.0) < 0.03,
+                "a step of {} m",
+                now.0.distance(last.0)
+            );
+            assert!((now.1 - last.1).sin().abs() < 0.2, "it spins round at {i}");
+            pecked += u32::from(now.2 > 0.8 && last.2 <= 0.8);
+            last = now;
+        }
+        assert!(pecked > 20);
     }
 }

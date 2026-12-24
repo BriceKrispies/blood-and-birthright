@@ -92,6 +92,14 @@ pub fn card(w: &World, reach: Option<PersonId>, near: Option<ItemId>, letter_lat
         .offers
         .iter()
         .find(|(i, to)| **to == me && reach.is_some() && w.holder.get(i).copied() == reach);
+    // Someone over the line at the next spot is walked up to before anything passes between them.
+    let close = |who: PersonId, tap: Tap| {
+        if w.locate(who) == w.player_spot {
+            tap
+        } else {
+            Tap::Seq(vec![Tap::Cmd(UiCommand::Approach(who)), tap])
+        }
+    };
     if let (Some((&object, _)), Some(from)) = (offered, reach) {
         let take = if object == item::YSABEL_LETTER {
             "Take the letter"
@@ -103,7 +111,7 @@ pub fn card(w: &World, reach: Option<PersonId>, near: Option<ItemId>, letter_lat
                 "interact",
                 take,
                 Some(Icon::Envelope),
-                run(Action::TakeOfferedItem { item: object, from }),
+                close(from, run(Action::TakeOfferedItem { item: object, from })),
             ),
             act("card-second", "Speak first", None, people::speak(from)),
         ];

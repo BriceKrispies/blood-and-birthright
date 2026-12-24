@@ -652,7 +652,7 @@ fn tracker_rect(cx: &mut Cx<'_>, safe: Rect, phone: bool) -> Rect {
             wide = wide.max(cx.text.measure(s, st, None).x);
         }
         // A dp to spare, so the line that was measured does not wrap by a rounding.
-        let w = (wide + 21.0).clamp(150.0, cx.t(186.0).min(200.0));
+        let w = (wide + 21.0).clamp(150.0, cx.t(204.0).min(218.0));
         let mut tall = 0.0;
         for (s, st) in &lines {
             tall += cx.layout(s, st, Some(w - 20.0)).height;
@@ -674,10 +674,21 @@ fn tracker_rect(cx: &mut Cx<'_>, safe: Rect, phone: bool) -> Rect {
     } else {
         let w = cx.t(310.0);
         let more = lead(cx.world).map_or(0.0, |_| LEAD_DP);
-        (w, cx.t(18.0) * 1.35 + cx.t(16.0) * 1.35 + 56.0 + more)
+        let goal = cx.layout(GOAL, &goal_style(cx), Some(w - BANNER_DP)).height;
+        let loose = loose_words(cx.world).map_or(0.0, |_| cx.t(16.0) * 1.35);
+        (w, goal + cx.t(16.0) * 1.35 + 56.0 + more + loose)
     };
     let top = safe.min.y + cx.t(18.0) * 1.32 + 28.0;
     Rect::new(safe.max.x - w - 14.0, top, w, h)
+}
+
+/// What the vote is for.
+const GOAL: &str = "Four of seven votes\nmake Edric Warden";
+/// The width of the desktop's vote plate that its words leave free: the banner and the margins.
+const BANNER_DP: f32 = 70.0;
+
+fn goal_style(cx: &Cx<'_>) -> TextStyle {
+    TextStyle::new(cx.t(18.0), Face::Medium, theme::IVORY)
 }
 
 /// The height of the plate's foot that says what pressing it does.
@@ -708,9 +719,18 @@ fn pledged(cx: &Cx<'_>) -> (usize, usize) {
     (had, cx.world.council.len())
 }
 
+/// How many of those counted for the house could still be bought.
+fn loose_words(w: &bb_sim::World) -> Option<String> {
+    match bb_sim::world::electors::loose(w) {
+        0 => None,
+        1 => Some("1 of them is not bound".into()),
+        n => Some(format!("{n} of them are not bound")),
+    }
+}
+
 /// What the house has and what it needs.
 fn standing_words(cx: &Cx<'_>) -> String {
-    format!("{} pledged, {VOTES_NEEDED} needed", pledged(cx).0)
+    format!("{} for Edric, {VOTES_NEEDED} needed", pledged(cx).0)
 }
 
 /// The words of the phone's slim plate: what is at stake, and the day.
@@ -729,12 +749,16 @@ fn slim_lines(cx: &Cx<'_>) -> Vec<(String, TextStyle)> {
     if vote_ahead(cx.world) {
         let vote = cx.world.vote_at;
         let by = if vote.date() == now.date() {
-            "noon today".to_string()
+            "vote at noon".to_string()
         } else {
-            short(vote)
+            format!("{}th at noon", vote.date().day)
         };
-        let day = format!("{} \u{b7} vote {by}", short(now));
-        let mut lines = vec![(standing_words(cx), small), (day, small)];
+        let had = pledged(cx).0;
+        let day = format!("{} \u{b7} {had} now, {by}", short(now));
+        // Two short lines, so that the plate stands no lower than it did and the town is seen under it.
+        let goal = format!("{VOTES_NEEDED} of 7 votes make Edric Warden");
+        let mut lines = vec![(goal, small), (day, small)];
+        lines.extend(loose_words(cx.world).map(|words| (words, small)));
         if let Some(aim) = lead(cx.world) {
             lines.push((aim.title, title));
         }
@@ -760,9 +784,8 @@ fn slim_words(cx: &mut Cx<'_>, r: Rect, mut y: f32) {
 
 /// What the aim plate says it will do when pressed.
 fn way_words(cx: &Cx<'_>, goto: Goto) -> String {
-    let w = cx.world;
     match goto {
-        Goto::Person(who) if w.locate(who) == w.player_spot => "Speak".to_string(),
+        Goto::Person(who) if cx.is_here(who) => "Speak".to_string(),
         Goto::Person(_) => "Where to find them".to_string(),
         Goto::Chamber => "Go to the chamber".to_string(),
         Goto::Waiting => "See the matter".to_string(),
@@ -831,13 +854,17 @@ fn aim_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
 }
 
 fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
-    let mut people: Vec<bool> = cx
+    let loose = |p| {
+        let f = bb_sim::world::electors::firmness(cx.world, p);
+        matches!(f, Some(bb_sim::world::electors::Firmness::Loose { .. }))
+    };
+    let mut people: Vec<(bool, bool)> = cx
         .world
         .council
         .keys()
-        .map(|p| known(cx, *p) == Some(Stance::Supports))
+        .map(|p| (known(cx, *p) == Some(Stance::Supports), loose(*p)))
         .collect();
-    people.sort_by_key(|won| !won);
+    people.sort_by_key(|(won, loose)| (!won, *loose));
     let count = people.len().max(1);
     let d = cx.world.vote_at.date();
     let month = &bb_sim::calendar::MONTHS[(d.month - 1) as usize][..3];
@@ -847,7 +874,6 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
         format!("{} {month}", d.day)
     };
     let line = format!("{} by {when}", standing_words(cx));
-    let title_size = cx.t(18.0);
     let line_size = cx.t(16.0);
     let r = tracker_rect(cx, safe, phone);
     cx.plate(r);
@@ -869,9 +895,13 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
         // Seven small shields over what is had and needed.
         let (sw, sh, step) = (13.0, 16.0, 18.0);
         let left = r.center().x - step * count as f32 * 0.5;
-        for (i, won) in people.into_iter().enumerate() {
+        for (i, (won, loose)) in people.into_iter().enumerate() {
             let x = left + step * i as f32 + (step - sw) * 0.5;
             ornament::lion_shield(cx.list, Rect::new(x, r.min.y + 6.0, sw, sh), won);
+            if loose {
+                let at = Vec2::new(x + sw * 0.5, r.min.y + 6.0 + sh - 1.0);
+                super::council::coin(cx.list, at, 4.0);
+            }
         }
         slim_words(cx, r, r.min.y + 24.0);
         let tap = tracker_taps(cx);
@@ -901,12 +931,10 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
             theme::GOLD_LIGHT,
         );
         let x = banner.max.x + 10.0;
-        let tr = Rect::new(x, r.min.y + 6.0, r.max.x - x - 8.0, title_size * 1.35);
-        cx.label(
-            tr,
-            "The Succession Vote",
-            TextStyle::new(title_size, Face::Medium, theme::IVORY),
-        );
+        let wide = r.w() - BANNER_DP;
+        let tall = cx.layout(GOAL, &goal_style(cx), Some(wide)).height;
+        let tr = Rect::new(x, r.min.y + 6.0, wide, tall);
+        cx.paragraph(tr, GOAL, goal_style(cx));
         cx.list.stroke(
             &[
                 Vec2::new(x, tr.max.y + 1.0),
@@ -928,15 +956,28 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
             &line,
             TextStyle::new(line_size, Face::Regular, theme::IVORY),
         );
+        if let Some(words) = loose_words(cx.world) {
+            let at = Rect::new(
+                x + 15.0,
+                ly + line_size * 1.35,
+                r.max.x - x - 22.0,
+                line_size * 1.35,
+            );
+            let st = TextStyle::new(line_size, Face::Italic, theme::IVORY);
+            cx.label(at, &words, st);
+        }
         x
     };
     let gap = (r.max.x - 8.0 - shields_x) / count as f32;
     let sw = (gap - 4.0).min(24.0);
     let sh = sw * 1.25;
     let y = r.min.y + h - sh - 9.0;
-    for (i, won) in people.into_iter().enumerate() {
+    for (i, (won, loose)) in people.into_iter().enumerate() {
         let c = shields_x + gap * (i as f32 + 0.5);
         ornament::lion_shield(cx.list, Rect::new(c - sw * 0.5, y, sw, sh), won);
+        if loose {
+            super::council::coin(cx.list, Vec2::new(c, y + sh - 2.0), sw * 0.26);
+        }
     }
     // The rest of the plate opens the council.
     let above = Rect::new(r.min.x, r.min.y, r.w(), h);

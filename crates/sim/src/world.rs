@@ -516,7 +516,11 @@ impl World {
         let cost = self.cost(actor, &action);
         if cost > 0 {
             let until = self.now.plus_minutes(cost);
-            self.run_until(until);
+            if matches!(action, Action::WaitUntil { .. }) {
+                self.wait_until(until);
+            } else {
+                self.run_until(until);
+            }
             // Waiting moves the clock to the very time the action names, and advancing to a milestone may end the
             // actor's life (Edric's death), so neither is checked again.
             if !matches!(action, Action::AdvanceTo { .. } | Action::WaitUntil { .. }) {
@@ -536,7 +540,7 @@ impl World {
                 self.player_spot = to;
                 self.record(EventKind::Travelled { to }, &[actor], &[], &[actor])
             }
-            WaitUntil { at } => self.record(EventKind::Waited { until: at }, &[actor], &[], &[actor]),
+            WaitUntil { .. } => self.record(EventKind::Waited { until: self.now }, &[actor], &[], &[actor]),
             Talk { .. } | Persuade { .. } | SendMessenger { .. } => dialogue::perform(self, actor, action),
             Obtain { .. }
             | Inspect { .. }

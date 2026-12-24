@@ -27,92 +27,92 @@
   },
   "crownmarket_later_1": {
    "file": "assets/environment/crownmarket_later_1.glb",
-   "triangles": 12983,
-   "bytes": 945344,
+   "triangles": 13364,
+   "bytes": 837892,
    "instances": 1
   },
   "crownmarket_mk_apples": {
    "file": "assets/environment/crownmarket_mk_apples.glb",
-   "triangles": 188,
-   "bytes": 6904,
+   "triangles": 324,
+   "bytes": 11156,
    "instances": 12
   },
   "crownmarket_mk_blooms": {
    "file": "assets/environment/crownmarket_mk_blooms.glb",
-   "triangles": 280,
-   "bytes": 8856,
+   "triangles": 305,
+   "bytes": 12152,
    "instances": 18
   },
   "crownmarket_mk_cheeses": {
    "file": "assets/environment/crownmarket_mk_cheeses.glb",
    "triangles": 162,
-   "bytes": 8484,
+   "bytes": 7644,
    "instances": 6
   },
   "crownmarket_mk_greens": {
    "file": "assets/environment/crownmarket_mk_greens.glb",
    "triangles": 84,
-   "bytes": 3656,
+   "bytes": 4844,
    "instances": 21
   },
   "crownmarket_mk_handcart": {
    "file": "assets/environment/crownmarket_mk_handcart.glb",
    "triangles": 564,
-   "bytes": 28208,
+   "bytes": 28416,
    "instances": 3
   },
   "crownmarket_mk_loaves": {
    "file": "assets/environment/crownmarket_mk_loaves.glb",
-   "triangles": 188,
-   "bytes": 6904,
+   "triangles": 324,
+   "bytes": 11156,
    "instances": 27
   },
   "crownmarket_mk_pears": {
    "file": "assets/environment/crownmarket_mk_pears.glb",
-   "triangles": 188,
-   "bytes": 6900,
+   "triangles": 324,
+   "bytes": 11156,
    "instances": 6
   },
   "crownmarket_mk_pots": {
    "file": "assets/environment/crownmarket_mk_pots.glb",
-   "triangles": 324,
-   "bytes": 13432,
+   "triangles": 495,
+   "bytes": 11600,
    "instances": 27
   },
   "crownmarket_mk_pumpkins": {
    "file": "assets/environment/crownmarket_mk_pumpkins.glb",
-   "triangles": 450,
-   "bytes": 19824,
+   "triangles": 492,
+   "bytes": 15556,
    "instances": 4
   },
   "crownmarket_mk_sack": {
    "file": "assets/environment/crownmarket_mk_sack.glb",
-   "triangles": 194,
-   "bytes": 8640,
+   "triangles": 156,
+   "bytes": 4464,
    "instances": 27
   },
   "crownmarket_mk_windowbox": {
    "file": "assets/environment/crownmarket_mk_windowbox.glb",
-   "triangles": 180,
-   "bytes": 6068,
+   "triangles": 86,
+   "bytes": 6724,
    "instances": 66
   },
   "crownmarket_spring_autumn_1": {
    "file": "assets/environment/crownmarket_spring_autumn_1.glb",
-   "triangles": 34825,
-   "bytes": 1097176,
+   "triangles": 32805,
+   "bytes": 1053352,
    "instances": 2
   },
   "crownmarket_spring_autumn_later_1": {
    "file": "assets/environment/crownmarket_spring_autumn_later_1.glb",
-   "triangles": 1825,
-   "bytes": 141104,
+   "triangles": 2470,
+   "bytes": 131956,
    "instances": 3
   },
   "crownmarket_winter_1": {
    "file": "assets/environment/crownmarket_winter_1.glb",
-   "triangles": 8838,
-   "bytes": 510672,
+   "triangles": 8806,
+   "bytes": 506732,
    "instances": 1
   },
   "grove": {
@@ -123,26 +123,26 @@
   },
   "set_1": {
    "file": "assets/environment/set_1.glb",
-   "triangles": 66679,
-   "bytes": 3523800,
+   "triangles": 66578,
+   "bytes": 3522480,
    "instances": 1
   },
   "set_2": {
    "file": "assets/environment/set_2.glb",
-   "triangles": 52297,
-   "bytes": 3499480,
+   "triangles": 49219,
+   "bytes": 3428564,
    "instances": 1
   },
   "set_3": {
    "file": "assets/environment/set_3.glb",
-   "triangles": 55680,
-   "bytes": 3449680,
+   "triangles": 57072,
+   "bytes": 3480116,
    "instances": 1
   },
   "set_4": {
    "file": "assets/environment/set_4.glb",
-   "triangles": 4729,
-   "bytes": 801500,
+   "triangles": 5915,
+   "bytes": 810296,
    "instances": 1
   },
   "tree_a": {
@@ -11333,9 +11333,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 299033,
+  "instanced_triangles": 298544,
   "limit_triangles": 450000,
-  "total_bytes": 12867040,
+  "total_bytes": 12788056,
   "limit_total_bytes": 26214400
  }
 }

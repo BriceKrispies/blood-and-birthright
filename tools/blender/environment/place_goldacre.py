@@ -66,18 +66,23 @@ def barn(P, mb, sacks):
     H_ = 3.6
     E.floor(mb, "planks", x0, x1, z0, z1, 0.02, 1.3)
     door = E.Opening(4.5, 8.5, 0.0, 3.2, frame="oak")
-    E.wall(P, mb, (x0, z1), (x1, z1), H_, 0.3, "planks", [door], face_key="oak")
-    E.wall(P, mb, (x1, z0), (x0, z0), H_, 0.3, "planks",
+    E.wall(P, mb, (x0, z1), (x1, z1), H_ - 0.17, 0.3, "planks", [door], face_key="oak")
+    E.wall(P, mb, (x1, z0), (x0, z0), H_ - 0.17, 0.3, "planks",
            [E.Opening(s, s + 0.5, 1.9, 2.9, frame="oak") for s in (2.5, 10.0)], face_key="oak")
     for a, b in (((x0, z0), (x0, z1)), ((x1, z1), (x1, z0))):
         E.wall(P, mb, a, b, H_, 0.3, "planks", [E.Opening(4.2, 4.8, 1.9, 2.9, frame="oak")], face_key="oak")
     for x in (x0, x0 + 4.3, x0 + 8.7, x1):
         for z in (z0, z1):
-            mb.box("oak", (x, H_ / 2, z), 0.34, H_, 0.42, bevel=0.05)
+            mb.box("oak", (x, H_ / 2 - 0.14, z), 0.34, H_ - 0.28, 0.42, bevel=0.05)
+    # the great doorway: a heavy frame standing out from the boards, and a sill worn down by carts
+    for x in (x0 + 4.32, x0 + 8.68):
+        mb.box("oak", (x, 1.58, z1 + 0.18), 0.38, 3.16, 0.24, bevel=0.04)
+    mb.box("oak", (x0 + 6.5, 3.2, z1 + 0.17), 4.74, 0.2, 0.2, bevel=0.03)
+    mb.box("stone_old", (x0 + 6.5, 0.015, z1 + 0.22), 4.0, 0.07, 0.5, bevel=0.02)
     mb.box("stone_old", ((x0 + x1) / 2, 0.14, z0 - 0.1), x1 - x0 + 0.5, 0.3, 0.3, bevel=0.05)
     for sg in (-1, 1):  # the leaves thrown open
         x = (x0 + 6.5) + sg * 2.15
-        P.moving(f"barn_door_{'west' if sg < 0 else 'east'}", env_moving.door(1.95, 3.1, key="planks"),
+        P.moving(f"barn_door_{'west' if sg < 0 else 'east'}", env_moving.door(1.95, 3.1, key="planks", braced=True, tint=(0.72, 0.80, 0.92)),
                  (x0 + 6.5 + sg * 2.0, 0.02, z1 + 0.18), -90.0 + sg * 41.0,
                  closed_rotation_y_deg=-90.0 - sg * 90.0, axis=[0, 1, 0])
         P.block(x + sg * 0.55, z1 + 0.95, 1.2, 1.6, 0.0, 2.0)
@@ -160,14 +165,19 @@ def farms(P, mb):
     # the threshing floor with its flails
     ring = [(math.cos(2 * math.pi * i / 24), math.sin(2 * math.pi * i / 24)) for i in range(25)]
     R.verge(mb, [(-1.5 + 2.95 * c, 1.5 + 2.95 * s) for c, s in ring], ring, 0.014, 0.6)
-    for i in range(24):
-        a, b = 2 * math.pi * i / 24, 2 * math.pi * (i + 1) / 24
-        mb.face("flag", [(-1.5, 0.02, 1.5), (-1.5 + 3.0 * math.cos(b), 0.02, 1.5 + 3.0 * math.sin(b)),
-                         (-1.5 + 3.0 * math.cos(a), 0.02, 1.5 + 3.0 * math.sin(a))], tint=(0.66, 0.58, 0.45))
-    for i in range(70):
-        x, z = -1.5 + mb.rng.gauss(0, 1.0), 1.5 + mb.rng.gauss(0, 0.8)
-        a = mb.rng.uniform(0, 6.3)
-        E.beam(mb, "thatch", (x, 0.04, z), (x + 0.45 * math.cos(a), 0.05, z + 0.45 * math.sin(a)), 0.012)
+    worn = [(1.0, 0.92, 0.80)] + [(0.62, 0.53, 0.43)] * 24
+    rim = [2.95 + 0.10 * math.sin(3 * i) + 0.07 * math.sin(7 * i) for i in range(24)]
+    mb.mesh("flag", [(-1.5, 0.02, 1.5)] + [(-1.5 + r * c, 0.02, 1.5 + r * s) for r, (c, s) in zip(rim, ring)],
+            [(0, 1 + (i + 1) % 24, 1 + i) for i in range(24)], normals=[(0, 1, 0)] * 25,
+            tints=[tuple(0.62 * c for c in t) for t in worn])
+    # earth trodden over its edge
+    R.verge(mb, [(-1.5 + 3.12 * c, 1.5 + 3.12 * s) for c, s in ring], [(-c, -s) for c, s in ring], 0.022, 0.55)
+    for i in range(420):  # straw beaten out of the ears, thick in the middle
+        x, z = -1.5 + mb.rng.gauss(0, 0.95), 1.5 + mb.rng.gauss(0, 0.75)
+        a, ln, k = mb.rng.uniform(0, 6.3), mb.rng.uniform(0.10, 0.24), mb.rng.uniform(0.6, 1.1)
+        c, s, y = math.cos(a), math.sin(a), 0.025 + 0.00004 * i
+        mb.face("linen", [(x - 0.005 * s, y, z + 0.005 * c), (x + ln * c, y + mb.rng.uniform(0, 0.02), z + ln * s),
+                          (x + 0.005 * s, y, z - 0.005 * c)], tint=(0.50 * k, 0.33 * k, 0.11 * k))
     for x, z, a in ((-0.6, 2.4, 0.4), (-2.6, 1.0, 2.0)):
         E.beam(mb, "oak", (x, 0.05, z), (x + math.cos(a) * 1.3, 0.07, z + math.sin(a) * 1.3), 0.025, caps=True)
         E.beam(mb, "planks", (x, 0.07, z - 0.1), (x + math.sin(a) * 0.7, 0.07, z - math.cos(a) * 0.7), 0.035, caps=True)
@@ -293,8 +303,8 @@ def store(P, full):
         for cx, cz in heaps:
             for i in range(2):  # empty sacks left lying, and what was spilled
                 x, z = cx + rng.uniform(-0.8, 0.8), cz + rng.uniform(-0.4, 0.5)
-                mb.box("cloth", (x, 0.05 + 0.012 * i, z), 0.56, 0.035, 0.38, ry=rng.uniform(0, 3), bevel=0.012,
-                       tint=(0.82, 0.72, 0.52))
+                mb.box("sacking", (x, 0.05 + 0.012 * i, z), 0.56, 0.035, 0.38, ry=rng.uniform(0, 3), bevel=0.012,
+                       tint=(0.31, 0.215, 0.105))
             for _ in range(26):
                 x, z = cx + rng.gauss(0, 0.45), cz + rng.gauss(0, 0.3)
                 mb.face("thatch", [(x - 0.04, 0.03, z), (x, 0.03, z + 0.03), (x + 0.04, 0.03, z), (x, 0.03, z - 0.03)])

@@ -213,6 +213,16 @@ pub enum EventKind {
     Ended {
         ending: Ending,
     },
+    /// An elector sends word that Rolf has offered them an office, and what would answer it.
+    Approached {
+        who: PersonId,
+        office: Office,
+        /// The house already holds them.
+        held: bool,
+        /// A promise, and the office from Edric, could still be given when this was said.
+        oath: bool,
+        chair: bool,
+    },
     /// An elector told the speaker where they lean, truly or not.
     LeaningLearned {
         who: PersonId,
