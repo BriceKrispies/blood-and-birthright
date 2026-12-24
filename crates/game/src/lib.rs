@@ -6,6 +6,7 @@ pub mod audio;
 pub mod cast;
 pub mod files;
 pub mod input;
+pub mod moving;
 pub mod render;
 pub mod scene;
 pub mod soundscape;

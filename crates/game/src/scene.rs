@@ -1,4 +1,5 @@
 //! Reads a place description made by the Blender scripts: what stands where, and where one can walk.
+use crate::moving::Moving;
 use crate::render::Instance;
 use crate::street::{Block, Ground, Place};
 use bb_sim::{
@@ -23,6 +24,8 @@ struct File {
     props: Vec<Prop>,
     #[serde(default)]
     exits: Vec<Exit>,
+    #[serde(default)]
+    moving: Vec<Moving>,
     #[serde(default)]
     sky: Sky,
 }
@@ -238,6 +241,8 @@ pub struct Scene {
     pub models: Vec<(String, Vec<Instance>)>,
     pub layout: Layout,
     pub props: Vec<Prop>,
+    /// Doors, sails and the ferry. Their models are among `models` too, each standing once.
+    pub moving: Vec<Moving>,
     pub sky: Sky,
 }
 
@@ -249,6 +254,10 @@ impl Scene {
         f.collision_boxes.retain(|x| now(x.when));
         f.walkable_areas.retain(|x| now(x.when));
         f.props.retain(|x| now(x.when));
+        f.moving.retain(|x| now(x.when));
+        for m in &mut f.moving {
+            m.file = m.file.trim_start_matches("assets/").to_string();
+        }
         let mut models: BTreeMap<&str, Vec<Instance>> = BTreeMap::new();
         for i in &f.instances {
             let asset = f
@@ -266,6 +275,9 @@ impl Scene {
                 * Mat4::from_rotation_y(p.rotation_y_deg.to_radians());
             let file = p.file.strip_prefix("assets/").unwrap_or(&p.file);
             models.entry(file).or_default().push(Instance::at(at));
+        }
+        for m in &f.moving {
+            models.entry(&m.file).or_default().push(m.instance());
         }
         let blocks = f.collision_boxes.iter().map(|b| {
             // A turned box blocks its upright outline.
@@ -310,6 +322,7 @@ impl Scene {
                 exits: f.exits,
             },
             props: f.props,
+            moving: f.moving,
             sky: f.sky,
         })
     }
