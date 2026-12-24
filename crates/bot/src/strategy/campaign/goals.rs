@@ -33,7 +33,7 @@ const CHAPEL_AND_GUILD: [Goal; 2] = [
     },
     Goal::Say {
         who: "Bishop Oren",
-        words: &["promise", "chapel"],
+        words: &["roofed", "chapel"],
     },
 ];
 const BREAD: Goal = Goal::Council {
@@ -46,7 +46,7 @@ pub static BARGAIN: Route = Route {
     goals: &[
         Goal::Say {
             who: "Lord Beran",
-            words: &["promise", "tolls"],
+            words: &["tolls", "return"],
         },
         CHAPEL_AND_GUILD[0],
         CHAPEL_AND_GUILD[1],
@@ -65,7 +65,7 @@ pub static FAMILY: Route = Route {
         },
         Goal::Say {
             who: "Lady Maud",
-            words: &["promise", "measures"],
+            words: &["measures"],
         },
         Goal::FundReserve,
         CHAPEL_AND_GUILD[0],
