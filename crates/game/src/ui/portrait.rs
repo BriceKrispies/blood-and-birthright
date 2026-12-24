@@ -403,7 +403,7 @@ impl Likenesses {
     }
 
     /// The middle and half extent of a face in the atlas, for a portrait `across` pixels wide.
-    fn find(&self, name: &str, across: f32) -> Option<(Vec2, Vec2)> {
+    pub(super) fn find(&self, name: &str, across: f32) -> Option<(Vec2, Vec2)> {
         let n = FACES.iter().position(|f| *f == name)? as u32;
         let rows = self.sizes[0].height() / CELL;
         if n / ROW >= rows {

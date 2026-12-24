@@ -225,7 +225,8 @@ impl<'a> Cx<'a> {
         let hovered = self.hover == Some(hid);
         let pressed = self.pressed == Some(hid) && b.enabled;
         let shift = if pressed { 1.0 } else { 0.0 };
-        let draw_r = Rect::new(r.min.x, r.min.y + shift, r.w(), r.h()).inset(1.0);
+        // The frame is drawn on the edge of what is touched, so what is seen is as large as the target.
+        let draw_r = Rect::new(r.min.x, r.min.y + shift, r.w(), r.h());
 
         let (fill_top, fill_bot, rim, ink) = if !b.enabled {
             (

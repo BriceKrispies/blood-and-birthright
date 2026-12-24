@@ -13,7 +13,7 @@ use super::common::{self, known};
 use super::kit;
 use super::{satchel, words};
 use bb_sim::world::council::VOTES_NEEDED;
-use bb_sim::world::outlook::Goto;
+use bb_sim::world::outlook::{Goto, lead};
 use bb_sim::{Spot, Stance};
 use glam::Vec2;
 use std::f32::consts::{PI, TAU};
@@ -62,7 +62,15 @@ pub fn draw(cx: &mut Cx<'_>) {
     let date_left = if phone {
         tracker_rect(cx, safe, phone).min.x
     } else {
-        common::date_plate(cx, safe.max.x - 14.0, safe.min.y + 8.0, phone)
+        let right = safe.max.x - 14.0;
+        let left = common::date_plate(cx, right, safe.min.y + 8.0, phone);
+        // The calendar opens on the passing of time.
+        let tall = theme::MIN_TARGET_DP;
+        let card = Rect::new(left, safe.min.y + 2.0, right - left, tall);
+        cx.hot("calendar", card);
+        let taps = super::after::open(cx, Goto::Time);
+        cx.hit("calendar", card, Tap::Seq(taps), true);
+        left
     };
     if let Some(r) = menu {
         cx.button("hud-menu", r, "Menu", Btn::tap(Tap::Push(Screen::Pause)));
@@ -501,7 +509,7 @@ fn shortcuts(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
         rows.push(("hud-menu", "Menu", "Esc", Icon::Heron, Screen::Pause));
     }
     // On a phone they lie in one row along the foot, so that the card has the room beside the person.
-    let h = if phone { 48.0 } else { cx.t(44.0).max(48.0) };
+    let h = if phone { 52.0 } else { cx.t(44.0).max(48.0) };
     let gap = if phone { 8.0 } else { 5.0 };
     let w = cx.t(if phone { 118.0 } else { 178.0 }).min(178.0);
     let n = rows.len() as f32;
@@ -578,7 +586,8 @@ fn tracker_rect(cx: &mut Cx<'_>, safe: Rect, phone: bool) -> Rect {
         for (s, st) in &lines {
             wide = wide.max(cx.text.measure(s, st, None).x);
         }
-        let w = (wide + 20.0).clamp(150.0, cx.t(230.0).min(270.0));
+        // A dp to spare, so the line that was measured does not wrap by a rounding.
+        let w = (wide + 21.0).clamp(150.0, cx.t(186.0).min(200.0));
         let mut tall = 0.0;
         for (s, st) in &lines {
             tall += cx.layout(s, st, Some(w - 20.0)).height;
@@ -598,10 +607,27 @@ fn tracker_rect(cx: &mut Cx<'_>, safe: Rect, phone: bool) -> Rect {
         });
         (w, (tall + 14.0).max(52.0))
     } else {
-        (cx.t(290.0), cx.t(18.0) * 1.35 + cx.t(16.0) * 1.35 + 56.0)
+        let w = cx.t(300.0);
+        let more = lead(cx.world).map_or(0.0, |a| {
+            let st = lead_style(cx);
+            cx.layout(&a.title, &st, Some(w - 24.0)).height + 6.0
+        });
+        (w, cx.t(18.0) * 1.35 + cx.t(16.0) * 1.35 + 56.0 + more)
     };
     let top = safe.min.y + cx.t(18.0) * 1.32 + 28.0;
     Rect::new(safe.max.x - w - 14.0, top, w, h)
+}
+
+fn lead_style(cx: &Cx<'_>) -> TextStyle {
+    TextStyle::new(cx.t(16.0), Face::Medium, theme::GOLD_LIGHT).align(Align::Center)
+}
+
+/// Where the vote tracker leads: to the council, or to the letter while it is still sealed.
+fn tracker_taps(cx: &Cx<'_>) -> Tap {
+    match lead(cx.world) {
+        Some(a) if a.goto == Goto::Letter => Tap::Seq(super::after::open(cx, a.goto)),
+        _ => Tap::Push(Screen::Council),
+    }
 }
 
 /// How many of the seven are known to be for the house, and how many there are.
@@ -633,7 +659,6 @@ fn slim_lines(cx: &Cx<'_>) -> Vec<(String, TextStyle)> {
     let now = cx.world.now;
     let small = TextStyle::new(cx.t(14.0), Face::Regular, theme::IVORY).align(Align::Center);
     let title = TextStyle::new(cx.t(16.0), Face::Medium, theme::GOLD_LIGHT).align(Align::Center);
-    let aim = bb_sim::world::outlook::aims(cx.world).into_iter().next();
     if vote_ahead(cx.world) {
         let vote = cx.world.vote_at;
         let by = if vote.date() == now.date() {
@@ -641,15 +666,14 @@ fn slim_lines(cx: &Cx<'_>) -> Vec<(String, TextStyle)> {
         } else {
             short(vote)
         };
-        let count = format!("{} \u{b7} vote {by}", standing_words(cx));
-        let mut lines = vec![(count, small)];
-        // What to be about, while there is something narrower than the vote itself.
-        if let Some(aim) = aim.filter(|a| a.goto != Goto::Chamber) {
+        let day = format!("{} \u{b7} vote {by}", short(now));
+        let mut lines = vec![(standing_words(cx), small), (day, small)];
+        if let Some(aim) = lead(cx.world) {
             lines.push((aim.title, title));
         }
         return lines;
     }
-    let Some(aim) = aim else {
+    let Some(aim) = bb_sim::world::outlook::aims(cx.world).into_iter().next() else {
         return vec![(common::date_text(cx), small)];
     };
     let day = match aim.date {
@@ -708,8 +732,17 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
     let title_size = cx.t(18.0);
     let line_size = cx.t(16.0);
     let r = tracker_rect(cx, safe, phone);
-    let h = r.h();
     cx.plate(r);
+    // What the evidence calls for lies along the foot of the desktop's plate.
+    let more = lead(cx.world).filter(|_| !phone);
+    let mut h = r.h();
+    if let Some(a) = &more {
+        let st = lead_style(cx);
+        let tall = cx.layout(&a.title, &st, Some(r.w() - 24.0)).height;
+        let at = Rect::new(r.min.x + 12.0, r.max.y - tall - 7.0, r.w() - 24.0, tall);
+        cx.paragraph(at, &a.title, st);
+        h -= tall + 6.0;
+    }
     if phone {
         // Seven small shields over what is had and needed.
         let (sw, sh, step) = (13.0, 16.0, 18.0);
@@ -719,7 +752,8 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
             ornament::lion_shield(cx.list, Rect::new(x, r.min.y + 6.0, sw, sh), won);
         }
         slim_words(cx, r, r.min.y + 24.0);
-        cx.hit("vote-tracker", r, Tap::Push(Screen::Council), true);
+        let tap = tracker_taps(cx);
+        cx.hit("vote-tracker", r, tap, true);
         return;
     }
     let shields_x = {
@@ -777,12 +811,13 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
     let gap = (r.max.x - 8.0 - shields_x) / count as f32;
     let sw = (gap - 4.0).min(24.0);
     let sh = sw * 1.25;
-    let y = r.max.y - sh - 9.0;
+    let y = r.min.y + h - sh - 9.0;
     for (i, won) in people.into_iter().enumerate() {
         let c = shields_x + gap * (i as f32 + 0.5);
         ornament::lion_shield(cx.list, Rect::new(c - sw * 0.5, y, sw, sh), won);
     }
-    cx.hit("vote-tracker", r, Tap::Push(Screen::Council), true);
+    let tap = tracker_taps(cx);
+    cx.hit("vote-tracker", r, tap, true);
 }
 
 /// The centre of a scene's ground and the scale that fits all of it into a disc of radius `r`.

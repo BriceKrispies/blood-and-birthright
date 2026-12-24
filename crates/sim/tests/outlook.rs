@@ -1,7 +1,7 @@
 //! What the house is shown to be at stake, and the word it gets after a sitting.
 use bb_sim::geo::Spot;
-use bb_sim::ids::person::*;
-use bb_sim::world::outlook::{Aftermath, Goto, aftermath, aims};
+use bb_sim::ids::{item, person::*};
+use bb_sim::world::outlook::{Aftermath, Goto, aftermath, aims, lead};
 use bb_sim::world::promises::Term;
 use bb_sim::world::succession::{Milestone, Phase};
 use bb_sim::{Action, Money, World};
@@ -56,6 +56,36 @@ fn the_word_after_the_vote_turns_on_the_result_the_opponents_and_the_promises() 
     assert_ne!(a.said, b.said);
     assert_ne!(a.why, b.why);
     assert!(b.said.iter().any(|s| s.contains("chapel")), "{:?}", b.said);
+}
+
+#[test]
+fn before_the_vote_the_letter_and_then_the_evidence_are_named() {
+    let mut w = World::new(1);
+    assert_eq!(lead(&w), None);
+    let letter = item::YSABEL_LETTER;
+    go(
+        &mut w,
+        Action::TakeOfferedItem {
+            item: letter,
+            from: YSABEL,
+        },
+    );
+    assert_eq!(lead(&w).map(|a| a.goto), Some(Goto::Letter));
+    go(&mut w, Action::ReadItem { item: letter });
+    assert_eq!(lead(&w).map(|a| a.goto), Some(Goto::Person(FERRYMAN)));
+    go(
+        &mut w,
+        Action::Travel {
+            to: Spot::FerryLanding,
+        },
+    );
+    go(
+        &mut w,
+        Action::Obtain {
+            item: item::FERRY_BOOK,
+        },
+    );
+    assert_eq!(lead(&w).map(|a| a.goto), Some(Goto::Things));
 }
 
 #[test]

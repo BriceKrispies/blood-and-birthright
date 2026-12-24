@@ -22,6 +22,20 @@ enum How {
     Mouse,
 }
 
+/// The controls that belong to the street.
+const STREET: [&str; 10] = [
+    "hud-errands",
+    "hud-dynasty",
+    "hud-journal",
+    "hud-menu",
+    "minimap",
+    "vote-tracker",
+    "aim-tracker",
+    "calendar",
+    "interact",
+    "card-second",
+];
+
 struct Player {
     game: Campaign,
     ui: Ui,
@@ -74,6 +88,7 @@ impl Player {
         self.frame(Vec::new(), Vec::new());
         self.frame(Vec::new(), Vec::new());
         self.inspect();
+        self.walk_focus();
     }
 
     fn inspect(&self) {
@@ -96,6 +111,12 @@ impl Player {
                 aim[0].title
             );
         }
+        // With a page or a panel open, nothing of the street behind it takes a key or a tap.
+        if self.ui.top() != Screen::Hud {
+            for key in STREET {
+                assert!(!self.shows(key), "{key} can be used behind {:?}", self.ui.top());
+            }
+        }
         for (i, a) in buttons.iter().enumerate() {
             let r = a.rect;
             let at = format!("{:?} {:?} at {:?}", self.ui.top(), r, self.game.world.now.date());
@@ -111,6 +132,24 @@ impl Player {
                 assert!(w <= 1.0 || h <= 1.0, "controls overlap: {at} and {s:?}");
             }
         }
+    }
+
+    /// Steps the keys' focus right round the page: it lands only on the page's own controls, never on the
+    /// strip of news, and leaves the focus as it found it.
+    fn walk_focus(&mut self) {
+        let was = self.ui.focus;
+        let count = self.ui.hits().len();
+        for _ in 0..=count {
+            self.ui.move_focus(1);
+            let Some(f) = self.ui.focus else { break };
+            let at = self.ui.top();
+            assert!(self.ui.hits().iter().any(|h| h.id == f), "focus left {at:?}");
+            assert!(f != id("news"), "focus went to the news on {at:?}");
+            for key in STREET.iter().filter(|_| at != Screen::Hud) {
+                assert!(f != id(key), "focus went to {key} behind {at:?}");
+            }
+        }
+        self.ui.focus = was;
     }
 
     fn shows(&self, key: &str) -> bool {
@@ -421,6 +460,26 @@ impl Player {
         self.press("leave");
         self.press("end-title");
         assert_eq!(self.ui.top(), Screen::Title);
+    }
+}
+
+/// The pages the campaigns below do not happen to pass through, each opened over the street.
+#[test]
+fn the_keys_stay_on_the_page_that_is_open() {
+    for how in [How::Keys, How::Touch] {
+        let mut p = Player::new(how);
+        p.press("title-new");
+        use Screen::*;
+        for page in [
+            Controls, Settings, Receipts, Pause, Errands, People, Satchel, Travel, Wait, Affairs, Saves,
+            Credits, Journal, Overview, Dynasty, Council, Estates,
+        ] {
+            p.ui.stack = vec![Hud, page];
+            p.ui.sel.news = vec!["Something has changed.".into()];
+            p.ui.sel.news_alpha = 1.0;
+            p.settle();
+            assert_eq!(p.ui.top(), page);
+        }
     }
 }
 

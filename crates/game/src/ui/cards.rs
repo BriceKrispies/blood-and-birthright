@@ -110,20 +110,27 @@ pub fn card(w: &World, reach: Option<PersonId>, near: Option<ItemId>, letter_lat
     }
     // The unread letter is spoken of beside her. Elsewhere it is a mark on the Journal, and whoever stands in
     // front of the player has the card.
-    if satchel::unread(w) && !letter_later && reach == Some(YSABEL) {
+    if satchel::unread(w) && reach == Some(YSABEL) {
         let open = Action::ReadItem {
             item: item::YSABEL_LETTER,
         };
-        let acts = vec![
-            act(
-                "interact",
+        // Kept for later, it stays on her card until it is read.
+        let (first, sub, second) = if letter_later {
+            (
+                "Read the letter",
+                "Her letter is unread.",
+                act("card-second", "Speak", None, people::speak(YSABEL)),
+            )
+        } else {
+            (
                 "Break the seal",
-                Some(Icon::Envelope),
-                Tap::Seq(vec![Tap::Push(Screen::Letter), run(open)]),
-            ),
-            act("card-second", "Keep it for later", None, Tap::Later),
-        ];
-        return Some(person(YSABEL, "Her letter is in your hand.".into(), acts));
+                "Her letter is in your hand.",
+                act("card-second", "Keep it for later", None, Tap::Later),
+            )
+        };
+        let tap = Tap::Seq(vec![Tap::Push(Screen::Letter), run(open)]);
+        let acts = vec![act("interact", first, Some(Icon::Envelope), tap), second];
+        return Some(person(YSABEL, sub.into(), acts));
     }
     let who = reach.filter(|_| w.session.is_none());
     if let Some((object, (first, sub))) = near.and_then(|o| Some((o, look(w, o)?))) {

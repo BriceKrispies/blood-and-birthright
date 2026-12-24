@@ -4,6 +4,7 @@ use super::super::text::{Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx};
 use super::super::{Ask, Tap};
+use super::affairs;
 use super::kit::{self, Opt};
 use super::place_index;
 use bb_sim::ids::{person::*, place};
@@ -96,14 +97,16 @@ pub fn wait(cx: &mut Cx<'_>) {
     if !w.council_done && open > now {
         choices.push(("Until the chamber opens", open));
     }
-    let opts: Vec<Opt> = choices
-        .into_iter()
-        .map(|(label, until)| {
-            let mut o = kit::act_then(cx, label, Action::WaitUntil { at: until }, vec![Tap::Home]);
-            o.note = format!("Until {}.", kit::when(until));
-            o
-        })
-        .collect();
+    // Once the vote is done, letting the months pass is the main way on.
+    let onward = affairs::pass_time(cx, vec![Tap::Home])
+        .map(|(_, o)| o)
+        .filter(|o| o.enabled);
+    let hours = choices.into_iter().map(|(label, until)| {
+        let mut o = kit::act_then(cx, label, Action::WaitUntil { at: until }, vec![Tap::Home]);
+        o.note = format!("Until {}.", kit::when(until));
+        o
+    });
+    let opts: Vec<Opt> = onward.into_iter().chain(hours).collect();
     let wide = cx.t(400.0).min(520.0);
     let tall = kit::options_height(cx, &opts, wide - 18.0);
     let body = kit::side(cx, "Wait", Some(("Leave", Tap::Home)), wide, tall);

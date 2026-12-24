@@ -1065,7 +1065,9 @@ impl Ui {
         let buttons: Vec<u64> = self
             .hits
             .iter()
-            .filter(|h| h.kind == HitKind::Button)
+            // The strip of news is for a finger or a mouse: the Journal has its own key, and stepping
+            // off a page's way out must not open something else.
+            .filter(|h| h.kind == HitKind::Button && h.id != id("news"))
             .map(|h| h.id)
             .collect();
         if buttons.is_empty() {

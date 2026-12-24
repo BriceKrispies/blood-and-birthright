@@ -10,9 +10,10 @@ use super::kit::{self, Opt};
 use bb_sim::ids::{item, person::*};
 use bb_sim::world::charter;
 use bb_sim::world::journal::item_name;
-use bb_sim::world::promises::{Pledge, Status};
+use bb_sim::world::outlook;
+use bb_sim::world::promises::{Pledge, Promise, Status};
 use bb_sim::world::succession::{CharterOption, Milestone, Phase, unmet};
-use bb_sim::{Action, Spot};
+use bb_sim::{Action, Spot, World};
 
 pub const WAITING: usize = 0;
 pub const PROMISES: usize = 1;
@@ -68,8 +69,13 @@ fn waiting(cx: &mut Cx<'_>, r: Rect) {
     let w = cx.world;
     let open: Vec<_> = w.decisions.iter().filter(|(_, d)| d.answer.is_none()).collect();
     if open.is_empty() {
-        let line = "Nothing waits for your answer.".to_string();
-        return kit::text(cx, r, &[line], theme::INK);
+        let mut lines = vec!["Nothing waits for your answer. Ahead of the house:".to_string()];
+        lines.extend(
+            outlook::aims(w)
+                .into_iter()
+                .map(|a| format!("{}. {}", a.title, a.line)),
+        );
+        return kit::text(cx, r, &lines, theme::INK);
     }
     let pick = cx.sel.pick % open.len();
     let (&id, d) = open[pick];
@@ -164,25 +170,81 @@ fn promises(cx: &mut Cx<'_>, r: Rect) {
     lead_and(cx, r, &lead, 0.5, opts, 2);
 }
 
+/// The tab that has something in it, to open the page on.
+pub fn first_full(w: &World) -> usize {
+    let owed = |p: &Promise| matches!(p.status, Status::Made | Status::Due);
+    if w.decisions.values().any(|d| d.answer.is_none()) {
+        WAITING
+    } else if w.promises.values().any(owed) {
+        PROMISES
+    } else if w.phase() == Phase::Heir {
+        BRIDGE
+    } else {
+        TIME
+    }
+}
+
+/// The next stretch of time the house may let pass, as a choice. `None` once there is no more.
+pub fn pass_time(cx: &Cx<'_>, then: Vec<Tap>) -> Option<(Milestone, Opt)> {
+    let w = cx.world;
+    if w.phase() == Phase::Heir {
+        return None;
+    }
+    let m = Milestone::ALL.into_iter().find(|m| m.time() > w.now)?;
+    let action = Action::AdvanceTo { to: m };
+    let label = format!("Let time pass to: {}", kit::milestone_name(m));
+    let mut o = kit::act_then(cx, label, action, then).primary();
+    if o.enabled {
+        o.note = format!("Until {}. You will be asked to confirm.", m.time().date());
+    }
+    Some((m, o))
+}
+
+/// What falls due before `m` comes round.
+fn before(w: &World, m: Milestone) -> Vec<String> {
+    let mut out = Vec::new();
+    for p in w.promises.values() {
+        let owed = matches!(p.status, Status::Made | Status::Due);
+        if owed && p.term.due() <= m.time() {
+            let name = &w.people[&p.to].name;
+            let due = p.term.due().date();
+            out.push(format!("To {name}: {}, by {due}.", kit::term_words(p.term)));
+        }
+    }
+    for d in w.decisions.values().filter(|d| d.answer.is_none()) {
+        out.push(format!("{}, to be answered by {}.", d.title, d.deadline.date()));
+    }
+    if m == Milestone::Winter1462 && w.warden == Some(ROLF) {
+        out.push("Rolf's collectors come for his levy.".to_string());
+    }
+    if out.is_empty() {
+        out.push("Nothing you have promised falls due before then.".to_string());
+    }
+    out.push(format!(
+        "Goldacre holds {} measures, {} of them locked away. The treasury has {} gold.",
+        w.grain.stock,
+        w.grain.reserve,
+        w.treasury.whole_gold()
+    ));
+    out
+}
+
 fn time(cx: &mut Cx<'_>, r: Rect) {
     let w = cx.world;
-    let mut lead = vec![format!("Today is {}.", w.now.date())];
-    lead.extend(kit::pending(w));
-    let mut opts = Vec::new();
-    if let Some(m) = Milestone::ALL.into_iter().find(|m| m.time() > w.now)
-        && w.phase() != Phase::Heir
-    {
-        let action = Action::AdvanceTo { to: m };
-        let label = format!("Let time pass to: {}", kit::milestone_name(m));
-        let mut o = kit::act(cx, label, action).primary();
-        if o.enabled {
-            o.note = format!("Until {}. You will be asked to confirm.", m.time().date());
-        }
-        opts.push(o);
-    } else {
-        lead.push("There is no more time to let pass: the bridge is yours to settle.".to_string());
-    }
-    lead_and(cx, r, &lead, 0.6, opts, 1);
+    let today = format!("Today is {}.", w.now.date());
+    let Some((m, opt)) = pass_time(cx, Vec::new()) else {
+        let line = "There is no more time to let pass: the bridge is yours to settle.".to_string();
+        let mut lead = vec![today, line];
+        lead.extend(kit::pending(w));
+        return kit::text(cx, r, &lead, theme::INK);
+    };
+    // The way on at the top, what it will run past under it.
+    let tall = kit::options_height(cx, std::slice::from_ref(&opt), r.w()).max(48.0);
+    kit::options(cx, Rect::new(r.min.x, r.min.y, r.w(), tall), vec![opt], 1);
+    let mut lead = vec![format!("{today} Before {}:", kit::milestone_name(m))];
+    lead.extend(before(w, m));
+    let below = Rect::new(r.min.x, r.min.y + tall + 8.0, r.w(), r.h() - tall - 8.0);
+    kit::text(cx, below, &lead, theme::INK);
 }
 
 fn charter_label(o: CharterOption) -> &'static str {

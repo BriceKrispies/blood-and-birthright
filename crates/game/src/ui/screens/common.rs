@@ -144,7 +144,7 @@ pub fn chrome(cx: &mut Cx<'_>, current: Screen) -> Rect {
     } else {
         74.0 + grow * 40.0
     };
-    let bot_h = if phone { 52.0 } else { 46.0 };
+    let bot_h = if phone { 56.0 } else { 46.0 };
     let (top, rest) = safe.split_top(top_h);
     let (content, bottom) = rest.split_top((rest.h() - bot_h).max(0.0));
     let id_right = identity(cx, top.min + Vec2::new(6.0, 2.0), phone);
@@ -162,8 +162,8 @@ pub fn chrome(cx: &mut Cx<'_>, current: Screen) -> Rect {
         let x0 = ((full.w() - total) * 0.5)
             .max(id_right + 28.0)
             .min(date_left - 28.0 - total);
-        let y = top.min.y + 14.0;
-        let h = cx.t(34.0);
+        let y = top.min.y + 8.0;
+        let h = cx.t(48.0);
         for side in [-1.0f32, 1.0] {
             let from = if side < 0.0 { x0 } else { x0 + total };
             ornament::diamond(
@@ -186,8 +186,13 @@ pub fn chrome(cx: &mut Cx<'_>, current: Screen) -> Rect {
             let r = Rect::new(x0 + tw * i as f32 + 8.0, y, tw - 16.0, h);
             let size = cx.t(19.0);
             if *screen == current {
-                ornament::pointed_plaque(cx.list, r, theme::PLAQUE, theme::GOLD_LIGHT);
-                let st = TextStyle::new(size, Face::Bold, theme::INK_DARK).align(Align::Center);
+                // Open, not a deed: raised and underlined, never the gold of the main choice.
+                cx.list.rect(r, theme::PANEL_HI);
+                cx.list.rect(
+                    Rect::new(r.min.x + 6.0, r.max.y - 1.0, r.w() - 12.0, 5.0),
+                    theme::GOLD_LIGHT,
+                );
+                let st = TextStyle::new(size, Face::Bold, theme::GOLD_LIGHT).align(Align::Center);
                 cx.label(r, label, st);
             } else {
                 let st = TextStyle::new(size, Face::Medium, theme::IVORY).align(Align::Center);
