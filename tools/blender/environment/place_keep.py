@@ -52,7 +52,7 @@ def slit(mb, x, y, z, yaw, w=0.5, h=1.4):
 def great_tower(P, mb):
     """The thing seen from anywhere in the valley."""
     mb.shade = lambda p, n: 0.66 + 0.34 * min(1.0, max(0.0, p[1] / 12.0)) * (0.92 + 0.08 * math.sin(p[0] * 0.7 + p[1] * 0.4))
-    cx, cz, w, top = -3.5, -23.0, 10.0, 17.5
+    cx, cz, w, top = -6.0, -23.6, 13.0, 20.5
     h = w / 2
     mb.box("stone_old", (cx, 1.0, cz), w + 0.8, 2.0, w + 0.8, bevel=0.3, skip=("y-",))
     mb.box("stone", (cx, top / 2, cz), w, top, w, skip=("y-",))
@@ -63,18 +63,47 @@ def great_tower(P, mb):
         crenels(mb, a, b, top, "stone", 0.55)
     for sx in (-1, 1):
         for sz in (-1, 1):
-            turret(mb, cx + sx * h, cz + sz * h, 1.2, 11.0 if sz > 0 else 0.0, top + 2.4)
-            mb.lathe("trim", (cx + sx * h, 9.6, cz + sz * h), [(0.3, 0.0), (1.25, 1.4)], seg=14, cap=False)
-    for y in (8.4, 12.8):
-        for x in (-3.0, 0.0, 3.0):
+            turret(mb, cx + sx * h, cz + sz * h, 1.6, 12.4 if sz > 0 else 0.0, top + 2.4)
+            mb.lathe("trim", (cx + sx * h, 10.8, cz + sz * h), [(0.3, 0.0), (1.65, 1.6)], seg=14, cap=False)
+    for y in (10.6, 15.4):
+        for x in (-3.6, 0.0, 3.6):
             slit(mb, cx + x, y, cz + h + 0.04, 0.0, 0.7, 1.7)
     for y in (8.0, 13.5):
         slit(mb, cx + h + 0.04, y, cz, math.pi / 2)
         slit(mb, cx - h - 0.04, y, cz, -math.pi / 2)
     mb.shade = None
-    hang(mb, "banner_heron", (cx, 16.6, cz + h + 0.45), (1, 0, 0), 2.3, 5.4, point=0.6, back=0.45, wave_scale=0.8)
+    hang(mb, "banner_heron", (cx, 19.4, cz + h + 0.45), (1, 0, 0), 2.9, 7.0, point=0.6, back=0.45, wave_scale=0.8)
     E.beam(mb, "oak", (cx, top, cz), (cx, top + 6.5, cz), 0.12)
     T.streamer(mb, (cx, top + 6.5, cz), (cx, top + 4.6, cz), 4.6, (0.99, 0.11), (0.03, 0.055, 0.16), 0.5)
+
+
+def oriel_tower(P, mb):
+    """The tower over the middle of the hall's front, which carries the arms of the house: it rises from the buttress
+    between the two doors, and is what one sees first on coming in by the gate."""
+    z, w, d, foot, top = -6.5, 4.6, 3.6, EAVE - 0.1, 10.4
+    front = z + d / 2
+    mb.shade = lambda p, n: 0.80 + 0.20 * min(1.0, max(0.0, (p[1] - 3.0) / 3.0))
+    mb.box("stone", (0.0, 1.9, -5.45), 1.5, 3.8, 0.9, bevel=0.06, skip=("y-",))
+    for i in range(5):  # corbelled out, course upon course
+        t = (i + 1) / 5
+        mb.box("trim", (0.0, 3.0 + 0.28 * i, -5.6 + (front - 0.05 + 5.6 - 0.25) * t / 2), 1.5 + (w - 1.4) * t, 0.29,
+               0.5 + (front + 5.6 - 0.1) * t, bevel=0.04)
+    mb.box("stone", (0.0, (foot + top) / 2, z), w, top - foot, d, bevel=0.03, skip=("y-",))
+    for y in (7.0, top):
+        mb.box("trim", (0.0, y, z), w + 0.3, 0.2, d + 0.3, bevel=0.05)
+    x0, x1, z0, z1 = -w / 2, w / 2, z - d / 2, front
+    for a, b in (((x0, z1), (x1, z1)), ((x1, z1), (x1, z0)), ((x1, z0), (x0, z0)), ((x0, z0), (x0, z1))):
+        crenels(mb, a, b, top, "stone", 0.4)
+    # a broad window, lit after dark, and a smaller one on each side
+    for x in (-0.62, 0.0, 0.62):
+        slit(mb, x, 5.7, front + 0.03, 0.0, 0.5, 1.5)
+    for sg in (-1, 1):
+        slit(mb, sg * (w / 2 + 0.03), 5.8, z, sg * math.pi / 2, 0.5, 1.4)
+    mb.shade = None
+    hang(mb, "banner_heron", (0.0, 10.15, front + 0.32), (1, 0, 0), 1.7, 2.95, point=0.4, back=0.3, wave_scale=0.6)
+    for sg in (-1, 1):
+        E.lantern(mb, sg * 0.95, 2.6, -5.25)
+    P.block(0.0, -5.4, 1.6, 0.95, 0.0, 3.6)
 
 
 def curtain(P, mb):
@@ -154,7 +183,7 @@ def range_shell(P, mb):
     for x in (-7.5, 3.0, 8.4):
         E.chimney(mb, x, -12.6, 6.0, 2.4)
     mb.box("trim", (0.0, EAVE - 0.05, -5.74), 22.8, 0.2, 0.14, bevel=0.04)
-    for x in (-10.9, -0.0, 10.9):
+    for x in (-10.9, 10.9):
         mb.box("stone", (x, 1.8, -5.5), 0.7, 3.6, 0.6, bevel=0.1, skip=("y-",))
         mb.box("trim", (x, 3.68, -5.5), 0.8, 0.18, 0.72, bevel=0.06)
         P.block(x, -5.5, 0.75, 0.65, 0.0, 3.0)
@@ -224,7 +253,7 @@ def family(P, mb):
     P.block(-1.0, -8.2, 0.65, 1.3)
     hang(mb, "banner_heron", (-4.6, 3.3, -14.68), (1, 0, 0), 1.3, 2.3, point=0.25, back=0.08, wave_scale=0.5)
     hang(mb, "banner_heron", (-0.22, 3.2, -12.4), (0, 0, 1), 1.0, 2.0, notch=0.2, back=0.06, wave_scale=0.5)
-    T.rug(mb, -4.6, 0.028, -10.6, 3.6, 3.0, (0.20, 0.25, 0.42), (0.47, 0.13, 0.10), (0.74, 0.60, 0.36))
+    T.rug(mb, -4.6, 0.028, -10.6, 3.6, 3.0, (0.12, 0.16, 0.27), (0.38, 0.10, 0.08), (0.62, 0.48, 0.26))
     for x, z in ((-7.2, -14.3), (-2.2, -6.9)):
         E.candle_stand(mb, x, 0.02, z, 1.4)
         P.block(x, z, 0.5, 0.35)
@@ -263,6 +292,9 @@ def archive(P, mb):
     tx, tz = 5.4, -10.4
     E.table(mb, tx, 0.02, tz, 2.2, 1.0, 0.82)
     mb.box("oak", (tx - 0.45, 0.93, tz), 0.6, 0.05, 0.5, rx=0.3, bevel=0.012)
+    for sg in (-1, 1):  # the desk's sloping cheeks, which stand on the table
+        mb.extrude("oak", [[(-0.23, 0.0), (0.23, 0.0), (0.23, 0.035), (-0.23, 0.175)]], (tx - 0.45 + sg * 0.26, 0.83, tz),
+                   (0, 0, 1), (0, 1, 0), 0.03)
     for sg in (-1, 1):
         mb.box("paint", (tx - 0.45 + sg * 0.14, 0.975, tz + 0.01), 0.27, 0.025, 0.42, rx=0.3, rz=-sg * 0.06,
                tint=(0.9, 0.83, 0.64))
@@ -361,7 +393,7 @@ def court(P, mb):
         E.beam(mb, "planks", (-13.75, 0.0, z), (-14.05, 3.1, z), 0.025)
         mb.lathe("steel", (-14.05, 3.1, z), [(0.03, 0.0), (0.055, 0.1), (0.0, 0.38)], seg=4, smooth=False)
     P.block(-13.9, 1.0, 0.7, 3.4, 0.0, 1.8)
-    for x in (-2.0, 2.0):
+    for x in (-3.4, 3.4):
         E.banner_pole(P, mb, "banner_heron", x, 0.0, -3.6, 4.4, 0.0, 0.85, 2.1, point=0.25)
     P.put("tree_a", (-10.8, 0.0, 13.6), 40.0)
     P.block(-10.8, 13.6, 0.9, 0.9)
@@ -500,6 +532,7 @@ def build(P):
     winter(P)
     P.budget = 40000
     great_tower(P, P.mb("tower"))
+    oriel_tower(P, P.mb("tower"))
     curtain(P, P.mb("curtain"))
     mb = P.mb("range")
     range_shell(P, mb)
@@ -511,9 +544,9 @@ def build(P):
     F, A = (-4.6, -10.6), (5.4, -10.4)
     P.exit("Lanes", (0.0, 0.0, 16.6), 1.5)
     P.exit("Farms", (-13.3, 0.0, 6.7), 1.2)
-    P.spot("Keep", (0.0, 0.0, 10.5, 0.0, -8.0),
+    P.spot("Keep", (0.0, 0.0, 13.2, 0.0, -8.0),
            [(-2.6, 0.0, 0.5, 0.0, 10.0), (3.0, 0.0, -1.5, 0.0, 10.0), (-5.4, 0.02, -7.6, *F), (-4.6, 0.02, -8.3, *F),
-            (-7.6, 0.02, -9.6, *F), (-2.4, 0.02, -10.6, *F), (-3.6, 0.02, -13.2, *F), (-8.0, 0.0, 8.8, 0.0, 8.0)])
+            (-7.6, 0.02, -9.6, *F), (-2.4, 0.02, -10.6, *F), (-3.6, 0.02, -13.2, *F), (4.4, 0.0, 3.4, 0.0, 10.0)])
     P.spot("Archive", (5.0, 0.02, -7.2, 5.4, -14.0),
            [(3.0, 0.02, -9.4, *A), (7.8, 0.02, -10.2, *A), (3.6, 0.02, -12.7, 5.7, -14.0), (7.6, 0.02, -12.6, 5.7, -14.0),
             (8.4, 0.02, -8.0, *A), (2.0, 0.02, -8.0, *A)])

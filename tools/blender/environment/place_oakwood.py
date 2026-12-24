@@ -53,7 +53,23 @@ def chapel(P, mb):
     def lancet(s):
         return E.Opening(s - 0.4, s + 0.4, 1.3, 3.4, rise=0.75, fill="glass")
 
-    E.wall(P, mb, (x0, z1), (x1, z1), eave, t, "stone_old", [E.Opening(2.6, 4.4, 0.0, 3.1, rise=0.9)], gable=rise)
+    E.wall(P, mb, (x0, z1), (x1, z1), eave, t, "stone_old", [E.Opening(2.6, 4.4, 0.0, 3.1, rise=0.9)] +
+           [E.Opening(s - 0.3, s + 0.3, 1.25, 3.3, rise=0.6, fill="glass") for s in (1.2, 5.8)] +
+           [E.Opening(3.18, 3.82, 4.35, 5.6, rise=0.45, fill="glass")], gable=rise)
+    # a cote on the gable with its bell, and a cross over all
+    top = eave + rise
+    for sg in (-1, 1):
+        mb.box("stone", (sg * 0.48, top + 0.5, z1), 0.26, 1.5, 0.5, bevel=0.03)
+    mb.box("stone", (0.0, top - 0.12, z1), 1.5, 0.34, 0.66, bevel=0.05)
+    mb.push((0.0, 0.0, z1), 0.0)
+    C.pitched_roof(mb, 1.22, 0.62, top + 1.24, 0.55, "slate", over=0.1, gable_key="stone")
+    mb.pop()
+    with mb.moving("swing_"):
+        mb.lathe("gold", (0.0, top + 0.42, z1), [(0.27, 0.0), (0.21, 0.10), (0.15, 0.32), (0.08, 0.42), (0.0, 0.46)], seg=12)
+        E.beam(mb, "iron", (0.0, top + 1.05, z1), (0.0, top + 0.84, z1), 0.02)
+    E.beam(mb, "oak", (-0.42, top + 1.05, z1), (0.42, top + 1.05, z1), 0.05, caps=True)
+    mb.box("iron", (0.0, top + 2.22, z1), 0.07, 0.95, 0.07)
+    mb.box("iron", (0.0, top + 2.36, z1), 0.5, 0.07, 0.07)
     E.wall(P, mb, (x1, z0), (x0, z0), eave, t, "stone_old", [E.Opening(2.4, 4.6, 1.4, 4.6, rise=1.1, fill="glass")],
            gable=rise)
     E.wall(P, mb, (x0, z0), (x0, z1), eave, t, "stone_old", [lancet(s) for s in (2.2, 6.0, 9.8)])
@@ -108,7 +124,11 @@ def chapel(P, mb):
     mb.lathe("slate", (tx, h + 0.1, tz), [(2.12, 0.0), (0.0, 6.8)], seg=4, smooth=False, phase=math.pi / 4)
     mb.box("iron", (tx, h + 7.25, tz), 0.07, 0.9, 0.07)
     mb.box("iron", (tx, h + 7.4, tz), 0.45, 0.07, 0.07)
-    mb.box("window", (tx, 2.6, tz + 1.46), 0.45, 1.0, 0.12)
+    mb.box("window", (tx, 2.6, tz + 1.5), 0.45, 1.1, 0.06)
+    for dx in (-0.29, 0.29):
+        mb.box("trim", (tx + dx, 2.6, tz + 1.53), 0.14, 1.1, 0.16, bevel=0.025)
+    for dy in (-0.62, 0.62):
+        mb.box("trim", (tx, 2.6 + dy, tz + 1.55), 0.86, 0.15, 0.22, bevel=0.03)
     P.block(tx, tz, 3.3, 3.3)
     # the yard wall with its old graves
     rng = random.Random(61)

@@ -8075,27 +8075,27 @@
    "stand": [
     {
      "position": [
-      9.0,
+      9.4,
       0.0,
-      2.9
+      2.5
      ],
-     "yaw_deg": 235.7
+     "yaw_deg": 247.1
     },
     {
      "position": [
-      12.4,
+      12.6,
       0.0,
-      3.4
+      1.5
      ],
-     "yaw_deg": 309.8
+     "yaw_deg": 334.2
     },
     {
      "position": [
-      11.2,
+      11.4,
       0.0,
-      1.9
+      1.0
      ],
-     "yaw_deg": 294.4
+     "yaw_deg": 306.9
     },
     {
      "position": [
@@ -8286,7 +8286,7 @@
     -3.1
    ],
    "rotation_y_deg": 0.0,
-   "triangles": 472,
+   "triangles": 564,
    "end": [
     21.27,
     -3.6,
@@ -8295,9 +8295,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 163502,
+  "instanced_triangles": 163594,
   "limit_triangles": 300000,
-  "total_bytes": 6861028,
+  "total_bytes": 6867200,
   "limit_total_bytes": 8388608
  }
 }

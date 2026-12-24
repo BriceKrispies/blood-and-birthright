@@ -99,14 +99,14 @@
   },
   "crownmarket_spring_autumn_1": {
    "file": "assets/environment/crownmarket_spring_autumn_1.glb",
-   "triangles": 32805,
-   "bytes": 1053352,
+   "triangles": 32631,
+   "bytes": 1049056,
    "instances": 2
   },
   "crownmarket_spring_autumn_later_1": {
    "file": "assets/environment/crownmarket_spring_autumn_later_1.glb",
-   "triangles": 2470,
-   "bytes": 131956,
+   "triangles": 2474,
+   "bytes": 132036,
    "instances": 3
   },
   "crownmarket_winter_1": {
@@ -123,26 +123,26 @@
   },
   "set_1": {
    "file": "assets/environment/set_1.glb",
-   "triangles": 66578,
-   "bytes": 3522480,
+   "triangles": 66646,
+   "bytes": 3524688,
    "instances": 1
   },
   "set_2": {
    "file": "assets/environment/set_2.glb",
-   "triangles": 49219,
-   "bytes": 3428564,
+   "triangles": 51918,
+   "bytes": 3487496,
    "instances": 1
   },
   "set_3": {
    "file": "assets/environment/set_3.glb",
-   "triangles": 57072,
-   "bytes": 3480116,
+   "triangles": 54467,
+   "bytes": 3412840,
    "instances": 1
   },
   "set_4": {
    "file": "assets/environment/set_4.glb",
-   "triangles": 5915,
-   "bytes": 810296,
+   "triangles": 6030,
+   "bytes": 809228,
    "instances": 1
   },
   "tree_a": {
@@ -11330,12 +11330,28 @@
     1,
     0
    ]
+  },
+  {
+   "name": "mill_wheel",
+   "file": "assets/environment/mv_crownmarket_mill_wheel.glb",
+   "position": [
+    -13.4,
+    -0.55,
+    -28.0
+   ],
+   "rotation_y_deg": 0.0,
+   "triangles": 956,
+   "axis": [
+    1,
+    0,
+    0
+   ]
   }
  ],
  "budget": {
-  "instanced_triangles": 298544,
+  "instanced_triangles": 299607,
   "limit_triangles": 450000,
-  "total_bytes": 12788056,
+  "total_bytes": 12832076,
   "limit_total_bytes": 26214400
  }
 }

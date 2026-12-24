@@ -291,7 +291,10 @@ def river_banks(P, mb):
 
 
 def ferry(mb):
-    """The flat ferry, about the middle of its deck at the stage's level."""
+    """The flat ferry, about the middle of its deck at the stage's level. Its mast is there to be seen from the road."""
+    mb.lathe("oak", (-1.95, -0.05, -1.25), [(0.075, 0.0), (0.05, 4.9)], seg=8)
+    mb.lathe("gold", (-1.95, 4.8, -1.25), [(0.0, 0.0), (0.08, 0.07), (0.0, 0.16)], seg=8)
+    T.streamer(mb, (-1.95, 4.7, -1.25), (-1.95, 3.9, -1.25), 1.5, (0.98, 0.2), (0.03, 0.055, 0.16), 0.0)
     mb.box("planks", (0.0, -0.09, 0.0), 4.4, 0.16, 2.9, bevel=0.02)
     hull = [(0.0, -0.1), (0.5, -0.55), (3.9, -0.55), (4.4, -0.1)]
     mb.extrude("oak", [hull], (-2.2, -0.06, 0.0), (1, 0, 0), (0, 1, 0), 2.7)
@@ -577,7 +580,7 @@ def build(P):
     F = (18.0, -2.5)
     P.spot("FerryLanding", (6.8, 0.0, 1.4, 12.0, -1.0),
            # The ferryman takes the first post, on the quay by his book: the landing is out of sight from above.
-           [(9.0, 0.0, 2.9, 6.8, 1.4), (12.4, 0.0, 3.4, 11.2, 4.4), (11.2, 0.0, 1.9, 9.0, 2.9),
+           [(9.4, 0.0, 2.5, 6.8, 1.4), (12.6, 0.0, 1.5, 11.2, 4.4), (11.4, 0.0, 1.0, 9.4, 2.5),
             (14.3, LANDING, -1.5, *F), (15.8, LANDING, -3.0, *F), (17.4, LANDING, -1.4, *F),
             (20.6, LANDING, -3.1, 13.0, -1.0)])
     P.spot("Crossing", (0.0, 0.0, -9.0, 0.0, -30.0),

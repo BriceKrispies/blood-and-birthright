@@ -8,7 +8,7 @@
   "position": [
    0.0,
    1.6,
-   10.5
+   13.2
   ],
   "yaw_deg": 180.0,
   "vertical_fov_deg": 45.0,
@@ -26,14 +26,14 @@
   },
   "keep_1": {
    "file": "assets/environment/keep_1.glb",
-   "triangles": 71140,
-   "bytes": 3195116,
+   "triangles": 73101,
+   "bytes": 3169440,
    "instances": 1
   },
   "keep_2": {
    "file": "assets/environment/keep_2.glb",
-   "triangles": 39979,
-   "bytes": 2253096,
+   "triangles": 42104,
+   "bytes": 2421004,
    "instances": 1
   },
   "keep_autumn_later_1": {
@@ -56,8 +56,8 @@
   },
   "keep_winter_1": {
    "file": "assets/environment/keep_winter_1.glb",
-   "triangles": 6839,
-   "bytes": 317864,
+   "triangles": 6858,
+   "bytes": 318556,
    "instances": 1
   },
   "tree_a": {
@@ -1189,6 +1189,19 @@
   },
   {
    "center": [
+    0.0,
+    1.8,
+    -5.4
+   ],
+   "size": [
+    1.6,
+    3.6,
+    0.95
+   ],
+   "yaw_deg": 0.0
+  },
+  {
+   "center": [
     -15.0,
     2.8,
     -5.85
@@ -1904,19 +1917,6 @@
   },
   {
    "center": [
-    -0.0,
-    1.5,
-    -5.5
-   ],
-   "size": [
-    0.75,
-    3.0,
-    0.65
-   ],
-   "yaw_deg": 0.0
-  },
-  {
-   "center": [
     10.9,
     1.5,
     -5.5
@@ -2476,7 +2476,7 @@
   },
   {
    "center": [
-    -2.0,
+    -3.4,
     1.0,
     -3.6
    ],
@@ -2489,7 +2489,7 @@
   },
   {
    "center": [
-    2.0,
+    3.4,
     1.0,
     -3.6
    ],
@@ -3760,7 +3760,7 @@
     "position": [
      0.0,
      0.0,
-     10.5
+     13.2
     ],
     "yaw_deg": 180.0
    },
@@ -3823,11 +3823,11 @@
     },
     {
      "position": [
-      -8.0,
+      4.4,
       0.0,
-      8.8
+      3.4
      ],
-     "yaw_deg": 95.7
+     "yaw_deg": 326.3
     }
    ]
   },
@@ -4012,9 +4012,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 133983,
+  "instanced_triangles": 138088,
   "limit_triangles": 300000,
-  "total_bytes": 5954048,
+  "total_bytes": 6096972,
   "limit_total_bytes": 8388608
  }
 }

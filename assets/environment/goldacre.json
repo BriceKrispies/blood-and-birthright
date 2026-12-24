@@ -20,8 +20,8 @@
  "assets": {
   "goldacre_1": {
    "file": "assets/environment/goldacre_1.glb",
-   "triangles": 44034,
-   "bytes": 2474136,
+   "triangles": 44624,
+   "bytes": 2455436,
    "instances": 1
   },
   "goldacre_autumn_1": {
@@ -50,8 +50,8 @@
   },
   "goldacre_spring_autumn_later_1": {
    "file": "assets/environment/goldacre_spring_autumn_later_1.glb",
-   "triangles": 780,
-   "bytes": 17772,
+   "triangles": 1312,
+   "bytes": 60236,
    "instances": 3
   },
   "goldacre_stook": {
@@ -86,8 +86,8 @@
   },
   "goldacre_winter_1": {
    "file": "assets/environment/goldacre_winter_1.glb",
-   "triangles": 9565,
-   "bytes": 567884,
+   "triangles": 6795,
+   "bytes": 383828,
    "instances": 1
   },
   "grove": {
@@ -12911,6 +12911,32 @@
   },
   {
    "center": [
+    10.6,
+    1.25,
+    -7.3
+   ],
+   "size": [
+    0.6,
+    2.5,
+    1.0
+   ],
+   "yaw_deg": 0.0
+  },
+  {
+   "center": [
+    17.7,
+    0.5,
+    -7.35
+   ],
+   "size": [
+    1.0,
+    1.0,
+    0.9
+   ],
+   "yaw_deg": 0.0
+  },
+  {
+   "center": [
     11.8,
     1.0,
     -7.05
@@ -15623,11 +15649,11 @@
   "GrainStores": {
    "arrive": {
     "position": [
-     12.0,
+     12.4,
      0.0,
-     -2.0
+     3.6
     ],
-    "yaw_deg": 162.6
+    "yaw_deg": 171.2
    },
    "stand": [
     {
@@ -15712,7 +15738,7 @@
     -22.8
    ],
    "rotation_y_deg": 0.0,
-   "triangles": 828,
+   "triangles": 920,
    "axis": [
     0,
     0,
@@ -15755,9 +15781,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 151960,
+  "instanced_triangles": 153174,
   "limit_triangles": 300000,
-  "total_bytes": 3993820,
+  "total_bytes": 3784852,
   "limit_total_bytes": 8388608
  }
 }

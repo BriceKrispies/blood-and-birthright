@@ -29,9 +29,19 @@ def sails(mb):
         while r <= 8.51:
             E.beam(mb, "planks", at(r, 0.0), at(r, 1.5), 0.035, caps=True)
             r += 0.74
-        cloth = [at(2.6, 0.08, 0.08), at(7.7, 0.08, 0.08), at(7.7, 1.42, 0.08), at(2.6, 1.42, 0.08)]
-        if k % 2 == 0:
-            mb.face("cloth", cloth, tint=(0.93, 0.88, 0.74))
+        # canvas spread over the lattice and drawn into it by the wind
+        n, verts, tris, tints = 6, [], [], []
+        for i in range(n + 1):
+            for j in range(3):
+                deep = 0.10 * math.sin(math.pi * j / 2) + 0.03 * math.sin(math.pi * i * 1.5)
+                verts.append(at(2.2 + 6.0 * i / n, 0.10 + 0.66 * j, 0.09 + deep))
+                k = 0.88 + 0.12 * (j != 1)
+                tints.append((0.56 * k, 0.49 * k, 0.36 * k))
+        for i in range(n):
+            for j in range(2):
+                q = 3 * i + j
+                tris += [(q, q + 3, q + 4), (q, q + 4, q + 1)]
+        mb.mesh("linen", verts, tris, normals=[(0, 0, 1)] * len(verts), tints=tints)
 
 
 def windmill(P, mb):
@@ -80,6 +90,33 @@ def barn(P, mb, sacks):
     mb.box("oak", (x0 + 6.5, 3.2, z1 + 0.17), 4.74, 0.2, 0.2, bevel=0.03)
     mb.box("stone_old", (x0 + 6.5, 0.015, z1 + 0.22), 4.0, 0.07, 0.5, bevel=0.02)
     mb.box("stone_old", ((x0 + x1) / 2, 0.14, z0 - 0.1), x1 - x0 + 0.5, 0.3, 0.3, bevel=0.05)
+    # the hoist over the door: a hatch in a dormer, a beam out over the yard, and a sack on its way up
+    hx, hz = x0 + 6.5, z1 + 0.42
+    mb.box("planks", (hx, 4.4, hz - 1.3), 1.9, 2.3, 2.6, tint=(0.80, 0.84, 0.92))
+    for dx in (-0.95, 0.95):
+        mb.box("oak", (hx + dx, 4.35, hz + 0.02), 0.16, 2.4, 0.14, bevel=0.02)
+    mb.box("oak", (hx, 3.52, hz + 0.06), 2.1, 0.18, 0.22, bevel=0.03)
+    E.plank_door(mb, hx, 3.72, hz + 0.04, 1.05, 1.5)
+    mb.push((hx, 0.0, hz - 1.3), 0.0)
+    E.pitched_roof(mb, 1.9, 2.6, 5.5, 1.1, "thatch", over=0.32, gable_key="planks")
+    mb.pop()
+    E.beam(mb, "oak", (hx, 5.72, hz - 0.5), (hx, 5.72, hz + 1.25), 0.09, caps=True)
+    mb.lathe("iron", (hx, 5.5, hz + 1.1), [(0.03, 0.0), (0.11, 0.04), (0.11, 0.1), (0.03, 0.14)], seg=10)
+    with mb.moving("swing_"):
+        E.beam(mb, "bark", (hx, 5.56, hz + 1.1), (hx, 4.35, hz + 1.1), 0.014)
+        E.sack(mb, hx, 3.78, hz + 1.1, 0.95)
+    # a ladder to the eave, and the last sheaves leaning by the door
+    lx = x0 + 2.6
+    for dx in (-0.22, 0.22):
+        E.beam(mb, "oak", (lx + dx, 0.0, z1 + 1.15), (lx + dx, 3.5, z1 + 0.3), 0.032, caps=True)
+    for i in range(1, 11):
+        t = i / 11
+        E.beam(mb, "oak", (lx - 0.22, 3.5 * t, z1 + 1.15 - 0.85 * t), (lx + 0.22, 3.5 * t, z1 + 1.15 - 0.85 * t), 0.02)
+    P.block(lx, z1 + 0.7, 0.6, 1.0, 0.0, 2.5)
+    for i, (dx, dz, k) in enumerate(((9.45, 0.55, 1.0), (9.95, 0.5, 0.92), (9.7, 0.95, 0.85))):
+        x, z, a = x0 + dx, z1 + dz, 2.1 * i
+        sheaf(mb, (x, 0.0, z), (x + 0.03 * math.cos(a), 0.66 * k, z - 0.05), (x + 0.12 * math.cos(a), 1.1 * k, z - 0.14), a)
+    P.block(x0 + 9.7, z1 + 0.65, 1.0, 0.9, 0.0, 1.0)
     for sg in (-1, 1):  # the leaves thrown open
         x = (x0 + 6.5) + sg * 2.15
         P.moving(f"barn_door_{'west' if sg < 0 else 'east'}", env_moving.door(1.95, 3.1, key="planks", braced=True, tint=(0.72, 0.80, 0.92)),
@@ -165,19 +202,26 @@ def farms(P, mb):
     # the threshing floor with its flails
     ring = [(math.cos(2 * math.pi * i / 24), math.sin(2 * math.pi * i / 24)) for i in range(25)]
     R.verge(mb, [(-1.5 + 2.95 * c, 1.5 + 2.95 * s) for c, s in ring], ring, 0.014, 0.6)
-    worn = [(1.0, 0.92, 0.80)] + [(0.62, 0.53, 0.43)] * 24
+    # beaten clay, pale where the flails fall
     rim = [2.95 + 0.10 * math.sin(3 * i) + 0.07 * math.sin(7 * i) for i in range(24)]
-    mb.mesh("flag", [(-1.5, 0.02, 1.5)] + [(-1.5 + r * c, 0.02, 1.5 + r * s) for r, (c, s) in zip(rim, ring)],
-            [(0, 1 + (i + 1) % 24, 1 + i) for i in range(24)], normals=[(0, 1, 0)] * 25,
-            tints=[tuple(0.62 * c for c in t) for t in worn])
+    clay = [(-1.5, 0.02, 1.5)] + [(-1.5 + k * r * c, 0.02, 1.5 + k * r * s) for k in (0.6, 1.0)
+                                  for r, (c, s) in zip(rim, ring)]
+    tris = [(0, 1 + (i + 1) % 24, 1 + i) for i in range(24)]
+    for i in range(24):
+        j = (i + 1) % 24
+        tris += [(1 + i, 1 + j, 25 + j), (1 + i, 25 + j, 25 + i)]
+    with P.during("spring", "autumn", "later"):  # (in winter it lies under the snow)
+        beaten = P.mb("threshing")
+        beaten.mesh("clay", clay, tris, normals=[(0, 1, 0)] * 49,
+                    tints=[(0.40, 0.29, 0.17)] + [(0.36, 0.25, 0.14)] * 24 + [(0.20, 0.13, 0.07)] * 24)
     # earth trodden over its edge
     R.verge(mb, [(-1.5 + 3.12 * c, 1.5 + 3.12 * s) for c, s in ring], [(-c, -s) for c, s in ring], 0.022, 0.55)
     for i in range(420):  # straw beaten out of the ears, thick in the middle
         x, z = -1.5 + mb.rng.gauss(0, 0.95), 1.5 + mb.rng.gauss(0, 0.75)
         a, ln, k = mb.rng.uniform(0, 6.3), mb.rng.uniform(0.10, 0.24), mb.rng.uniform(0.6, 1.1)
         c, s, y = math.cos(a), math.sin(a), 0.025 + 0.00004 * i
-        mb.face("linen", [(x - 0.005 * s, y, z + 0.005 * c), (x + ln * c, y + mb.rng.uniform(0, 0.02), z + ln * s),
-                          (x + 0.005 * s, y, z - 0.005 * c)], tint=(0.50 * k, 0.33 * k, 0.11 * k))
+        beaten.face("linen", [(x - 0.009 * s, y, z + 0.009 * c), (x + ln * c, y + mb.rng.uniform(0, 0.02), z + ln * s),
+                              (x + 0.009 * s, y, z - 0.009 * c)], tint=(0.50 * k, 0.33 * k, 0.11 * k))
     for x, z, a in ((-0.6, 2.4, 0.4), (-2.6, 1.0, 2.0)):
         E.beam(mb, "oak", (x, 0.05, z), (x + math.cos(a) * 1.3, 0.07, z + math.sin(a) * 1.3), 0.025, caps=True)
         E.beam(mb, "planks", (x, 0.07, z - 0.1), (x + math.sin(a) * 0.7, 0.07, z - math.cos(a) * 0.7), 0.035, caps=True)
@@ -374,6 +418,6 @@ def build(P):
            [(-12.0, 0.0, 2.0, *F), (-14.2, 0.0, 3.6, *F), (-12.4, 0.0, -3.0, *F), (-16.6, 0.0, 10.4, *F),
             (-11.4, 0.0, 11.0, *F), (-17.2, 0.0, -1.8, -15.5, 0.0)])
     G = (14.0, -10.0)
-    P.spot("GrainStores", (12.0, 0.0, -2.0, 14.5, -10.0),
+    P.spot("GrainStores", (12.4, 0.0, 3.6, 14.5, -10.0),
            [(12.6, 0.02, -10.6, *G), (16.4, 0.02, -10.2, *G), (14.5, 0.02, -13.4, *G), (17.2, 0.02, -12.8, *G),
             (17.4, 0.0, -4.0, *G), (10.0, 0.0, -5.4, *G)])

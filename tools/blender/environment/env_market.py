@@ -142,7 +142,7 @@ def street_signs(mb):
     pictures = ("loaf", "boot", "tankard", "boot", "loaf", "tankard")
     for i, n in enumerate((0, 1, 2, 3, 8, 7)):
         x, z, yaw, w, d, _, _, _ = C.HOUSES[n]
-        side = 1.0 if n % 2 else -1.0
+        side = 1.0 if n % 2 or n == 2 else -1.0  # (no tavern sign beside the cathedral door)
         mb.push((x, SQ, z), yaw)
         px = side * w * 0.42
         E.beam(mb, "iron", (px, 3.05, d / 2 - 0.1), (px, 3.05, d / 2 + 0.95), 0.025, caps=True)
