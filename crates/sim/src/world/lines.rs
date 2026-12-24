@@ -681,6 +681,113 @@ pub(crate) const LINES: &[Line] = &[
             talk(BERAN, T::Charter),
         )],
     ),
+    // Hugh, grown, with his father in the house. Each beat is offered only for what Edric really did, and only
+    // once Hugh knows of it. None of them depends on the office, so the Warden and the opposition both get them.
+    to_edric(
+        HUGH_VALE,
+        &[After(M::Years1473), ClaimAtLeast(Subject::Beran, Claim::Accused)],
+        "You said Beran's name in the street. Mother says you were right. Ysabel says you were late. Which of them do I believe?",
+        &[
+            say(
+                "Right, and I could not prove it.",
+                "“Then someone else will have to prove it, and I will see that they try.”",
+            ),
+            say(
+                "Late. I should have gone to the archive first.",
+                "“Then go to it now, while you can still read what is in it.”",
+            ),
+        ],
+    ),
+    to_edric(
+        HUGH_VALE,
+        &[After(M::Years1473), ClaimAtLeast(Subject::Beran, Claim::Proven)],
+        "The audit named Beran, Father. You let it run. Were you sure of it, or did you only hope?",
+        &[
+            say(
+                "I was sure.",
+                "“Then you were right, and it has cost you nothing but your sleep.”",
+            ),
+            say(
+                "I hoped it would clear him.",
+                "“Then you hoped badly, and I am sorry for it.”",
+            ),
+        ],
+    ),
+    to_edric(
+        HUGH_VALE,
+        &[After(M::Years1473), Heard(H::Concealed)],
+        "You put papers where nobody would read them. When I go looking, will I find them? Did you mean me to?",
+        &[
+            say(
+                "Yes. I wanted you to have them, and to be sure before you did.",
+                "“Then I will be sure. It is the one thing I have been taught.”",
+            ),
+            say(
+                "No. I wanted nobody to have them.",
+                "“Then I will give them to whoever asks for them properly.”",
+            ),
+        ],
+    ),
+    to_edric(
+        HUGH_VALE,
+        &[After(M::Years1473), Promise(P::Tolls, S::Made)],
+        "You promised Beran the tolls. He has written to me twice, very politely, to ask whether I remember it.",
+        &[
+            say(
+                "Keep it, if the bridge will bear it.",
+                "“The bridge will not bear it, and you know that. I will tell him so.”",
+            ),
+            say(
+                "Beran's bargain is his own affair.",
+                "“It is the house's affair, and the house is you, for now.”",
+            ),
+        ],
+    ),
+    to_edric(
+        HUGH_VALE,
+        &[After(M::Years1473), Promise(P::Tolls, S::Kept)],
+        "The tolls ran while you lived, and you kept your word to Beran. I thought you would like someone to say so.",
+        &[
+            say(
+                "It was a good bargain, then.",
+                "“It was a bargain. Whether it was good is for you to say.”",
+            ),
+            say(
+                "I kept it for the town, not for him.",
+                "“Then the town should thank you, and not in the street.”",
+            ),
+        ],
+    ),
+    to_edric(
+        HUGH_VALE,
+        &[After(M::Years1473), Promise(P::Tolls, S::Broken)],
+        "You broke your word to Beran about the tolls. He tells the whole Keep so, at every meal he is asked to.",
+        &[
+            say(
+                "I thought better of it.",
+                "“Then think better of paying him something, before he puts it in writing.”",
+            ),
+            say(
+                "It was not mine to keep.",
+                "“Then whose was it? I would like to know before he tells me.”",
+            ),
+        ],
+    ),
+    to_edric(
+        HUGH_VALE,
+        &[After(M::Years1473)],
+        "Mother will want you at table, and she will not ask twice. Will you come?",
+        &[
+            say(
+                "Go up. I will come.",
+                "“I'll tell her you're coming. She won't believe it.”",
+            ),
+            say(
+                "Tell me the thing you have not said.",
+                "“There is nothing. There is the bridge, and the piers, and you asleep over the papers.”",
+            ),
+        ],
+    ),
     // Rolf.
     to_edric(
         ROLF,
