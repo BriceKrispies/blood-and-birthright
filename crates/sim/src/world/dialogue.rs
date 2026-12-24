@@ -11,6 +11,10 @@ use crate::ids::{item, person};
 use crate::{EventId, EventKind, ItemId, PersonId};
 use serde::{Deserialize, Serialize};
 
+/// Elinor's price for the keys: it is her good name that answers for a son going through his father's chest in
+/// election week, and the house's standing that pays for it.
+pub const FAMILY_PRICE: i32 = 10;
+
 /// Ysabel's letter as it appears in the Journal. It is preserved word for word from the brief.
 pub const YSABEL_LETTER_TEXT: &str = "Brother,\n\nI found Father's toll ledger. For every ten silver pieces collected at Heron Bridge, only six reached our treasury.\n\nBeran signed every page.\n\nThe ferryman has the other book. Speak to him before the vote.\n\nYsabel";
 
@@ -77,6 +81,7 @@ pub enum Heard {
 pub enum Cond {
     Always,
     Not(&'static Cond),
+    All(&'static [Cond]),
     Phase(Phase),
     /// The house lost the election or nobody won it, and Edric still lives.
     OutOfOffice,
@@ -107,6 +112,9 @@ pub enum Cond {
     Spoke(Topic),
     /// The speaker knows this person has died.
     Dead(PersonId),
+    /// The condition as it stands for this person instead of the speaker: what a grown son has from his
+    /// father or his aunt.
+    Knows(PersonId, &'static Cond),
     /// Beran has asked the player, in private, to leave the matter alone.
     SilenceAsked,
 }
@@ -193,6 +201,7 @@ pub(crate) fn holds(w: &World, actor: PersonId, with: PersonId, cond: Cond) -> b
     match cond {
         Cond::Always => true,
         Cond::Not(inner) => !holds(w, actor, with, *inner),
+        Cond::All(all) => all.iter().all(|c| holds(w, actor, with, *c)),
         Cond::Phase(p) => w.phase() == p,
         Cond::OutOfOffice => matches!(w.phase(), Phase::Opposition | Phase::Vacant),
         Cond::After(m) => w.now >= m.time(),
@@ -220,6 +229,7 @@ pub(crate) fn holds(w: &World, actor: PersonId, with: PersonId, cond: Cond) -> b
             |k| matches!(k, EventKind::Talked { with: x, topic: t } if *x == with && *t == topic),
         ),
         Cond::Dead(who) => w.knows(with, |k| matches!(k, EventKind::Death { of } if *of == who)),
+        Cond::Knows(who, inner) => holds(w, actor, who, *inner),
         Cond::SilenceAsked => w.toll.response == Some(Response::AskSilence),
     }
 }
@@ -311,6 +321,11 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
         }
         if w.people[who].opinion < 40 {
             return Err(Refusal::Requires("She is not yet willing to hear it."));
+        }
+        if w.influence < FAMILY_PRICE {
+            return Err(Refusal::Requires(
+                "Her price is 10 influence, and the house has not so much.",
+            ));
         }
     }
     Ok(())
@@ -453,6 +468,7 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
         }
         Action::Persuade { who, topic } => {
             w.flags.insert(Flag::FamilyAgreed);
+            w.influence -= FAMILY_PRICE;
             let id = w.record(
                 EventKind::Persuaded { who, topic },
                 &[actor, who],

@@ -793,6 +793,10 @@ fn play_the_dispute(mut w: World) {
     assert_told(&w, &news);
     hugh_hears_the_claim(&mut w);
     assert_told(&w, &w.company_claim());
+    // Every beat of the claim can be answered, and in two or three ways.
+    for l in w.company_claim() {
+        assert!((2..=3).contains(&l.retorts.len()), "no answer to: {}", l.text);
+    }
     for (who, object) in [
         (FERRYMAN, Some(item::FERRY_BOOK)),
         (MASON, Some(item::MASON_TALLY)),
@@ -831,6 +835,18 @@ fn play_the_dispute(mut w: World) {
     assert_told(&w, &w.at_the_table());
     for p in w.table() {
         assert_eq!(w.locate(p), Spot::Tollhouse, "{p:?} has left the table");
+    }
+    // Whichever seal Hugh names, those at the table answer it, and what they say rests on something.
+    for option in [
+        CharterOption::RenewToHolt,
+        CharterOption::ReturnToCrown,
+        CharterOption::BuyOut,
+        CharterOption::SharedLease,
+        CharterOption::FreeBridge,
+    ] {
+        let answers = w.seal_answers(option);
+        assert!(!answers.is_empty(), "{option:?}: nobody answers it");
+        assert_told(&w, &answers);
     }
     for (option, ending) in [
         (CharterOption::RenewToHolt, None),
@@ -956,4 +972,86 @@ fn a_wedding_binds_a_household_and_the_town_hears_who_is_warden() {
     let mood = w.households[&house].mood;
     go(&mut w, Action::ArrangeMarriage { a: YSABEL, b });
     assert!(w.influence > standing && w.households[&house].mood > mood);
+}
+
+/// A reply that lays a paper before Holt is one the rules allow, and it does to his price what he says it does.
+#[test]
+fn a_paper_laid_before_holt_in_the_claim_brings_his_price_to_what_he_names() {
+    let mut w = investigation_campaign(1);
+    years(&mut w, &[0]);
+    hugh_hears_the_claim(&mut w);
+    to(&mut w, Spot::Tollhouse);
+    let offered: Vec<_> = w
+        .company_claim()
+        .iter()
+        .flat_map(|l| l.retorts.iter())
+        .filter_map(|r| r.action.clone())
+        .collect();
+    assert_eq!(offered.len(), 2, "the register and the tally");
+    for action in offered {
+        let answer = w
+            .company_claim()
+            .iter()
+            .flat_map(|l| l.retorts.clone())
+            .find(|r| r.action.as_ref() == Some(&action))
+            .expect("still offered")
+            .answer;
+        go(&mut w, action);
+        let price = bb_sim::world::charter::case(&w).price.whole_gold();
+        assert!(answer.contains(&format!("Say {price} gold")), "{price}: {answer}");
+    }
+}
+
+/// Carries a campaign to the spring of 1473 and puts Edric in front of his grown son.
+fn father_and_son(mut w: World, prefer: &[u8]) -> World {
+    for m in Milestone::ALL {
+        if w.now < m.time() && m != Milestone::EdricDies {
+            go(&mut w, Action::AdvanceTo { to: m });
+            decide_all(&mut w, prefer);
+        }
+    }
+    let there = w.locate(HUGH_VALE);
+    to(&mut w, there);
+    w
+}
+
+/// The last talk: he is asked, he says one thing drawn from what Edric did, Edric answers, and it is over.
+fn last_talk(mut w: World) -> String {
+    let beats = lines_for(&w, EDRIC, HUGH_VALE);
+    let at = beats.len() - 1;
+    let ask = beats[at].replies[1].action.clone().expect("he can be asked");
+    go(&mut w, ask);
+    let beats = lines_for(&w, EDRIC, HUGH_VALE);
+    assert_eq!(beats.len(), at + 1, "one thing takes the question's place");
+    let said = beats[at].text;
+    let answer = beats[at].replies[0]
+        .action
+        .clone()
+        .expect("answering him is kept");
+    go(&mut w, answer);
+    let beats = lines_for(&w, EDRIC, HUGH_VALE);
+    assert_eq!(beats.len(), at + 1);
+    assert_ne!(beats[at].text, said, "it is not said twice");
+    said.to_string()
+}
+
+#[test]
+fn the_last_talk_follows_what_edric_did() {
+    // An audit that proved it on Aldren weighs more than anything else.
+    let audited = last_talk(father_and_son(investigation_campaign(1), &[0]));
+    assert!(audited.contains("your own father"), "{audited}");
+    // With no letter and no audit, it is what he did in the winters between.
+    let plain = last_talk(father_and_son(World::new(1), &[0]));
+    assert!(!plain.contains("prove"), "{plain}");
+    let turned_away = last_talk(father_and_son(World::new(1), &[1]));
+    assert!(plain != audited && turned_away != audited);
+}
+
+/// A son of twenty is not given a child's lines.
+#[test]
+fn the_boy_grows_out_of_what_he_said() {
+    let w = father_and_son(World::new(1), &[0]);
+    for beat in lines_for(&w, EDRIC, HUGH_VALE) {
+        assert!(!beat.text.contains("horses") && !beat.text.contains("Whose bridge"));
+    }
 }

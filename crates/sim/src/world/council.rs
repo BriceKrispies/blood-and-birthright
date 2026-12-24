@@ -503,6 +503,13 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
     }
 }
 
+/// What answering this challenger with a promise would take and whom it would offend.
+pub fn pledge_price(w: &World) -> Option<String> {
+    let challenger = w.session.as_ref()?.challenger;
+    let term = promise_for(challenger)?;
+    Some(super::promises::table_price(w, challenger, term))
+}
+
 fn promise_for(challenger: PersonId) -> Option<Term> {
     match challenger {
         person::AGNES => Some(Term::OpenAudit),
@@ -614,8 +621,8 @@ fn answer_effects(w: &mut World, session: &Session, answer: Answer) {
                 8,
                 "He answered her doubt with a promise in open council.",
             );
-            if challenger == person::AGNES {
-                impress(w, session, person::BERAN, -8, "An audit was offered to his face.");
+            if let Some((who, weight, text)) = super::promises::pledge_offends(challenger) {
+                impress(w, session, who, weight, text);
             }
         }
         Answer::Refute => {

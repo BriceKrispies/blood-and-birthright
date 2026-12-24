@@ -130,6 +130,9 @@ pub fn changed_by(w: &World, id: DecisionId, option: u8) -> Vec<String> {
         }
     }
     out.extend(rest);
+    if let Some(d) = w.decisions.get(&id).filter(|d| d.at != w.player_spot) {
+        out.push(format!("A rider carries your answer to {}.", d.at.name()));
+    }
     out
 }
 

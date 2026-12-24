@@ -92,6 +92,100 @@ pub struct Promise {
     pub status: Status,
 }
 
+/// Who Beran lets the toll bargain be known to. Each judges the claim worse for it.
+const TOLL_TALKERS: [PersonId; 4] = [person::SIR_HUGH, person::YSABEL, person::MAUD, person::AGNES];
+
+/// The elector who hears a promise made across the chamber table and resents it, what it weighs with him, and
+/// what he holds it to be.
+pub(crate) fn pledge_offends(challenger: PersonId) -> Option<(PersonId, i32, &'static str)> {
+    (challenger == person::AGNES).then_some((person::BERAN, -8, "An audit was offered to his face."))
+}
+
+/// "Sir Hugh, Lady Ysabel and Lady Maud".
+fn names(w: &World, who: &[PersonId]) -> String {
+    let all: Vec<&str> = who
+        .iter()
+        .map(|p| {
+            let n = w.people[p].name.as_str();
+            n.strip_suffix(" Vale").unwrap_or(n)
+        })
+        .collect();
+    match all.as_slice() {
+        [] => String::new(),
+        [one] => (*one).to_string(),
+        [head @ .., last] => format!("{} and {last}", head.join(", ")),
+    }
+}
+
+/// What a promise takes, who will think the worse of it and what breaking it costs, to be said before it is
+/// given. Every figure and name is read from the rules that apply them afterwards.
+pub fn price(w: &World, term: Term) -> String {
+    let to = term.to_person();
+    let them = w.people[&to].pronoun;
+    let due = term.due().date();
+    let treasury = w.treasury.whole_gold();
+    let takes = match term {
+        Term::RestoreTolls => format!(
+            "Takes the tolls reopened at the tollhouse by {due}; a Warden Rolf would hold the bridge, and you could not."
+        ),
+        Term::OpenAudit => format!("Takes a paper laid before {} by {due}.", them.object()),
+        Term::GrainReserve { measures, gold } => {
+            let leave = if w.flags.contains(&super::dialogue::Flag::FamilyAgreed) {
+                ""
+            } else {
+                " and Elinor's leave"
+            };
+            format!(
+                "Takes {} gold of {treasury}{leave}, for {measures} measures locked at Goldacre by {due}. The barns hold {}; winter eats {}.",
+                gold.whole_gold(),
+                w.grain.stock,
+                super::economy::WINTER_NEED
+            )
+        }
+        Term::ChapelRepair { gold } => format!(
+            "Takes {} gold of {treasury}, paid at Oakwood chapel by {due}.",
+            gold.whole_gold()
+        ),
+        Term::GuildLiberties => {
+            format!("Takes a quarter of the bridge's takings, and an open count or no toll on {due}.")
+        }
+        Term::KeepSilence => {
+            format!("Takes no charge against Beran, in public or by proof, up to {due}.")
+        }
+    };
+    let minds = if term.pledge() == Pledge::Tolls {
+        let who: Vec<PersonId> = TOLL_TALKERS
+            .into_iter()
+            .filter(|p| w.people[p].alive && super::electors::toll_bargain_weight(*p).is_some())
+            .collect();
+        format!(
+            " {} will hear of it and think the worse of your claim.",
+            names(w, &who)
+        )
+    } else {
+        String::new()
+    };
+    format!(
+        "{takes}{minds} Broken, it costs {BROKEN_COST} influence and {} good opinion.",
+        them.possessive()
+    )
+}
+
+/// What a promise offered across the chamber table takes and who will mind, for the answer that offers it.
+pub(crate) fn table_price(w: &World, challenger: PersonId, term: Term) -> String {
+    let mut out = if open_term(w, term.pledge()).is_some() {
+        "You have given it already.".to_string()
+    } else {
+        price(w, term)
+    };
+    if let Some((who, _, _)) = pledge_offends(challenger)
+        && w.people[&who].alive
+    {
+        out.push_str(&format!(" {} hears it too and will mind.", names(w, &[who])));
+    }
+    out
+}
+
 pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), Refusal> {
     let Action::Promise { to, term } = action else {
         return Ok(());
@@ -176,7 +270,7 @@ pub(crate) fn make(w: &mut World, actor: PersonId, term: Term) -> EventId {
     );
     if term == Term::RestoreTolls {
         let at = w.now.plus_minutes(6 * 60);
-        for listener in [person::SIR_HUGH, person::YSABEL, person::MAUD, person::AGNES] {
+        for listener in TOLL_TALKERS {
             w.schedule_at(
                 at,
                 Happening::Rumour {
