@@ -672,6 +672,18 @@ impl App {
         for (full, batch) in &self.stores {
             g.renderer.batches[*batch].visible = *full == (self.game.world.grain.reserve > 0);
         }
+        let aspect = g.config.width as f32 / g.config.height.max(1) as f32;
+        let talk = marks
+            .iter()
+            // At the table everyone stays, and the camera is the table's.
+            .find(|m| {
+                let at_table = matches!(scene_of, Stage::AtTable(_));
+                m.speaking && !self.waiting && !sitting && !at_table
+            })
+            .and_then(|m| staging::talk(*m, aspect, |at, dir, far| self.place.clear(at, dir, far)));
+        if let Some(camera) = &talk {
+            staging::make_room(&mut marks, camera);
+        }
         self.cast.draw(
             &mut g.renderer,
             &self.game.world,
@@ -713,7 +725,6 @@ impl App {
             };
             let chairs = &self.game.layout.seats[..self.game.layout.seats.len().min(7)];
             let table = chairs.iter().map(|p| p.at).sum::<Vec3>() / chairs.len().max(1) as f32;
-            let aspect = g.config.width as f32 / g.config.height.max(1) as f32;
             staging::shot(&marks, house, speaking, table, aspect)
         } else if let Stage::Table = scene_of {
             let w = &self.game.walker;
@@ -734,12 +745,7 @@ impl App {
         } else if let Stage::Bridge(end) = scene_of {
             dressing::camera(end, g.config.width as f32 / g.config.height.max(1) as f32)
         } else {
-            let aspect = g.config.width as f32 / g.config.height.max(1) as f32;
-            marks
-                .iter()
-                .find(|m| m.speaking && !self.waiting)
-                .and_then(|m| staging::talk(*m, aspect, |at, dir, far| self.place.clear(at, dir, far)))
-                .unwrap_or_else(|| self.game.walker.camera())
+            talk.unwrap_or_else(|| self.game.walker.camera())
         };
         g.renderer.render(&view, &camera, &light, seconds);
         let size = (g.config.width, g.config.height);

@@ -120,7 +120,7 @@ fn milestone_words(w: &World, m: Milestone) -> (&'static str, String) {
         Milestone::Years1468 => ("Holt & Sons grow", idle),
         Milestone::HughAdult => ("Hugh comes of age", idle),
         Milestone::Years1473 => ("Another wet spring", idle),
-        Milestone::EdricDies => ("The last of Edric's years", idle),
+        Milestone::EdricDies => ("The years go on", idle),
     }
 }
 
@@ -233,7 +233,6 @@ pub fn meanwhile(w: &World, from: usize, grain: i32, treasury: Money) -> Vec<Str
                 | PromiseKept { .. }
                 | PromiseBroken { .. }
                 | DecisionLapsed { .. }
-                | DecisionOpened { .. }
                 | Appointed { .. }
                 | OfficeLapsed { .. }
         );
@@ -294,6 +293,9 @@ pub fn meanwhile(w: &World, from: usize, grain: i32, treasury: Money) -> Vec<Str
             w.treasury.whole_gold()
         ));
     }
+    // What waits comes last: it is what to do next.
+    let waiting = |e: &&Event| matches!(e.kind, EventKind::DecisionOpened { .. });
+    out.extend(w.history.iter().skip(from).filter(waiting).map(|e| w.describe(e)));
     if out.is_empty() {
         out.push("The weeks went quietly.".to_string());
     }

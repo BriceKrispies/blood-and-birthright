@@ -676,6 +676,6 @@ pub fn milestone_name(m: Milestone) -> &'static str {
         Milestone::Years1468 => "Michaelmas, 1468",
         Milestone::HughAdult => "Hugh comes of age, 1471",
         Milestone::Years1473 => "The wet spring of 1473",
-        Milestone::EdricDies => "The end of Edric's life, 1476",
+        Milestone::EdricDies => "The years after, 1476",
     }
 }

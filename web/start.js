@@ -46,4 +46,15 @@ try {
   $("notice").textContent = `The game could not start: ${e.message ?? e}`;
 }
 
-navigator.serviceWorker?.register("offline.js").catch(e => console.warn("Offline play is unavailable:", e));
+/** Keeps the game for offline play, once play has settled. On mobile data only what has been loaded anyway. */
+async function keep() {
+  await navigator.serviceWorker.register("offline.js");
+  const { active } = await navigator.serviceWorker.ready;
+  await new Promise(go => setTimeout(go, 40_000));
+  const net = navigator.connection;
+  const sparing = net?.saveData || net?.type === "cellular";
+  active.postMessage(sparing ? performance.getEntriesByType("resource").map(r => r.name) : "all");
+}
+if (navigator.serviceWorker) {
+  keep().catch(e => console.warn("Offline play is unavailable:", e));
+}

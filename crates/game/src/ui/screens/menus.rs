@@ -72,6 +72,10 @@ pub fn title(cx: &mut Cx<'_>) {
         ("title-credits", "Credits", Btn::tap(Tap::Push(Screen::Credits))),
         ("title-quit", "Quit", Btn::tap(Tap::Cmd(UiCommand::Quit))),
     ];
+    // The keyboard starts on the first: whoever has a game to go on with goes on.
+    if saved {
+        items.swap(0, 1);
+    }
     // A web page cannot close itself.
     if cfg!(target_arch = "wasm32") {
         items.retain(|i| i.0 != "title-quit");
