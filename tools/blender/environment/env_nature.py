@@ -6,9 +6,9 @@ import random
 from env_common import MB, add, sub, mul, norm, cross
 
 
-def clump(mb, c, size, outward, tint, rng):
+def clump(mb, c, size, outward, tint, rng, lean=0.0):
     """One clump card, shown from both sides, lit as if it faced out of the crown."""
-    n = norm(add((rng.uniform(-1, 1), rng.uniform(-0.4, 1), rng.uniform(-1, 1)), mul(outward, 1.3)))
+    n = norm(add((rng.uniform(-1, 1), rng.uniform(-0.4, 1), rng.uniform(-1, 1)), mul(outward, 1.3 + lean)))
     right = norm(cross((0.1, 1.0, 0.05), n))
     up = norm(cross(n, right))
     r, u = mul(right, size), mul(up, size)
@@ -60,8 +60,10 @@ def grove(name):
             a = math.pi * i / 4 + rng.uniform(-0.3, 0.3)
             d = (math.cos(a), 0.0, math.sin(a))
             p = (x + rng.uniform(-0.4, 0.4), h * 0.55 + rng.uniform(-0.3, 0.5), z + rng.uniform(-0.4, 0.4))
-            clump(mb, p, r * rng.uniform(0.8, 1.1), d, col, rng)
-        clump(mb, (x, h * 0.85, z), r * 0.8, (0, 1, 0), col, rng)
+            clump(mb, p, r * rng.uniform(0.8, 1.1), d, col, rng, 2.5)
+        for i in range(2):  # the crown's head: a level card would show edge-on as a splinter
+            a = math.pi * (i + 0.3) / 2
+            clump(mb, (x, h * 0.8, z), r * 0.62, (math.cos(a), 0.25, math.sin(a)), col, rng, 2.5)
     mb.export()
     return mb.triangles()
 

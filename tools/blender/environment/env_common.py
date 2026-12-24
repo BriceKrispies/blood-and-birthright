@@ -68,6 +68,18 @@ SPECS = {
     "gold": _flat((0.55, 0.36, 0.08, 1.0), 0.35),
     "paint": _flat((1.0, 1.0, 1.0, 1.0), 0.6),
     "bark": _flat((0.085, 0.055, 0.035, 1.0), 0.95),
+    # the other places
+    "flag": _pbr("paving", 2.4, 0.85),
+    "planks": _pbr("planks", 2.0, 0.75),
+    "oak": _pbr("oak", 1.3, 0.62),
+    "thatch": _pbr("thatch", 1.6, 0.98),
+    "dirt": _pbr("dirt", 3.0, 0.96),
+    "meadow": _pbr("meadow", 3.2, 0.98),
+    "field": _pbr("field", 4.0, 0.98),
+    "glass": dict(albedo="glass_albedo.jpg", tile=(0.8, 1.6), roughness=0.3, glow=(0.20, 0.19, 0.16)),
+    "inlay": _pbr("inlay", 3.4, 0.72),
+    "flame": _flat((1.0, 0.62, 0.2, 1.0), 0.8, glow=(1.6, 0.75, 0.2)),
+    "ember": _flat((0.6, 0.14, 0.02, 1.0), 0.9, glow=(0.85, 0.20, 0.02)),
 }
 
 
@@ -212,7 +224,8 @@ class MB:
             out.append(tuple(t))
         self.mesh(key, flat, out, **kw)
 
-    def extrude(self, key, loops, origin, xa, ya, depth, back=True, sides=True, front=True, side_key=None):
+    def extrude(self, key, loops, origin, xa, ya, depth, back=True, sides=True, front=True, side_key=None,
+                **kw):
         """Extrude a 2D shape with holes. Loop points are (x, y) in the frame (xa, ya) at origin; the shape
         is `depth` thick about that plane and its front faces cross(xa, ya)."""
         n = norm(cross(xa, ya))
@@ -223,9 +236,9 @@ class MB:
                     origin[2] + xa[2] * p[0] + ya[2] * p[1] + n[2] * off)
 
         if front:
-            self.poly(key, [[at(p, depth / 2) for p in loop] for loop in loops], n)
+            self.poly(key, [[at(p, depth / 2) for p in loop] for loop in loops], n, **kw)
         if back:
-            self.poly(key, [[at(p, -depth / 2) for p in loop] for loop in loops], mul(n, -1))
+            self.poly(key, [[at(p, -depth / 2) for p in loop] for loop in loops], mul(n, -1), **kw)
         if not sides:
             return
         for li, loop in enumerate(loops):
@@ -236,7 +249,7 @@ class MB:
                 loop = loop[::-1]
             for i in range(len(loop)):
                 a, b = loop[i], loop[(i + 1) % len(loop)]
-                self.quad(side_key or key, at(a, -depth / 2), at(b, -depth / 2), at(b, depth / 2), at(a, depth / 2))
+                self.quad(side_key or key, at(a, -depth / 2), at(b, -depth / 2), at(b, depth / 2), at(a, depth / 2), **kw)
 
     def box(self, key, c, sx, sy, sz, ry=0.0, bevel=0.0, rz=0.0, rx=0.0, skip=(), **kw):
         """A box centred at c, turned about its own centre by rz, then rx, then ry. `bevel` chamfers every

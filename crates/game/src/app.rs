@@ -12,7 +12,7 @@ use crate::{
     street::{Place, Walker},
     ui::{self, StartKind, Ui, UiCommand, UiInput, Viewport, gpu::UiRenderer, screens::people},
 };
-use bb_sim::{Action, Spot, World};
+use bb_sim::{Action, ItemId, Spot, World};
 use glam::camera::rh::{proj::directx as proj, view};
 use glam::{Vec2, Vec3};
 use std::sync::Arc;
@@ -346,8 +346,12 @@ struct App {
     sky: Sky,
     /// The batches of the present scene, to be freed on leaving.
     scenery: Vec<usize>,
+    /// Evidence lying in this scene: its model file, and its batch once loaded.
+    evidence: Vec<(String, ItemId, Option<usize>)>,
     /// The next scene, read but not yet shown.
     next: Option<Scene>,
+    /// The player came in on foot and has not let go of the stick or keys since.
+    through_door: bool,
     /// 1 when the picture is dark between two places.
     veil: f32,
     /// Between leaving one place and having read the next.
@@ -402,7 +406,11 @@ impl App {
         } else if let Some(i) = self.expected.iter().position(|(f, _)| f == path) {
             let (_, instances) = self.expected.swap_remove(i);
             let id = g.renderer.add_model(&Model::parse(&data)?);
-            self.scenery.push(g.renderer.add_batch(id, instances, false));
+            let batch = g.renderer.add_batch(id, instances, false);
+            self.scenery.push(batch);
+            if let Some(e) = self.evidence.iter_mut().find(|(f, ..)| f == path) {
+                e.2 = Some(batch);
+            }
         }
         Ok(())
     }
@@ -426,6 +434,11 @@ impl App {
                 self.game.plan = ui::plan::Plan::new(Some(&scene.place), &scene.layout);
                 self.game.props = scene.props;
                 (self.place, self.sky) = (scene.place, scene.sky);
+                self.evidence = scene
+                    .props
+                    .iter()
+                    .filter_map(|p| Some((p.file.trim_start_matches("assets/").into(), p.item()?, None)))
+                    .collect();
                 self.game.layout = scene.layout;
                 self.game.arrive();
                 scene.models.iter().for_each(|(file, _)| self.request(file));
@@ -501,9 +514,16 @@ impl App {
             return;
         }
         self.game.pass(&self.ui, dt);
-        let (want, run) = self.input.movement();
+        let (mut want, run) = self.input.movement();
+        if want == Vec2::ZERO {
+            self.through_door = false;
+        } else if self.through_door && want.y < 0.5 {
+            // Still holding the way they came: that would lead straight back out.
+            want = Vec2::ZERO;
+        }
         self.game.walker.update(&self.place, want, run, dt);
         self.game.walk_on(&mut self.ui);
+        self.through_door |= self.game.came_from.is_some();
     }
 
     fn draw(&mut self, dt: f32) {
@@ -527,6 +547,13 @@ impl App {
                 yaw: s.yaw,
             })
             .collect();
+        for (_, item, batch) in &self.evidence {
+            if let Some(b) = batch {
+                // What the player carries no longer lies there.
+                let world = &self.game.world;
+                g.renderer.batches[*b].visible = world.holder.get(item) != Some(&world.player);
+            }
+        }
         self.cast.draw(
             &mut g.renderer,
             &self.game.world,
@@ -830,8 +857,10 @@ pub fn run() {
         scene: "",
         sky: Sky::Open,
         scenery: vec![],
+        evidence: vec![],
         next: None,
         veil: 1.0,
+        through_door: false,
         waiting: false,
         expected: vec![],
         cast: Cast::default(),
