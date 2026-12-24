@@ -357,6 +357,11 @@ impl Shooter<'_> {
             (Spot::Tollhouse, "heron_bridge", "41-tollhouse"),
             (Spot::FerryLanding, "heron_bridge", "42-ferry"),
             (Spot::Keep, "keep", "43-keep"),
+            (Spot::Guildhall, "crownmarket", "45-guildhall"),
+            (Spot::RiverStairs, "crownmarket", "46-stairs"),
+            (Spot::Farms, "goldacre", "47-farms"),
+            (Spot::Village, "oakwood", "48-village"),
+            (Spot::TimberYard, "oakwood", "49-timber"),
         ] {
             let Ok(bytes) = std::fs::read(format!("{dir}/{file}.json")) else {
                 continue;
@@ -370,7 +375,9 @@ impl Shooter<'_> {
             self.frame(Vec::new());
             // By the object or a way out if the place has one, else where one arrives.
             let at = match (spot, self.game.props.first(), self.game.plan.exits.first()) {
-                (Spot::FerryLanding, Some(p), _) => Vec3::from(p.position) + Vec3::new(0.9, -0.78, 0.0),
+                (Spot::FerryLanding | Spot::Guildhall | Spot::TimberYard, Some(p), _) => {
+                    Vec3::from(p.position) + Vec3::new(0.9, -0.78, 0.0)
+                }
                 (Spot::Keep, _, Some((_, e, _))) => Vec3::new(e.x, 0.0, e.y - 3.0),
                 _ => self.game.layout.spots[&spot].arrive.at,
             };

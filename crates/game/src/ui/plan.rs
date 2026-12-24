@@ -2,7 +2,6 @@
 //! spots, ways out and the objects that can be looked at. All in the scene's own metres, x and z.
 use crate::scene::{Layout, Prop};
 use crate::street::Place;
-use bb_sim::ids::item;
 use bb_sim::{ItemId, Spot};
 use glam::{Vec2, Vec3};
 
@@ -63,17 +62,6 @@ impl Plan {
     }
 }
 
-/// The piece of evidence a scene object stands for, by its name in the scene's description.
-fn item_of(name: &str) -> Option<ItemId> {
-    match name {
-        "ferry_book" => Some(item::FERRY_BOOK),
-        "mason_tally" => Some(item::MASON_TALLY),
-        "sealed_order" => Some(item::SEALED_ORDER),
-        "guild_register" => Some(item::GUILD_REGISTER),
-        _ => None,
-    }
-}
-
 /// The piece of evidence within reach of someone standing at `at`.
 pub fn object_near(props: &[Prop], at: Vec3) -> Option<ItemId> {
     props
@@ -81,7 +69,7 @@ pub fn object_near(props: &[Prop], at: Vec3) -> Option<ItemId> {
         .filter_map(|p| {
             let to = Vec3::from(p.position) - at;
             let d = flat(to).length();
-            (d <= LOOK && to.y > -0.5 && to.y < 2.0).then_some((d, item_of(&p.name)?))
+            (d <= LOOK && to.y > -0.5 && to.y < 2.0).then_some((d, p.item()?))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, i)| i)
@@ -90,6 +78,7 @@ pub fn object_near(props: &[Prop], at: Vec3) -> Option<ItemId> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bb_sim::ids::item;
 
     #[test]
     fn a_way_out_is_named_before_it_is_crossed_and_an_object_only_from_close_by() {
@@ -102,6 +91,7 @@ mod tests {
         let props = [Prop {
             name: "ferry_book".into(),
             position: [0.0, 0.8, 0.0],
+            rotation_y_deg: 0.0,
             file: String::new(),
         }];
         assert_eq!(

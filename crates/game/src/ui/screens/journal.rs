@@ -10,7 +10,7 @@ use super::super::{JournalFilter, Layout, Screen, Tap, UiCommand};
 use super::{common, receipts};
 use bb_sim::action::Action;
 use bb_sim::ids::{item, person::*};
-use bb_sim::{Event, EventId, EventKind, PlaceId, Time};
+use bb_sim::{Event, EventId, EventKind, PersonId, PlaceId, Stance, Time, World};
 use glam::Vec2;
 
 /// What a row of the list is about, which picks its picture.
@@ -34,9 +34,45 @@ struct Row<'a> {
     ev: &'a Event,
 }
 
-fn rows<'a>(cx: &Cx<'a>) -> Vec<Row<'a>> {
-    let world: &'a bb_sim::World = cx.world;
-    let mut out: Vec<Row<'a>> = Vec::new();
+/// Whether this is where an elector stood when the vote was called, as the town already had it, and not a
+/// change since.
+fn at_the_call(w: &World, e: &Event) -> bool {
+    matches!(e.kind, EventKind::MindChanged { .. })
+        && e.causes
+            .iter()
+            .any(|c| matches!(w.history[c.0 as usize].kind, EventKind::VoteCalled { .. }))
+}
+
+/// Where each of the seven stood at the call and why, those still to be won first.
+fn opening_stances(w: &World) -> Vec<(PersonId, Stance, &str)> {
+    let mut out: Vec<(PersonId, Stance, &str)> = w
+        .known_to(w.player)
+        .filter(|e| at_the_call(w, e))
+        .filter_map(|e| match &e.kind {
+            EventKind::MindChanged { who, to, because } => Some((*who, *to, because.as_str())),
+            _ => None,
+        })
+        .collect();
+    out.sort_by_key(|(_, stance, _)| match stance {
+        Stance::Undecided => 0,
+        Stance::Supports => 1,
+        Stance::Opposes => 2,
+    });
+    out
+}
+
+fn side(s: Stance) -> &'static str {
+    match s {
+        Stance::Supports => "for Edric",
+        Stance::Undecided => "undecided",
+        Stance::Opposes => "against Edric",
+    }
+}
+
+fn rows(world: &World) -> Vec<Row<'_>> {
+    let seven = opening_stances(world);
+    let count = |s: Stance| seven.iter().filter(|(_, to, _)| *to == s).count();
+    let mut out: Vec<Row<'_>> = Vec::new();
     let name = |p| world.people[&p].name.clone();
     for e in world.known_to(world.player) {
         use EventKind::*;
@@ -77,7 +113,11 @@ fn rows<'a>(cx: &Cx<'a>) -> Vec<Row<'a>> {
             Inspected { .. } | Compared { .. } => ("What you found".to_string(), String::new(), Art::Note),
             Rumour { from, .. } => ("A rumour".to_string(), name(*from), Art::Note),
             MessengerArrived { from, .. } => ("A rider arrives".to_string(), name(*from), Art::Note),
-            LeaningLearned { who, .. } => ("Where a vote leans".to_string(), name(*who), Art::Vote),
+            LeaningLearned { who, leaning } => (
+                format!("{} says: {}", name(*who), side(*leaning)),
+                "Said in private".to_string(),
+                Art::Vote,
+            ),
             // Offers are not in the Journal until the letter is received, and comings and goings are not
             // worth a page.
             LetterOffered { .. }
@@ -93,7 +133,27 @@ fn rows<'a>(cx: &Cx<'a>) -> Vec<Row<'a>> {
             | VoteCast { .. } => continue,
             Famine { .. } => ("A hungry winter".to_string(), String::new(), Art::Note),
             TownMood { .. } => ("The talk of the town".to_string(), String::new(), Art::Note),
-            MindChanged { who, .. } => ("A change of heart".to_string(), name(*who), Art::Vote),
+            // All seven as they stood at the call are one entry, under the last of them.
+            MindChanged { .. } if at_the_call(world, e) => {
+                if out.last().is_some_and(|r| at_the_call(world, r.ev)) {
+                    out.pop();
+                }
+                let sub = format!(
+                    "{} for Edric, {} undecided, {} against",
+                    count(Stance::Supports),
+                    count(Stance::Undecided),
+                    count(Stance::Opposes)
+                );
+                ("Where the seven stand".to_string(), sub, Art::Vote)
+            }
+            MindChanged { who, to, .. } => {
+                let title = match to {
+                    Stance::Supports => format!("{} comes out for Edric", name(*who)),
+                    Stance::Opposes => format!("{} turns against Edric", name(*who)),
+                    Stance::Undecided => format!("{} is wavering", name(*who)),
+                };
+                (title, "A declared vote".to_string(), Art::Vote)
+            }
             DecisionOpened { .. } => ("A matter waiting".to_string(), String::new(), Art::Note),
             DecisionMade { .. } => ("Your decision".to_string(), String::new(), Art::House),
             DecisionLapsed { .. } => ("Left unanswered".to_string(), String::new(), Art::House),
@@ -186,7 +246,7 @@ pub fn draw(cx: &mut Cx<'_>, _full: Rect) {
     );
     cover(cx.list, pages, phone);
 
-    let all = rows(cx);
+    let all = rows(cx.world);
     let spread = pages.w() > 640.0;
     let (left, right) = if spread {
         pages.split_left(pages.w() * 0.46)
@@ -692,6 +752,16 @@ fn page(cx: &mut Cx<'_>, r: Rect, row: &Row<'_>, phone: bool) {
                 .find(|j| j.event == row.id)
                 .map(|j| j.text),
         ),
+        _ if at_the_call(cx.world, row.ev) => {
+            paragraphs.push(
+                "Four of the seven make a Warden. This is where they stood when the vote was called; \
+                 any of them may yet be moved."
+                    .into(),
+            );
+            paragraphs.extend(opening_stances(cx.world).into_iter().map(|(who, to, because)| {
+                format!("{}, {}. {because}", cx.world.people[&who].name, side(to))
+            }));
+        }
         _ => paragraphs.push(cx.world.describe(row.ev)),
     }
 
@@ -794,5 +864,25 @@ fn page(cx: &mut Cx<'_>, r: Rect, row: &Row<'_>, phone: bool) {
             .primary()
             .icon(Icon::Envelope),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_journal_opens_on_where_the_seven_stand() {
+        let w = World::new(1);
+        let all = rows(&w);
+        assert_eq!(all[0].title, "Where the seven stand");
+        assert_eq!(
+            all.iter().filter(|r| r.art == Art::Vote).count(),
+            2,
+            "the call and one entry"
+        );
+        let seven = opening_stances(&w);
+        assert_eq!(seven.len(), 7);
+        assert!(seven.iter().all(|(.., because)| !because.is_empty()));
     }
 }

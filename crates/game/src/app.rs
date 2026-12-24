@@ -432,7 +432,7 @@ impl App {
             {
                 self.scenery.drain(..).for_each(|b| g.renderer.remove(b));
                 self.game.plan = ui::plan::Plan::new(Some(&scene.place), &scene.layout);
-                self.game.props = scene.props;
+                self.game.props = scene.props.clone();
                 (self.place, self.sky) = (scene.place, scene.sky);
                 self.evidence = scene
                     .props
