@@ -429,6 +429,43 @@ fn the_herald_is_not_heard_away_from_the_streets_of_crownmarket() {
 }
 
 #[test]
+fn the_herald_does_not_say_again_at_the_next_place_what_was_heard_at_the_last() {
+    use super::screens::words::herald_cue;
+    use bb_sim::Spot;
+    let mut world = World::new(1);
+    let mut ui = Ui::new();
+    ui.enter_game();
+    let mut heard = |ui: &mut Ui, spot, seconds: usize| {
+        world.player_spot = spot;
+        let mut lines = Vec::new();
+        for _ in 0..seconds * 4 {
+            let mut i = input(vec![]);
+            i.dt = 0.25;
+            ui.frame(&i, &world, phone());
+            lines.extend(ui.sel.herald.and_then(herald_cue));
+        }
+        lines.dedup();
+        lines
+    };
+    let mut all = heard(&mut ui, Spot::Arcade, 2);
+    for spot in [
+        Spot::Market,
+        Spot::Guildhall,
+        Spot::Cathedral,
+        Spot::RiverStairs,
+        Spot::Arcade,
+    ] {
+        all.extend(heard(&mut ui, spot, 2));
+    }
+    all.extend(heard(&mut ui, Spot::Market, 30));
+    let said = all.len();
+    let mut once = all.clone();
+    once.sort_unstable();
+    once.dedup();
+    assert_eq!(once.len(), said, "{all:?}");
+}
+
+#[test]
 fn between_places_the_street_offers_nothing() {
     let mut world = World::new(1);
     let mut ui = Ui::new();

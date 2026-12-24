@@ -138,6 +138,18 @@ const CUE: f32 = 4.0;
 /// The herald's announcement in captions of one or two sentences.
 const CUES: [usize; 4] = [2, 1, 2, 1];
 
+/// Seconds a part must have been up to count as heard.
+const HEARD: f32 = 1.0;
+
+/// Where in the cry to go on after the player has moved: past the part being said, if it has been heard.
+pub fn herald_next(after: f32) -> f32 {
+    if after % CUE < HEARD {
+        after - after % CUE
+    } else {
+        after - after % CUE + CUE
+    }
+}
+
 /// The part of the herald's cry heard `after` seconds from its start, or `None` once he has finished.
 pub fn herald_cue(after: f32) -> Option<&'static str> {
     let text = bb_sim::world::dialogue::HERALD_ANNOUNCEMENT;
