@@ -1,4 +1,5 @@
 //! Draws the world with wgpu: two shadow layers, one lit pass, then an upscale to the window.
+mod surface;
 mod texture;
 
 use crate::asset::{MAX_BONES, Model, Surface, Vertex};
@@ -9,6 +10,8 @@ use wgpu::util::DeviceExt;
 
 const WORLD_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+/// The height given to water where there is none.
+const DRY: f32 = -1000.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Quality {
@@ -18,6 +21,11 @@ pub struct Quality {
     pub samples: u32,
     pub near_shadows: f32,
     pub far_shadows: f32,
+    /// The size of the picture of the banks that water throws back, relative to the world's. At 0 it is not drawn and
+    /// water shows only the sky.
+    pub mirror: f32,
+    /// Frames for which that picture is kept before it is drawn again.
+    pub mirror_age: u32,
 }
 impl Quality {
     pub const PHONE: Self = Quality {
@@ -26,6 +34,8 @@ impl Quality {
         samples: 4,
         near_shadows: 9.0,
         far_shadows: 70.0,
+        mirror: 0.3,
+        mirror_age: 2,
     };
     pub const DESKTOP: Self = Quality {
         scale: 1.0,
@@ -33,6 +43,8 @@ impl Quality {
         samples: 4,
         near_shadows: 12.0,
         far_shadows: 110.0,
+        mirror: 0.5,
+        mirror_age: 1,
     };
 }
 
@@ -191,13 +203,17 @@ struct FrameData {
     sky_color: Vec4,
     ground_color: Vec4,
     shadow: Vec4,
+    mirror_view_proj: Mat4,
+    /// x: the height of the water, y: 1 if its mirror was drawn.
+    water: Vec4,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct Instance {
     pub transform: Mat4,
-    /// Colour multiplier, and in `w` how far soft vertices move in the wind, in metres; on a
+    /// Colour multiplier, and in `w` how far soft vertices move in the wind, in metres (below 0: the
+    /// vertex colours are the thing's own, not shade painted into the set); on a
     /// person, how far they have aged since they were painted, 0 to 1.
     pub tint: Vec4,
 }
@@ -227,6 +243,8 @@ pub struct GpuModel {
     materials: Vec<GpuMaterial>,
     min: Vec3,
     max: Vec3,
+    /// The box of its water, if it has any.
+    water: Option<(Vec3, Vec3)>,
 }
 /// Instances of one model. A skinned character has its own set, because the bones differ.
 pub struct Batch {
@@ -246,14 +264,19 @@ pub struct Target {
     color: wgpu::TextureView,
     depth: wgpu::TextureView,
     group: wgpu::BindGroup,
+    /// The banks as water sees them: colour, depth, and the world's bindings with that colour among them.
+    mirror: Option<(wgpu::TextureView, wgpu::TextureView)>,
+    world: wgpu::BindGroup,
 }
 
 pub struct Renderer {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
     pub quality: Quality,
-    frame: wgpu::Buffer,
-    frame_group: wgpu::BindGroup,
+    shared: Shared,
+    /// The world as seen from below the water.
+    mirror_frame: (wgpu::Buffer, wgpu::BindGroup),
+    mirror: wgpu::RenderPipeline,
     /// For the shadow passes, which cannot read the map they write.
     sun_frames: [(wgpu::Buffer, wgpu::BindGroup); 2],
     shadow_layers: [wgpu::TextureView; 2],
@@ -262,7 +285,6 @@ pub struct Renderer {
     blit_layout: wgpu::BindGroupLayout,
     rest_bones: wgpu::BindGroup,
     sampler: wgpu::Sampler,
-    smooth: wgpu::Sampler,
     /// `[skinned][double sided]`
     world: [[wgpu::RenderPipeline; 2]; 2],
     /// `[skinned]`
@@ -275,6 +297,43 @@ pub struct Renderer {
     white: wgpu::TextureView,
     flat: wgpu::TextureView,
     pub drawn_triangles: u64,
+    pub draw_calls: u32,
+    /// The view the mirror was last drawn from, and how many frames ago.
+    mirrored: Option<(Mat4, u32)>,
+}
+
+/// What every world pass binds first.
+struct Shared {
+    layout: wgpu::BindGroupLayout,
+    frame: wgpu::Buffer,
+    shadows: wgpu::TextureView,
+    compare: wgpu::Sampler,
+    layers: wgpu::TextureView,
+    sampler: wgpu::Sampler,
+    smooth: wgpu::Sampler,
+}
+impl Shared {
+    fn group(
+        &self,
+        device: &wgpu::Device,
+        frame: &wgpu::Buffer,
+        mirror: &wgpu::TextureView,
+    ) -> wgpu::BindGroup {
+        use wgpu::BindingResource::{Sampler, TextureView};
+        bind(
+            device,
+            &self.layout,
+            vec![
+                frame.as_entire_binding(),
+                TextureView(&self.shadows),
+                Sampler(&self.compare),
+                TextureView(&self.layers),
+                Sampler(&self.sampler),
+                TextureView(mirror),
+                Sampler(&self.smooth),
+            ],
+        )
+    }
 }
 
 fn uniform(binding: u32, visibility: wgpu::ShaderStages) -> wgpu::BindGroupLayoutEntry {
@@ -372,7 +431,22 @@ impl Renderer {
         };
         let frame_layout = layout(
             "frame",
-            &[uniform(0, both), shadow_image, sampling(2, S::Comparison)],
+            &[
+                uniform(0, both),
+                shadow_image,
+                sampling(2, S::Comparison),
+                wgpu::BindGroupLayoutEntry {
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: Dim::D2Array,
+                        multisampled: false,
+                    },
+                    ..image(3)
+                },
+                sampling(4, S::Filtering),
+                image(5),
+                sampling(6, S::Filtering),
+            ],
         );
         let sun_layout = layout("sun", &[uniform(0, both)]);
         let material_layout = layout(
@@ -441,15 +515,32 @@ impl Renderer {
             anisotropy_clamp: 4,
             ..linear
         });
-        let frame_group = bind(
-            &device,
-            &frame_layout,
-            vec![
-                frame.as_entire_binding(),
-                wgpu::BindingResource::TextureView(&all),
-                wgpu::BindingResource::Sampler(&compare),
-            ],
-        );
+        let white = texture::solid(&device, &queue, [255; 4]);
+        let flat = texture::solid(&device, &queue, [128, 128, 255, 255]);
+        let layers: Vec<_> = surface::LAYERS
+            .iter()
+            .map(|jpeg| {
+                let i = image::load_from_memory(jpeg)
+                    .expect("a picture built into the game")
+                    .into_rgba8();
+                crate::asset::Image {
+                    width: i.width(),
+                    height: i.height(),
+                    rgba: i.into_raw(),
+                }
+            })
+            .collect();
+        let shared = Shared {
+            layout: frame_layout,
+            frame,
+            shadows: all,
+            compare,
+            layers: texture::stack(&device, &queue, &layers),
+            sampler: sampler.clone(),
+            smooth: smooth.clone(),
+        };
+        let below = buffer("mirror", size_of::<FrameData>() as u64);
+        let mirror_frame = (below.clone(), shared.group(&device, &below, &white));
         let sun_frames = ["sun near", "sun far"].map(|l| {
             let b = buffer(l, size_of::<FrameData>() as u64);
             let g = bind(&device, &sun_layout, vec![b.as_entire_binding()]);
@@ -468,7 +559,7 @@ impl Renderer {
             device: &device,
             shader: &shader,
         };
-        let world_layout = pipes.layout(&[&frame_layout, &material_layout, &bone_layout]);
+        let world_layout = pipes.layout(&[&shared.layout, &material_layout, &bone_layout]);
         let shadow_layout = pipes.layout(&[&sun_layout, &material_layout, &bone_layout]);
         let n = quality.samples;
         let world = ["vs_static", "vs_skinned"].map(|vs| {
@@ -477,8 +568,9 @@ impl Renderer {
         });
         let shadow = ["vs_shadow_static", "vs_shadow_skinned"]
             .map(|vs| pipes.build(&shadow_layout, vs, None, true, None, 1));
+        let mirror = pipes.build(&world_layout, "vs_static", Some("fs_mirror"), true, None, 1);
         let sky = pipes.build(
-            &pipes.layout(&[&frame_layout]),
+            &pipes.layout(&[&shared.layout]),
             "vs_sky",
             Some("fs_sky"),
             false,
@@ -510,13 +602,12 @@ impl Renderer {
             multiview_mask: None,
             cache: None,
         });
-        let target = Target::new(&device, &blit_layout, &smooth, size, quality);
-        let white = texture::solid(&device, &queue, [255; 4]);
-        let flat = texture::solid(&device, &queue, [128, 128, 255, 255]);
+        let target = Target::new(&device, &blit_layout, &shared, &white, size, quality);
         Renderer {
             quality,
-            frame,
-            frame_group,
+            shared,
+            mirror_frame,
+            mirror,
             sun_frames,
             shadow_layers,
             material_layout,
@@ -524,7 +615,6 @@ impl Renderer {
             blit_layout,
             rest_bones,
             sampler,
-            smooth,
             world,
             shadow,
             sky,
@@ -535,13 +625,23 @@ impl Renderer {
             white,
             flat,
             drawn_triangles: 0,
+            draw_calls: 0,
+            mirrored: None,
             device,
             queue,
         }
     }
 
     pub fn resize(&mut self, size: (u32, u32)) {
-        self.target = Target::new(&self.device, &self.blit_layout, &self.smooth, size, self.quality);
+        self.mirrored = None;
+        self.target = Target::new(
+            &self.device,
+            &self.blit_layout,
+            &self.shared,
+            &self.white,
+            size,
+            self.quality,
+        );
     }
 
     pub fn add_model(&mut self, m: &Model) -> usize {
@@ -560,6 +660,7 @@ impl Renderer {
                 let cloth = ["cloth", "wool", "velvet", "linen"]
                     .iter()
                     .any(|c| x.name.contains(c));
+                let finish = surface::finish(&x.name);
                 let data = [
                     Vec4::from(x.base),
                     Vec3::from(x.emissive).extend(x.cutoff),
@@ -572,10 +673,13 @@ impl Renderer {
                             _ if x.name.ends_with("_skin") => 3.0,
                             _ if ["_hair", "_beard", "_lashes"].iter().any(|n| x.name.ends_with(n)) => 4.0,
                             _ if x.name.ends_with("_eyes") => 5.0,
+                            _ if ["window", "glass", "glow_window"].contains(&x.name.as_str()) => 6.0,
                             _ => 0.0,
                         },
                         cloth as u32 as f32,
                     ),
+                    finish.grain,
+                    finish.wear,
                 ];
                 let buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                     label: Some(&x.name),
@@ -620,6 +724,16 @@ impl Renderer {
             materials,
             min: m.min,
             max: m.max,
+            water: m
+                .primitives
+                .iter()
+                .filter(|p| m.materials[p.material].surface == Surface::Water)
+                .flat_map(|p| &p.vertices)
+                .map(|v| Vec3::from(v.position))
+                .fold(None, |b, p| {
+                    let (min, max): (Vec3, Vec3) = b.unwrap_or((p, p));
+                    Some((min.min(p), max.max(p)))
+                }),
         };
         reuse(&mut self.models, |old| old.primitives.is_empty(), model)
     }
@@ -714,6 +828,33 @@ impl Renderer {
                 q.shadow_size,
             )
         });
+        // The first water in sight gives the height of the mirror. No place has two rivers.
+        let river = self
+            .batches
+            .iter()
+            .filter(|b| b.visible && !b.instances.is_empty())
+            .find_map(|b| {
+                let (min, max) = self.models[b.model].water?;
+                let at = b.instances[0].transform;
+                Some((at.transform_point3(max).y, in_view(&(view_proj * at), min, max)))
+            });
+        let level = river.map_or(DRY, |(y, _)| y);
+        let seen = river.is_some_and(|(y, seen)| seen && camera.eye.y > y);
+        let mut mirror = self.target.mirror.as_ref().filter(|_| seen);
+        let mirror_view_proj = view_proj
+            * Mat4::from_translation(Vec3::Y * 2.0 * level)
+            * Mat4::from_scale(Vec3::new(1.0, -1.0, 1.0));
+        // An older picture still lies right on the water, because it is looked up from the view it was drawn from.
+        let kept = self
+            .mirrored
+            .filter(|(_, age)| mirror.is_some() && age + 1 < q.mirror_age);
+        self.mirrored = match kept {
+            Some((from, age)) => Some((from, age + 1)),
+            None => mirror.map(|_| (mirror_view_proj, 0)),
+        };
+        let mirrored = self.mirrored.is_some();
+        let mirror_view_proj = self.mirrored.map_or(mirror_view_proj, |(from, _)| from);
+        mirror = mirror.filter(|_| kept.is_none());
         let data = FrameData {
             view_proj,
             inv_view_proj: view_proj.inverse(),
@@ -729,8 +870,17 @@ impl Renderer {
                 q.far_shadows,
                 light.snow,
             ),
+            mirror_view_proj,
+            water: Vec4::new(level, mirrored as u32 as f32, 0.0, 0.0),
         };
-        self.queue.write_buffer(&self.frame, 0, bytes_of(&data));
+        self.queue.write_buffer(&self.shared.frame, 0, bytes_of(&data));
+        if mirror.is_some() {
+            let below = FrameData {
+                view_proj: mirror_view_proj,
+                ..data
+            };
+            self.queue.write_buffer(&self.mirror_frame.0, 0, bytes_of(&below));
+        }
         for (m, (buffer, _)) in sun_view_proj.iter().zip(&self.sun_frames) {
             self.queue.write_buffer(
                 buffer,
@@ -742,7 +892,7 @@ impl Renderer {
             );
         }
 
-        let mut triangles = 0;
+        let (mut triangles, mut calls) = (0, 0);
         let mut encoder = self.device.create_command_encoder(&Default::default());
         for (i, layer) in self.shadow_layers.iter().enumerate() {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -751,7 +901,27 @@ impl Renderer {
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.sun_frames[i].1, &[]);
-            triangles += self.draw(&mut pass, &sun_view_proj[i], true);
+            let drawn = self.draw(&mut pass, &sun_view_proj[i], Pass::Shadow);
+            (triangles, calls) = (triangles + drawn.0, calls + drawn.1);
+        }
+        if let Some((color, depth)) = mirror {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("mirror"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: color,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(depth_attachment(depth, wgpu::StoreOp::Discard)),
+                ..Default::default()
+            });
+            pass.set_bind_group(0, &self.mirror_frame.1, &[]);
+            let drawn = self.draw(&mut pass, &mirror_view_proj, Pass::Mirror);
+            (triangles, calls) = (triangles + drawn.0, calls + drawn.1);
         }
         {
             let clear = wgpu::Operations {
@@ -783,8 +953,9 @@ impl Renderer {
                 depth_stencil_attachment: Some(depth_attachment(&t.depth, wgpu::StoreOp::Discard)),
                 ..Default::default()
             });
-            pass.set_bind_group(0, &self.frame_group, &[]);
-            triangles += self.draw(&mut pass, &view_proj, false);
+            pass.set_bind_group(0, &t.world, &[]);
+            let drawn = self.draw(&mut pass, &view_proj, Pass::World);
+            (triangles, calls) = (triangles + drawn.0, calls + drawn.1);
             pass.set_pipeline(&self.sky);
             pass.draw(0..3, 0..1);
         }
@@ -808,16 +979,24 @@ impl Renderer {
         }
         self.queue.submit([encoder.finish()]);
         self.drawn_triangles = triangles;
+        self.draw_calls = calls;
     }
 
-    fn draw(&self, pass: &mut wgpu::RenderPass, view_proj: &Mat4, shadow: bool) -> u64 {
-        let mut triangles = 0;
+    /// Returns the triangles and the calls it took.
+    fn draw(&self, pass: &mut wgpu::RenderPass, view_proj: &Mat4, kind: Pass) -> (u64, u32) {
+        let (mut triangles, mut calls) = (0, 0);
         for b in self
             .batches
             .iter()
             .filter(|b| b.visible && !b.instances.is_empty())
+            // People stand too far from the water's edge to be missed in it.
+            .filter(|b| kind != Pass::Mirror || b.bones.is_none())
         {
             let model = &self.models[b.model];
+            // Nor would a basket or a sack be.
+            if kind == Pass::Mirror && (model.max - model.min).length() < 3.0 {
+                continue;
+            }
             // Animated limbs reach outside the resting box, so give people some room.
             let room = if b.bones.is_some() { 0.6 } else { 0.0 };
             let seen: Vec<bool> = b
@@ -831,14 +1010,14 @@ impl Renderer {
             pass.set_vertex_buffer(1, b.buffer.slice(..));
             for (at, p) in model.primitives.iter().enumerate() {
                 let m = &model.materials[p.material];
-                if shadow && m.surface == Surface::Water {
+                if kind != Pass::World && m.surface == Surface::Water {
                     continue;
                 }
                 let skinned = p.skinned && b.bones.is_some();
-                pass.set_pipeline(if shadow {
-                    &self.shadow[skinned as usize]
-                } else {
-                    &self.world[skinned as usize][m.double_sided as usize]
+                pass.set_pipeline(match kind {
+                    Pass::Shadow => &self.shadow[skinned as usize],
+                    Pass::Mirror => &self.mirror,
+                    Pass::World => &self.world[skinned as usize][m.double_sided as usize],
                 });
                 pass.set_bind_group(1, &m.group, &[]);
                 pass.set_bind_group(
@@ -869,12 +1048,20 @@ impl Renderer {
                         .map_or(seen.len(), |n| start + n);
                     pass.draw_indexed(0..p.count, 0, start as u32..end as u32);
                     triangles += p.count as u64 / 3 * (end - start) as u64;
+                    calls += 1;
                     start = end;
                 }
             }
         }
-        triangles
+        (triangles, calls)
     }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Pass {
+    Shadow,
+    Mirror,
+    World,
 }
 
 fn depth_attachment(
@@ -1020,20 +1207,22 @@ impl Target {
     fn new(
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
-        smooth: &wgpu::Sampler,
+        shared: &Shared,
+        white: &wgpu::TextureView,
         size: (u32, u32),
         q: Quality,
     ) -> Self {
         let [width, height] = [size.0, size.1].map(|s| ((s as f32 * q.scale) as u32).max(1));
-        let make = |format, samples, usage| {
+        let part = |of: f32| wgpu::Extent3d {
+            width: ((width as f32 * of) as u32).max(1),
+            height: ((height as f32 * of) as u32).max(1),
+            depth_or_array_layers: 1,
+        };
+        let make = |format, samples, usage, of| {
             device
                 .create_texture(&wgpu::TextureDescriptor {
                     label: Some("world image"),
-                    size: wgpu::Extent3d {
-                        width,
-                        height,
-                        depth_or_array_layers: 1,
-                    },
+                    size: part(of),
                     mip_level_count: 1,
                     sample_count: samples,
                     dimension: wgpu::TextureDimension::D2,
@@ -1045,22 +1234,32 @@ impl Target {
                 .create_view(&Default::default())
         };
         let none = wgpu::TextureUsages::empty();
-        let color = make(WORLD_FORMAT, 1, wgpu::TextureUsages::TEXTURE_BINDING);
+        let read = wgpu::TextureUsages::TEXTURE_BINDING;
+        let color = make(WORLD_FORMAT, 1, read, 1.0);
+        let mirror = (q.mirror > 0.0).then(|| {
+            (
+                make(WORLD_FORMAT, 1, read, q.mirror),
+                make(DEPTH, 1, none, q.mirror),
+            )
+        });
+        let world = shared.group(device, &shared.frame, mirror.as_ref().map_or(white, |m| &m.0));
         let group = bind(
             device,
             layout,
             vec![
                 wgpu::BindingResource::TextureView(&color),
-                wgpu::BindingResource::Sampler(smooth),
+                wgpu::BindingResource::Sampler(&shared.smooth),
             ],
         );
         Target {
             width,
             height,
-            msaa: (q.samples > 1).then(|| make(WORLD_FORMAT, q.samples, none)),
-            depth: make(DEPTH, q.samples, none),
+            msaa: (q.samples > 1).then(|| make(WORLD_FORMAT, q.samples, none, 1.0)),
+            depth: make(DEPTH, q.samples, none, 1.0),
             color,
             group,
+            mirror,
+            world,
         }
     }
 }

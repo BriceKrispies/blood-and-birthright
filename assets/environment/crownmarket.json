@@ -22,13 +22,13 @@
   "crownmarket_autumn_1": {
    "file": "assets/environment/crownmarket_autumn_1.glb",
    "triangles": 280,
-   "bytes": 70328,
+   "bytes": 33056,
    "instances": 1
   },
   "crownmarket_later_1": {
    "file": "assets/environment/crownmarket_later_1.glb",
    "triangles": 12983,
-   "bytes": 845956,
+   "bytes": 945344,
    "instances": 1
   },
   "crownmarket_mk_apples": {
@@ -73,12 +73,6 @@
    "bytes": 6900,
    "instances": 6
   },
-  "crownmarket_mk_pigeon": {
-   "file": "assets/environment/crownmarket_mk_pigeon.glb",
-   "triangles": 25,
-   "bytes": 1844,
-   "instances": 14
-  },
   "crownmarket_mk_pots": {
    "file": "assets/environment/crownmarket_mk_pots.glb",
    "triangles": 324,
@@ -112,49 +106,49 @@
   "crownmarket_spring_autumn_later_1": {
    "file": "assets/environment/crownmarket_spring_autumn_later_1.glb",
    "triangles": 1825,
-   "bytes": 141944,
+   "bytes": 141104,
    "instances": 3
   },
   "crownmarket_winter_1": {
    "file": "assets/environment/crownmarket_winter_1.glb",
    "triangles": 8838,
-   "bytes": 494592,
+   "bytes": 510672,
    "instances": 1
   },
   "grove": {
    "file": "assets/environment/grove.glb",
    "triangles": 144,
-   "bytes": 96732,
+   "bytes": 27104,
    "instances": 329
   },
   "set_1": {
    "file": "assets/environment/set_1.glb",
-   "triangles": 66639,
-   "bytes": 3499916,
+   "triangles": 66679,
+   "bytes": 3523800,
    "instances": 1
   },
   "set_2": {
    "file": "assets/environment/set_2.glb",
-   "triangles": 54363,
-   "bytes": 3449476,
+   "triangles": 52297,
+   "bytes": 3499480,
    "instances": 1
   },
   "set_3": {
    "file": "assets/environment/set_3.glb",
-   "triangles": 53044,
-   "bytes": 3478124,
+   "triangles": 55680,
+   "bytes": 3449680,
    "instances": 1
   },
   "set_4": {
    "file": "assets/environment/set_4.glb",
-   "triangles": 5723,
-   "bytes": 778376,
+   "triangles": 4729,
+   "bytes": 801500,
    "instances": 1
   },
   "tree_a": {
    "file": "assets/environment/tree_a.glb",
    "triangles": 884,
-   "bytes": 133648,
+   "bytes": 64016,
    "instances": 79
   }
  },
@@ -6527,132 +6521,6 @@
     -16.2
    ],
    "rotation_y_deg": 108.86
-  },
-  {
-   "asset": "crownmarket_mk_pigeon",
-   "position": [
-    0.3,
-    -1.2,
-    -8.1
-   ],
-   "rotation_y_deg": 312.52
-  },
-  {
-   "asset": "crownmarket_mk_pigeon",
-   "position": [
-    0.7,
-    -1.2,
-    -8.4
-   ],
-   "rotation_y_deg": 111.7
-  },
-  {
-   "asset": "crownmarket_mk_pigeon",
-   "position": [
-    0.1,
-    -1.2,
-    -8.8
-   ],
-   "rotation_y_deg": 220.32
-  },
-  {
-   "asset": "crownmarket_mk_pigeon",
-   "position": [
-    1.0,
-    -1.2,
-    -7.7
-   ],
-   "rotation_y_deg": 261.32
-  },
-  {
-   "asset": "crownmarket_mk_pigeon",
-   "position": [
-    -0.2,
-    -1.2,
-    -5.6
-   ],
-   "rotation_y_deg": 274.05
-  },
-  {
-   "asset": "crownmarket_mk_pigeon",
-   "position": [
-    4.4,
-    -1.2,
-    -11.2
-   ],
-   "rotation_y_deg": 328.83
-  },
-  {
-   "asset": "crownmarket_mk_pigeon",
-   "position": [
-    4.9,
-    -1.2,
-    -11.6
-   ],
-   "rotation_y_deg": 57.14
-  },
-  {
-   "asset": "crownmarket_mk_pigeon",
-   "position": [
-    4.2,
-    -1.2,
-    -11.9
-   ],
-   "rotation_y_deg": 161.39
-  },
-  {
-   "asset": "crownmarket_mk_pigeon",
-   "position": [
-    -7.2,
-    -1.2,
-    -11.5
-   ],
-   "rotation_y_deg": 46.83
-  },
-  {
-   "asset": "crownmarket_mk_pigeon",
-   "position": [
-    -6.8,
-    -1.2,
-    -11.0
-   ],
-   "rotation_y_deg": 258.83
-  },
-  {
-   "asset": "crownmarket_mk_pigeon",
-   "position": [
-    7.4,
-    -1.2,
-    -18.9
-   ],
-   "rotation_y_deg": 81.86
-  },
-  {
-   "asset": "crownmarket_mk_pigeon",
-   "position": [
-    -12.9,
-    -1.2,
-    -8.0
-   ],
-   "rotation_y_deg": 94.84
-  },
-  {
-   "asset": "crownmarket_mk_pigeon",
-   "position": [
-    -13.3,
-    -1.2,
-    -8.6
-   ],
-   "rotation_y_deg": 90.21
-  },
-  {
-   "asset": "crownmarket_mk_pigeon",
-   "position": [
-    -13.0,
-    -1.2,
-    -9.0
-   ],
-   "rotation_y_deg": 258.78
   }
  ],
  "sky": "open",
@@ -11465,9 +11333,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 299767,
+  "instanced_triangles": 299033,
   "limit_triangles": 450000,
-  "total_bytes": 12954160,
+  "total_bytes": 12867040,
   "limit_total_bytes": 26214400
  }
 }

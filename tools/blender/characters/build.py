@@ -99,6 +99,8 @@ def clips(name, sk, P, b):
     info = {}
     gown = P.get("gown", False)
     def add(clip, poses, **extra):
+        if "cloak_sleeve_l" in sk.head and not clip.startswith("sit"):
+            anim.fall_sleeves(a, poses, extra.get("loop", True))
         rig.bake(sk, clip, poses)
         info[clip] = dict(duration=round((len(poses) - 1) / 30, 4), loop=extra.pop("loop", True), **extra)
     held = P.get("held")

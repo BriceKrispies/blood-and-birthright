@@ -5,7 +5,8 @@ keeps its own vertex lists and writes the GLB itself, so that UVs, normals and v
 exactly as made here. Texture coordinates are projected in the same space as the positions.
 
 Vertex colour multiplies the texture in the game's shader. It carries weathering, block-to-block variation
-and soft shading; alpha is left at 1 (fixed in the wind).
+and soft shading. Alpha is 1 (fixed in the wind) in models set down many times, and the height above the ground in
+what is built where it stands: see env_high.py.
 """
 import io
 import json
@@ -57,11 +58,11 @@ SPECS = {
     "litter": dict(albedo="litter_alpha.png", alpha=True, roughness=0.95, tile=1.0),
     "tuft": dict(albedo="tuft_alpha.png", alpha=True, double_sided=True, roughness=0.9, tile=1.0),
     "plaster": _pbr("plaster", 2.0, 0.92),
-    "timber": _pbr("timber", 1.2, 0.72),
+    "timber": _pbr("timber", 0.75, 0.72),
     "roof": _pbr("roof", 1.6, 0.8),
     "slate": _pbr("slate", 1.8, 0.7),
     "stripe": _pbr("stripe", 1.6, 0.9, double_sided=True),
-    "cloth": _pbr("cloth", 0.8, 0.92, double_sided=True),
+    "cloth": _pbr("cloth", 1.6, 0.92, double_sided=True),
     "window": _pbr("window", (0.6, 0.9), 0.25),
     "glow_window": dict(albedo="window_warm_albedo.jpg", tile=(0.7, 1.4), roughness=0.3, glow=(0.22, 0.14, 0.06)),
     "banner_lion": _pbr("banner_lion", (1.0, 2.0), 0.9, double_sided=True),
@@ -77,7 +78,7 @@ SPECS = {
     # the other places
     "flag": _pbr("paving", 2.4, 0.85),
     "planks": _pbr("planks", 2.0, 0.75),
-    "oak": _pbr("oak", 1.3, 0.62),
+    "oak": _pbr("oak", 0.9, 0.62),
     "thatch": _pbr("thatch", 1.6, 0.98),
     "dirt": _pbr("dirt", 3.0, 0.96),
     "meadow": _pbr("meadow", 3.2, 0.98),
@@ -91,6 +92,10 @@ SPECS = {
 
 
 CHIPPED = {"stone", "stone_old", "trim"}  # worked stone, which loses its corners
+
+
+# Wood whose grain runs up the texture, and so along each beam.
+GRAIN = {"timber", "oak"}
 
 
 def rot_y(p, a):
@@ -295,6 +300,21 @@ class MB:
             return tuple(sign[i] * (h[i] - (0 if i == axis else b)) for i in range(3))
 
         names = "xyz"
+        grain = None
+        if key in GRAIN:
+            # Wood is sawn along its length, and no two pieces are the same piece.
+            rng = random.Random(zlib.crc32(("%.2f %.2f %.2f %.2f" % (*c, sx + sy + sz)).encode()))
+            longest = max(range(3), key=lambda i: h[i])
+            shift = (rng.random(), rng.random())
+            k = rng.uniform(0.80, 1.06)
+            tone = kw.get("tint") or self.tints.get(key, self.tint)
+            kw["tint"] = tuple(min(1.0, t * k * w) for t, w in zip(tone, (1.0, rng.uniform(0.96, 1.0), rng.uniform(0.9, 1.0))))
+
+            def grain(p, axis):
+                tile = SPECS[key]["tile"]
+                a, b = (longest, next(i for i in range(3) if i not in (axis, longest))) if axis != longest \
+                    else ((axis + 1) % 3, (axis + 2) % 3)
+                return (p[b] / tile + shift[0], p[a] / tile + shift[1])
         if key == "window" and sz < 0.1:
             skip = tuple(skip) + ("x-", "x+", "y-", "y+")  # a pane: only its two faces can be seen
         if b <= 0:
@@ -303,14 +323,17 @@ class MB:
                 for s in (-1, 1):
                     if names[axis] + ("+" if s > 0 else "-") in skip:
                         continue
-                    pts = []
+                    pts, uvs = [], []
                     for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
                         sg = [0, 0, 0]
                         sg[axis], sg[u], sg[v] = s, su, sv
                         pts.append(place(corner(sg, axis)))
+                        if grain:
+                            uvs.append(grain(corner(sg, axis), axis))
                     if s < 0:
                         pts.reverse()
-                    self.face(key, pts, **kw)
+                        uvs.reverse()
+                    self.face(key, pts, uvs=uvs or None, **kw)
             return
         tile = SPECS[key]["tile"]
         verts, normals, uvs, index, tris = [], [], [], {}, []
@@ -325,7 +348,7 @@ class MB:
                 n = norm(sub(place(unit), centre))
                 verts.append(p)
                 normals.append(n)
-                uvs.append(planar_uv(self._xf(p), norm(self._xf(n, True)), tile))
+                uvs.append(grain(corner(sg, axis), axis) if grain else planar_uv(self._xf(p), norm(self._xf(n, True)), tile))
             return index[k]
 
         def emit(ids, out):
@@ -469,7 +492,8 @@ class MB:
                     normals += [norm(sub(rings[i][j], path[i])), norm(sub(rings[i][j2], path[i]))]
                 else:
                     normals += [nn, nn]
-                uvs += [(along[i] / tu, around[j] / tu), (along[i] / tu, around[j + 1] / tu)]
+                run = [(along[i] / tu, around[j] / tu), (along[i] / tu, around[j + 1] / tu)]
+                uvs += [q[::-1] for q in run] if key in GRAIN else run
             for i in range(n - 1):
                 a, b, c, d = 2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1
                 tris += [(a, c, b), (a, d, c)]
@@ -530,7 +554,7 @@ def write_glb(path, name, parts):
         p = parts[key]
         for at in range(0, len(p["idx"]), 3 * 21000):
             used, local = np.unique(np.asarray(p["idx"][at:at + 3 * 21000]), return_inverse=True)
-            sub_part = {k: np.asarray(p[k])[used] for k in ("pos", "nrm", "uv", "col")}
+            sub_part = {k: np.asarray(p[k])[used] for k in ("pos", "nrm", "uv", "col", "high") if k in p}
             sub_part["idx"] = local.ravel()
             chunks.append((key, sub_part))
     made = {}
@@ -561,6 +585,8 @@ def write_glb(path, name, parts):
         uv = np.asarray(p["uv"], dtype="<f4")
         col = np.ones((len(pos), 4))
         col[:, :3] = np.asarray(p["col"])
+        if "high" in p:
+            col[:, 3] = p["high"]
         col = (np.clip(col, 0, 1) * 255 + 0.5).astype(np.uint8)
         # Weld identical vertices: flat shading made three per triangle.
         packed = np.concatenate([pos.view(np.uint8).reshape(len(pos), -1), nrm.view(np.uint8).reshape(len(pos), -1),

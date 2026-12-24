@@ -1,5 +1,5 @@
 """What crowds the market: more stalls under awnings of other colours, goods set out on them and about them,
-hand carts, hanging signs, washing, smoke from the chimneys, birds, flowers, bunting, and the public well
+hand carts, hanging signs, washing, smoke from the chimneys, flowers, bunting, and the public well
 with wet stones round it. Things that repeat are one model placed many times."""
 import math
 import random
@@ -69,8 +69,6 @@ def assets(P):
         mb.lathe("paint", (x, 0.0, z), [(0.45 * r, 0.0), (0.92 * r, 0.22 * r), (r, 0.62 * r), (0.86 * r, 1.05 * r),
                                         (0.45 * r, 1.22 * r), (0.0, 1.14 * r)], seg=7, tint=(0.88, 0.34, 0.03))
         mb.box("paint", (x, r * 1.3, z), 0.035, 0.09, 0.035, tint=(0.24, 0.30, 0.10))
-    mb = new("pigeon")
-    T.pigeon(mb, 0.0, 0.0, 0.0, 0.0)
     mb = new("sack")
     mb.lathe("paint", (0, 0, 0), [(0.25, 0.0), (0.31, 0.07), (0.29, 0.28), (0.25, 0.44), (0.16, 0.53), (0.05, 0.56),
                                   (0.09, 0.64), (0.0, 0.62)], seg=9, tint=(0.66, 0.54, 0.34))
@@ -241,13 +239,6 @@ def build(P):
     with P.during("autumn"):
         for x, z in ((-3.4, -10.9), (8.2, -17.8), (-8.3, -7.6), (11.5, -14.9)):
             P.put(names["pumpkins"], (x, SQ, z), rng.uniform(0, 360))
-    for x, z in ((0.3, -8.1), (0.7, -8.4), (0.1, -8.8), (1.0, -7.7), (-0.2, -5.6), (4.4, -11.2), (4.9, -11.6),
-                 (4.2, -11.9), (-7.2, -11.5), (-6.8, -11.0), (7.4, -18.9), (-12.9, -8.0), (-13.3, -8.6), (-13.0, -9.0)):
-        P.put(names["pigeon"], (x, SQ, z), rng.uniform(0, 360))
     window_boxes(P, names)
-    flock = P.mb("birds")
-    for i in range(16):
-        T.bird(flock, -4.0 + rng.uniform(-9, 16), 9.5 + rng.uniform(0, 6), -30.0 + rng.uniform(-9, 5),
-               rng.uniform(1.2, 1.9), 0.8, rng.uniform(-0.15, 0.5))
     near = sorted((c for c in C.CHIMNEYS if -40.0 < c[2] < 2.0 and -26.0 < c[0] < 26.0), key=lambda c: c[2])
     smoke(P.mb("smoke"), near[::max(1, len(near) // 6)][:6])

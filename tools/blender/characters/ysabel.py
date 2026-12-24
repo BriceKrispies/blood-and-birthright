@@ -152,7 +152,7 @@ def outfit(b, out):
     for s in "lr":
         elb, wri = b.bones[f"forearm_{s}"][0], b.bones[f"hand_{s}"][0]
         a_ = elb + (wri - elb) * 0.55
-        bones[f"cloak_sleeve_{s}"] = (a_, a_ + np.array([0, 0.22, -0.18]), f"forearm_{s}")
+        bones[f"cloak_sleeve_{s}"] = (a_, a_ + np.array([0, 0.06, -0.30]), f"forearm_{s}")
 
     def neck_open(c):
         # everything above the neckline, taken where it crosses this x
@@ -239,9 +239,10 @@ def hang_sleeve(A, L, G, b, fit, s, i):
             c, sn = np.cos(t), np.sin(t)
             hang = max(0.0, c) ** 1.5
             r = 0.050 + 0.055 * opening
-            drop = 0.34 * opening ** 1.5 * hang
-            ripple = 0.017 * opening * np.sin(t * 7 + i)
-            q = p + back * (c * (r + ripple) + drop) + side * sn * (r * (1 - 0.35 * hang * opening) + ripple) + axis * (0.20 * opening ** 2 * hang)
+            # the weight of the cloth draws it straight down behind the wrist, in flutes that deepen toward the hem
+            drop = 0.40 * opening ** 1.6 * hang
+            ripple = (0.010 + 0.012 * hang) * opening * np.sin(t * 9 + i)
+            q = p + back * (c * (r * (1 - 0.30 * hang * opening) + ripple) + drop * 0.10) + side * sn * (r * (1 - 0.20 * opening) + ripple) + np.array([0, 0, -1.0]) * drop
             row.append(q)
         out_rows.append(row)
     P = np.array(out_rows)
@@ -249,17 +250,22 @@ def hang_sleeve(A, L, G, b, fit, s, i):
     def w(V):
         arm = fit.table(b.nearest_weights(V, lambda d: str(d) in (f"upperarm_{s_}", f"forearm_{s_}")))
         # the long fall follows its own bone, so it can hang under a raised arm
-        a = elb + fore * 0.3
-        away = np.linalg.norm(np.cross(V - a, cloth.norm(fore)), axis=1)
-        t = paint.smooth(0.09, 0.24, away) * 0.85
+        past = (V - wri) @ cloth.norm(fore)
+        t = paint.smooth(-0.05, 0.13, past)
         W = {k: v * (1 - t) for k, v in arm.items()}
         W[f"cloak_sleeve_{s_}"] = t
         return W
     A.add(f"hang_{s}", P, (1024 + i * 512, 320, 512, 256), trim(RED, 0.032, 0.006, ("DB",), velvet(RED, cell=0.11)), w)
     centre = P.mean(1, keepdims=True)
-    inner = centre + (P - centre) * 0.93
-    L.add(f"lining_{s}", inner, (i * 512, 384, 512, 320), linen(CREAM), w)
-    rim = np.array([P[-2] + (P[-2] - centre[-2]) * 0.06, P[-1] + (P[-1] - centre[-1]) * 0.10, P[-1] + cloth.norm(fore) * 0.026,
+    # the lining lies a finger's breadth inside the velvet and is carried by the same bones, so neither shows through
+    round_ = np.gradient(P, axis=1)
+    round_[:, 0] = round_[:, -1] = P[:, 1] - P[:, -2]
+    normal = np.cross(np.gradient(P, axis=0), round_)
+    normal /= np.linalg.norm(normal, axis=-1, keepdims=True) + 1e-9
+    normal *= np.sign((normal * (P - centre)).sum(-1).mean())
+    inner = P - normal * np.linspace(0.004, 0.013, n)[:, None, None]
+    L.add(f"lining_{s}", inner, (i * 512, 384, 512, 320), linen(CREAM), lambda V: w(P.reshape(-1, 3)))
+    rim = np.array([P[-2] + (P[-2] - centre[-2]) * 0.03, P[-1] + (P[-1] - centre[-1]) * 0.05, P[-1] + cloth.norm(fore) * 0.012,
                     inner[-1], inner[-2]])
     L.add(f"fur_{s}", rim, (i * 512, 704, 512, 64), fur((0.82, 0.76, 0.64)), w)
 

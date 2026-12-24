@@ -219,7 +219,7 @@ def stall(mb, goods, shut, later, x, z, yaw, W, kinds, trade=0):
         mb.box("timber", (0, y - 0.05, pz), W, 0.08, 0.08)
     # counter, hung with cloth
     mb.box("timber", (0, 0.92, 0.35), W - 0.05, 0.08, 1.0, bevel=0.015)
-    mb.box("cloth", (0, 0.46, 0.83), W - 0.1, 0.84, 0.03, tint=(0.8, 0.7, 0.62))
+    mb.box("planks", (0, 0.46, 0.83), W - 0.1, 0.84, 0.03, tint=(0.92, 0.88, 0.80))
     for i, kind in enumerate(kinds):
         bw = (W - 0.15) / len(kinds)
         basket(goods, -W / 2 + 0.08 + bw * (i + 0.5), 0.96, 0.4, bw - 0.08, 0.62, 0.2, kind)

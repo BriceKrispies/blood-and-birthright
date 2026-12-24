@@ -372,6 +372,8 @@ struct App {
     moving: Vec<(Moving, Option<usize>)>,
     /// The two states of Goldacre's store in winter: whether this one is the full store, and its batch.
     stores: Vec<(bool, usize)>,
+    /// Wherever there is a sky.
+    birds: Option<crate::birds::Birds>,
     /// What can be set out at the bridge head.
     dressing: Vec<(dressing::Piece, usize)>,
     /// The next scene, read but not yet shown.
@@ -482,6 +484,9 @@ impl App {
                 self.moving = scene.moving.into_iter().map(|m| (m, None)).collect();
                 self.stores.clear();
                 self.dressing.clear();
+                self.birds =
+                    (self.sky == Sky::Open).then(|| crate::birds::Birds::new(&mut g.renderer, wanted));
+                self.scenery.extend(self.birds.iter().flat_map(|b| b.batches()));
                 if wanted == scene::file(Spot::Tollhouse) {
                     for piece in dressing::PIECES {
                         let id = g.renderer.add_model(&dressing::model(piece));
@@ -681,6 +686,11 @@ impl App {
             if let Some(b) = batch {
                 g.renderer.place(*b, &[m.instance()]);
             }
+        }
+        if let Some(birds) = &mut self.birds {
+            // Under a menu or a talk the sky goes on.
+            let day = Light::outdoors(self.season, 10).at(self.game.world.now).day > 0.4;
+            birds.update(&mut g.renderer, dt, &[self.game.walker.at], day);
         }
         for (full, batch) in &self.stores {
             g.renderer.batches[*batch].visible = *full == (self.game.world.grain.reserve > 0);
@@ -1057,6 +1067,7 @@ pub fn run() {
         evidence: vec![],
         moving: vec![],
         stores: vec![],
+        birds: None,
         dressing: Vec::new(),
         next: None,
         veil: 1.0,

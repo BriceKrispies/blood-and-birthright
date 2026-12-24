@@ -21,67 +21,67 @@
   "grove": {
    "file": "assets/environment/grove.glb",
    "triangles": 144,
-   "bytes": 96732,
+   "bytes": 27104,
    "instances": 206
   },
   "heron_bridge_1": {
    "file": "assets/environment/heron_bridge_1.glb",
-   "triangles": 74084,
-   "bytes": 3398348,
+   "triangles": 72822,
+   "bytes": 3413204,
    "instances": 1
   },
   "heron_bridge_2": {
    "file": "assets/environment/heron_bridge_2.glb",
-   "triangles": 13968,
-   "bytes": 1231628,
+   "triangles": 15230,
+   "bytes": 1382656,
    "instances": 1
   },
   "heron_bridge_autumn_1": {
    "file": "assets/environment/heron_bridge_autumn_1.glb",
    "triangles": 1579,
-   "bytes": 104316,
+   "bytes": 87228,
    "instances": 1
   },
   "heron_bridge_later_1": {
    "file": "assets/environment/heron_bridge_later_1.glb",
    "triangles": 21928,
-   "bytes": 1729380,
+   "bytes": 1860176,
    "instances": 1
   },
   "heron_bridge_spring_autumn_1": {
    "file": "assets/environment/heron_bridge_spring_autumn_1.glb",
    "triangles": 970,
-   "bytes": 58448,
+   "bytes": 56320,
    "instances": 2
   },
   "heron_bridge_spring_autumn_winter_1": {
    "file": "assets/environment/heron_bridge_spring_autumn_winter_1.glb",
    "triangles": 5400,
-   "bytes": 292196,
+   "bytes": 419476,
    "instances": 3
   },
   "heron_bridge_tuft_flowers": {
    "file": "assets/environment/heron_bridge_tuft_flowers.glb",
    "triangles": 20,
-   "bytes": 37992,
+   "bytes": 12828,
    "instances": 100
   },
   "heron_bridge_tuft_grass": {
    "file": "assets/environment/heron_bridge_tuft_grass.glb",
    "triangles": 20,
-   "bytes": 37992,
+   "bytes": 12828,
    "instances": 100
   },
   "heron_bridge_winter_1": {
    "file": "assets/environment/heron_bridge_winter_1.glb",
    "triangles": 7028,
-   "bytes": 357044,
+   "bytes": 373124,
    "instances": 1
   },
   "tree_a": {
    "file": "assets/environment/tree_a.glb",
    "triangles": 884,
-   "bytes": 133648,
+   "bytes": 64016,
    "instances": 95
   }
  },
@@ -8297,7 +8297,7 @@
  "budget": {
   "instanced_triangles": 163555,
   "limit_triangles": 300000,
-  "total_bytes": 6675908,
+  "total_bytes": 6851536,
   "limit_total_bytes": 8388608
  }
 }

@@ -21,49 +21,49 @@
   "grove": {
    "file": "assets/environment/grove.glb",
    "triangles": 144,
-   "bytes": 96732,
+   "bytes": 27104,
    "instances": 300
   },
   "oakwood_1": {
    "file": "assets/environment/oakwood_1.glb",
    "triangles": 65416,
-   "bytes": 3320448,
+   "bytes": 3464860,
    "instances": 1
   },
   "oakwood_autumn_1": {
    "file": "assets/environment/oakwood_autumn_1.glb",
    "triangles": 2750,
-   "bytes": 153244,
+   "bytes": 136156,
    "instances": 1
   },
   "oakwood_great_oak": {
    "file": "assets/environment/oakwood_great_oak.glb",
    "triangles": 2632,
-   "bytes": 219372,
+   "bytes": 149740,
    "instances": 1
   },
   "oakwood_tuft_flowers": {
    "file": "assets/environment/oakwood_tuft_flowers.glb",
    "triangles": 20,
-   "bytes": 37984,
+   "bytes": 12816,
    "instances": 125
   },
   "oakwood_tuft_grass": {
    "file": "assets/environment/oakwood_tuft_grass.glb",
    "triangles": 20,
-   "bytes": 37984,
+   "bytes": 12816,
    "instances": 125
   },
   "oakwood_winter_1": {
    "file": "assets/environment/oakwood_winter_1.glb",
    "triangles": 10767,
-   "bytes": 640456,
+   "bytes": 656536,
    "instances": 1
   },
   "tree_a": {
    "file": "assets/environment/tree_a.glb",
    "triangles": 884,
-   "bytes": 133648,
+   "bytes": 64016,
    "instances": 46
   }
  },
@@ -9814,7 +9814,7 @@
  "budget": {
   "instanced_triangles": 163183,
   "limit_triangles": 300000,
-  "total_bytes": 4522624,
+  "total_bytes": 4498880,
   "limit_total_bytes": 8388608
  }
 }

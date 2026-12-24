@@ -485,17 +485,23 @@ def outfit(b, out, P):
         rim = shell[-1]
         # the cloth falls from the rim, open about the face, and lies on the shoulders
         cols = [i for i in range(len(rim)) if np.cos(TAU * i / (len(rim) - 1)) < 0.45]
-        rows = []
-        for k in np.linspace(0, 1, 9):
+        mid = np.array([0.0, fit.axis(sh)[1], sh - 0.06])
+        def lying(t, el):
+            """On the shoulders and breast, a little above the gown, `el` up from level as seen from inside the chest."""
+            d = cloth.direction(t) * np.cos(el) + np.array([0, 0, np.sin(el)])
+            p = mid + d * ((cloth.reach(fit.shoulders, mid, d) or 0.14) + 0.038)
+            out_ = np.hypot(p[0], p[1] - mid[1])
+            return p + cloth.direction(t) * max(0.0, 0.098 - out_)
+        rows = [[rim[i] for i in cols]]
+        for k in np.linspace(0, 1, 5)[1:]:        # falling free from the rim to the neck
+            rows.append([rim[i] * (1 - k) + lying(TAU * i / (len(rim) - 1), 0.85) * k for i in cols])
+        for k in np.linspace(0, 1, 8)[1:]:        # then lying down over shoulder, breast and back, in shallow folds
             row = []
             for i in cols:
                 t = TAU * i / (len(rim) - 1)
-                z = rim[i][2] + (sh - 0.09 - 0.05 * max(0, -np.cos(t)) - rim[i][2]) * k
-                base = rim[i] * (1 - k) + (np.array([0, rim[:, 1].mean(), z]) + cloth.direction(t) * 0.0) * k
-                base[2] = z
-                reach_ = max(0.10, (cloth.reach(fit.shoulders, fit.axis(min(z, sh - 0.03)), cloth.direction(t)) or 0.12) + 0.035) if k > 0.55 else 0.105 + 0.02 * k
-                p = fit.axis(min(z, sh)) * [1, 1, 0] + [0, 0, z] + cloth.direction(t) * (min(reach_, 0.19) + 0.017 * np.sin(t * 9 + 2 * k) * k)
-                row.append(rim[i] if k == 0 else p * min(1, k * 2.5) + (rim[i] * [1, 1, 0] + [0, 0, z]) * (1 - min(1, k * 2.5)))
+                c = np.cos(t)
+                low = 0.66 - 0.85 * max(0.0, c) - 0.75 * max(0.0, -c) ** 2
+                row.append(lying(t, 0.85 + (low - 0.85) * k) + cloth.direction(t) * 0.007 * np.sin(t * 11) * k)
             rows.append(row)
         def veil_w(V):
             k = paint.smooth(neck + 0.06, neck - 0.08, V[:, 2])

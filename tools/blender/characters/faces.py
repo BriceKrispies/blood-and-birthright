@@ -28,13 +28,13 @@ FACE = {
         "chin/chin-width-decr": 0.25, "nose/nose-scale-vert-incr": 0.15, "nose/nose-width1-decr": 0.3, "nose/nose-width2-decr": 0.25,
         "eyes/*-eye-corner2-up": 0.25, "eyes/*-eye-scale-incr": 0.30, "mouth/mouth-scale-horiz-incr": 0.10, "mouth/mouth-lowerlip-volume-incr": 0.55,
         "mouth/mouth-upperlip-volume-incr": 0.45, "mouth/mouth-cupidsbow-incr": 0.4, "eyebrows/eyebrows-trans-forward": 0.1}),
-    "beran": dict(age=50, lines=0.50, brow=brow("arched", 0.0058, 0.62, 0.28, 270, 28, 0.010), iris=(0.14, 0.09, 0.05), skin=(0.63, 0.445, 0.345),
+    "beran": dict(age=50, lids=-0.10, lines=0.50, brow=brow("arched", 0.0058, 0.62, 0.28, 270, 28, 0.010), iris=(0.14, 0.09, 0.05), skin=(0.63, 0.445, 0.345),
                   weather=0.20, hair=(0.165, 0.110, 0.080), greying=0.05, wave=0.16, hair_length=0.115, sculpt=[((0, -0.040, -0.014), (0.007, 0.02, 0.011), (0, -0.0035, 0), "mid")], details={
         "head/head-square": 0.15, "head/head-scale-horiz-incr": 0.35, "head/head-fat-incr": 0.75, "cheek/*-cheek-volume-incr": 0.55, "neck/neck-double-incr": 0.4,
         "nose/nose-hump-incr": 0.8, "nose/nose-curve-convex": 0.65, "nose/nose-point-down": 0.6, "nose/nose-scale-depth-incr": 0.2, "nose/nose-scale-vert-incr": 0.2,
         "eyebrows/eyebrows-trans-down": 0.25, "eyebrows/eyebrows-trans-forward": 0.5, "eyes/*-eye-scale-decr": 0.2, "eyes/*-eye-bag-incr": 0.45,
         "eyes/*-eye-height2-decr": 0.25, "mouth/mouth-lowerlip-volume-incr": 0.6, "mouth/mouth-scale-horiz-decr": 0.15, "forehead/forehead-scale-vert-incr": 0.3}),
-    "rolf": dict(age=60, lines=0.75, brow=brow("knit", 0.0060, 0.80, 0.50, 280, 28, 0.010), iris=(0.24, 0.29, 0.32), skin=(0.62, 0.44, 0.35),
+    "rolf": dict(age=60, lids=0.0, lines=0.75, brow=brow("knit", 0.0060, 0.80, 0.50, 280, 28, 0.010), iris=(0.24, 0.29, 0.32), skin=(0.62, 0.44, 0.35),
                  weather=0.60, scar=True, gaunt=0.3, hair=(0.24, 0.185, 0.145), greying=0.48, recede=0.6, hair_length=0.021, sculpt=[((0, -0.040, -0.017), (0.012, 0.02, 0.009), (0.0036, 0.0022, 0), "mid"), ((0, -0.047, -0.037), (0.012, 0.02, 0.010), (-0.0022, 0, 0), "mid")], details={
         "head/head-square": 0.9, "head/head-scale-vert-decr": 0.25, "chin/chin-width-incr": 0.85, "chin/chin-bones-incr": 1.0, "chin/chin-cleft-incr": 0.5,
         "nose/nose-scale-vert-decr": 0.35, "nose/nose-width1-incr": 0.35, "nose/nose-width2-incr": 0.7, "nose/nose-septumangle-incr": 0.3, "nose/nose-scale-depth-decr": 0.15,
@@ -110,7 +110,7 @@ FACE = {
         "cheek/*-cheek-bones-incr": 0.75, "cheek/*-cheek-volume-decr": 0.65, "nose/nose-hump-incr": 0.5, "nose/nose-scale-vert-incr": 0.35, "nose/nose-width1-decr": 0.1,
         "eyebrows/eyebrows-trans-down": 0.45, "eyebrows/eyebrows-trans-forward": 0.9, "eyes/*-eye-height2-incr": 0.25, "eyes/*-eye-bag-incr": 0.4,
         "mouth/mouth-angles-down": 0.6, "neck/neck-scale-horiz-incr": 0.25}),
-    "ysabel": dict(age=31, lines=0.05, brow=brow("arched", 0.0038, 0.65, 0.45, 210, 20, 0.008), iris=(0.24, 0.18, 0.10), skin=(0.715, 0.540, 0.445), hair=(0.25, 0.135, 0.080), freckles=0.35, wave=0.07, details={
+    "ysabel": dict(age=31, lids=0.02, lines=0.05, brow=brow("arched", 0.0038, 0.65, 0.45, 210, 20, 0.008), iris=(0.24, 0.18, 0.10), skin=(0.715, 0.540, 0.445), hair=(0.25, 0.135, 0.080), freckles=0.35, wave=0.07, details={
         "head/head-oval": 0.5, "chin/chin-prominent-incr": 0.25, "chin/chin-bones-incr": 0.25, "cheek/*-cheek-bones-incr": 0.6,
         "cheek/*-cheek-volume-decr": 0.25, "nose/nose-width1-decr": 0.15, "nose/nose-hump-incr": 0.15, "nose/nose-scale-vert-incr": 0.15,
         "eyes/*-eye-scale-incr": 0.25, "eyes/*-eye-corner2-up": 0.2, "mouth/mouth-lowerlip-volume-incr": 0.50, "mouth/mouth-upperlip-volume-incr": 0.40, "mouth/mouth-cupidsbow-incr": 0.4,

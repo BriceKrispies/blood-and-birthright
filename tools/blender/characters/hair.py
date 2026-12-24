@@ -394,7 +394,10 @@ def brows(b, surf, look, image, name, factors):
             w = 1 / (np.hypot(C[near, 0] - s * x, C[near, 2] - z) + 1e-4)
             w /= w.sum()
             p = (b.v[near] * w[:, None]).sum(0)
-            p, nn, _ = surf.near(p)
+            q, nn, _ = surf.near(p)
+            if np.linalg.norm(q - p) > 0.004:      # no tuft on the lid below
+                continue
+            p = q
             x2, z2 = brow_line(spec["shape"], min(1.0, k + 0.06))
             along = norm(np.array([s * (x2 - x), 0.0, z2 - z + 0.0035 * max(0.0, 0.40 - k) * (3 if b.male > 0.5 else 1.5) + (rng.rand() - 0.5) * 0.001]))
             along = norm(along - nn * (along @ nn))

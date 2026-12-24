@@ -1,8 +1,9 @@
-"""Procedural textures for the Crownmarket environment.
+"""Drawn textures for the Crownmarket environment.
 
 Everything is drawn here with numpy and PIL from fixed seeds and written to art/environment/textures/.
 Opaque surfaces get albedo, normal and ORM (occlusion, roughness, no metal) maps. Foliage gets an RGBA PNG.
-Heraldry is drawn as smooth filled shapes at twice the size and filtered down. Nothing is downloaded.
+Heraldry is drawn as smooth filled shapes at twice the size and filtered down. Stone, wood, roofs and earth come
+from photographs: see env_photo.py.
 """
 import math
 import os
@@ -10,6 +11,7 @@ import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+import env_photo
 from env_common import TEX_DIR
 
 SEED = 1462
@@ -39,6 +41,11 @@ def _img(arr):
     return Image.fromarray(np.clip(arr * 255.0 + 0.5, 0, 255).astype(np.uint8))
 
 
+def _few(img):
+    """256 colours are enough for a leaf, and take a quarter of the bytes."""
+    return img.convert("RGBA").quantize(256, method=Image.Quantize.FASTOCTREE)
+
+
 def save(arr, name, size=None, quality=80):
     os.makedirs(TEX_DIR, exist_ok=True)
     img = _img(arr)
@@ -46,7 +53,7 @@ def save(arr, name, size=None, quality=80):
         img = img.resize((size, size) if isinstance(size, int) else size, Image.LANCZOS)
     path = os.path.join(TEX_DIR, name)
     if name.endswith(".png"):
-        img.save(path, optimize=True)
+        _few(img).save(path, optimize=True)
     else:
         img.save(path, quality=quality, optimize=True)
 
@@ -60,7 +67,7 @@ def emit(name, albedo, height, rough=None, ao=None, depth=6.0, size=None):
     k = depth * h.shape[1] / 512.0
     nx, ny, nz = -gx * k, gy * k, np.ones_like(h)
     ln = np.sqrt(nx * nx + ny * ny + nz * nz)
-    save(np.stack([nx / ln, ny / ln, nz / ln], -1) * 0.5 + 0.5, name + "_normal.jpg", size=size, quality=72)
+    save(np.stack([nx / ln, ny / ln, nz / ln], -1) * 0.5 + 0.5, name + "_normal.jpg", size=size or min(h.shape[1], 256), quality=75)
     save(np.clip(albedo, 0, 1), name + "_albedo.jpg", size=size)
 
 
@@ -149,42 +156,7 @@ def cells(n, count, seed, jitter=0.7):
     return d1, d2, tone
 
 
-def cobbles():
-    n = 512
-    d1, d2, tone = cells(n, 14, 40)
-    gap = d2 - d1
-    stone = np.clip(gap / 0.42, 0, 1)
-    dome = np.sqrt(np.clip(1 - (d1 / 0.85) ** 2, 0, 1)) * stone ** 0.5
-    fine = noise(n, 43, 0.8)
-    blotch = noise(n, 44, 2.4)
-    base = np.stack([0.50 + 0.16 * tone, 0.46 + 0.13 * tone, 0.41 + 0.09 * tone], -1)
-    warm = np.clip((tone * 7.3 % 1.0) - 0.7, 0, 1)[..., None]
-    base = base + warm * np.array([0.22, 0.08, -0.02])
-    alb = base * (0.8 + 0.4 * fine[..., None]) * (0.82 + 0.36 * blotch[..., None]) * (0.82 + 0.28 * dome[..., None])
-    m = np.clip(1 - gap / 0.14, 0, 1)[..., None]
-    alb = alb * (1 - m) + np.array([0.17, 0.14, 0.10]) * (0.7 + 0.6 * fine[..., None]) * m
-    emit("cobble", alb, dome * 0.9 + fine * 0.08, depth=12.0)
 
-
-def paving():
-    coursed("paving", 512, 4, (100, 190), (0.72, 0.62, 0.48), 50, joint=1.4, mortar=0.72, vary=0.05, weather=1.2,
-            depth=3.0)
-
-
-def rock():
-    """Crag: upright fissures, ledges and patches of scrub."""
-    n = 512
-    big = noise(n, 60, 2.2, (2.6, 1.0))
-    cracks = np.abs(noise(n, 61, 2.0, (3.0, 1.0)) - 0.5) * 2
-    ledge = noise(n, 65, 2.2, (1.0, 3.5))
-    fine = noise(n, 62, 1.0)
-    alb = np.array([0.40, 0.37, 0.32]) * (0.45 + 1.05 * big[..., None]) * (0.88 + 0.24 * fine[..., None])
-    crack = np.clip(1 - cracks * 7, 0, 1)
-    alb = alb * (1 - 0.55 * crack[..., None])
-    alb = alb * (0.8 + 0.4 * ledge[..., None])
-    green = np.clip((noise(n, 63, 2.4) - 0.58) * 4, 0, 1)[..., None]
-    alb = alb * (1 - green) + np.array([0.27, 0.27, 0.13]) * (0.7 + 0.6 * fine[..., None]) * green
-    emit("rock", alb, big * 0.8 - crack * 0.3 + ledge * 0.3 + fine * 0.1, depth=11.0)
 
 
 def grass():
@@ -202,71 +174,16 @@ def grass():
     emit("grass", alb, crown * wood[..., 0] * 0.8 + fine * 0.2, depth=8.0)
 
 
-def plaster():
-    """Old limewash: mottled, streaked below where rain gets in, cracked, and here and there fallen away."""
-    n = 512
-    fine = noise(n, 70, 1.2)
-    mott = noise(n, 71, 2.8)
-    alb = np.array([0.86, 0.78, 0.63]) * (0.82 + 0.3 * mott[..., None]) * (0.93 + 0.13 * fine[..., None])
-    damp = np.clip((noise(n, 72, 2.2, (1.0, 0.25)) - 0.62) * 3, 0, 1)[..., None]
-    alb = alb * (1 - damp * np.array([0.18, 0.22, 0.28]))
-    runs = np.clip((noise(n, 73, 2.0, (1.0, 7.0), cut=6.0) - 0.56) * 3.0, 0, 1)[..., None]
-    alb = alb * (1 - runs * np.array([0.15, 0.19, 0.23]))
-    d1, d2, _ = cells(n, 5, 74)
-    crack = np.clip(1 - (d2 - d1) / 0.014, 0, 1) * np.clip((noise(n, 78, 2.2) - 0.68) * 7, 0, 1)
-    alb = alb * (1 - 0.32 * crack[..., None])
-    fallen = np.clip((noise(n, 79, 2.6) - 0.85) * 14, 0, 1)
-    under = np.array([0.66, 0.54, 0.40]) * (0.75 + 0.5 * fine[..., None])
-    alb = alb * (1 - fallen[..., None]) + under * fallen[..., None]
-    emit("plaster", alb, fine * 0.35 + mott * 0.4 - crack * 0.3 - fallen * 0.25, depth=3.0)
 
 
-def trim():
-    n = 512
-    fine = noise(n, 75, 0.9)
-    mott = noise(n, 76, 2.5)
-    pits = np.clip((noise(n, 77, 1.1) - 0.7) * 6, 0, 1)
-    alb = np.array([0.69, 0.60, 0.47]) * (0.86 + 0.26 * mott[..., None]) * (0.95 + 0.1 * fine[..., None])
-    alb = alb * (1 - 0.14 * pits[..., None])
-    emit("trim", alb, mott * 0.3 + fine * 0.15 - pits * 0.15, depth=3.0)
 
 
-def timber():
-    n = 512
-    g = noise(n, 80, 2.4, (1.0, 14.0))
-    fine = noise(n, 81, 1.0, (1.0, 4.0))
-    rings = 0.5 + 0.5 * np.sin(g * 40.0)
-    alb = np.array([0.27, 0.19, 0.125]) * (0.85 + 0.2 * rings[..., None]) * (0.8 + 0.4 * fine[..., None])
-    emit("timber", alb, rings * 0.4 + fine * 0.3, depth=4.0)
-
-
-def tiles(name, rows, cols, base, seed, moss):
-    n = 512
-    rng = rng_for(seed)
-    yy, xx = np.mgrid[0:n, 0:n]
-    rh, cw = n / rows, n / cols
-    row = (yy // rh).astype(int) % rows
-    off = (row % 2) * (cw / 2)
-    col = ((xx + off) // cw).astype(int) % cols
-    lx = ((xx + off) % cw) / cw
-    ly = (yy % rh) / rh
-    r = rng.random((rows, cols))
-    tone = r[row, col]
-    r2 = rng.random((rows, cols))[row, col]
-    lip = 1.0 - 0.18 * (1 - ((lx - 0.5) * 2) ** 2)  # rounded lower edge of each tile
-    below = ly > lip
-    height = np.where(below, 0.15, 0.25 + 0.75 * ly)
-    gap = np.clip(np.minimum(lx, 1 - lx) * cw / 2.5, 0, 1)
-    height = height * gap
-    fine = noise(n, seed + 1, 1.0)
-    big = noise(n, seed + 2, 2.6)
-    colr = np.array(base) * (0.68 + 0.62 * tone[..., None])
-    colr = colr + (r2 > 0.82)[..., None] * np.array([-0.06, 0.02, 0.05])
-    alb = colr * (0.85 + 0.3 * fine[..., None]) * (0.72 + 0.32 * ly[..., None])
-    alb = alb * np.where(below, 0.45, 1.0)[..., None] * (0.5 + 0.5 * gap[..., None])
-    m = np.clip((big - 0.6) * 4, 0, 1)[..., None] * moss
-    alb = alb * (1 - m) + np.array([0.33, 0.30, 0.17]) * m
-    emit(name, alb, height, depth=10.0)
+def folds(n, seed):
+    """Cloth hung from its upper edge: long soft pleats, straight as they fall and uneven in width, 0..1."""
+    yy, xx = np.mgrid[0:n, 0:n] / n
+    drift = (noise(n, seed, 2.6, (1.0, 9.0)) - 0.5) * 0.5
+    pleats = 0.5 + 0.5 * np.sin(2 * math.pi * (xx * 4 + drift))
+    return np.clip(pleats ** 1.6 * (0.35 + 0.9 * noise(n, seed + 1, 2.2, (1.0, 5.0))), 0, 1)
 
 
 def stripes():
@@ -274,40 +191,46 @@ def stripes():
     yy, xx = np.mgrid[0:n, 0:n]
     band = (xx // (n // 8)) % 2 == 0
     fine = noise(n, 90, 0.7)
-    fold = noise(n, 91, 2.6, (1.0, 0.3))
-    alb = np.where(band[..., None], np.array([0.58, 0.08, 0.05]), np.array([0.88, 0.78, 0.57]))
-    weave = 0.5 + 0.5 * np.sin(xx * math.pi / 3) * np.sin(yy * math.pi / 3)
-    alb = alb * (0.86 + 0.14 * weave[..., None]) * (0.75 + 0.5 * fold[..., None]) * (0.92 + 0.16 * fine[..., None])
-    emit("stripe", alb, fold * 0.8 + weave * 0.03, depth=5.0)
+    fold = folds(n, 91)
+    sun = noise(n, 95, 1.8)  # where it has faded
+    alb = np.where(band[..., None], np.array([0.52, 0.10, 0.07]), np.array([0.82, 0.74, 0.57]))
+    alb = alb * (0.88 + 0.18 * fold[..., None]) * (0.92 + 0.16 * fine[..., None]) * (0.85 + 0.3 * sun[..., None])
+    emit("stripe", alb, fold, depth=9.0)
 
 
 def cloth():
-    n = 256
-    yy, xx = np.mgrid[0:n, 0:n]
-    weave = 0.5 + 0.25 * np.sin(xx * math.pi / 2) + 0.25 * np.sin(yy * math.pi / 2)
-    fine = noise(n, 92, 1.6)
-    alb = np.array([0.55, 0.45, 0.30]) * (0.8 + 0.2 * weave[..., None]) * (0.8 + 0.4 * fine[..., None])
-    emit("cloth", alb, weave * 0.1 + fine * 0.4, depth=3.0)
+    n = 512
+    fold = folds(n, 92)
+    stain = noise(n, 94, 1.9)
+    alb = np.array([0.55, 0.45, 0.30]) * (0.88 + 0.18 * fold[..., None]) * (0.86 + 0.28 * stain[..., None])
+    emit("cloth", alb, fold, depth=10.0)
 
 
 def windows():
-    """Leaded lights: one casement, 0.6 x 0.9 m, diamond panes in a timber frame."""
+    """Leaded lights: one casement, 0.6 x 0.9 m, diamond panes in a timber frame. Old glass is blown by hand: every
+    pane has its own tint and lies a little askew in its lead, and the normal map says so. The renderer takes for
+    glass whatever is bluer than it is red."""
     w, h = 256, 384
     yy, xx = np.mgrid[0:h, 0:w]
-    a = ((xx + yy) / 36.0) % 1.0
-    b = ((xx - yy) / 36.0) % 1.0
-    lead = (np.minimum(a, 1 - a) < 0.07) | (np.minimum(b, 1 - b) < 0.07)
-    pane = (np.floor((xx + yy) / 36.0) * 7 + np.floor((xx - yy) / 36.0) * 13) % 11 / 11.0
+    u, v = (xx + yy) / 36.0, (xx - yy) / 36.0
+    edge = np.minimum(np.minimum(u % 1.0, 1 - u % 1.0), np.minimum(v % 1.0, 1 - v % 1.0))
+    lead = edge < 0.07
+    cell = (np.floor(u).astype(int) * 57 + np.floor(v).astype(int) * 131) % 997
+    r = rng_for(41).random((997, 4))[cell]
     frame = (xx < 18) | (xx > w - 19) | (yy < 18) | (yy > h - 19) | (np.abs(xx - w // 2) < 8)
-    for name, glass in (("window", (0.10, 0.15, 0.17)), ("window_warm", (0.92, 0.66, 0.34))):
-        alb = np.array(glass) * (0.6 + 0.8 * pane[..., None])
-        alb = np.where(lead[..., None], np.array([0.06, 0.06, 0.06]), alb)
-        alb = np.where(frame[..., None], np.array([0.20, 0.12, 0.07]), alb)
+    for name, glass in (("window", (0.10, 0.155, 0.17)), ("window_warm", (0.92, 0.66, 0.34))):
+        alb = np.array(glass) * (0.55 + 0.9 * r[..., :1]) * (1 + (r[..., 1:] - 0.5) * (0.30, 0.10, 0.20))
+        alb = np.where(lead[..., None], np.array([0.075, 0.072, 0.070]), alb)
+        alb = np.where(frame[..., None], np.array([0.24, 0.155, 0.10]) * (0.8 + 0.4 * noise(h, 42, 1.4, (1.0, 0.1))[:, :w, None]), alb)
         if name == "window":
-            height = np.where(frame, 0.9, np.where(lead, 0.6, pane * 0.3))
-            emit(name, alb, height, depth=4.0, size=(256, 512))
-        else:
-            save(alb, name + "_albedo.jpg", size=(256, 512))
+            wave = noise(h, 43, 2.2)[:, :w]
+            raised = np.where(frame, 1.0, np.where(lead, 0.5 + 0.5 * np.cos(edge / 0.07 * np.pi / 2), 0.0))
+            gy, gx = np.gradient(raised * 3.0 + np.where(lead | frame, 0, wave * 9.0))
+            tilt = np.where((lead | frame)[..., None], 0.0, (r[..., :2] - 0.5) * 0.24)
+            n = np.stack([tilt[..., 0] - gx, tilt[..., 1] + gy, np.ones((h, w))], -1)
+            n /= np.linalg.norm(n, axis=-1, keepdims=True)
+            save(n * 0.5 + 0.5, "window_normal.jpg", size=(256, 512))
+        save(alb, name + "_albedo.jpg", size=(256, 512), quality=88)
 
 
 # ---- heraldry -----------------------------------------------------------------------------------
@@ -578,7 +501,7 @@ def foliage():
     for i in range(4):
         _leaf(d, n * (i % 2) + n * 0.5, n * (i // 2) + n * 0.52, n * 0.47, rng.uniform(-0.15, 0.15),
               LEAF_COLOURS[i], 1.0)
-    _bleed(img.resize((n, n), Image.LANCZOS), (0.6, 0.22, 0.06)).save(os.path.join(TEX_DIR, "leaf_single_alpha.png"),
+    _few(_bleed(img.resize((n, n), Image.LANCZOS), (0.6, 0.22, 0.06))).save(os.path.join(TEX_DIR, "leaf_single_alpha.png"),
                                                                      optimize=True)
     # A clump of many leaves for tree crowns, dense in the middle and ragged at the edge.
     img = Image.new("RGBA", (n * 2, n * 2), (0, 0, 0, 0))
@@ -589,40 +512,10 @@ def foliage():
         colour = LEAF_COLOURS[int(rng.choice(4, p=[0.18, 0.4, 0.3, 0.12]))]
         shade = 0.62 + 0.5 * (1 - (cy / (n * 2))) + rng.uniform(-0.15, 0.15)
         _leaf(d, cx, cy, n * rng.uniform(0.13, 0.19), rng.uniform(-3.1, 3.1), colour, shade)
-    _bleed(img.resize((n // 2, n // 2), Image.LANCZOS), (0.62, 0.28, 0.07)).save(os.path.join(TEX_DIR, "leaf_canopy_alpha.png"),
+    _few(_bleed(img.resize((n // 2, n // 2), Image.LANCZOS), (0.62, 0.28, 0.07))).save(os.path.join(TEX_DIR, "leaf_canopy_alpha.png"),
                                                                       optimize=True)
 
 
-def planks():
-    """Oak boards, mid brown, five to the tile."""
-    n = 512
-    rng = rng_for(131)
-    yy, xx = np.mgrid[0:n, 0:n]
-    g = noise(n, 132, 2.3, (1.0, 14.0))
-    fine = noise(n, 133, 1.0, (1.0, 4.0))
-    bw = n / 5.0
-    col = (xx // bw).astype(int) % 5
-    tone = rng.uniform(0.86, 1.14, 5)[col]
-    seam = np.clip(2.0 - np.minimum(xx % bw, bw - xx % bw), 0, 1)
-    ends = rng.integers(0, n, 5)[col]
-    butt = np.clip(2.0 - np.abs(((yy - ends) % n) - n / 2), 0, 1)
-    rings = 0.5 + 0.5 * np.sin(g * 34.0)
-    alb = np.array([0.47, 0.31, 0.17]) * (tone * (0.91 + 0.14 * rings) * (0.88 + 0.24 * fine))[..., None]
-    alb = alb * (1 - 0.45 * np.maximum(seam, butt))[..., None]
-    emit("planks", alb, rings * 0.15 + fine * 0.1 - np.maximum(seam, butt) * 0.6, depth=3.0)
-
-
-def meadow():
-    """Turf underfoot, the same the year round: short blades and worn, drier patches. What the season drops or
-    grows on it (leaves, tufts, flowers) lies on top and is dated."""
-    n = 512
-    blades = noise(n, 191, 1.2, (5.0, 1.0))
-    fine = noise(n, 192, 0.6)
-    patch = noise(n, 193, 2.6)
-    dry = np.clip((noise(n, 194, 2.2) - 0.58) * 2.4, 0, 1)[..., None]
-    alb = np.array([0.23, 0.29, 0.11]) * (1 - dry) + np.array([0.34, 0.33, 0.15]) * dry
-    alb = alb * ((0.7 + 0.6 * blades) * (0.85 + 0.3 * fine) * (0.88 + 0.24 * patch))[..., None]
-    emit("meadow", alb, blades * 0.3 + fine * 0.2, depth=3.0)
 
 
 def litter():
@@ -637,7 +530,7 @@ def litter():
         _leaf(d, x, y, rng.uniform(10.0, 17.0), rng.uniform(-3.1, 3.1),
               LEAF_COLOURS[int(rng.integers(4))], rng.uniform(0.7, 1.0))
     img = img.resize((256, 256), Image.LANCZOS)
-    _bleed(img, (0.55, 0.25, 0.07)).save(os.path.join(TEX_DIR, "litter_alpha.png"), optimize=True)
+    _few(_bleed(img, (0.55, 0.25, 0.07))).save(os.path.join(TEX_DIR, "litter_alpha.png"), optimize=True)
 
 
 def tufts():
@@ -667,7 +560,7 @@ def tufts():
                        x + r * 0.7 * math.cos(a) + r * 0.55, y + r * 0.7 * math.sin(a) + r * 0.55], fill=col + (255,))
         d.ellipse([x - r * 0.45, y - r * 0.45, x + r * 0.45, y + r * 0.45], fill=(235, 170, 20, 255))
     img = img.resize((256, 128), Image.LANCZOS)
-    _bleed(img, (0.22, 0.38, 0.08)).save(os.path.join(TEX_DIR, "tuft_alpha.png"), optimize=True)
+    _few(_bleed(img, (0.22, 0.38, 0.08))).save(os.path.join(TEX_DIR, "tuft_alpha.png"), optimize=True)
 
 
 def signs():
@@ -732,48 +625,19 @@ def smoke():
     shade = 0.80 + 0.2 * puff
     alb = np.stack([shade * 0.95, shade * 0.95, shade], -1)
     img = _img(np.concatenate([alb, alpha[..., None]], -1))
-    img.resize((128, 256), Image.LANCZOS).save(os.path.join(TEX_DIR, "smoke_alpha.png"), optimize=True)
+    _few(img.resize((128, 256), Image.LANCZOS)).save(os.path.join(TEX_DIR, "smoke_alpha.png"), optimize=True)
 
 
-def oak():
-    """Planed oak for furniture: long grain and no joints, so that small parts do not look tiled."""
-    n = 512
-    g = noise(n, 135, 2.5, (12.0, 1.0))
-    fine = noise(n, 136, 1.1, (6.0, 1.0))
-    broad = noise(n, 137, 2.8)
-    rings = 0.5 + 0.5 * np.sin(g * 30.0)
-    alb = np.array([0.46, 0.29, 0.155]) * ((0.95 + 0.08 * rings) * (0.9 + 0.2 * fine) * (0.9 + 0.2 * broad))[..., None]
-    emit("oak", alb, rings * 0.2 + fine * 0.2, depth=2.5)
 
-
-def thatch():
-    n = 512
-    straw = noise(n, 141, 1.2, (1.0, 9.0), cut=14.0)
-    clump = noise(n, 142, 2.4)
-    yy, _ = np.mgrid[0:n, 0:n]
-    lap = ((yy + clump * 30) % 128) / 128.0
-    alb = np.array([0.62, 0.47, 0.22]) * (0.6 + 0.66 * straw)[..., None] * (0.9 + 0.16 * clump)[..., None]
-    alb = alb * (1 - 0.3 * np.clip((lap - 0.82) * 6, 0, 1))[..., None]
-    emit("thatch", alb, straw * 0.6 + lap * 0.4, depth=5.0)
-
-
-def dirt():
-    n = 512
-    mott = noise(n, 151, 2.4)
-    fine = noise(n, 152, 0.8)
-    stones = np.clip((noise(n, 153, 1.4) - 0.7) * 7, 0, 1)
-    alb = np.array([0.40, 0.31, 0.20]) * (0.75 + 0.5 * mott)[..., None] * (0.85 + 0.3 * fine)[..., None]
-    alb = alb * (1 - stones[..., None]) + np.array([0.52, 0.47, 0.38]) * stones[..., None]
-    emit("dirt", alb, mott * 0.2 + stones * 0.4 + fine * 0.1, depth=4.0)
 
 
 def verge():
     """The ragged edge of a track: the same earth, breaking up into crumbs toward the turf (top of the picture
     solid, bottom clear)."""
     w, h = 512, 128
-    mott = noise(512, 151, 2.4)[:h]
-    fine = noise(512, 152, 0.8)[:h]
-    alb = np.array([0.40, 0.31, 0.20]) * (0.75 + 0.5 * mott)[..., None] * (0.85 + 0.3 * fine)[..., None]
+    source, mean, contrast, hue, even, _ = env_photo.BASE["dirt"]
+    alb = env_photo.grade(env_photo.photo(source, "diff") ** 2.2, mean, contrast, hue, even)
+    alb = env_photo.shrink(alb, 512)[:h] ** (1 / 2.2)
     across = np.linspace(0.0, 1.0, h)[:, None] * np.ones((h, w))
     ragged = (noise(512, 154, 2.0)[:h] - 0.5) * 0.9 + (noise(512, 155, 0.9)[200:200 + h] - 0.5) * 0.7
     alpha = np.clip((0.55 - across - ragged) * 8 + 0.5, 0, 1)
@@ -841,38 +705,24 @@ def build_all():
     os.makedirs(TEX_DIR, exist_ok=True)
     for f in os.listdir(TEX_DIR):
         os.remove(os.path.join(TEX_DIR, f))
-    coursed("stone", 512, 8, (80, 165), (0.67, 0.57, 0.44), 1)
-    coursed("stone_old", 512, 8, (60, 140), (0.55, 0.50, 0.41), 11, vary=0.07, moss=0.5, weather=1.3)
     # for things far off: nearly plain, with faint courses a quarter of a metre high
     coursed("castle", 512, 32, (20, 48), (0.66, 0.62, 0.55), 21, joint=0.7, mortar=0.90, vary=0.025, moss=0.25,
             weather=1.5, depth=1.5)
-    trim()
-    paving()
-    cobbles()
-    rock()
     grass()
-    plaster()
-    timber()
-    tiles("roof", 10, 8, (0.60, 0.27, 0.14), 82, 0.6)
-    tiles("slate", 12, 9, (0.27, 0.31, 0.37), 85, 0.3)
     stripes()
     cloth()
     windows()
     banners()
     foliage()
-    planks()
-    meadow()
     litter()
     tufts()
     signs()
     smoke()
-    oak()
-    thatch()
-    dirt()
     verge()
     field()
     glass()
     inlay()
+    env_photo.base()
 
 
 if __name__ == "__main__":

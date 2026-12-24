@@ -360,6 +360,21 @@ class Skin:
         hg = look.get("greying", 0.0)
         hc = np.array(look["hair"], np.float32) * (1 - hg) + np.array(look.get("grey", (0.60, 0.585, 0.565)), np.float32) * hg
         tint(hc * (0.55 + 0.30 * hg + 0.35 * N(900, 31, P * [1.6, 1, 0.3])[:, None]), crown * 0.92)
+        # the rims of the lids, found by how near they lie to the ball: a dark line of lash roots above, a wet pink one below
+        rim = np.zeros(n, np.float32)
+        above = np.zeros(n, np.float32)
+        for s in ("l", "r"):
+            ball = b.v[sorted({i for f, _ in BASE.faces[f"helper-{s}-eye"] for i in f})]
+            mid = (ball.max(0) + ball.min(0)) / 2
+            rad = (ball.max(0) - ball.min(0))[0] / 2
+            to = P - mid
+            gap = np.linalg.norm(to, axis=1) - rad
+            front = S(0.1, -0.2, to[:, 1] / rad) * (np.abs(to[:, 2]) < rad)
+            top = S(-0.10, 0.06, to[:, 2] / rad)
+            rim = np.maximum(rim, S(0.0019, 0.0007, gap) * front * (1 - top))
+            above = np.maximum(above, S(0.0030, 0.0009, gap) * front * top)
+        tint((0.50, 0.235, 0.20), rim * 0.55)
+        tint(np.array(look["hair"], np.float32) * 0.22 + 0.006, above * (0.62 if male else 0.80))
         # shade that lies in every fold and under hair, hat and collar; warm, for skin lets light through
         shut = 1 - AO
         times((0.70, 0.52, 0.46), np.clip(shut * 1.15 - 0.12, 0, 1) * 0.62)
@@ -371,9 +386,7 @@ class Skin:
         rough = rough * (1 - lips) + 0.42 * lips
         rough = rough + (0.85 - rough) * np.clip(crown + (soft_full(cut, beard, C, head)), 0, 1)
         rough -= nails * 0.32
-        # the wet line along the lower lid
-        wet = S(0.16, 0.03, np.abs(np.hypot((ax - 0.0305) / 0.0155, (z + 0.0005) / 0.0060) - 1)) * S(0.0, -0.003, z) * (y < 0.0) * head
-        rough = rough * (1 - wet) + 0.30 * wet
+        rough = rough + (0.30 - rough) * rim
         rough = rough + (1 - rough) * np.clip(seam + inside, 0, 1)
         O = np.zeros((size, size, 3), np.float32)
         O[cov] = np.stack([np.clip(AO * 1.12, 0.12, 1) * (1 - 0.4 * seam), np.clip(rough, 0.3, 1), np.zeros(n)], 1)
@@ -405,21 +418,24 @@ def eyes(body, look, out, name):
     r = np.hypot(px, py)
     ang = np.arctan2(py, px)
     rng = np.random.RandomState(3)
-    white = np.array([0.60, 0.555, 0.52])
+    white = np.array([0.52, 0.475, 0.44])
     col = np.tile(white, (S, S, 1)).astype(np.float32)
-    col = paint.mix(col, (0.58, 0.36, 0.31), paint.smooth(0.60, 1.0, np.abs(px)) * 0.75)
+    col = paint.mix(col, (0.34, 0.19, 0.155), paint.smooth(0.50, 1.0, np.abs(px)) * 0.80)
     vein = paint.smooth(0.72, 0.85, paint.noise2(S, 7, 8)) * paint.smooth(0.55, 0.9, r)
     col = paint.mix(col, (0.56, 0.27, 0.24), vein * 0.35)
     R = look.get("iris_r", 0.485)
     iris = np.array(look["iris"], np.float32)
-    fib = np.interp(ang, np.linspace(-np.pi, np.pi, 160), rng.rand(160), period=2 * np.pi)
-    ic = iris * (0.65 + 0.7 * fib)[..., None]
-    ic = paint.mix(ic, iris * 1.7 + 0.03, paint.smooth(0.80, 0.45, r / R) * 0.55)
-    ic = paint.mix(ic, iris * 0.22, paint.smooth(0.74, 1.0, r / R))
-    col = paint.mix(col, ic, paint.smooth(R * 1.05, R * 0.90, r))
-    col = paint.mix(col, (0.012, 0.010, 0.010), paint.smooth(R * 0.46, R * 0.37, r))
-    # the lid and its lashes shade the upper half; the game adds the wet highlight
-    col *= (1 - 0.55 * paint.smooth(0.08, 0.50, py) - 0.18 * paint.smooth(-0.22, -0.45, py))[..., None]
+    q = r / R
+    fibres = lambda k, wave: np.interp(ang + wave * np.sin(q * 9 + ang * 3), np.linspace(-np.pi, np.pi, k), rng.rand(k), period=2 * np.pi)
+    fib = fibres(150, 0.03) * 0.6 + fibres(60, 0.06) * 0.4
+    iris = iris * 0.80 + iris.mean() * 0.16      # seen through the wet front of the eye, never a lit glass bead
+    ic = iris * (0.70 + 0.70 * fib)[..., None]
+    # a paler, warmer ruff about the pupil, and light gathered in the half away from the sky
+    ic = paint.mix(ic, iris * np.array([1.6, 1.5, 1.4]) + [0.016, 0.012, 0.007], paint.smooth(0.70, 0.46, q + (fib - 0.5) * 0.18) * 0.6)
+    ic *= (1.05 + 0.60 * paint.smooth(0.15, -0.75, py / R))[..., None]
+    ic = paint.mix(ic, iris * 0.10, paint.smooth(0.80, 0.98, q) * 0.92)
+    col = paint.mix(col, ic, paint.smooth(1.06, 0.93, q))
+    col = paint.mix(col, (0.008, 0.007, 0.007), paint.smooth(0.43, 0.37, q))
     mat = scene.material(f"{name}_eyes", image=paint.save(f"{out}/{name}_eyes.jpg", col), rough=0.10)
     objs = []
     for s in ("l", "r"):
@@ -462,10 +478,12 @@ def lashes(body, look, out, name, length=1.0):
     for i in range(110):
         x = i * W * 2 / 110 + rng.rand() * 6
         top = H * 2 * (0.25 + rng.rand() * 0.45)
+        top += (H * 2 - top) * paint.smooth(0.55, 0.95, abs(x / W - 1))      # shorter to both corners
         lean = (x / (W * 2) - 0.5) * 30
         d.line([(x, H * 2), (x + lean * 0.4, (H * 2 + top) / 2), (x + lean, top)], fill=255, width=3)
-    d.rectangle([0, H * 2 - 8, W * 2, H * 2], fill=255)
+    d.rectangle([0, H * 2 - 34, W * 2, H * 2], fill=255)
     a = np.asarray(im.resize((W, H), Image.LANCZOS), np.float32) / 255
+    a = a * paint.smooth(0.78, 0.60, np.abs((np.arange(W) + 0.5) / W * 2 - 1))[None, :]
     rgba = np.zeros((H, W, 4), np.float32)
     rgba[..., :3] = np.array(look["hair"]) * 0.35
     rgba[..., 3] = a

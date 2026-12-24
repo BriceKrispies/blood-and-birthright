@@ -97,27 +97,6 @@ def hen(mb, x, y, z, yaw, tint=(0.86, 0.80, 0.70), peck=False):
     mb.pop()
 
 
-def pigeon(mb, x, y, z, yaw):
-    mb.push((x, y, z), yaw)
-    lumps(mb, 0.0, 0.085, 0.0, 0.07, (0.46, 0.48, 0.55), 0.8)
-    lumps(mb, 0.0, 0.16, 0.06, 0.032, (0.36, 0.40, 0.50))
-    mb.face("paint", [(-0.03, 0.09, -0.05), (0.03, 0.09, -0.05), (0.0, 0.07, -0.16)], tint=(0.2, 0.22, 0.26))
-    mb.pop()
-
-
-def bird(mb, x, y, z, yaw, span=0.7, lift=0.2):
-    """A bird on the wing, seen far off: two bent wings and a sliver of body."""
-    mb.push((x, y, z), yaw)
-    h = span / 2
-    for side in (-1, 1):
-        pts = [(0.0, 0.0, 0.09), (side * h * 0.55, h * lift, 0.02), (side * h, h * lift * 0.4, -0.12),
-               (side * h * 0.5, h * lift * 0.7, -0.08), (0.0, 0.0, -0.08)]
-        mb.face("iron", pts)
-        mb.face("iron", pts[::-1])
-    mb.box("iron", (0.0, 0.0, 0.0), 0.05, 0.04, 0.28)
-    mb.pop()
-
-
 def trough(mb, x, y, z, yaw, length=1.6):
     mb.push((x, y, z), yaw)
     mb.box("stone_old", (0, 0.14, 0), length, 0.1, 0.55, bevel=0.02)
