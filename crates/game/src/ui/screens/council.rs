@@ -100,7 +100,7 @@ fn hold_line(cx: &Cx<'_>, who: PersonId) -> Option<String> {
             format!("Rolf has made {object} an offer.")
         }
     } else if electors::firmness(w, who).is_some() {
-        format!("Nothing binds {object}: Rolf may buy {object}.")
+        format!("Nothing binds {object}: {} can be bought.", p.subject())
     } else {
         return None;
     };

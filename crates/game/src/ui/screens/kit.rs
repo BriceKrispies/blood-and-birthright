@@ -667,7 +667,7 @@ pub fn consequence(w: &World, action: &Action) -> String {
         Action::Present { .. } => parts.push("They will know what it says.".into()),
         Action::Talk { .. } => {}
         Action::Persuade { .. } => parts.push(format!(
-            "Her price: {} influence of your {}, for talk of you in your father's chest. Stores and archive both open.",
+            "Her price: {} of your {} influence. It opens the stores and the archive.",
             bb_sim::world::dialogue::FAMILY_PRICE,
             w.influence
         )),

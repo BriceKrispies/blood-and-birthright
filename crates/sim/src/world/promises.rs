@@ -147,10 +147,10 @@ pub fn price(w: &World, term: Term) -> String {
             gold.whole_gold()
         ),
         Term::GuildLiberties => {
-            format!("Takes guild carts crossing free, a quarter of the tolls, and no skimmed toll on {due}.")
+            format!("Takes a quarter of the bridge's takings, and an open count or no toll on {due}.")
         }
         Term::KeepSilence => {
-            format!("Takes no charge against Beran, in public or by proof, ever; held on {due}.")
+            format!("Takes no charge against Beran, in public or by proof, up to {due}.")
         }
     };
     let minds = if term.pledge() == Pledge::Tolls {
