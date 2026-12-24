@@ -353,6 +353,8 @@ impl DrawList {
         if n < 2 || width <= 0.0 {
             return;
         }
+        // Widths are given in local units, so a zoomed drawing keeps its proportions.
+        let width = width * self.xf.last().unwrap().scale;
         let segs = if closed { n } else { n - 1 };
         let seg_n: Vec<Vec2> = (0..segs)
             .map(|s| {

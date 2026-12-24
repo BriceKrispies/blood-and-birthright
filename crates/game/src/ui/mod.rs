@@ -448,6 +448,10 @@ pub struct Ui {
     pub text: TextSystem,
     /// The person close enough to deal with, set by the shell each frame.
     pub reach: Option<PersonId>,
+    /// Compass bearing the player faces, radians clockwise from north (0). Set by the shell each frame.
+    pub heading: f32,
+    /// The player's feet in the opening set's metres (x, z), for the minimap arrow. Set by the shell.
+    pub position: Option<Vec2>,
     stack: Vec<Screen>,
     pub settings: Settings,
     pub sel: Selection,
@@ -492,6 +496,8 @@ impl Ui {
         Ui {
             text: TextSystem::new(),
             reach: None,
+            heading: -0.436,
+            position: None,
             stack: vec![Screen::Title],
             settings: Settings::default(),
             sel: Selection::default(),
@@ -633,6 +639,8 @@ impl Ui {
                 time: self.time,
                 stack: &self.stack,
                 reach: self.reach,
+                heading: self.heading,
+                position: self.position,
             };
             screens::draw(&mut cx);
             std::mem::take(&mut cx.hits)

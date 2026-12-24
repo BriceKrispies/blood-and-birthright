@@ -36,6 +36,10 @@ pub struct Cx<'a> {
     pub stack: &'a [Screen],
     /// The person close enough to deal with.
     pub reach: Option<PersonId>,
+    /// Compass bearing the player faces, radians clockwise from north.
+    pub heading: f32,
+    /// The player's feet in the opening set's metres, x and z, when the shell knows them.
+    pub position: Option<Vec2>,
 }
 
 /// Options for a button.
@@ -45,6 +49,8 @@ pub struct Btn<'r> {
     pub tap: Tap,
     pub icon: Option<Icon>,
     pub primary: bool,
+    /// The bound key, shown as a key cap when a keyboard or mouse is in use.
+    pub key: Option<&'r str>,
 }
 
 impl<'r> Btn<'r> {
@@ -55,7 +61,12 @@ impl<'r> Btn<'r> {
             tap,
             icon: None,
             primary: false,
+            key: None,
         }
+    }
+    pub fn key(mut self, key: &'r str) -> Self {
+        self.key = Some(key);
+        self
     }
     pub fn primary(mut self) -> Self {
         self.primary = true;
@@ -90,6 +101,8 @@ pub enum Icon {
     Crown,
     Book,
     Heron,
+    Journal,
+    Sun,
 }
 
 impl<'a> Cx<'a> {
@@ -190,87 +203,53 @@ impl<'a> Cx<'a> {
         let hovered = self.hover == Some(hid);
         let pressed = self.pressed == Some(hid) && b.enabled;
         let shift = if pressed { 1.0 } else { 0.0 };
-        let draw_r = Rect::new(r.min.x, r.min.y + shift, r.w(), r.h());
+        let draw_r = Rect::new(r.min.x, r.min.y + shift, r.w(), r.h()).inset(1.0);
 
         let (fill_top, fill_bot, rim, ink) = if !b.enabled {
             (
-                theme::PANEL_LO.mix(theme::DISABLED, 0.4),
+                theme::PANEL_LO.mix(theme::DISABLED, 0.3),
                 theme::PANEL_LO,
-                theme::GOLD_DARK.alpha(0.6),
+                theme::GOLD_DARK.alpha(0.75),
                 theme::DISABLED_INK,
             )
         } else if b.primary {
             (
-                theme::PARCHMENT,
-                theme::PARCHMENT_SHADE,
-                theme::GOLD,
+                theme::PLAQUE_HI,
+                theme::PLAQUE,
+                theme::GOLD_LIGHT,
                 theme::INK_DARK,
             )
         } else if hovered || pressed {
             (
-                theme::PANEL_HI.mix(theme::GOLD, 0.12),
+                theme::PANEL_HI.mix(theme::GOLD, 0.16),
                 theme::PANEL,
-                theme::GOLD,
+                theme::GOLD_LIGHT,
                 theme::INK,
             )
         } else {
-            (theme::PANEL_HI, theme::PANEL, theme::GOLD, theme::INK)
+            (theme::PANEL_HI, theme::PANEL_LO, theme::GOLD, theme::INK)
         };
-        let fill_top = if pressed && b.enabled {
-            fill_top.mix(theme::PANEL_LO, 0.25)
-        } else {
-            fill_top
-        };
-        let fill_bot = if pressed && b.enabled {
-            fill_bot.mix(theme::PANEL_LO, 0.25)
-        } else {
-            fill_bot
-        };
-        let shape = super::draw::round_rect_points(draw_r, 4.0, self.list.px_per_dp);
-        // Gradient body: a fill, then a lighter top band.
-        self.list.fill_poly(&shape, fill_bot);
-        let top_band = Rect::new(
-            draw_r.min.x + 2.0,
-            draw_r.min.y + 2.0,
-            draw_r.w() - 4.0,
-            draw_r.h() * 0.5,
+        let dim = if pressed { 0.25 } else { 0.0 };
+        let (fill_top, fill_bot) = (
+            fill_top.mix(theme::PANEL_LO, dim),
+            fill_bot.mix(theme::PANEL_LO, dim),
         );
-        self.list.rect_gradient(
-            top_band,
-            fill_top.alpha(0.9),
-            fill_top.alpha(0.9),
-            fill_top.alpha(0.0),
-            fill_top.alpha(0.0),
-        );
-        self.list.stroke(&shape, 1.4, rim, true);
-        let inner = draw_r.inset(3.5);
-        self.list.stroke(
-            &super::draw::round_rect_points(inner, 2.0, self.list.px_per_dp),
-            0.7,
-            rim.alpha(0.5),
-            true,
-        );
+        self.list
+            .rect_gradient(draw_r.inset(2.0), fill_top, fill_top, fill_bot, fill_bot);
+        ornament::gold_frame(self.list, draw_r, 7.0, rim);
         if focused {
             let ring = super::draw::round_rect_points(draw_r.inset(-3.0), 6.0, self.list.px_per_dp);
             self.list.stroke(&ring, 2.0, theme::FOCUS, true);
         }
-        let mut text_r = draw_r.inset(10.0);
-        if let Some(icon) = b.icon {
-            let s = draw_r.h() * 0.36;
-            let ic = Rect::new(draw_r.min.x + 12.0, draw_r.center().y - s * 0.5, s, s);
-            let c = ic.center();
-            let col = if b.enabled {
-                theme::GOLD_LIGHT
-            } else {
-                theme::DISABLED_INK
-            };
-            draw_icon(self.list, icon, c, s * 0.5, col);
-            text_r.min.x = ic.max.x + 8.0;
-        }
-        let size = self.t(theme::BODY_DP);
-        let style =
-            TextStyle::new(size, if b.primary { Face::Bold } else { Face::Medium }, ink).align(Align::Center);
-        self.label(text_r, label, style);
+        let face = if b.primary { Face::Bold } else { Face::Medium };
+        let gold = if !b.enabled {
+            theme::DISABLED_INK
+        } else if b.primary {
+            theme::INK_DARK
+        } else {
+            theme::GOLD_LIGHT
+        };
+        self.prompt(draw_r.inset(8.0), b.icon, b.key, label, face, ink, gold);
         self.hits.push(Hit {
             id: hid,
             rect: abs,
@@ -300,54 +279,173 @@ impl<'a> Cx<'a> {
         });
     }
 
+    /// Lights a hand-drawn control while it is under the mouse, and rings it when it has focus.
+    pub fn hot(&mut self, key: &str, r: Rect) {
+        let k = id(key);
+        if self.hover == Some(k) || self.pressed == Some(k) {
+            self.list.rect(r.inset(3.0), theme::GOLD_LIGHT.alpha(0.09));
+        }
+        if self.focus == Some(k) {
+            let ring = super::draw::round_rect_points(r.inset(-2.0), 6.0, self.list.px_per_dp);
+            self.list.stroke(&ring, 2.0, theme::FOCUS, true);
+        }
+    }
+
     /// A tappable row of a list, drawn by the caller.
     pub fn hit_row(&mut self, key: &str, r: Rect, tap: Tap) {
         self.hit(key, r, tap, true);
     }
 
-    /// A framed dark panel with gold rules and notched corners.
+    /// Whether prompts name keys: a keyboard or mouse was used last.
+    pub fn keys(&self) -> bool {
+        self.device != Device::Touch
+    }
+
+    /// The width of a key cap for `key`.
+    pub fn key_width(&mut self, key: &str) -> f32 {
+        let st = TextStyle::new(self.t(theme::KEY_DP), Face::Medium, theme::INK);
+        (self.text.measure(key, &st, None).x + 14.0).max(self.t(theme::KEY_DP) * 1.6)
+    }
+
+    /// A key cap centred on `c`. Returns its width.
+    pub fn key_cap(&mut self, c: Vec2, key: &str) -> f32 {
+        let w = self.key_width(key);
+        let h = self.t(theme::KEY_DP) * 1.5;
+        let r = Rect::new(c.x - w * 0.5, c.y - h * 0.5, w, h);
+        ornament::key_cap(self.list, r);
+        let st = TextStyle::new(self.t(theme::KEY_DP), Face::Medium, theme::IVORY).align(Align::Center);
+        self.label(r, key, st);
+        w
+    }
+
+    /// Icon, key cap (only for keyboard and mouse) and words, centred together in `r`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn prompt(
+        &mut self,
+        r: Rect,
+        icon: Option<Icon>,
+        key: Option<&str>,
+        label: &str,
+        face: Face,
+        ink: Color,
+        mark: Color,
+    ) {
+        let key = key.filter(|_| self.keys());
+        let gap = 8.0;
+        let icon_w = if icon.is_some() {
+            (r.h() * 0.62).min(24.0) + gap
+        } else {
+            0.0
+        };
+        let key_w = match key {
+            Some(k) => self.key_width(k) + gap,
+            None => 0.0,
+        };
+        let style = TextStyle::new(self.t(theme::BODY_DP), face, ink);
+        let room = (r.w() - icon_w - key_w).max(10.0);
+        let style = self.fit(label, style, room);
+        let text_w = self.text.measure(label, &style, None).x.min(room);
+        let mut x = r.min.x + ((r.w() - icon_w - key_w - text_w) * 0.5).max(0.0);
+        if let Some(icon) = icon {
+            let s = icon_w - gap;
+            draw_icon(
+                self.list,
+                icon,
+                Vec2::new(x + s * 0.5, r.center().y),
+                s * 0.45,
+                mark,
+            );
+            x += icon_w;
+        }
+        if let Some(k) = key {
+            self.key_cap(Vec2::new(x + (key_w - gap) * 0.5, r.center().y), k);
+            x += key_w;
+        }
+        if !label.is_empty() {
+            self.label(Rect::new(x, r.min.y, text_w + 2.0, r.h()), label, style);
+        }
+    }
+
+    /// A great panel: woven cloth, a double gold rule and gold scrollwork in the corners.
     pub fn panel(&mut self, r: Rect) {
-        let shape = super::draw::round_rect_points(r, 3.0, self.list.px_per_dp);
+        ornament::weave(
+            self.list,
+            r,
+            theme::PANEL_HI.alpha(0.97),
+            theme::PANEL_LO.alpha(0.98),
+        );
+        ornament::gold_frame(self.list, r, 8.0, theme::GOLD);
+        let s = (r.w().min(r.h()) * 0.16).min(42.0);
+        if s >= 16.0 {
+            for (c, d) in [
+                (r.min, Vec2::new(1.0, 1.0)),
+                (Vec2::new(r.max.x, r.min.y), Vec2::new(-1.0, 1.0)),
+                (r.max, Vec2::new(-1.0, -1.0)),
+                (Vec2::new(r.min.x, r.max.y), Vec2::new(1.0, -1.0)),
+            ] {
+                ornament::filigree(self.list, c + d * 3.0, d, s, theme::GOLD.alpha(0.85));
+            }
+        }
+    }
+
+    /// A small dark plate behind text that lies over the world.
+    pub fn plate(&mut self, r: Rect) {
+        self.list.rect(r.inset(-2.0), Color::rgba(0, 0, 0, 70));
         self.list.rect_gradient(
             r,
-            theme::PANEL_HI.alpha(0.96),
-            theme::PANEL.alpha(0.96),
-            theme::PANEL_LO.alpha(0.98),
-            theme::PANEL.alpha(0.96),
+            theme::PANEL_HI.alpha(0.9),
+            theme::PANEL_HI.alpha(0.9),
+            theme::PANEL_LO.alpha(0.92),
+            theme::PANEL_LO.alpha(0.92),
         );
-        let _ = shape;
-        ornament::gold_frame(self.list, r, 9.0, theme::GOLD);
+        ornament::gold_frame(self.list, r, 7.0, theme::GOLD);
     }
 
-    /// Darker parchment for the left leaf of the Journal.
+    /// Darker cloth for the left leaf of the Journal.
     pub fn parchment_dark(&mut self, r: Rect, _lit: bool) {
-        self.list
-            .rect_gradient(r, theme::PANEL_HI, theme::PANEL, theme::PANEL_LO, theme::PANEL);
-        ornament::gold_frame(self.list, r, 8.0, theme::GOLD_DARK);
+        ornament::weave(self.list, r, theme::PANEL_HI, theme::PANEL_LO);
+        ornament::gold_frame(self.list, r.inset(5.0), 9.0, theme::GOLD);
     }
 
-    /// Parchment for the bound book and letters.
+    /// Vellum for the bound book and letters.
     pub fn parchment(&mut self, r: Rect) {
         self.list.rect_gradient(
             r,
-            theme::PARCHMENT,
-            theme::PARCHMENT_SHADE.mix(theme::PARCHMENT, 0.5),
-            theme::PARCHMENT_SHADE,
-            theme::PARCHMENT,
+            theme::PAGE,
+            theme::PAGE.mix(theme::PAGE_SHADE, 0.45),
+            theme::PAGE_SHADE,
+            theme::PAGE,
         );
-        ornament::gold_frame(self.list, r, 8.0, theme::GOLD_DARK);
+        ornament::gold_frame(self.list, r.inset(5.0), 9.0, theme::GOLD_DARK);
     }
 
-    /// A portrait of a person: the registered texture if any, otherwise the silhouette.
+    /// What the illustration of a person needs to know.
+    pub fn sitter(&self, who: PersonId) -> portrait::Sitter {
+        let p = self.world.people.get(&who);
+        portrait::Sitter {
+            who,
+            age: p.map_or(30, |p| self.world.now.date().year - p.born),
+            woman: p.is_some_and(|p| p.pronoun == bb_sim::world::Pronoun::She),
+            alive: p.is_none_or(|p| p.alive),
+        }
+    }
+
+    /// A portrait of a person: the registered texture if any, otherwise the illustration.
     pub fn portrait(&mut self, who: PersonId, c: Vec2, r: f32) {
         let has = self.portraits.contains_key(&who);
-        let tint = portrait_tint(who);
-        portrait::portrait(self.list, c, r, has, tint);
+        let sitter = self.sitter(who);
+        portrait::portrait(self.list, c, r, has, sitter);
     }
 
     /// The heading strip of a panel, centred.
     pub fn title(&mut self, r: Rect, s: &str, size: f32, face: Face) {
         let style = TextStyle::new(self.t(size), face, theme::GOLD_LIGHT).align(Align::Center);
+        self.label(r, s, style);
+    }
+
+    /// A heading centred in `r` in the given colour.
+    pub fn title_in(&mut self, r: Rect, s: &str, size: f32, face: Face, color: Color) {
+        let style = TextStyle::new(self.t(size), face, color).align(Align::Center);
         self.label(r, s, style);
     }
 
@@ -379,13 +477,6 @@ pub fn min_target(r: Rect) -> Rect {
     Rect::new(c.x - w * 0.5, c.y - h * 0.5, w, h)
 }
 
-/// A colour for a person's silhouette, so people read apart. Muted, dark.
-pub fn portrait_tint(who: PersonId) -> Color {
-    let v = who.0 as u32;
-    let hue = [0x2c3e5c, 0x4a3a2c, 0x3b4a3a, 0x4a2f33, 0x2f3d4d, 0x3c3a4f];
-    Color::hex(hue[(v as usize) % hue.len()])
-}
-
 /// Draws an icon in the square of half-size `s` centred on `c`.
 pub fn draw_icon(list: &mut DrawList, icon: Icon, c: Vec2, s: f32, color: Color) {
     match icon {
@@ -393,6 +484,13 @@ pub fn draw_icon(list: &mut DrawList, icon: Icon, c: Vec2, s: f32, color: Color)
             let r = Rect::new(c.x - s, c.y - s * 0.7, s * 2.0, s * 1.4);
             ornament::envelope(list, r, color.alpha(0.2), color);
         }
+        Icon::Journal => ornament::book(
+            list,
+            Rect::new(c.x - s * 1.1, c.y - s * 0.85, s * 2.2, s * 1.7),
+            theme::GOLD_DARK,
+            color,
+        ),
+        Icon::Sun => ornament::sun(list, c, s, color),
         Icon::Chevron => ornament::chevron_right(list, c, s * 1.6, color),
         Icon::Coin => ornament::coin(list, c, s),
         Icon::Check => ornament::check(list, c, s * 0.8, color),
@@ -403,9 +501,9 @@ pub fn draw_icon(list: &mut DrawList, icon: Icon, c: Vec2, s: f32, color: Color)
         Icon::Crown => ornament::crown(list, c, s, color),
         Icon::Book => ornament::book(
             list,
-            Rect::new(c.x - s, c.y - s * 0.8, s * 2.0, s * 1.6),
+            Rect::new(c.x - s * 1.1, c.y - s * 0.85, s * 2.2, s * 1.7),
+            theme::GOLD_DARK,
             color,
-            theme::PARCHMENT,
         ),
         Icon::Heron => ornament::heron_shield(list, Rect::new(c.x - s * 0.8, c.y - s, s * 1.6, s * 2.0)),
     }
