@@ -58,7 +58,7 @@ class Actor:
         def mix(rest, to):
             return [rest[k] * (1 - g) + to[k] * g - opening * 14 for k in range(3)]
         curls = [mix(rest, to) for rest, to in zip(((-4, 2, 2), (0, 6, 3), (4, 9, 4), (7, 10, 5)), self.grip_curls(grip["x"]))]
-        self.fingers(pose, s, curls, thumb=tuple(mix((0, 3, 4), grip["thumb"])))
+        self.fingers(pose, s, curls, thumb=tuple(mix((17, 7, 9), grip["thumb"])))
 
     def solve_pinch(self, s):
         """A grip on the letter: thumb pad on one face, finger pads and every other finger on the far side.
@@ -190,9 +190,9 @@ class Actor:
     def relaxed(self, pose, s, more=0.0):
         if self.loose:      # townsfolk at ease: fingers together and curled, not spread
             self.fingers(pose, s, [(14 + more, 22 + more, 14), (20 + more, 30 + more, 18), (24 + more, 34 + more, 20), (28 + more, 38 + more, 24)],
-                         thumb=(3, 9, 12))
+                         thumb=(17, 10, 12))
             return
-        self.fingers(pose, s, [(-4 + more, 2 + more, 2), (0 + more, 6 + more, 3), (4 + more, 9 + more, 4), (7 + more, 10 + more, 5)])
+        self.fingers(pose, s, [(2 + more, 9 + more, 5), (6 + more, 14 + more, 7), (10 + more, 18 + more, 9), (13 + more, 21 + more, 11)], thumb=(17, 7, 9))
 
     def hand(self, pose, s, along, palm):
         """Orient the hand so the fingers point `along` with the palm facing `palm`."""
@@ -234,10 +234,10 @@ class Actor:
         """How this person stands when doing nothing with their hands."""
         waist = self.sk.head["thigh_l"].z + 0.13
         if self.style == "folded":
-            for s, sign, dy, dz in (("l", 1, -0.035, -0.005), ("r", -1, -0.066, 0.020)):
-                w = pose.point("spine1", Vector((sign * 0.085, self.belly + dy, waist + dz)))
-                self.reach(pose, s, w, (-sign, -0.02, -0.34), (0, 1, 0.05), elbow=(0, 0.25, -0.9))
-                self.fingers(pose, s, [(12, 24, 16), (20, 32, 18), (28, 36, 20), (34, 40, 22)], thumb=(4, 10, 14))
+            for s, sign, dy, dz in (("l", 1, -0.030, -0.005), ("r", -1, -0.082, 0.014)):
+                w = pose.point("spine1", Vector((sign * 0.100, self.belly + dy, waist + dz)))
+                self.reach(pose, s, w, (-sign, -0.20, -0.30), (-sign * 0.2, 1, 0.05), elbow=(sign * 0.35, 0.15, -0.55))
+                self.fingers(pose, s, [(12, 24, 16), (20, 32, 18), (28, 36, 20), (34, 40, 22)], thumb=(17, 10, 12))
             return
         if self.style == "belt":
             w = pose.point("spine1", Vector((-0.175, self.belly + 0.035, waist - 0.015)))
@@ -441,7 +441,7 @@ def speaking_hand(a, p, s, rest, along0, palm0, curls0, g, beat):
     a.reach(p, s, wrist, along, palm, elbow=(0, 0.7, -0.5))
     open_ = [(3, 8, 6), (7, 13, 9), (11, 18, 12), (15, 23, 15)]
     curls = [[c0 * (1 - g) + c1 * g for c0, c1 in zip(x, y)] for x, y in zip(curls0, open_)]
-    a.fingers(p, s, curls, thumb=(0 - 6 * g, 6 - 5 * g, 8 - 5 * g), spread=4.5 * g)
+    a.fingers(p, s, curls, thumb=(17 - 13 * g, 7 - 5 * g, 9 - 5 * g), spread=4.5 * g)
 
 def talk(a, seconds=4.0):
     out = []

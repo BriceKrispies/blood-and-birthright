@@ -12,9 +12,12 @@ def values(j, blob, index):
     a = j["accessors"][index]
     view = j["bufferViews"][a["bufferView"]]
     width = {"SCALAR": 1, "VEC3": 3, "VEC4": 4}[a["type"]]
-    assert a["componentType"] == 5126 and view.get("byteStride", width * 4) == width * 4
+    kind = {5120: "<i1", 5121: "<u1", 5122: "<i2", 5123: "<u2", 5126: "<f4"}[a["componentType"]]
+    size = np.dtype(kind).itemsize
+    assert view.get("byteStride", width * size) == width * size
     start = view.get("byteOffset", 0) + a.get("byteOffset", 0)
-    return np.frombuffer(blob, "<f4", a["count"] * width, start).reshape(a["count"], width)
+    v = np.frombuffer(blob, kind, a["count"] * width, start).reshape(a["count"], width)
+    return v / np.iinfo(kind).max if a.get("normalized") else v
 
 def matrix(t, q, s):
     x, y, z, w = q / np.linalg.norm(q)

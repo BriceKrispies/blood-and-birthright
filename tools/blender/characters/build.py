@@ -2,7 +2,7 @@
 
 usage: python build.py <name> [--preview] [--lod]
 """
-import os, sys, json, time
+import os, sys, json, struct, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import bpy
@@ -21,7 +21,7 @@ def slim(objs, budget, floor=0.0):
     total = scene.tris(objs)
     if total <= budget:
         return
-    big = [o for o in objs if scene.tris([o]) > 500 and "_net_" not in o.name]
+    big = [o for o in objs if scene.tris([o]) > 500 and "_net_" not in o.name and o.name not in ("hat", "hood", "veil_cap")]
     spare = budget - (total - scene.tris(big))
     ratio = max(floor, spare / scene.tris(big))
     for o in big:
@@ -46,17 +46,18 @@ def build(name):
     P["held"] = {s: pre.solve_wrap(s, r) for s, (_, r) in P.get("hold", {}).items()}
     P["palm"] = {s: pre.palm[s].copy() for s in "lr"}
     cloth_objs, cloth_bones, sockets, skin_faces = mod.outfit(b, work, P) if P["outfit"] in ("folk", "edric") else mod.outfit(b, work)
-    face = skin.Skin(b, skin_faces, P["look"], work, name, P.get("skin_size", 1024)).objs
+    factors = P["factors"] = {}
+    hair_obj, brow_obj = hair.make(b, P, work, name, factors)
+    cover = [([v.co[:] for v in o.data.vertices], [list(p.vertices) for p in o.data.polygons]) for o in cloth_objs + hair_obj if not o.name.endswith("_beard")]
+    face = skin.Skin(b, skin_faces, P["look"], work, name, P.get("skin_size", 1024), cover).objs
     face += skin.teeth(b, work, name)
     face += skin.lashes(b, P["look"], work, name, P.get("lash", 1.0))
     eye_objs = skin.eyes(b, P["look"], work, name)
-    hair_obj = (hair.folk(b, P["look"]["hair"], work, name, P["hair_style"], P.get("beard", 0.0)) if P["hair"] == "folk" else getattr(hair, P["hair"])(b, P["look"]["hair"], work, name))
     if P.get("budget"):
-        # the head gets what the clothes can spare: a face is what people are told apart by
-        hair_tris = scene.tris(hair_obj if isinstance(hair_obj, list) else [hair_obj])
-        slim(cloth_objs, max(3200, 5600 - hair_tris // 2), floor=0.92)
-        spent = scene.tris(cloth_objs + eye_objs) + hair_tris
-        slim(face, max(P["budget"] - 1500, min(8200, 11900 - spent)))
+        # a face is what people are told apart by, so the clothes give way first
+        slim(cloth_objs, 4600, floor=0.90)
+        slim(face, P.get("face_budget", 5200))
+    face += brow_obj
 
     bones = dict(b.bones)
     bones.update(cloth_bones)
@@ -77,10 +78,11 @@ def build(name):
     sk.build()
 
     head = rig.join(face, f"{name}_face")
-    rest = rig.join(eye_objs + (hair_obj if isinstance(hair_obj, list) else [hair_obj]) + cloth_objs, f"{name}_costume")
-    for o in (head, rest):
+    rest = rig.join(eye_objs + cloth_objs, f"{name}_costume")
+    crown = rig.join(hair_obj, f"{name}_hair")
+    for o in (head, rest, crown):
         sk.bind(o)
-    return b, sk, [head, rest], P
+    return b, sk, [head, rest, crown], P
 
 def clips(name, sk, P, b):
     a = anim.Actor(sk, P.get("grip_end", "near"))
@@ -132,6 +134,67 @@ def clips(name, sk, P, b):
     table[name] = info
     json.dump(table, open(path, "w"), indent=1, sort_keys=True)
 
+def finish(path, factors):
+    """Give each hair material its own colour (the strand sheet is grey and the same for everyone), then store weights,
+    colours, texture places and turns in the small whole-number forms glTF allows. The game rounds the first two to
+    bytes anyway."""
+    raw = open(path, "rb").read()
+    n = struct.unpack("<I", raw[12:16])[0]
+    j = json.loads(raw[20:20 + n])
+    blob = raw[28 + n:]
+    for m in j["materials"]:
+        if m["name"] in factors:
+            m["pbrMetallicRoughness"]["baseColorFactor"] = [round(x, 5) for x in factors[m["name"]]] + [1.0]
+    wide = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+    kind = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
+    views = [blob[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]] for v in j["bufferViews"]]
+    done = set()
+    def pack(i, to, how):
+        a = j["accessors"][i]
+        if i in done or "bufferView" not in a or "sparse" in a:
+            return
+        done.add(i)
+        k = wide[a["type"]]
+        x = np.frombuffer(views[a["bufferView"]], kind[a["componentType"]], a["count"] * k).reshape(-1, k)
+        if a["componentType"] != 5126 and a.get("normalized"):
+            x = x.astype(np.float64) / np.iinfo(kind[a["componentType"]]).max
+        x = how(x)
+        if x is None:
+            return
+        views[a["bufferView"]] = x.astype(kind[to]).tobytes()
+        a["componentType"] = to
+        a["normalized"] = True
+        a.pop("min", None), a.pop("max", None)
+    def shares(x):
+        x = x / np.maximum(x.sum(1, keepdims=True), 1e-9) * 255
+        low = np.floor(x)
+        order = np.argsort(np.argsort(-(x - low), 1), 1)
+        return low + (order < (255 - low.sum(1, keepdims=True)))
+    for m in j["meshes"]:
+        for p in m["primitives"]:
+            at = p["attributes"]
+            for key, to, how in (("WEIGHTS_0", 5121, shares), ("COLOR_0", 5121, lambda x: np.round(np.clip(x, 0, 1) * 255)),
+                                 ("JOINTS_0", 5121, lambda x: x),
+                                 ("TEXCOORD_0", 5123, lambda x: np.round(x * 65535) if x.min() >= 0 and x.max() <= 1 else None)):
+                if key in at:
+                    pack(at[key], to, how)
+                    if key == "JOINTS_0":
+                        j["accessors"][at[key]].pop("normalized", None)
+    for a in j.get("animations", []):
+        for c in a["channels"]:
+            if c["target"]["path"] == "rotation":
+                pack(a["samplers"][c["sampler"]]["output"], 5122, lambda x: np.round(x * 32767))
+    body = b""
+    for v, data in zip(j["bufferViews"], views):
+        v["byteOffset"], v["byteLength"] = len(body), len(data)
+        v.pop("byteStride", None)
+        body += data + bytes(-len(data) % 4)
+    j["buffers"][0]["byteLength"] = len(body)
+    text = json.dumps(j, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    open(path, "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(body)) + struct.pack("<I4s", len(text), b"JSON") + text
+                           + struct.pack("<I4s", len(body), b"BIN\0") + body)
+
 def main():
     name = sys.argv[1]
     t = time.time()
@@ -150,11 +213,12 @@ def main():
                 packed.filepath = short
     bpy.ops.wm.save_as_mainfile(filepath=f"{ART}/{name}.blend", compress=True)
     rig.export(f"{ASSETS}/{name}.glb", [sk.obj] + objs)
+    finish(f"{ASSETS}/{name}.glb", P["factors"])
     print("built", name, round(time.time() - t), "s", os.path.getsize(f"{ASSETS}/{name}.glb"), "bytes")
     if P.get("lod"):
-        lod(name, sk, objs)
+        lod(name, sk, objs, P["factors"])
 
-def lod(name, sk, objs):
+def lod(name, sk, objs, factors):
     """The crowd version: one mesh under 4,000 triangles, small textures, no face shapes."""
     for o in objs:
         if o.data.shape_keys:
@@ -172,6 +236,7 @@ def lod(name, sk, objs):
     table[name + "_lod1"] = {k: v for k, v in table[name].items()}
     json.dump(table, open(path, "w"), indent=1, sort_keys=True)
     rig.export(f"{ASSETS}/{name}_lod1.glb", [sk.obj, one])
+    finish(f"{ASSETS}/{name}_lod1.glb", factors)
     print("lod", scene.tris([one]), os.path.getsize(f"{ASSETS}/{name}_lod1.glb"), "bytes")
 
 if __name__ == "__main__":

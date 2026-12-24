@@ -568,6 +568,9 @@ impl Renderer {
                         match x.surface {
                             Surface::Water => 1.0,
                             _ if ["leaf", "leaves", "canopy"].iter().any(|n| x.name.contains(n)) => 2.0,
+                            _ if x.name.ends_with("_skin") => 3.0,
+                            _ if ["_hair", "_beard", "_lashes"].iter().any(|n| x.name.ends_with(n)) => 4.0,
+                            _ if x.name.ends_with("_eyes") => 5.0,
                             _ => 0.0,
                         },
                         cloth as u32 as f32,

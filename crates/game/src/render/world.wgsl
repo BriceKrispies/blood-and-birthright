@@ -17,13 +17,15 @@ struct Frame {
 struct MaterialData {
     base: vec4f,
     emissive: vec4f, // w: cutoff
-    params: vec4f,   // metallic, roughness, 1 for water and 2 for leaves, cloth
+    params: vec4f,   // metallic, roughness, kind (1 water, 2 leaves, 3 skin, 4 hair, 5 eyes), cloth
 }
 @group(1) @binding(0) var<uniform> mat: MaterialData;
 @group(1) @binding(1) var albedo_tex: texture_2d<f32>;
 @group(1) @binding(2) var normal_tex: texture_2d<f32>;
 @group(1) @binding(3) var orm_tex: texture_2d<f32>;
 @group(1) @binding(4) var tex_sampler: sampler;
+
+fn is_kind(k: f32) -> bool { return abs(mat.params.z - k) < 0.5; }
 
 struct Bones { m: array<mat4x4f, 80> }
 @group(2) @binding(0) var<uniform> bones: Bones;
@@ -82,7 +84,7 @@ fn identity() -> mat4x4f {
 }
 // Winter leaves few on the twigs. Steady in space, so nothing flickers.
 fn fallen(uv: vec2f) -> bool {
-    return mat.params.z > 1.5 && frame.shadow.w > 0.0 && noise(uv * 23.0) < 0.55;
+    return is_kind(2.0) && frame.shadow.w > 0.0 && noise(uv * 23.0) < 0.55;
 }
 
 fn hash(p: vec2f) -> f32 {
@@ -95,6 +97,9 @@ fn noise(p: vec2f) -> f32 {
     let f = fract(p);
     let u = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2f(1.0, 0.0)), u.x), mix(hash(i + vec2f(0.0, 1.0)), hash(i + vec2f(1.0, 1.0)), u.x), u.y);
+}
+fn grain(p: vec2f) -> f32 {
+    return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715))));
 }
 fn fbm(p: vec2f) -> f32 {
     return noise(p) * 0.5 + noise(p * 2.03 + 7.1) * 0.25 + noise(p * 4.1 + 3.7) * 0.125 + noise(p * 8.2 + 1.9) * 0.0625;
@@ -180,6 +185,76 @@ fn water(world: vec3f) -> vec3f {
     return mix(deep, sky(normalize(vec3f(r.x, abs(r.y), r.z))), fresnel) + frame.sun_color.rgb * glint * sunlight(world, n);
 }
 
+fn luminance(c: vec3f) -> f32 { return dot(c, vec3f(0.2126, 0.7152, 0.0722)); }
+
+/// Skin, hair and eyes. A key light, the sky, and a cool light from behind, so that a head stands off its background.
+fn person(world: vec3f, gn: vec3f, n: vec3f, along: vec3f, view: vec3f, albedo: vec3f, orm: vec3f, strand: f32) -> vec3f {
+    let l = frame.sun_dir.xyz;
+    let nv = clamp(dot(n, view), 0.001, 1.0);
+    let raw = dot(n, l);
+    // The first centimetre lies inside the head's own shadow map error; step out of it toward the light.
+    let sun = sunlight(world + l * 0.012, gn);
+    let key = frame.sun_color.rgb;
+    let up = 0.5 + 0.5 * n.y;
+    let ambient = mix(frame.ground_color.rgb, frame.sky_color.rgb, up);
+    // The fill hangs over the viewer's shoulder on the sunny side, as in the rest of the scene.
+    let to_fill = frame.eye.xyz + l * 1.6 - world;
+    let fill_d = length(to_fill);
+    let fill_l = to_fill / fill_d;
+    let fill = key * 0.13 * pow(clamp(1.0 - fill_d / 7.0, 0.0, 1.0), 1.5);
+    let back = normalize(vec3f(-l.x, 0.35, -l.z));
+    let rim = pow(1.0 - nv, 2.5) * clamp(dot(n, back) * 0.7 + 0.4, 0.0, 1.0) * frame.sky_color.rgb * orm.r;
+
+    if is_kind(4.0) {
+        // Kajiya's two highlights: one from the surface of the strands, one tinted from inside them, each shifted along the lock.
+        let t1 = normalize(along + n * (0.10 + (strand - 0.4) * 0.6));
+        let t2 = normalize(along + n * (-0.16 + (strand - 0.4) * 0.6));
+        let soft = clamp((raw + 0.35) / 1.35, 0.0, 1.0);
+        var c = albedo / 3.14159 * key * soft * soft * sun;
+        c += ((vec3f(0.006) + albedo * 0.07) * lobe(t1, l, view, 60.0) + albedo * 0.18 * lobe(t2, l, view, 14.0)) * key * soft * sun;
+        let warm = clamp((dot(n, fill_l) + 0.3) / 1.3, 0.0, 1.0);
+        c += (albedo * warm + ((vec3f(0.012) + albedo * 0.10) * lobe(t1, fill_l, view, 40.0) + albedo * 0.18 * lobe(t2, fill_l, view, 10.0))) * fill * 1.4;
+        c += albedo * ambient * (0.45 + 0.55 * up) + rim * (0.05 + albedo * 0.8);
+        return c;
+    }
+    if is_kind(5.0) {
+        let wet = reflect(-view, n);
+        // Sun, sky and one steady window over the viewer's shoulder: a live eye always holds a light.
+        let window = normalize(view + vec3f(0.0, 0.55, 0.0) + cross(vec3f(0.0, 1.0, 0.0), view) * -0.45);
+        var c = albedo * (key / 3.14159 * max(raw, 0.0) * sun + ambient * 0.75 + fill * 1.2);
+        c += key * pow(max(dot(wet, l), 0.0), 400.0) * sun * 1.2;
+        c += (frame.sky_color.rgb + key * 0.10) * (smoothstep(0.962, 0.980, dot(wet, window)) * 1.7 + 0.015 * up);
+        return c;
+    }
+    // Skin. Red light travels farther under it: the edge of a shadow glows and never ends in grey.
+    let spread = vec3f(0.34, 0.16, 0.10);
+    let through = clamp((vec3f(raw) + spread) / (1.0 + spread), vec3f(0.0), vec3f(1.0));
+    let lit = through * mix(through, vec3f(1.0), 0.35) * pow(vec3f(sun), vec3f(0.75, 1.0, 1.1));
+    var c = albedo / 3.14159 * key * lit;
+    let near = clamp((vec3f(dot(n, fill_l)) + spread) / (1.0 + spread), vec3f(0.0), vec3f(1.0));
+    let open = mix(vec3f(orm.r), sqrt(vec3f(orm.r)) * vec3f(1.0, 0.86, 0.80), 0.6);
+    c += albedo * near * fill * open;
+    c += albedo * ambient * open;
+    // Two layers of shine: the broad one of skin and a tighter one of its oil.
+    let rough = clamp(orm.g, 0.3, 1.0);
+    let f = 0.028 + 0.35 * pow(1.0 - nv, 5.0);
+    let h = normalize(view + l);
+    let hf = normalize(view + fill_l);
+    c += f * key * max(raw, 0.0) * sun * (0.75 * gloss(max(dot(n, h), 0.0), rough) + 0.25 * gloss(max(dot(n, h), 0.0), rough * 0.62)) * 0.40;
+    c += f * fill * 3.5 * gloss(max(dot(n, hf), 0.0), rough * 0.9) * orm.r;
+    c += rim * (0.10 + albedo * 0.45);
+    return c;
+}
+fn lobe(t: vec3f, l: vec3f, v: vec3f, sharp: f32) -> f32 {
+    let th = dot(t, normalize(l + v));
+    return smoothstep(-1.0, 0.0, th) * pow(sqrt(max(1.0 - th * th, 0.0)), sharp);
+}
+fn gloss(nh: f32, rough: f32) -> f32 {
+    let a2 = rough * rough * rough * rough;
+    let d = nh * nh * (a2 - 1.0) + 1.0;
+    return a2 / (3.14159 * d * d);
+}
+
 @fragment fn fs_main(v: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     let texel = textureSample(albedo_tex, tex_sampler, v.uv);
     let nm = textureSample(normal_tex, tex_sampler, v.uv).xyz * 2.0 - 1.0;
@@ -191,10 +266,12 @@ fn water(world: vec3f) -> vec3f {
     var cover = 1.0;
     if cutout {
         cover = clamp((alpha - mat.emissive.w) / max(edge, 0.001) + 0.5, 0.0, 1.0);
+        // Far strands melt into a share of the pixel; a fine grain keeps that share from falling into steps.
+        if is_kind(4.0) { cover = clamp(alpha * 1.25 + (grain(v.clip.xy) - 0.5) * 0.24 - 0.06, 0.0, 1.0); }
         if cover <= 0.0 { discard; }
     }
     if fallen(v.uv) { discard; }
-    if mat.params.z > 0.5 && mat.params.z < 1.5 { return vec4f(finish(haze(water(v.world), v.world)), 1.0); }
+    if is_kind(1.0) { return vec4f(finish(haze(water(v.world), v.world)), 1.0); }
 
     // Shade painted into the set is sky that does not reach a corner. The sun, with shadows of its own, still does.
     // People carry their colours whole.
@@ -206,14 +283,18 @@ fn water(world: vec3f) -> vec3f {
     var gn = normalize(v.normal);
     if cutout { gn = normalize(gn + view * max(0.15 - dot(gn, view), 0.0)); } else if !front { gn = -gn; }
     let tg = normalize(v.tangent.xyz - gn * dot(gn, v.tangent.xyz) + vec3f(1e-5));
-    let n = normalize(tg * nm.x + cross(gn, tg) * v.tangent.w * nm.y + gn * nm.z);
+    let along = cross(gn, tg) * v.tangent.w;
+    let n = normalize(tg * nm.x + along * nm.y + gn * nm.z);
+    if is_kind(3.0) || is_kind(4.0) || is_kind(5.0) {
+        return vec4f(finish(haze(person(v.world, gn, n, along, view, albedo, orm.rgb, luminance(texel.rgb)), v.world)), cover);
+    }
     // Snow lies on what faces the sky. The painted shade under roofs keeps it out of rooms.
     let open_sky = smoothstep(0.62, 0.85, dot(v.color.rgb, vec3f(0.333)));
     let ragged = noise(v.world.xz * 1.7 + v.world.y) * 0.25;
     let snow = max(frame.shadow.w, 0.0) * v.color.a * open_sky * smoothstep(0.45 + ragged, 0.72 + ragged, n.y);
-    if mat.params.z > 1.5 && frame.shadow.w > 0.0 { albedo = vec3f(0.10, 0.075, 0.06); }
+    if is_kind(2.0) && frame.shadow.w > 0.0 { albedo = vec3f(0.10, 0.075, 0.06); }
     // The leaves are painted for October. From March to August the same leaf is green, the bright ones youngest.
-    if mat.params.z > 1.5 && frame.shadow.w < 0.0 {
+    if is_kind(2.0) && frame.shadow.w < 0.0 {
         let young = clamp(dot(albedo, vec3f(0.45, 0.45, 0.10)) * 2.2, 0.0, 1.0);
         albedo = mix(vec3f(0.018, 0.045, 0.010), vec3f(0.17, 0.26, 0.045), young);
     }
