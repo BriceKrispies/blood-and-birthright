@@ -452,7 +452,9 @@ fn sitting() -> World {
     let to = Spot::CouncilChamber;
     world.apply(me, Action::Travel { to }).unwrap();
     let at = world.vote_at;
-    world.apply(me, Action::WaitUntil { at }).unwrap();
+    while world.now < at {
+        world.apply(me, Action::WaitUntil { at }).unwrap();
+    }
     let step = CouncilMove::Enter;
     let _ = world.apply(me, Action::Council { step });
     assert!(world.session.is_some());

@@ -303,7 +303,19 @@ impl Player {
     fn wait(&mut self, until: Time) {
         self.errand("wait");
         self.does(Action::WaitUntil { at: until });
-        assert_eq!(self.game.world.now, until);
+        // Word of an offer may break in. This player hears it and waits on: to the same hour if the list still has
+        // it, or by the hour.
+        while self.game.world.now < until {
+            self.home();
+            self.errand("wait");
+            let same = Action::WaitUntil { at: until };
+            let hour = Action::WaitUntil {
+                at: self.game.world.now.plus_minutes(60),
+            };
+            let listed = self.find(&Self::act_key(&same));
+            self.does(if listed { same } else { hour });
+        }
+        assert!(self.game.world.now < until.plus_minutes(60));
         self.home();
     }
 

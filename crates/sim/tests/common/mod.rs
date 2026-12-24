@@ -20,13 +20,16 @@ pub fn to(w: &mut World, spot: Spot) {
     }
 }
 
+/// Waits until then, and goes on waiting whatever word comes in between.
+pub fn wait(w: &mut World, at: Time) {
+    go(w, Action::WaitUntil { at });
+    while w.now < at {
+        go(w, Action::WaitUntil { at });
+    }
+}
+
 pub fn at(w: &mut World, day: u32, hour: u32) {
-    go(
-        w,
-        Action::WaitUntil {
-            at: Time::at(1462, 10, day, hour, 0),
-        },
-    );
+    wait(w, Time::at(1462, 10, day, hour, 0));
 }
 
 pub fn step(w: &mut World, step: CouncilMove) {
@@ -37,12 +40,7 @@ pub fn step(w: &mut World, step: CouncilMove) {
 pub fn sit(w: &mut World, theme: Theme, answer: Answer) {
     to(w, Spot::CouncilChamber);
     if w.now < w.vote_at.plus_minutes(-45) {
-        go(
-            w,
-            Action::WaitUntil {
-                at: w.vote_at.plus_minutes(-45),
-            },
-        );
+        wait(w, w.vote_at.plus_minutes(-45));
     }
     step(w, CouncilMove::Enter);
     step(w, CouncilMove::Open);

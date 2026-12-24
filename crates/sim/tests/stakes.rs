@@ -205,7 +205,7 @@ fn a_promise_says_who_will_mind_and_what_breaking_it_costs() {
         go(&mut w, Action::Promise { to: who, term });
         // Long enough for Beran to have let it be known, and too short for Rolf's next morning.
         let later = w.now.plus_minutes(7 * 60);
-        go(&mut w, Action::WaitUntil { at: later });
+        wait(&mut w, later);
         for (p, was) in others.iter().zip(before) {
             let name = w.people[p].name.replace(" Vale", "");
             assert_eq!(
@@ -238,7 +238,7 @@ fn a_promise_says_who_will_mind_and_what_breaking_it_costs() {
         },
     );
     let later = bb_sim::Time::at(1462, 12, 10, 9, 0);
-    go(&mut w, Action::WaitUntil { at: later });
+    wait(&mut w, later);
     assert_eq!(influence - w.influence, 10);
 }
 
@@ -264,4 +264,27 @@ fn elinor_has_a_price_and_takes_it_once() {
     };
     let why = poor.check(EDRIC, &ask).expect_err("she is not paid").to_string();
     assert!(why.contains("10 influence"), "{why}");
+}
+
+#[test]
+fn a_wait_ends_when_an_offer_comes_that_can_still_be_answered() {
+    let mut w = World::new(1);
+    let noon = w.vote_at;
+    let before = noon.plus_minutes(-45);
+    go(&mut w, Action::WaitUntil { at: before });
+    assert!(w.now < before, "slept through Rolf's offer");
+    let heard = |w: &World| {
+        w.history
+            .iter()
+            .filter(|e| matches!(e.kind, EventKind::Approached { .. }) && e.known_by.contains(&EDRIC))
+            .count()
+    };
+    assert_eq!(heard(&w), 1);
+    // Whoever waits on has heard it, and is not held up by the same word twice.
+    let mut waits = 1;
+    while w.now < before {
+        go(&mut w, Action::WaitUntil { at: before });
+        waits += 1;
+    }
+    assert!(waits <= 3, "{waits} waits");
 }

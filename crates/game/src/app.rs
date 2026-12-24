@@ -671,9 +671,10 @@ impl App {
         {
             marks.push(staging::beside(who, self.game.walker.at, self.game.walker.yaw));
         }
-        // Where a place is full, whoever is spoken to steps up to the player.
+        // Where a place is full, whoever is spoken to steps up to the player. Someone asked after from afar does not.
         if let (Some(who), Stage::Speaker(_), false) = (speaking, scene_of, sitting)
             && !marks.iter().any(|m| m.who == who)
+            && self.game.world.locate(who) == self.game.world.player_spot
         {
             marks.push(staging::beside(who, self.game.walker.at, self.game.walker.yaw));
         }
