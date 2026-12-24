@@ -1084,10 +1084,9 @@ pub fn proxy_line(w: &World, by: PersonId, of: PersonId, name: Candidate) -> Str
     };
     let differs = w.verdict_of(by).candidate != name;
     match (by, differs) {
-        (person::OREN, true) => format!(
-            "I carry {owner}'s vote, and I was not asked to like it. {owner} names {him}. Those are the words. \
-             They are not mine."
-        ),
+        (person::OREN, true) => {
+            format!("I carry {owner}'s vote, and was not asked to like it: {him}. The word is not mine.")
+        }
         (person::OREN, false) => {
             format!("{owner}'s vote first: {him}. For once I need not argue with the person who sent me.")
         }

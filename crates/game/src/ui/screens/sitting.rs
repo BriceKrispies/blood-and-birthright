@@ -556,6 +556,14 @@ pub fn draw(cx: &mut Cx<'_>) {
             st.size = if st.face == Face::Italic { small } else { body };
         }
     }
+    // Where even that will not do, the reason is left to the seat, which tells it when pressed: what is said
+    // and what the herald cries stand on the first page.
+    if voter.is_some()
+        && said.last().is_some_and(|(_, st)| st.face == Face::Italic)
+        && kit::text_height(cx, &said, inner) + 10.0 > room - choices
+    {
+        said.pop();
+    }
     let need = kit::text_height(cx, &said, inner);
     // With one thing to do, everything but its button is the words'. With several they leave the choices
     // most of the room.

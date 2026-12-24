@@ -406,7 +406,7 @@ pub fn draw(cx: &mut Cx<'_>) {
     let mut paras = paras;
     let room = area.h() - head - 2.0 * pad;
     let under = if beside { 0.0 } else { choices + 8.0 };
-    if kit::text_height(cx, &paras, words_w) > room - under {
+    if kit::text_height(cx, &paras, words_w) + 10.0 > room - under {
         for (_, st) in &mut paras {
             st.size = cx.t(theme::MIN_TEXT_DP);
         }
