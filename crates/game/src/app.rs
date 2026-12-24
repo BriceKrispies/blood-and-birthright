@@ -71,6 +71,8 @@ impl Graphics {
         if surface.get_capabilities(&adapter).formats.contains(&plain) {
             config.format = plain;
         }
+        // One frame waiting at most, so the picture answers the hand promptly.
+        config.desired_maximum_frame_latency = 1;
         config.present_mode = wgpu::PresentMode::AutoVsync;
         surface.configure(&device, &config);
         let interface = UiRenderer::new(&device, config.format, 1024);
