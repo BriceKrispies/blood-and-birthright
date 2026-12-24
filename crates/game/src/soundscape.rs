@@ -8,9 +8,6 @@ use crate::{
 };
 use bb_sim::{EventKind, World, ids::person::YSABEL};
 
-/// Metres from one footfall to the next, half of the walking stride.
-const STEP: f32 = 0.67;
-
 #[derive(Default)]
 pub struct Soundscape {
     audio: Option<Audio>,
@@ -70,7 +67,7 @@ impl Soundscape {
             world.history.len()
         };
         self.heard = world.history.len();
-        let footfalls = (walker.distance / STEP) as u32;
+        let footfalls = (walker.steps * 2.0) as u32;
         let stepped = footfalls > self.footfalls;
         self.footfalls = footfalls;
         let turned = self.screen.replace(screen).filter(|old| *old != screen);
