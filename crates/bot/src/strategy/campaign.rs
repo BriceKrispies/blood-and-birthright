@@ -465,7 +465,7 @@ fn affairs(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
     }
     if seen.has("Today is") {
         if seen.has("Let time pass") {
-            if seen.has("Waiting for your answer") {
+            if seen.has("Waiting for your answer") || seen.has("Answer what is waiting") {
                 return press(ctx, seen, "see what waits", "Waiting", None);
             }
             return press(ctx, seen, "let time pass", "Let time pass", None);
