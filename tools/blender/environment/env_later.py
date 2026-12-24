@@ -12,7 +12,7 @@ MOSSY = (0.66, 0.67, 0.55)  # pale stone after some twenty winters
 
 def grown(P, asset, pos, yaw, factor=1.32):
     """A tree as it is in the early years, and the same tree grown for the later ones."""
-    with P.during("autumn", "winter"):
+    with P.during("spring", "autumn", "winter"):
         P.put(asset, pos, yaw)
     with P.during("later"):
         P.put(asset, pos, yaw, scale=factor)

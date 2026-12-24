@@ -645,7 +645,11 @@ def creeper(mb):
     # a spray by the far pier
     c = world(-2.4, 3.1, 0.46)
     vine(mb, [c, add(c, (0.35, -0.2, 0.1)), add(c, (0.4, -0.75, 0.12))], 0.07, 50, (0.45, 0, 0.9))
-    # fallen leaves on the floor
+    return mb
+
+
+def fallen_leaves(mb):
+    """What the creeper drops on the arcade floor in autumn."""
     for _ in range(140):
         u = mb.rng.uniform(-0.2, 2.4)
         p = stub_point(u, 0.012, abs(mb.rng.gauss(0.05, 0.35)))

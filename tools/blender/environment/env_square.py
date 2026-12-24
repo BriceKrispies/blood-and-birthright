@@ -298,7 +298,7 @@ def build_all():
     ground(ground_mb)
     mb = MB("square_furniture")
     goods, shut, later = MB("square_goods"), MB("square_covers"), MB("square_wares")
-    SEASONAL.update({("autumn",): [goods], ("winter",): [shut], ("later",): [later]})
+    SEASONAL.update({("spring", "autumn"): [goods], ("winter",): [shut], ("later",): [later]})
     platform(mb)
     kinds = [[RED, GRAPE, ORANGE], [GREEN, RED, ORANGE], [ORANGE, GREEN], [RED, GRAPE, GREEN], [WHITE_GRAPE, RED],
              [ORANGE, RED, GREEN], [GREEN, GRAPE]]

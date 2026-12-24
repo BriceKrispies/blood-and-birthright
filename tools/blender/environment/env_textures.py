@@ -599,24 +599,108 @@ def planks():
 
 
 def meadow():
-    """Autumn turf underfoot: short blades, worn patches and a few fallen leaves."""
+    """Turf underfoot, the same the year round: short blades and worn, drier patches. What the season drops or
+    grows on it (leaves, tufts, flowers) lies on top and is dated."""
     n = 512
     blades = noise(n, 191, 1.2, (5.0, 1.0))
     fine = noise(n, 192, 0.6)
     patch = noise(n, 193, 2.6)
-    dry = np.clip((noise(n, 194, 2.2) - 0.45) * 2.6, 0, 1)[..., None]
-    alb = np.array([0.27, 0.30, 0.11]) * (1 - dry) + np.array([0.46, 0.37, 0.15]) * dry
-    alb = alb * ((0.7 + 0.6 * blades) * (0.85 + 0.3 * fine) * (0.85 + 0.3 * patch))[..., None]
-    img = _img(alb)
+    dry = np.clip((noise(n, 194, 2.2) - 0.58) * 2.4, 0, 1)[..., None]
+    alb = np.array([0.23, 0.29, 0.11]) * (1 - dry) + np.array([0.34, 0.33, 0.15]) * dry
+    alb = alb * ((0.7 + 0.6 * blades) * (0.85 + 0.3 * fine) * (0.88 + 0.24 * patch))[..., None]
+    emit("meadow", alb, blades * 0.3 + fine * 0.2, depth=3.0)
+
+
+def litter():
+    """Fallen leaves, lying thick in places: a cutout laid over turf and earth in autumn."""
+    n = 512
+    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     rng = rng_for(195)
-    for _ in range(170):
-        x, y = rng.uniform(8, n - 8), rng.uniform(8, n - 8)
-        r, a = rng.uniform(3.5, 7.0), rng.uniform(0, 6.3)
-        col = [(150, 74, 20), (168, 118, 30), (128, 52, 18), (120, 92, 40)][int(rng.integers(4))]
-        d.polygon([(x + r * math.cos(a + k * math.pi / 2) * (1.0 if k % 2 == 0 else 0.5),
-                    y + r * math.sin(a + k * math.pi / 2) * (1.0 if k % 2 == 0 else 0.5)) for k in range(4)], fill=col)
-    emit("meadow", np.asarray(img).astype(float) / 255.0, blades * 0.3 + fine * 0.2, depth=3.0)
+    for _ in range(150):
+        a, rr = rng.uniform(0, 2 * math.pi), rng.uniform(0, 1) ** 0.7
+        x, y = n / 2 + rr * n * 0.45 * math.cos(a), n / 2 + rr * n * 0.45 * math.sin(a)
+        _leaf(d, x, y, rng.uniform(13.0, 22.0), rng.uniform(-3.1, 3.1),
+              LEAF_COLOURS[int(rng.integers(4))], rng.uniform(0.7, 1.0))
+    img = img.resize((256, 256), Image.LANCZOS)
+    _bleed(img, (0.55, 0.25, 0.07)).save(os.path.join(TEX_DIR, "litter_alpha.png"), optimize=True)
+
+
+def tufts():
+    """Spring ground cover for crossed cards: a clump of grass blades with daisies, buttercups and speedwell.
+    The left half carries flowers, the right half is grass alone."""
+    w, h = 1024, 512
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    rng = rng_for(196)
+    for half in (0, 1):
+        for _ in range(95):
+            x = half * 512 + 256 + rng.normal(0, 90)
+            x = min(max(x, half * 512 + 40), half * 512 + 472)
+            top = rng.uniform(90, 400)
+            lean = rng.uniform(-70, 70)
+            tip = min(max(x + lean, half * 512 + 8), half * 512 + 504)
+            g = int(rng.uniform(100, 180))
+            d.polygon([(x - 11, h), (x + 11, h), (tip, top)], fill=(int(g * 0.46), int(g * 0.76), int(g * 0.22), 255))
+    for k in range(24):
+        x, y = rng.uniform(60, 450), rng.uniform(100, 330)
+        col = [(250, 248, 235), (250, 248, 235), (245, 200, 30), (110, 130, 230)][k % 4]
+        d.line([(x, h - 60), (x, y)], fill=(70, 120, 30, 255), width=8)
+        r = rng.uniform(17, 27)
+        for p in range(6):
+            a = 2 * math.pi * p / 6
+            d.ellipse([x + r * 0.7 * math.cos(a) - r * 0.55, y + r * 0.7 * math.sin(a) - r * 0.55,
+                       x + r * 0.7 * math.cos(a) + r * 0.55, y + r * 0.7 * math.sin(a) + r * 0.55], fill=col + (255,))
+        d.ellipse([x - r * 0.45, y - r * 0.45, x + r * 0.45, y + r * 0.45], fill=(235, 170, 20, 255))
+    img = img.resize((256, 128), Image.LANCZOS)
+    _bleed(img, (0.22, 0.38, 0.08)).save(os.path.join(TEX_DIR, "tuft_alpha.png"), optimize=True)
+
+
+def signs():
+    """Painted shop and way signs, four to the sheet: a ferry boat, a loaf, a boot and a tankard, each flat
+    bright shapes that read from across a street."""
+    n = 1024
+    img = Image.new("RGB", (n, n), (226, 210, 170))
+    d = ImageDraw.Draw(img)
+
+    def cell(i):
+        return (i % 2) * 512, (i // 2) * 512
+
+    def P_(o, pts):
+        return [(o[0] + x, o[1] + y) for x, y in pts]
+
+    grounds = [(226, 210, 170), (120, 36, 28), (38, 66, 52), (36, 48, 82)]
+    for i, col in enumerate(grounds):
+        x, y = cell(i)
+        d.rectangle([x, y, x + 511, y + 511], fill=col)
+        d.rectangle([x + 18, y + 18, x + 493, y + 493], outline=(196, 150, 60), width=16)
+    o = cell(0)  # the ferry: a boat with its ferryman poling, on three waves
+    dark, wood = (60, 34, 20), (140, 80, 36)
+    d.polygon(P_(o, [(52, 290), (460, 290), (400, 372), (120, 372)]), fill=wood, outline=dark, width=12)
+    d.line(P_(o, [(62, 290), (450, 290)]), fill=dark, width=18)
+    d.ellipse([o[0] + 214, o[1] + 92, o[0] + 276, o[1] + 154], fill=dark)
+    d.polygon(P_(o, [(208, 286), (222, 160), (272, 160), (296, 286)]), fill=(150, 44, 30))
+    d.line(P_(o, [(350, 70), (196, 346)]), fill=dark, width=18)
+    d.line(P_(o, [(250, 190), (318, 140)]), fill=(150, 44, 30), width=26)
+    for k, yy in enumerate((398, 430, 462)):
+        pts = [(46 + 20 * j + 10 * k, yy + 13 * math.sin(j * 1.25)) for j in range(21)]
+        d.line(P_(o, pts), fill=(36, 74, 130), width=15, joint="curve")
+    o = cell(1)  # a loaf
+    d.ellipse([o[0] + 80, o[1] + 150, o[0] + 432, o[1] + 380], fill=(214, 160, 76), outline=(70, 36, 16), width=14)
+    for k in range(3):
+        x = 170 + 80 * k
+        d.line(P_(o, [(x, 190), (x - 34, 300)]), fill=(120, 70, 30), width=22)
+    o = cell(2)  # a boot
+    d.polygon(P_(o, [(170, 80), (300, 80), (290, 280), (420, 330), (430, 400), (170, 400)]), fill=(196, 140, 70),
+              outline=(30, 20, 12), width=14)
+    d.rectangle([o[0] + 164, o[1] + 390, o[0] + 438, o[1] + 430], fill=(30, 20, 12))
+    o = cell(3)  # a tankard
+    d.ellipse([o[0] + 296, o[1] + 190, o[0] + 420, o[1] + 340], outline=(214, 196, 150), width=34)
+    d.rectangle([o[0] + 130, o[1] + 150, o[0] + 334, o[1] + 420], fill=(176, 180, 190), outline=(20, 20, 30), width=14)
+    for cx in (156, 212, 268, 316):
+        d.ellipse([o[0] + cx - 44, o[1] + 96, o[0] + cx + 44, o[1] + 184], fill=(245, 240, 222))
+    img = img.resize((512, 512), Image.LANCZOS)
+    img.save(os.path.join(TEX_DIR, "signs_albedo.jpg"), quality=86, optimize=True)
 
 
 def oak():
@@ -746,6 +830,9 @@ def build_all():
     foliage()
     planks()
     meadow()
+    litter()
+    tufts()
+    signs()
     oak()
     thatch()
     dirt()

@@ -23,7 +23,7 @@ MAX_BYTES = 4 * 1024 * 1024
 MAX_SCENE = 8 * 1024 * 1024
 MAX_SCENE_TRIANGLES = 300000
 OPENING_BYTES = 13_000_000
-SEASONS = ("autumn", "winter", "later")
+SEASONS = ("spring", "autumn", "winter", "later")
 DATED = ("instances", "collision_boxes", "walkable_areas", "props", "moving")
 
 

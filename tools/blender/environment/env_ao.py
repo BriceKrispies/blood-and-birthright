@@ -18,10 +18,10 @@ CHANGE = 0.05        # how far the middle may differ from the ends before a tria
 # The winter shader lays snow on upward faces whose mean vertex colour is above 0.85 and never below 0.62.
 UNDER_ROOF = 0.58    # the most an upward face under a roof may keep
 OPEN_GROUND = 0.9    # the least open ground keeps, away from walls
-GROUND = {"meadow", "cobble", "dirt", "field", "grass", "flag", "verge"}
+GROUND = {"meadow", "cobble", "dirt", "field", "canopy_hill", "flag", "verge", "litter", "tuft"}
 RAYS = 20
 # neither shade others nor are shaded: foliage, water, fire and things that shine by themselves
-LEFT_OUT = {"canopy", "leaves", "water", "flame", "ember"}
+LEFT_OUT = {"canopy", "leaves", "water", "flame", "ember", "tuft"}
 
 _DIRS = []
 for i in range(RAYS):

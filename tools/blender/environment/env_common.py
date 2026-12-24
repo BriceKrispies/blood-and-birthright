@@ -49,7 +49,11 @@ SPECS = {
     "cobble": _pbr("cobble", 2.0, 0.75),
     "castle": _pbr("castle", 8.0, 0.9),
     "rock": _pbr("rock", 14.0, 0.92),
-    "grass": _pbr("grass", 9.0, 0.95),
+    # painted woodland on the far hills: named as foliage, so that the renderer greens it from March
+    "canopy_hill": _pbr("grass", 9.0, 0.95),
+    "signs": dict(albedo="signs_albedo.jpg", roughness=0.7, tile=1.0),
+    "litter": dict(albedo="litter_alpha.png", alpha=True, roughness=0.95, tile=1.0),
+    "tuft": dict(albedo="tuft_alpha.png", alpha=True, double_sided=True, roughness=0.9, tile=1.0),
     "plaster": _pbr("plaster", 2.0, 0.92),
     "timber": _pbr("timber", 1.2, 0.72),
     "roof": _pbr("roof", 1.6, 0.8),

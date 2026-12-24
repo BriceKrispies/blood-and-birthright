@@ -125,7 +125,7 @@ def layout(static):
     for asset, pos, deg in trees():
         # the big trees about the town are a size larger in Hugh's years
         if asset == "tree_a":
-            for when, scale in (("autumn", 1.0), ("winter", 1.0), ("later", 1.28)):
+            for when, scale in (("spring", 1.0), ("autumn", 1.0), ("winter", 1.0), ("later", 1.28)):
                 add(asset, pos, deg)
                 inst[-1]["when"] = when
                 if scale != 1.0:
@@ -217,7 +217,7 @@ def main():
     os.makedirs(C.ASSET_DIR, exist_ok=True)
     env_textures.build_all()
     for f in os.listdir(C.ASSET_DIR):
-        if f.endswith(".glb") and (f.startswith(("set_", "crownmarket_autumn", "crownmarket_winter", "crownmarket_later")) or f in ("tree_a.glb", "grove.glb")):
+        if f.endswith(".glb") and (f.startswith(("set_", "crownmarket_spring", "crownmarket_autumn", "crownmarket_winter", "crownmarket_later")) or f in ("tree_a.glb", "grove.glb")):
             os.remove(os.path.join(C.ASSET_DIR, f))
     builders = A.build_all() + S.build_all()
     mb = C.MB("town_near")
@@ -237,6 +237,9 @@ def main():
     for whens, parts in S.SEASONAL.items():
         town.seasonal.setdefault(whens, []).extend(parts)
     builders += town.static
+    fallen = C.MB("arcade_litter")
+    A.fallen_leaves(fallen)
+    town.seasonal.setdefault(("autumn",), []).append(fallen)
     town.arcade = builders
     far = {"town_far", "hill_terrain", "hill_castle"}
     env_ao.bake([b for b in builders if b.name not in far], near=lambda p: abs(p[0]) < 30.0 and -48.0 < p[2] < 30.0, budget=15000)

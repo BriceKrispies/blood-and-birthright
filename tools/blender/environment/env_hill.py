@@ -53,7 +53,7 @@ def terrain(mb):
             jz = rng.uniform(-1.2, 1.2) if j else 0.0
             pts.append((x + jx, height(x + jx, z + jz), z + jz))
     n = len(xs)
-    sets = {"grass": [], "rock": []}
+    sets = {"canopy_hill": [], "rock": []}
     normals = [[0.0, 0.0, 0.0] for _ in pts]
     tris = []
     for j in range(len(zs) - 1):
@@ -70,7 +70,7 @@ def terrain(mb):
                         normals[v][k] += c[k]
     for t, nn in tris:
         steep = nn[1] < 0.74
-        sets["rock" if steep else "grass"].append(t)
+        sets["rock" if steep else "canopy_hill"].append(t)
     mb.shade = lambda p, nn: 0.82 + 0.18 * (0.5 + 0.5 * math.sin(p[0] * 0.19 + p[2] * 0.13) * math.sin(p[2] * 0.31))
     smooth = [norm(tuple(v)) for v in normals]
     for key, faces in sets.items():
