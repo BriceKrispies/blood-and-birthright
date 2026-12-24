@@ -411,7 +411,7 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
             let fee = obtain_terms(w, actor, item).expect("checked before performing");
             w.post(Account::Treasury, Account::Outside, fee, "fee", None);
             w.holder.insert(item, actor);
-            w.record(
+            let id = w.record(
                 EventKind::Obtained {
                     item,
                     from,
@@ -421,7 +421,11 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
                 &[actor, from],
                 &[],
                 &[actor, from],
-            )
+            );
+            if fee != Money(0) {
+                w.note_entry(Some(id), None);
+            }
+            id
         }
         Action::Inspect { item } => {
             let fact = fact_of(item).expect("checked before performing");

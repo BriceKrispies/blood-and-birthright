@@ -7,7 +7,8 @@ use crate::{
 };
 use bb_sim::{
     PersonId, World,
-    ids::person::{EDRIC, YSABEL},
+    ids::person::{EDRIC, HERALD, YSABEL},
+    world::{Pronoun, Trade},
 };
 use glam::{Mat4, Quat, Vec3};
 use std::{collections::HashMap, f32::consts::PI};
@@ -22,15 +23,57 @@ pub struct Mark {
 
 const LETTER: &str = "characters/letter.glb";
 /// Every file the cast needs.
-pub const FILES: [&str; 3] = ["characters/edric.glb", "characters/ysabel.glb", LETTER];
+pub const FILES: [&str; 15] = [
+    "characters/edric.glb",
+    "characters/ysabel.glb",
+    LETTER,
+    "characters/herald.glb",
+    "characters/herald_lod1.glb",
+    "characters/guard.glb",
+    "characters/guard_lod1.glb",
+    "characters/townsman_labourer.glb",
+    "characters/townsman_labourer_lod1.glb",
+    "characters/townsman_merchant.glb",
+    "characters/townsman_merchant_lod1.glb",
+    "characters/townswoman_matron.glb",
+    "characters/townswoman_matron_lod1.glb",
+    "characters/townswoman_young.glb",
+    "characters/townswoman_young_lod1.glb",
+];
+/// From this distance a person is drawn with fewer triangles, in metres.
+const FAR: f32 = 7.0;
+/// The most people drawn at once, nearest first.
+const MOST: usize = 26;
+/// Batches of people no longer in sight kept for their return.
+const SPARE: usize = 40;
 
-/// The model a person wears. People without one are not drawn yet.
-fn costume(who: PersonId) -> Option<&'static str> {
-    match who {
-        EDRIC => Some(FILES[0]),
-        YSABEL => Some(FILES[1]),
-        _ => None,
+/// Guards have no name and no part in the simulation. Their numbers lie beyond everyone's.
+pub const WATCH: u16 = 60_000;
+
+/// The models a person can wear, best first: their own, then a townsperson's of like age and trade.
+fn costume(world: &World, who: PersonId) -> [&'static str; 2] {
+    if who.0 >= WATCH {
+        return ["guard", "guard"];
     }
+    let Some(p) = world.people.get(&who) else {
+        return ["townsman_labourer"; 2];
+    };
+    let age = world.now.date().year - p.born;
+    let town = match p.pronoun {
+        _ if p.trade == Trade::Guard => "guard",
+        Pronoun::She if age < 35 => "townswoman_young",
+        Pronoun::She => "townswoman_matron",
+        // The better sort wear long gowns; so do some of the town.
+        _ if who.0 < 100 || who.0 % 3 == 0 => "townsman_merchant",
+        _ => "townsman_labourer",
+    };
+    let own = match who {
+        EDRIC => "edric",
+        YSABEL => "ysabel",
+        HERALD => "herald",
+        _ => town,
+    };
+    [own, town]
 }
 
 /// Seconds into the taking clip when Edric's fingers close on the letter, and when hers let go.
@@ -42,15 +85,11 @@ const PUT_AWAY: f32 = 6.0;
 /// The middle of the letter's far edge, from where she pinches it.
 const FAR_EDGE: Vec3 = Vec3::new(-0.142, -0.03, 0.0);
 
-struct Member {
-    batch: usize,
-    file: &'static str,
-}
-
 #[derive(Default)]
 pub struct Cast {
     models: HashMap<String, (Model, usize)>,
-    members: HashMap<PersonId, Member>,
+    /// The batch of each person in each model they have worn, near and far.
+    members: HashMap<(PersonId, String), usize>,
     letter: Option<usize>,
     /// When the letter was taken.
     taken: Option<f32>,
@@ -115,16 +154,32 @@ impl Cast {
         let (mut caught, last) = (self.caught, self.last);
         let mut offered_at = None;
         let mut seen = vec![];
-        for m in marks {
-            let Some((batch, model)) = self.member(r, m.who) else {
+        let mut near: Vec<(f32, &Mark)> = marks.iter().map(|m| (m.at.distance(walker.at), m)).collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (away, m) in near.into_iter().take(MOST) {
+            let Some((batch, model, key)) = self.member(r, world, m.who, away > FAR) else {
                 continue;
             };
-            seen.push(m.who);
-            let place = standing(m.at, m.yaw);
+            seen.push(key);
+            // No two of the town are quite the same height.
+            let child = world.people.get(&m.who).is_some_and(|p| p.trade == Trade::Child);
+            let size = if child {
+                0.74
+            } else if m.who.0 < 100 {
+                1.0
+            } else {
+                0.96 + 0.011 * (m.who.0 % 8 * 7 % 8) as f32
+            };
+            let place = standing(m.at, m.yaw) * Mat4::from_scale(Vec3::splat(size));
             // Neighbours never breathe in step.
             let own = seconds + m.who.0 as f32 * 1.37;
             let mut pose = Pose::rest(model);
-            if let Some(c) = model.clip("idle") {
+            let busy = match m.who {
+                HERALD if m.at.y > PLATFORM.y - 0.1 && m.at.distance(PLATFORM) < 0.5 => "herald_proclaim",
+                _ if m.who.0 % 2 == 0 => "look_about",
+                _ => "idle",
+            };
+            if let Some(c) = model.clip(busy).or_else(|| model.clip("idle")) {
                 pose.blend(c, own, true, 1.0);
             }
             let mut worry = 0.0;
@@ -159,8 +214,8 @@ impl Cast {
             self.met = Mat4::transform_point3(&at, FAR_EDGE);
         }
         let met = self.met;
-        if let Some((batch, model)) = self.member(r, world.player) {
-            seen.push(world.player);
+        if let Some((batch, model, key)) = self.member(r, world, world.player, false) {
+            seen.push(key);
             let place = standing(walker.at, walker.yaw);
             let mut pose = Pose::rest(model);
             if let Some(c) = model.clip("idle") {
@@ -206,11 +261,19 @@ impl Cast {
             r.pose(batch, &pose.palette(model));
             face(r, batch, model, seconds, 0.0);
         }
-        for (who, m) in &self.members {
-            if !seen.contains(who) {
-                r.place(m.batch, &[Instance::at(nowhere())]);
+        let mut spare = self.members.len().saturating_sub(seen.len() + SPARE);
+        self.members.retain(|key, batch| {
+            if seen.contains(key) {
+                return true;
             }
-        }
+            if spare > 0 {
+                spare -= 1;
+                r.release(*batch);
+                return false;
+            }
+            r.place(*batch, &[Instance::at(nowhere())]);
+            true
+        });
         self.caught = caught;
         self.last = sheet;
         if let Some(b) = self.letter {
@@ -218,16 +281,46 @@ impl Cast {
         }
     }
 
-    fn member(&mut self, r: &mut Renderer, who: PersonId) -> Option<(usize, &Model)> {
-        let file = costume(who)?;
-        let (model, id) = self.models.get(file)?;
-        let m = self.members.entry(who).or_insert_with(|| Member {
-            batch: r.add_batch(*id, vec![Instance::at(nowhere())], true),
-            file,
+    fn member(
+        &mut self,
+        r: &mut Renderer,
+        world: &World,
+        who: PersonId,
+        far: bool,
+    ) -> Option<(usize, &Model, (PersonId, String))> {
+        let options = costume(world, who).into_iter().flat_map(|name| {
+            let (whole, lighter) = (
+                format!("characters/{name}.glb"),
+                format!("characters/{name}_lod1.glb"),
+            );
+            if far { [lighter, whole] } else { [whole, lighter] }
         });
-        debug_assert_eq!(m.file, file);
-        Some((m.batch, model))
+        let file = options.into_iter().find(|f| self.models.contains_key(f))?;
+        let (model, id) = &self.models[&file];
+        let key = (who, file);
+        let batch = *self
+            .members
+            .entry(key.clone())
+            .or_insert_with(|| r.add_batch(*id, vec![Instance::at(nowhere())], true));
+        Some((batch, model, key))
     }
+}
+
+/// Where the herald stands to be heard, on his platform in the square.
+pub const PLATFORM: Vec3 = Vec3::new(5.5, 0.6, -13.0);
+
+/// The town guard on duty in a scene.
+pub fn watch(scene: &str) -> Vec<Mark> {
+    let posts: &[(f32, f32, f32, f32)] = match scene {
+        "environment/crownmarket.json" => &[(3.1, -1.2, -11.2, PI + 0.2), (8.1, -1.2, -11.4, PI - 0.3)],
+        _ => &[],
+    };
+    let mark = |(n, p): (usize, &(f32, f32, f32, f32))| Mark {
+        who: PersonId(WATCH + n as u16),
+        at: Vec3::new(p.0, p.1, p.2),
+        yaw: p.3,
+    };
+    posts.iter().enumerate().map(mark).collect()
 }
 
 /// Blinks and the set of the brow keep a still face alive.

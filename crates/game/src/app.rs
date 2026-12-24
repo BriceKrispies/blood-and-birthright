@@ -6,7 +6,7 @@ use crate::{
     files,
     input::{Command, Device, Input},
     render::{Instance, Light, Quality, Renderer},
-    scene::{self, Layout, Scene, Sky},
+    scene::{self, Layout, Scene, Season, Sky},
     soundscape::Soundscape,
     store::Store,
     street::{Place, Walker},
@@ -343,6 +343,7 @@ struct App {
     place: Place,
     /// The scene file shown or being fetched.
     scene: &'static str,
+    season: Season,
     sky: Sky,
     /// The batches of the present scene, to be freed on leaving.
     scenery: Vec<usize>,
@@ -402,7 +403,7 @@ impl App {
         if cast::FILES.contains(&path) {
             self.cast.add(&mut g.renderer, path, Model::parse(&data)?);
         } else if path == self.scene {
-            self.next = Some(Scene::parse(&data)?);
+            self.next = Some(Scene::parse(&data, self.season)?);
         } else if let Some(i) = self.expected.iter().position(|(f, _)| f == path) {
             let (_, instances) = self.expected.swap_remove(i);
             let id = g.renderer.add_model(&Model::parse(&data)?);
@@ -418,8 +419,9 @@ impl App {
     /// Goes from one place to the next: dark, exchange, light again. True while the player must wait.
     fn change_place(&mut self, dt: f32) -> bool {
         let wanted = scene::file(self.game.world.player_spot);
-        if self.graphics.is_some() && self.scene != wanted {
-            self.scene = wanted;
+        let season = Season::of(&self.game.world);
+        if self.graphics.is_some() && (self.scene, self.season) != (wanted, season) {
+            (self.scene, self.season) = (wanted, season);
             (self.next, self.expected) = (None, vec![]);
             self.waiting = true;
             self.request(wanted);
@@ -539,7 +541,7 @@ impl App {
             ui::Device::Keyboard
         };
         let Some(g) = &mut self.graphics else { return };
-        let marks: Vec<Mark> = ui::screens::people::standing(&self.game.world, &self.game.layout)
+        let mut marks: Vec<Mark> = ui::screens::people::standing(&self.game.world, &self.game.layout)
             .into_iter()
             .map(|s| Mark {
                 who: s.who,
@@ -547,6 +549,7 @@ impl App {
                 yaw: s.yaw,
             })
             .collect();
+        marks.extend(cast::watch(self.scene));
         for (_, item, batch) in &self.evidence {
             if let Some(b) = batch {
                 // What the player carries no longer lies there.
@@ -576,6 +579,7 @@ impl App {
         };
         let view = texture.texture.create_view(&Default::default());
         let mut light = match self.sky {
+            Sky::Open if self.season == Season::Winter => Light::winter(),
             Sky::Open => Light::afternoon(),
             Sky::Indoors => Light::indoors(),
         };
@@ -855,6 +859,7 @@ pub fn run() {
         game,
         place: opening_ground(),
         scene: "",
+        season: Season::default(),
         sky: Sky::Open,
         scenery: vec![],
         evidence: vec![],

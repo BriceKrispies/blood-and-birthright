@@ -28,6 +28,8 @@ Root manifests, `docs/PROGRESS.md` and everything else belong to the coordinator
 - Blender runs headless: `/opt/bb-blender/bin/python <script>` with `import bpy`. Scripts are repeatable, and the editable
   `.blend` is kept under `art/`. The game reads only `assets/`, as binary glTF.
 - Metres. In glTF: +Y up, characters face +Z (Blender -Y), feet at the origin.
+- Baked shade lives in vertex colours. Snow settles where the colour is above 0.85 and never below 0.62, so floors under a
+  roof stay at 0.6 or less and open ground at 0.9 or more. Leaf materials have `leaf`, `leaves` or `canopy` in their name.
 - PBR metallic-roughness. Embedded textures are power-of-two JPEG, or PNG when alpha is needed, at most 1024 per side
   for phones, 2048 for a hero's face or costume. No Draco or meshopt compression.
 - Characters: at most 35k triangles for a hero, 12k for a townsperson, 4k for a crowd LOD named `<name>_lod1`.

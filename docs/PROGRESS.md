@@ -7,8 +7,8 @@ here, with the reason). Record facts, never estimates of duration.
 ## Now
 
 - **State:** the desktop game draws the opening with Edric, Ysabel and the letter passing between their hands, and the
-  campaign can be reached on screen. The Crownmarket set is committed. The character files are not yet, because
-  their next versions are still being made; without them the street is empty of people. The other places are being built to
+  campaign can be reached on screen. The Crownmarket set is committed. So are Edric, Ysabel, the herald, the
+  guard and four townspeople; other named people wear a townsperson's model until their own is made. The other places are being built to
   the format in `docs/CONTRACTS.md`; travel by menu was played to the council chamber and
   Heron Bridge in a desktop window, and to Heron Bridge by touch in emulated phone Chromium (WebGL2). Leaving the council
   chamber on foot into the guildhall was played in the desktop window.
@@ -41,12 +41,12 @@ here, with the reason). Record facts, never estimates of duration.
 | Brief | Area | Status | Evidence or note |
 | --- | --- | --- | --- |
 | 2 | Visual checklist | in progress | `docs/REFERENCES.md`; no captures to compare yet |
-| 3 | Opening encounter and letter handoff | in progress | handoff drawn and inspected at exact moments with `examples/stage.rs`; arm reach tested in `cast.rs`; no herald, crowd or guard yet |
+| 3 | Opening encounter and letter handoff | in progress | drawn with herald, guards and townspeople; both hands on the letter inspected at four moments with `examples/stage.rs`; arm reach tested in `cast.rs` |
 | 4 | Five locations, interiors, roads, ferry | in progress | all six scenes built and pictured with `examples/shot.rs`; council chamber, Heron Bridge and guildhall visited in the game window, the last on foot through a door; the rest not yet visited in play; the ferry cannot be ridden |
 | 4 | Toll investigation with four pieces of evidence | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; evidence objects not yet used in the world |
 | 4 | Routes: Beran, Maud, Agnes, losing or declining | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window |
 | 4 | Live council and vote, including absence | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; not staged in the chamber |
-| 4 | Winter as Warden and in opposition | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; no winter scenery |
+| 4 | Winter as Warden and in opposition | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; winter light and snow drawn in four places with `examples/stage.rs`, not yet seen in play |
 | 4 | Years between, Edric's death, play as Hugh | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; no model of Hugh, no changed town |
 | 4 | Three or more endings with causes from the run | in progress | headless tests in `crates/sim/tests`; six endings; ending book drawn and inspected |
 | 5 | Simulation, about 200 residents, economy | tested | headless tests in `crates/sim/tests`; economy balance untuned |
@@ -57,7 +57,7 @@ here, with the reason). Record facts, never estimates of duration.
 | 6 | Locomotion, camera, staging | in progress | `crates/game/src/street.rs` |
 | 6 | Street HUD and five interfaces | in progress | inspected at phone, phone with large text and 720p; the small map shows Crownmarket everywhere |
 | 7 | Research, asset licences, Blender pipeline | in progress | `docs/ASSETS.md` |
-| 7 | Principal cast, resemblance, portraits | in progress | Edric and Ysabel drawn in play, being improved; nobody else has a model; portraits are drawings |
+| 7 | Principal cast, resemblance, portraits | in progress | Edric, Ysabel and the herald have their own models; shoulder seams and resting poses of the townspeople are poor; portraits are drawings |
 | 7 | Audio | in progress | 36 generated sounds, checked only by measurement; nobody has listened to them; not run in a browser |
 | 9 | External bot and isolated session | in progress | works against its own test page only; fails to read some desktop buttons |
 | 9 | Run: Investigation (touch) | not started | |

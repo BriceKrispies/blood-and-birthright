@@ -1,0 +1,148 @@
+"""Builds one person: body, hair, clothes, rig, clips; saves the .blend and exports the GLB.
+
+usage: python build.py <name> [--preview] [--lod]
+"""
+import os, sys, json, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np
+import bpy
+from mathutils import Vector, Matrix
+import scene, skin, body, people, rig, anim, hair
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
+ART = f"{ROOT}/art/characters"
+ASSETS = f"{ROOT}/assets/characters"
+
+def slim(objs, budget):
+    """Collapse the big meshes to fit a townsperson's share; shape keys and UVs come along."""
+    total = scene.tris(objs)
+    if total <= budget:
+        return
+    big = [o for o in objs if scene.tris([o]) > 500]
+    spare = budget - (total - scene.tris(big))
+    ratio = spare / scene.tris(big)
+    for o in big:
+        bpy.ops.object.select_all(action="DESELECT")
+        bpy.context.view_layer.objects.active = o
+        o.select_set(True)
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.mesh.quads_convert_to_tris()
+        bpy.ops.mesh.decimate(ratio=ratio)
+        bpy.ops.object.mode_set(mode="OBJECT")
+
+def build(name):
+    P = people.PEOPLE[name]
+    work = f"{ART}/work/{name}"
+    os.makedirs(work, exist_ok=True)
+    os.makedirs(ASSETS, exist_ok=True)
+    scene.reset()
+    b = body.Body(**P["body"])
+    mod = __import__(P["outfit"])
+    pre = anim.Actor(rig.Skeleton(dict(b.bones)))
+    P["held"] = {s: pre.solve_wrap(s, r) for s, (_, r) in P.get("hold", {}).items()}
+    cloth_objs, cloth_bones, sockets, skin_faces = mod.outfit(b, work, P) if P["outfit"] == "folk" else mod.outfit(b, work)
+    face = skin.Skin(b, skin_faces, P["look"], work, name, P.get("skin_size", 1024)).objs
+    face += skin.teeth(b, work, name)
+    face += skin.lashes(b, P["look"], work, name, P.get("lash", 1.0))
+    eye_objs = skin.eyes(b, P["look"], work, name)
+    hair_obj = (hair.folk(b, P["look"]["hair"], work, name, P["hair_style"]) if P["hair"] == "folk" else getattr(hair, P["hair"])(b, P["look"]["hair"], work, name))
+    if P.get("budget"):
+        slim(face, P["budget"])
+
+    bones = dict(b.bones)
+    bones.update(cloth_bones)
+    sockets = dict(sockets)
+    probe = anim.Actor(rig.Skeleton(bones), P.get("grip_end", "near"))
+    for s in "lr":
+        sockets.setdefault(f"socket_hand_{s}", (probe.socket(s)[0], f"hand_{s}"))
+        g = probe.grip[s]
+        print("grip", s, "pad gap %.4f" % g["gap"], "hand inside sheet %.4f" % g["bad"])
+    for n, (at, parent) in sockets.items():
+        bones[n] = (np.asarray(at), np.asarray(at) + [0, 0, 0.04], parent)
+    sk = rig.Skeleton(bones)
+    for s in "lr":
+        sk.orient[f"socket_hand_{s}"] = Matrix(probe.socket(s)[1:]).transposed()
+    sk.build()
+
+    head = rig.join(face, f"{name}_face")
+    rest = rig.join(eye_objs + (hair_obj if isinstance(hair_obj, list) else [hair_obj]) + cloth_objs, f"{name}_costume")
+    for o in (head, rest):
+        sk.bind(o)
+    return b, sk, [head, rest], P
+
+def clips(name, sk, P):
+    a = anim.Actor(sk, P.get("grip_end", "near"))
+    info = {}
+    gown = P.get("gown", False)
+    def add(clip, poses, **extra):
+        rig.bake(sk, clip, poses)
+        info[clip] = dict(duration=round((len(poses) - 1) / 30, 4), loop=extra.pop("loop", True), **extra)
+    held = P.get("held")
+    kind = P.get("kind", "hero")
+    add("idle", anim.carry_idle(a, held) if held else anim.idle(a, gown=gown))
+    if held:
+        poses, stride = anim.carry_walk(a, held, gown)
+    else:
+        poses, stride = anim.walk(a, gown)
+    add("walk", poses, stride=stride, speed=round(stride / ((len(poses) - 1) / 30), 4))
+    if kind == "hero":
+        poses, stride = anim.run(a, gown)
+        add("run", poses, stride=stride, speed=round(stride / ((len(poses) - 1) / 30), 4))
+        add("talk", anim.talk(a))
+    if kind == "crowd":
+        add("look_about", anim.look_about(a, gown=gown))
+    if "herald" in name:
+        add("herald_proclaim", anim.herald_proclaim(a, held))
+        add("talk", anim.talk(a))
+    for clip, fn, extra in P.get("clips", []):
+        add(clip, getattr(anim, fn)(a), **extra)
+    path = f"{ASSETS}/clips.json"
+    table = json.load(open(path)) if os.path.exists(path) else {}
+    table[name] = info
+    json.dump(table, open(path, "w"), indent=1, sort_keys=True)
+
+def main():
+    name = sys.argv[1]
+    t = time.time()
+    b, sk, objs, P = build(name)
+    print("triangles", {o.name: scene.tris([o]) for o in objs}, scene.tris(objs), flush=True)
+    if "--noclips" not in sys.argv:
+        clips(name, sk, P)
+    for img in bpy.data.images:
+        if img.source == "FILE":
+            if not img.packed_file:
+                img.pack()
+            # nothing machine-specific in the saved file
+            short = "//" + os.path.basename(img.filepath_raw)
+            img.filepath_raw = short
+            for packed in img.packed_files:
+                packed.filepath = short
+    bpy.ops.wm.save_as_mainfile(filepath=f"{ART}/{name}.blend", compress=True)
+    rig.export(f"{ASSETS}/{name}.glb", [sk.obj] + objs)
+    print("built", name, round(time.time() - t), "s", os.path.getsize(f"{ASSETS}/{name}.glb"), "bytes")
+    if P.get("lod"):
+        lod(name, sk, objs)
+
+def lod(name, sk, objs):
+    """The crowd version: one mesh under 4,000 triangles, small textures, no face shapes."""
+    for o in objs:
+        if o.data.shape_keys:
+            o.shape_key_clear()
+    one = rig.join(objs, f"{name}_lod1")
+    slim([one], 3900)
+    if scene.tris([one]) > 4000:
+        slim([one], 3600)
+    for img in bpy.data.images:
+        if img.size[0] > 256:
+            img.scale(img.size[0] // 4 if img.size[0] > 512 else img.size[0] // 2, img.size[1] // 4 if img.size[1] > 512 else img.size[1] // 2)
+            img.pack()
+    path = f"{ASSETS}/clips.json"
+    table = json.load(open(path))
+    table[name + "_lod1"] = {k: v for k, v in table[name].items()}
+    json.dump(table, open(path, "w"), indent=1, sort_keys=True)
+    rig.export(f"{ASSETS}/{name}_lod1.glb", [sk.obj, one])
+    print("lod", scene.tris([one]), os.path.getsize(f"{ASSETS}/{name}_lod1.glb"), "bytes")
+
+if __name__ == "__main__":
+    main()
