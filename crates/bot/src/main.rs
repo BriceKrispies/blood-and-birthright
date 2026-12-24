@@ -187,7 +187,7 @@ fn run(args: &[String]) -> Res<ExitCode> {
     let outcome: Outcome;
     let mut settings = json!({});
     let mut frames = 0u64;
-    if scenario.name() != "opening" {
+    if !strategy::IMPLEMENTED.contains(&scenario.name()) {
         outcome = Outcome::not_implemented(format!(
             "the '{}' run is a skeleton: it is not implemented, so it is not a pass",
             o.scenario
@@ -370,7 +370,7 @@ fn main() -> ExitCode {
         },
         Some("list") => {
             for s in strategy::SCENARIOS {
-                let state = if *s == "opening" {
+                let state = if strategy::IMPLEMENTED.contains(s) {
                     "implemented"
                 } else {
                     "not implemented"

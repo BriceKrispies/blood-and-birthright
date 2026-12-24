@@ -101,7 +101,8 @@ pub fn reread_in_journal(ctx: &mut Ctx) -> Res<()> {
     ctx.human.reading(14);
     step(
         ctx,
-        &Step::tap("close the Journal", "Close journal", &["Crownmarket"])
+        // "Close journal" on the desktop, "Close" at the top of the phone's page.
+        &Step::tap("close the Journal", "Close", &["Crownmarket"])
             .gone(&["All entries"])
             .key("j"),
     )?;

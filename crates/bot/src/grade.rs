@@ -64,6 +64,24 @@ pub fn grade(dir: &Path) -> Res<(bool, Value)> {
             format!("{decisions} decisions"),
         );
     }
+    if outcome["scenario"] == "defeat" && status == "success" {
+        for kind in [
+            "vote_lost",
+            "lands_kept_after_defeat",
+            "heir_page",
+            "heard_holt",
+            "chronicle",
+            "credits_shown",
+            "returned_to_title",
+        ] {
+            check(kind, kinds(kind) >= 1, format!("{}", kinds(kind)));
+        }
+        check(
+            "opposition_matters_answered",
+            kinds("matter_answered") >= 1,
+            format!("{}", kinds("matter_answered")),
+        );
+    }
     if status == "success" {
         let stuck = kinds("stuck");
         check(
