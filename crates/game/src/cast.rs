@@ -7,7 +7,10 @@ use crate::{
 };
 use bb_sim::{
     PersonId, World,
-    ids::person::{AGNES, BERAN, EDRIC, ELINOR, HERALD, HUGH_VALE, MAUD, OREN, ROLF, SIR_HUGH, YSABEL},
+    ids::person::{
+        AGNES, BERAN, CLERK, EDRIC, ELINOR, FERRYMAN, HERALD, HUGH_VALE, MASON, MAUD, MILLER, OREN, PIERS,
+        ROLF, SIR_HUGH, YSABEL,
+    },
     world::{Pronoun, Trade},
 };
 use glam::{Mat4, Quat, Vec3};
@@ -46,7 +49,7 @@ pub const FILES: [&str; 15] = [
     "characters/townswoman_young_lod1.glb",
 ];
 /// The people of the story who come later than the opening. Each is fetched when first wanted.
-const LATER: [(PersonId, &str); 9] = [
+const LATER: [(PersonId, &str); 14] = [
     (MAUD, "characters/maud.glb"),
     (ELINOR, "characters/elinor.glb"),
     (BERAN, "characters/beran.glb"),
@@ -56,6 +59,11 @@ const LATER: [(PersonId, &str); 9] = [
     (SIR_HUGH, "characters/sir_hugh.glb"),
     (HUGH_VALE, "characters/hugh.glb"),
     (HUGH_VALE, "characters/hugh_child.glb"),
+    (FERRYMAN, "characters/ferryman.glb"),
+    (MASON, "characters/mason.glb"),
+    (CLERK, "characters/clerk.glb"),
+    (MILLER, "characters/miller.glb"),
+    (PIERS, "characters/piers.glb"),
 ];
 const EDRIC_OLD: &str = "characters/edric_old.glb";
 /// The age from which Edric shows his years, and that at which Hugh is grown.
@@ -106,6 +114,11 @@ pub fn costume(world: &World, who: PersonId) -> [&'static str; 2] {
         AGNES => "agnes",
         OREN => "oren",
         SIR_HUGH => "sir_hugh",
+        FERRYMAN => "ferryman",
+        MASON => "mason",
+        CLERK => "clerk",
+        MILLER => "miller",
+        PIERS => "piers",
         YSABEL => "ysabel",
         HERALD => "herald",
         _ => town,
@@ -226,7 +239,8 @@ impl Cast {
                 pose.blend(c, own, true, 1.0);
             }
             let mut worry = 0.0;
-            if m.who == YSABEL {
+            // Only on her feet: at the council's table she holds nothing out.
+            if m.who == YSABEL && !m.seated {
                 let giving = if offered {
                     1.0
                 } else {
