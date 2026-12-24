@@ -42,12 +42,12 @@ here, with the reason). Record facts, never estimates of duration.
 | --- | --- | --- | --- |
 | 2 | Visual checklist | in progress | `docs/REFERENCES.md`; no captures to compare yet |
 | 3 | Opening encounter and letter handoff | in progress | drawn with herald, guards and townspeople; both hands on the letter inspected at four moments with `examples/stage.rs`; arm reach tested in `cast.rs` |
-| 4 | Five locations, interiors, roads, ferry | in progress | all six scenes visited in play in a desktop window; council chamber and Heron Bridge also by touch in emulated phone Chromium; the ferry cannot be ridden |
-| 4 | Toll investigation with four pieces of evidence | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; evidence objects not yet used in the world |
+| 4 | Five locations, interiors, roads, ferry | in progress | all six scenes visited in play in a desktop window; council chamber and Heron Bridge also by touch in emulated phone Chromium; doors, mill sails and a ferry that carries the player are tested by `moving.rs` on the real scene file, not yet ridden in a window |
+| 4 | Toll investigation with four pieces of evidence | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test; in a desktop window the letter was followed to the ferryman and his book obtained; the other three pieces not yet found in a window |
 | 4 | Routes: Beran, Maud, Agnes, losing or declining | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window |
-| 4 | Live council and vote, including absence | in progress | headless tests in `crates/sim/tests`; staged in the chamber and played in a desktop window to the first vote, before the camera learned to follow each voter; the councillors do not sit down yet; not yet played on the phone |
+| 4 | Live council and vote, including absence | in progress | headless tests in `crates/sim/tests`; played by keyboard in a desktop window from the first word to a lost vote, with the councillors seated and the camera on each voter; the talk after the vote only drawn offscreen; not yet played on the phone |
 | 4 | Winter as Warden and in opposition | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; winter light and snow drawn in four places with `examples/stage.rs`, not yet seen in play |
-| 4 | Years between, Edric's death, play as Hugh | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; no model of Hugh, no changed town |
+| 4 | Years between, Edric's death, play as Hugh | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; the later Heron Bridge and Crownmarket drawn with `examples/stage.rs`, not yet seen in play |
 | 4 | Three or more endings with causes from the run | in progress | headless tests in `crates/sim/tests`; six endings; ending book drawn and inspected |
 | 5 | Simulation, about 200 residents, economy | tested | headless tests in `crates/sim/tests`; economy balance untuned |
 | 5 | Knowledge, promises, event history | tested | headless tests in `crates/sim/tests` |
@@ -57,7 +57,7 @@ here, with the reason). Record facts, never estimates of duration.
 | 6 | Locomotion, camera, staging | in progress | `crates/game/src/street.rs` |
 | 6 | Street HUD and five interfaces | in progress | inspected at phone, phone with large text and 720p; the small map shows Crownmarket everywhere |
 | 7 | Research, asset licences, Blender pipeline | in progress | `docs/ASSETS.md` |
-| 7 | Principal cast, resemblance, portraits | in progress | the council, Elinor, both Hughs and older Edric have their own models; portraits are rendered from them and seen in the screens of `ui_shots`; ferryman, mason, clerk, miller and Piers still borrow; collar chains and shoulders have faults |
+| 7 | Principal cast, resemblance, portraits | in progress | everyone in the story has their own model and a portrait made from it; faces of the women too alike, grown Hugh too like Edric, the herald's lion smeared |
 | 7 | Audio | in progress | 36 generated sounds, checked only by measurement; nobody has listened to them; not run in a browser |
 | 9 | External bot and isolated session | in progress | works against its own test page only; fails to read some desktop buttons |
 | 9 | Run: Investigation (touch) | not started | |
@@ -65,10 +65,10 @@ here, with the reason). Record facts, never estimates of duration.
 | 9 | Run: Family | not started | |
 | 9 | Run: Defeat | not started | |
 | 9 | Additional tests | not started | |
-| 10 | Two or more full critique cycles | not started | |
-| 11 | Packages, clean-install check, handoff | not started | |
+| 10 | Two or more full critique cycles | in progress | round one: art director and first player reading captures of this build |
+| 11 | Packages, clean-install check, handoff | in progress | `scripts/package.sh`; the Linux package unpacked with an empty home folder starts a new game (llvmpipe); the Windows package builds and has not been run; both must be rebuilt from the final source |
 | 12 | Mobile Chrome build (WebAssembly) | in progress | starts and draws in emulated phone Chromium on WebGPU and WebGL2; never run on a real phone |
-| 12 | Touch controls and phone layouts | in progress | New Game, letter, Journal, Errands and Travel used by touch in emulated phone Chromium (WebGL2) |
+| 12 | Touch controls and phone layouts | in progress | New Game, letter, conversation, Journal, Errands, Travel and Wait used by touch in emulated phone Chromium (WebGL2) |
 | 12 | Interruption and return | in progress | offline reopening, full screen and landscape checked in emulated phone Chromium; saving on page hide written, not run |
 | 12 | Phone performance, heat, battery | not started | needs a real phone |
 
