@@ -57,7 +57,7 @@ here, with the reason). Record facts, never estimates of duration.
 | 6 | Locomotion, camera, staging | in progress | `crates/game/src/street.rs` |
 | 6 | Street HUD and five interfaces | in progress | inspected at phone, phone with large text and 720p; the small map shows Crownmarket everywhere |
 | 7 | Research, asset licences, Blender pipeline | in progress | `docs/ASSETS.md` |
-| 7 | Principal cast, resemblance, portraits | in progress | Edric, Ysabel and the herald have their own models; shoulder seams and resting poses of the townspeople are poor; portraits are drawings |
+| 7 | Principal cast, resemblance, portraits | in progress | the council, Elinor, both Hughs and older Edric have their own models; portraits are rendered from them and seen in the screens of `ui_shots`; ferryman, mason, clerk, miller and Piers still borrow; collar chains and shoulders have faults |
 | 7 | Audio | in progress | 36 generated sounds, checked only by measurement; nobody has listened to them; not run in a browser |
 | 9 | External bot and isolated session | in progress | works against its own test page only; fails to read some desktop buttons |
 | 9 | Run: Investigation (touch) | not started | |

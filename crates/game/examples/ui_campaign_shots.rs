@@ -476,6 +476,9 @@ async fn run(out: &str, background: Option<&image::RgbaImage>) {
             ui: Ui::new(),
             renderer: UiRenderer::new(&device, FORMAT, 2048),
         };
+        if let Ok(faces) = std::fs::read("assets/portraits.png") {
+            shooter.ui.set_likenesses(&faces).expect("the sheet of faces");
+        }
         shooter.campaign();
         if let Some(dir) = std::env::args().nth(3) {
             shooter.places(&dir);

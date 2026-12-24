@@ -78,7 +78,7 @@ const SPARE: usize = 40;
 pub const WATCH: u16 = 60_000;
 
 /// The models a person can wear, best first: their own, then a townsperson's of like age and trade.
-fn costume(world: &World, who: PersonId) -> [&'static str; 2] {
+pub fn costume(world: &World, who: PersonId) -> [&'static str; 2] {
     if who.0 >= WATCH {
         return ["guard", "guard"];
     }

@@ -280,6 +280,17 @@ impl DrawList {
         self.emit(&v, &[0, 1, 2, 0, 2, 3]);
     }
 
+    /// A convex polygon showing a piece of the atlas; `uvs` are normalised, one to a point.
+    pub fn picture(&mut self, points: &[Vec2], uvs: &[Vec2], color: Color) {
+        let v: Vec<Vertex> = points
+            .iter()
+            .zip(uvs)
+            .map(|(p, t)| self.vert(*p, color, [t.x, t.y]))
+            .collect();
+        let idx: Vec<u32> = (2..v.len() as u32).flat_map(|i| [0, i - 1, i]).collect();
+        self.emit(&v, &idx);
+    }
+
     /// A filled polygon, simple (may be concave, must not self-intersect). Edges are antialiased.
     pub fn fill_poly(&mut self, local: &[Vec2], color: Color) {
         let mut pts: Vec<Vec2> = Vec::with_capacity(local.len());

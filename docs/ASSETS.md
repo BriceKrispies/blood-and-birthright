@@ -13,3 +13,8 @@ licences. Put licence texts in the package and names in the credits.
 
 `references/*.png` are concept images generated with an AI image tool and supplied by the owner. They are
 visual targets only. The game never ships them, or crops of them.
+
+## Portraits
+
+`assets/portraits.png` is drawn by the game's renderer from the character models and holds nothing from elsewhere. Make it
+again whenever a face changes: `SEASON=bare cargo run -p bb-game --example likeness -- assets assets/portraits.png`.

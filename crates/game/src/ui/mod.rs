@@ -488,7 +488,7 @@ pub struct Ui {
     views: HashMap<u64, View>,
     momentum: HashMap<u64, Vec2>,
     notice: Option<(String, f32)>,
-    portraits: HashMap<PersonId, u32>,
+    likenesses: Option<portrait::Likenesses>,
     hover: Option<Vec2>,
     time: f32,
     layout: Layout,
@@ -541,7 +541,7 @@ impl Ui {
             views: HashMap::new(),
             momentum: HashMap::new(),
             notice: None,
-            portraits: HashMap::new(),
+            likenesses: None,
             hover: None,
             time: 0.0,
             layout: Layout::Desktop,
@@ -619,9 +619,12 @@ impl Ui {
         self.notice = Some((what, 4.0));
     }
 
-    /// Registers the image for a person's portrait. Until one is registered the interface draws a silhouette.
-    pub fn set_portrait(&mut self, who: PersonId, texture: u32) {
-        self.portraits.insert(who, texture);
+    /// Takes the sheet of faces. Until it comes, and for anyone not on it, portraits are drawn by hand.
+    pub fn set_likenesses(&mut self, png: &[u8]) -> Result<(), String> {
+        let mut sheet = portrait::Likenesses::read(png)?;
+        sheet.enter(&mut self.text.atlas);
+        self.likenesses = Some(sheet);
+        Ok(())
     }
 
     pub fn view(&self, key: u64) -> View {
@@ -678,7 +681,7 @@ impl Ui {
                     sel: &self.sel,
                     settings: &self.settings,
                     views: &self.views,
-                    portraits: &self.portraits,
+                    likenesses: self.likenesses.as_ref(),
                     notice: self.notice.as_ref().map(|(s, _)| s.as_str()),
                     plan: &self.plan,
                     near_prop: self.near_prop,
@@ -697,6 +700,9 @@ impl Ui {
             if fresh {
                 let side = self.text.atlas.size;
                 self.text.atlas = Atlas::new(side);
+                if let Some(sheet) = &mut self.likenesses {
+                    sheet.enter(&mut self.text.atlas);
+                }
                 if !redrawn {
                     redrawn = true;
                     continue;

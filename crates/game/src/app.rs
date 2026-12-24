@@ -375,6 +375,8 @@ struct App {
     mouse_held: bool,
 }
 
+/// The sheet of faces for the interface's portraits.
+const LIKENESSES: &str = "portraits.png";
 /// Heights of a standing adult's face and chest, in metres.
 const HEAD: f32 = 1.62;
 const CHEST: f32 = 1.25;
@@ -401,7 +403,9 @@ impl App {
         let Some(g) = &mut self.graphics else {
             return Ok(());
         };
-        if cast::owns(path) {
+        if path == LIKENESSES {
+            self.ui.set_likenesses(&data)?;
+        } else if cast::owns(path) {
             self.cast.add(&mut g.renderer, path, Model::parse(&data)?);
         } else if path == self.scene {
             self.next = Some(Scene::parse(&data, self.season)?);
@@ -739,6 +743,7 @@ impl ApplicationHandler<Arrived> for App {
                     w.request_redraw();
                 }
                 cast::FILES.iter().for_each(|f| self.request(f));
+                self.request(LIKENESSES);
                 let proxy = self.proxy.clone();
                 let decode = async move {
                     let _ = proxy.send_event(Arrived::Sound(audio::load_clips().await));
