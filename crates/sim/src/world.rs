@@ -404,6 +404,11 @@ impl World {
         {
             return *spot;
         }
+        if let Some(spot) = self.held_by_a_matter(p)
+            && self.people[&p].alive
+        {
+            return spot;
+        }
         let person = &self.people[&p];
         // On the morning of the vote the electors come to the chamber. Lady Maud does not ride to town.
         if !self.council_done

@@ -6,12 +6,13 @@ use super::super::theme;
 use super::super::widgets::{Btn, Cx};
 use super::super::{Layout, Tap};
 use super::kit::{self, Opt};
-use super::{people, satchel};
+use super::{affairs, people, satchel};
 use bb_sim::ids::{item, person::*};
 use bb_sim::world::dialogue::{Beat, Topic, lines_for};
 use bb_sim::world::electors::{ELECTORS, Office};
 use bb_sim::world::journal::{item_from, item_name};
 use bb_sim::world::promises::Term;
+use bb_sim::world::succession::DecisionId;
 use bb_sim::{Action, Money, PersonId};
 use glam::Vec2;
 
@@ -26,6 +27,9 @@ fn partner(cx: &Cx<'_>) -> PersonId {
 
 pub fn draw(cx: &mut Cx<'_>) {
     let w = cx.world;
+    if let Some(id) = cx.sel.matter.filter(|id| w.decisions.contains_key(id)) {
+        return matter(cx, id);
+    }
     let who = partner(cx);
     let person = &w.people[&who];
     let here = w.locate(who) == w.player_spot && person.alive;
@@ -110,7 +114,9 @@ pub fn draw(cx: &mut Cx<'_>) {
         right = Rect::new(right.min.x, right.min.y, right.w(), right.h() - news);
     }
 
-    words(cx, area, panel.min.x, who, here, &line);
+    let name = w.people[&who].name.clone();
+    let tag = (name, kit::role(w, who));
+    words(cx, area, panel.min.x, (!here).then_some(who), here, tag, &line);
 
     if tabbed {
         let half = (right.w() - 6.0) * 0.5;
@@ -129,10 +135,91 @@ pub fn draw(cx: &mut Cx<'_>) {
     kit::options(cx, right, opts, 1);
 }
 
+/// A waiting matter, put by whoever is there to put it: their words, the answers with what each costs, and
+/// then their one line on the answer given. With nobody to put it, the place does.
+fn matter(cx: &mut Cx<'_>, id: DecisionId) {
+    let w = cx.world;
+    let d = &w.decisions[&id];
+    let voice = w.speaker(id);
+    let phone = cx.layout == Layout::Phone;
+    let area = kit::safe(cx).inset(if phone { 5.0 } else { 14.0 });
+    let (opts, line) = match d.answer {
+        None => {
+            let line = voice.map_or_else(|| d.prompt.clone(), |v| quoted(&v.says));
+            (affairs::answers(cx, id), line)
+        }
+        Some(n) => {
+            let reply = voice.and_then(|v| v.replies.get(usize::from(n)));
+            let line = reply.map_or_else(|| d.choices[usize::from(n)].tale.clone(), |r| quoted(r));
+            let on = Opt::new("say-leave", "Go on", "", Tap::Home);
+            (vec![on], line)
+        }
+    };
+    let right_w = (area.w() * if phone { 0.5 } else { 0.4 }).max(340.0);
+    let pad = if phone { 8.0 } else { 14.0 };
+    // Once answered, what the answer changed is told under it.
+    let news = if d.answer.is_some() && !cx.sel.news.is_empty() {
+        54.0
+    } else {
+        0.0
+    };
+    let tall = 54.0 + news + kit::options_height(cx, &opts, right_w - 2.0 * pad) + 2.0 * pad;
+    let panel = Rect::new(
+        area.max.x - right_w,
+        area.max.y - tall.min(area.h()),
+        right_w,
+        tall.min(area.h()),
+    );
+    cx.panel(panel);
+    let inner = panel.inset(pad);
+    cx.button(
+        "leave",
+        Rect::new(inner.max.x - 136.0, inner.min.y, 136.0, 48.0),
+        "Leave",
+        Btn::tap(Tap::Home).key("Esc"),
+    );
+    kit::heading(
+        cx,
+        Rect::new(inner.min.x, inner.min.y + 4.0, inner.w() - 144.0, 40.0),
+        &d.title,
+    );
+    let mut right = Rect::new(inner.min.x, inner.min.y + 54.0, inner.w(), inner.h() - 54.0);
+    if news > 0.0 {
+        kit::news(cx, Rect::new(right.min.x, right.max.y - 48.0, right.w(), 48.0));
+        right = Rect::new(right.min.x, right.min.y, right.w(), right.h() - news);
+    }
+    let tag = match voice {
+        Some(v) if v.role.is_empty() => (w.people[&v.who].name.clone(), kit::role(w, v.who)),
+        Some(v) => (w.people[&v.who].name.clone(), v.role.clone()),
+        None => {
+            let mut place = d.at.name().to_string();
+            place[..1].make_ascii_uppercase();
+            (place, String::new())
+        }
+    };
+    let here = voice.is_none_or(|v| w.locate(v.who) == w.player_spot);
+    let shown = voice.map(|v| v.who).filter(|_| !here);
+    words(cx, area, panel.min.x, shown, true, tag, &[line]);
+    // Enter takes nothing that settles anything.
+    cx.prefer(if d.answer.is_some() {
+        "say-leave"
+    } else {
+        "nothing-to-take"
+    });
+    kit::options(cx, right, opts, 1);
+}
+
 /// What is said, at the foot and at the size of speech, under the speaker's name. The portrait is shown only of
 /// someone who is not standing there to be looked at.
-fn words(cx: &mut Cx<'_>, area: Rect, right: f32, who: PersonId, here: bool, line: &[String]) {
-    let w = cx.world;
+fn words(
+    cx: &mut Cx<'_>,
+    area: Rect,
+    right: f32,
+    portrait: Option<PersonId>,
+    here: bool,
+    (name, role): (String, String),
+    line: &[String],
+) {
     let phone = cx.layout == Layout::Phone;
     let st = TextStyle::new(cx.t(if phone { 19.0 } else { 23.0 }), Face::Regular, theme::IVORY);
     let styled: Vec<_> = line.iter().map(|s| (s.clone(), st)).collect();
@@ -146,15 +233,13 @@ fn words(cx: &mut Cx<'_>, area: Rect, right: f32, who: PersonId, here: bool, lin
     let plate = Rect::new(area.min.x, area.max.y - h, wide, h);
     cx.plate(plate);
     let mut x = plate.min.x;
-    if !here {
+    if let Some(who) = portrait {
         let bust = Vec2::new(plate.min.x + br + 10.0, plate.min.y - br * 0.45);
         cx.list.circle(bust, br + 7.0, theme::PANEL_LO);
         cx.list.ring(bust, br + 6.0, 2.0, theme::GOLD);
         cx.portrait(who, bust, br);
         x = bust.x + br + 16.0;
     }
-    let name = w.people[&who].name.clone();
-    let role = kit::role(w, who);
     let ns = TextStyle::new(cx.t(if phone { 19.0 } else { 26.0 }), Face::Medium, theme::IVORY);
     let rs = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Italic, theme::IVORY);
     let nw = cx
@@ -162,7 +247,8 @@ fn words(cx: &mut Cx<'_>, area: Rect, right: f32, who: PersonId, here: bool, lin
         .measure(&name, &ns, None)
         .x
         .max(cx.text.measure(&role, &rs, None).x);
-    let tall = ns.size * 1.3 + rs.size * 1.3 + 8.0;
+    let under = if role.is_empty() { 0.0 } else { rs.size * 1.3 };
+    let tall = ns.size * 1.3 + under + 8.0;
     let tag = Rect::new(
         x,
         plate.min.y - tall - 6.0,
