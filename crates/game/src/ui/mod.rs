@@ -1233,6 +1233,13 @@ impl Ui {
             self.focus = None;
             return;
         }
+        // Nothing is highlighted yet: the first key lights what Enter would take, and the next one moves on from it.
+        if self.focus.is_none()
+            && let Some(c) = self.chosen_for_enter().filter(|c| buttons.contains(c))
+        {
+            self.focus = Some(c);
+            return;
+        }
         let from = self.focus.or_else(|| self.chosen_for_enter());
         let cur = from.and_then(|f| buttons.iter().position(|&b| b == f));
         let n = buttons.len() as i32;
@@ -1393,6 +1400,7 @@ impl Ui {
                 self.sel.answer = None;
                 self.sel.matter = None;
                 self.sel.scene = None;
+                self.notice = None;
             }
             Tap::Saves(writing) => {
                 self.sel.saving = writing;
@@ -1412,6 +1420,8 @@ impl Ui {
     fn fresh_screen(&mut self) {
         let s = &mut self.sel;
         (s.page, s.leaf, s.section, s.pick, s.beat, s.answer) = (0, 0, 0, 0, 0, None);
+        // A line said on the last screen does not follow the player onto the next.
+        self.notice = None;
     }
 
     fn region_rect(&self, key: u64) -> Option<Rect> {
