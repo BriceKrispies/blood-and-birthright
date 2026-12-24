@@ -1,41 +1,21 @@
-//! The opening: title, New Game, take the letter from the street, open the Journal, confirm the letter by reading
-//! it, go back to the street. Every step waits for the text or picture it needs and gives up after a bounded time.
+//! The opening: title, New Game, take the letter from the street, break its seal, read it, put it away, find it
+//! again in the Journal and go back to the street. The same strategy plays the desktop window (keys where a key is
+//! shown, clicks elsewhere) and the phone layout (touch only).
 
+use super::pilot::{Area, Seen, Step, step, wait_for};
 use super::{Ctx, Outcome, Scenario};
 use crate::Res;
-use crate::frame::Frame;
-use crate::perceive::ocr::{self, Word};
+use crate::perceive::ocr;
 use serde_json::json;
-use std::time::{Duration, Instant};
 
-/// The letter as the journal page shows it in the fixtures. A real game build will show other text; the scenario
-/// is about this opening, and the fixtures are only there to prove the harness.
-pub const LETTER: &str = "Brother, the ferryman at Heron Bridge keeps the ledger. Come before the vote.";
-const STAGE_BUDGET: Duration = Duration::from_secs(25);
-const POLL: Duration = Duration::from_millis(120);
+/// The body of Ysabel's letter as the brief has it, which the game shows on the letter and in the Journal.
+pub const LETTER: &str = "I found Father's toll ledger. For every ten silver pieces collected at Heron Bridge, \
+only six reached our treasury. Beran signed every page. The ferryman has the other book. Speak to him before the vote.";
+
+/// The share of the letter's words the bot must read before it says it has read the letter.
+const READ_ENOUGH: f32 = 0.8;
 
 pub struct Opening;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Stage {
-    Title,
-    Street,
-    Taken,
-    Journal,
-    Return,
-}
-
-impl Stage {
-    fn name(self) -> &'static str {
-        match self {
-            Stage::Title => "title",
-            Stage::Street => "street-waiting-for-card",
-            Stage::Taken => "street-waiting-for-journal",
-            Stage::Journal => "journal-reading-letter",
-            Stage::Return => "back-on-street",
-        }
-    }
-}
 
 impl Scenario for Opening {
     fn name(&self) -> &'static str {
@@ -44,123 +24,94 @@ impl Scenario for Opening {
 
     fn run(&self, ctx: &mut Ctx) -> Outcome {
         match drive(ctx) {
-            Ok(outcome) => outcome,
+            Ok(reason) => Outcome::success(reason),
             Err(e) => Outcome::failed(e.to_string()),
         }
     }
 }
 
-fn has(words: &[Word], phrase: &str) -> Option<crate::frame::Rect> {
-    ocr::find_phrase(words, phrase).map(|(r, _)| r)
+/// From a clean launch to the street of a new game.
+pub fn new_game(ctx: &mut Ctx) -> Res<()> {
+    let (seen, _) = wait_for(ctx, "the title screen", |s| {
+        (s.has("New Game") || s.has("Play in this tab")).then_some(())
+    })?;
+    // The web build first asks how to show itself.
+    if !seen.has("New Game") {
+        step(
+            ctx,
+            &Step::tap("play in this tab", "Play in this tab", &["New Game"]),
+        )?;
+    }
+    step(
+        ctx,
+        &Step::tap("choose New Game", "New Game", &["Take the letter", "Crownmarket"]).gone(&["New Game"]),
+    )?;
+    Ok(())
 }
 
-fn drive(ctx: &mut Ctx) -> Res<Outcome> {
-    let mut stage = Stage::Title;
-    let mut since = Instant::now();
-    let mut last_stuck_note: Option<Instant> = None;
-    ctx.ev.event("stage", json!({"name": stage.name()}))?;
-    loop {
-        let frame: Frame = ctx.observe()?;
-        let words = ctx.read(&frame, None)?;
-        let next = match stage {
-            Stage::Title => match has(&words, "New Game") {
-                Some(r) => {
-                    ctx.human.reaction();
-                    ctx.log_decision(
-                        "tap New Game",
-                        &frame,
-                        json!({"at": [r.center().x, r.center().y]}),
-                    )?;
-                    ctx.human.tap(ctx.backend, r.center())?;
-                    Some(Stage::Street)
-                }
-                None => None,
-            },
-            Stage::Street => match has(&words, "Take the letter") {
-                Some(r) => {
-                    ctx.human.reading(words.len());
-                    ctx.log_decision("take the letter", &frame, json!({"card": [r.x, r.y, r.w, r.h]}))?;
-                    ctx.human.tap(ctx.backend, r.center())?;
-                    Some(Stage::Taken)
-                }
-                None => None,
-            },
-            Stage::Taken => match (has(&words, "Journal"), has(&words, "Take the letter")) {
-                (Some(r), None) => {
-                    ctx.human.reaction();
-                    ctx.log_decision(
-                        "open Journal",
-                        &frame,
-                        json!({"at": [r.center().x, r.center().y]}),
-                    )?;
-                    ctx.human.tap(ctx.backend, r.center())?;
-                    Some(Stage::Journal)
-                }
-                _ => None,
-            },
-            Stage::Journal => {
-                let fraction = ocr::fraction_present(&words, LETTER);
-                let heron = has(&words, "Heron Bridge");
-                if fraction >= 0.6 && heron.is_some() {
-                    ctx.ev.event(
-                        "letter_text_confirmed",
-                        json!({"fraction": fraction, "method": "ocr"}),
-                    )?;
-                    ctx.human.reading(words.len());
-                    match has(&words, "Back") {
-                        Some(r) => {
-                            ctx.log_decision(
-                                "return to street",
-                                &frame,
-                                json!({"at": [r.center().x, r.center().y]}),
-                            )?;
-                            ctx.human.tap(ctx.backend, r.center())?;
-                            Some(Stage::Return)
-                        }
-                        None => None,
-                    }
-                } else {
-                    None
-                }
-            }
-            Stage::Return => {
-                let on_street = has(&words, "Crownmarket").is_some() && has(&words, "Journal").is_some();
-                if on_street && has(&words, "Take the letter").is_none() {
-                    ctx.ev.event("returned_to_street", json!({"method": "ocr"}))?;
-                    return Ok(Outcome::success(
-                        "opening complete: letter taken, read by OCR, back on the street",
-                    ));
-                }
-                None
-            }
-        };
-        if let Some(s) = next {
-            stage = s;
-            since = Instant::now();
-            ctx.ev.event("stage", json!({"name": stage.name()}))?;
-        }
-        if since.elapsed() > STAGE_BUDGET {
-            return Ok(Outcome::failed(failure_reason(stage)));
-        }
-        if ctx.stuck_for() > Duration::from_secs(10)
-            && last_stuck_note.is_none_or(|t| t.elapsed() > Duration::from_secs(10))
-        {
-            ctx.ev.event(
-                "stuck",
-                json!({"stage": stage.name(), "still_for_s": ctx.stuck_for().as_secs()}),
-            )?;
-            last_stuck_note = Some(Instant::now());
-        }
-        std::thread::sleep(POLL);
-    }
+/// Confirms that the letter's words are on screen, and records it once.
+pub fn read_letter(ctx: &mut Ctx) -> Res<Seen> {
+    let (seen, fraction) = wait_for(ctx, "the letter's words", |s| {
+        let f = ocr::fraction_present(&s.words, LETTER);
+        (f >= READ_ENOUGH && s.has("Heron Bridge")).then_some(f)
+    })?;
+    ctx.ev.event(
+        "letter_text_confirmed",
+        json!({"fraction": fraction, "method": "ocr"}),
+    )?;
+    Ok(seen)
 }
 
-fn failure_reason(stage: Stage) -> String {
-    match stage {
-        Stage::Title => "the 'New Game' button was not found on the title screen within 25 s".into(),
-        Stage::Street => "the 'Take the letter' card never appeared on the street within 25 s".into(),
-        Stage::Taken => "the 'Journal' button did not appear after taking the letter within 25 s".into(),
-        Stage::Journal => "the letter text was not confirmed by OCR in the Journal within 25 s".into(),
-        Stage::Return => "the bot did not return to the street within 25 s".into(),
-    }
+/// Takes the letter, opens it, reads it and folds it away.
+pub fn take_the_letter(ctx: &mut Ctx) -> Res<()> {
+    step(
+        ctx,
+        &Step::tap("take the letter", "Take the letter", &["Break the seal"]).key("e"),
+    )?;
+    step(
+        ctx,
+        &Step::tap("break the seal", "Break the seal", &["Fold it away"]).key("e"),
+    )?;
+    read_letter(ctx)?;
+    ctx.human.reading(14);
+    step(
+        ctx,
+        &Step::tap("fold the letter away", "Fold it away", &["Crownmarket"]).gone(&["Fold it away"]),
+    )?;
+    Ok(())
+}
+
+/// Opens the Journal from the street, finds the letter there, and closes it again.
+pub fn reread_in_journal(ctx: &mut Ctx) -> Res<()> {
+    step(
+        ctx,
+        &Step::tap("open the Journal", "Journal", &["All entries", "Close journal"])
+            .within(Area::HUD_CONTROLS)
+            .key("j"),
+    )?;
+    let (seen, fraction) = wait_for(ctx, "the letter's words in the Journal", |s| {
+        let f = ocr::fraction_present(&s.words, LETTER);
+        (f >= 0.6).then_some(f)
+    })?;
+    ctx.log_decision(
+        "read the letter again",
+        &seen.frame,
+        json!({"fraction": fraction}),
+    )?;
+    ctx.human.reading(14);
+    step(
+        ctx,
+        &Step::tap("close the Journal", "Close journal", &["Crownmarket"])
+            .gone(&["All entries"])
+            .key("j"),
+    )?;
+    Ok(())
+}
+
+fn drive(ctx: &mut Ctx) -> Res<String> {
+    new_game(ctx)?;
+    take_the_letter(ctx)?;
+    reread_in_journal(ctx)?;
+    ctx.ev.event("returned_to_street", json!({"method": "ocr"}))?;
+    Ok("opening complete: New Game, letter taken, opened and read by OCR, found again in the Journal, back on the street".into())
 }
