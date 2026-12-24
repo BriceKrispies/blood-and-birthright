@@ -737,6 +737,13 @@ fn by_keys_the_vote_is_missed_a_rider_brings_it_and_the_long_opposition_ends() {
     // The 17th. Waiting past noon away from the chamber loses the vote, and is asked about first.
     p.later(3);
     p.errand("wait");
+    let winter = Action::AdvanceTo {
+        to: Milestone::Winter1462,
+    };
+    assert!(
+        !p.shows(&Player::act_key(&winter)),
+        "nobody runs past the vote by the way"
+    );
     let past = Action::WaitUntil {
         at: p.game.world.now.plus_minutes(180),
     };
@@ -756,7 +763,18 @@ fn by_keys_the_vote_is_missed_a_rider_brings_it_and_the_long_opposition_ends() {
     assert_eq!(p.ui.top(), Screen::Aftermath, "the defeat is talked over");
     p.press("leave");
     p.live_out(2);
-    p.hugh_asks(PIERS);
+    // At the booth the key on Holt's card opens his claim, as a click does.
+    p.morning();
+    p.later(2);
+    p.travel(Spot::Tollhouse);
+    p.home();
+    p.key_e();
+    assert_eq!(
+        p.ui.sel.scene,
+        Some(Told::Claim),
+        "the claim is heard, not skipped"
+    );
+    p.hear("tell-done");
     p.seal(CharterOption::RenewToHolt);
     p.finish(Ending::LongOpposition);
 }

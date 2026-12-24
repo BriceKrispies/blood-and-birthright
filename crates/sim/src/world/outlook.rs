@@ -136,7 +136,8 @@ fn heir_aims(w: &World, out: &mut Vec<Aim>) {
         .into_iter()
         .find(|p| !case.witnesses.contains(p) && charter::will_testify(w, *p));
     if let Some(who) = next.filter(|_| !case.proof) {
-        let name = &w.people[&who].name;
+        // "The mason" stands inside the sentence.
+        let name = w.people[&who].name.replacen("The ", "the ", 1);
         let line = format!("Ask {name} what they saw, before you seal anything.");
         out.push(aim("Build the case", line, None, Goto::Person(who)));
     }

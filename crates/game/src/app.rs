@@ -808,7 +808,11 @@ impl App {
 
     fn obey(&mut self, command: UiCommand) {
         match &command {
-            UiCommand::Start(StartKind::NewGame) | UiCommand::Load(_) => self.input.release_all(),
+            UiCommand::Start(StartKind::NewGame | StartKind::Continue) | UiCommand::Load(_) => {
+                self.input.release_all();
+                // The place on the screen is not the one in the save.
+                self.veil = 1.0;
+            }
             _ => {}
         }
         let settings = matches!(command, UiCommand::Settings(_));

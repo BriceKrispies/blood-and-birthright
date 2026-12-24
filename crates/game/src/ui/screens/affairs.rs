@@ -249,10 +249,11 @@ pub fn first_full(w: &World) -> usize {
     }
 }
 
-/// The next stretch of time the house may let pass, as a choice. `None` once there is no more.
+/// The next stretch of time the house may let pass, as a choice. `None` while the council has yet to sit, for nobody
+/// should run past the vote by the way, and once there is no more.
 pub fn pass_time(cx: &Cx<'_>, then: Vec<Tap>) -> Option<(Milestone, Opt)> {
     let w = cx.world;
-    if w.phase() == Phase::Heir {
+    if !w.council_done || w.phase() == Phase::Heir {
         return None;
     }
     let m = Milestone::ALL.into_iter().find(|m| m.time() > w.now)?;
@@ -297,6 +298,20 @@ fn before(w: &World, m: Milestone) -> Vec<String> {
 fn time(cx: &mut Cx<'_>, r: Rect) {
     let w = cx.world;
     let today = format!("Today is {}.", w.now.date());
+    if !w.council_done {
+        let open = kit::chamber_opens(w);
+        let mut opts = Vec::new();
+        if open > w.now {
+            opts.push(kit::until(cx, "Wait until the chamber opens", open).primary());
+        }
+        let vote = format!(
+            "The council votes on {}, with you or without you.",
+            kit::when(w.vote_at)
+        );
+        let mut lead = vec![today, vote];
+        lead.extend(kit::pending(w));
+        return lead_and(cx, r, &lead, 0.5, opts, 1);
+    }
     let Some((m, opt)) = pass_time(cx, Vec::new()) else {
         let line = "There is no more time to let pass: the bridge is yours to settle.".to_string();
         let mut lead = vec![today, line];

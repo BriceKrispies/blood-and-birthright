@@ -663,6 +663,8 @@ impl Ui {
         if let Some(act) = card.and_then(|c| c.acts.into_iter().nth(n)) {
             self.apply_tap(act.tap, &mut commands);
         }
+        // The keys open the same scenes as the pointer.
+        self.open_what_is_told(world, &commands);
         commands
     }
 

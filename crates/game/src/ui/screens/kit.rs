@@ -635,6 +635,18 @@ pub fn tap(w: &World, action: &Action, then: Vec<Tap>) -> Tap {
     }))
 }
 
+/// When a seat can be taken before the vote.
+pub fn chamber_opens(w: &World) -> Time {
+    w.vote_at.plus_minutes(-45)
+}
+
+/// Lets the hours run to `t` and goes back to the street.
+pub fn until(cx: &Cx<'_>, label: &str, t: Time) -> Opt {
+    let mut o = act_then(cx, label, Action::WaitUntil { at: t }, vec![Tap::Home]);
+    o.note = format!("Until {}.", when(t));
+    o
+}
+
 /// What is still open.
 pub fn pending(w: &World) -> Vec<String> {
     let mut out: Vec<String> = w

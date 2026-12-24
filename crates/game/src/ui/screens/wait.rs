@@ -93,19 +93,16 @@ pub fn wait(cx: &mut Cx<'_>) {
         choices.push(("Until this evening", at(0, 18)));
     }
     choices.push(("Until tomorrow morning", at(1, 8)));
-    let open = w.vote_at.plus_minutes(-45);
-    if !w.council_done && open > now {
-        choices.push(("Until the chamber opens", open));
-    }
     // Once the vote is done, letting the months pass is the main way on.
     let onward = affairs::pass_time(cx, vec![Tap::Home])
         .map(|(_, o)| o)
         .filter(|o| o.enabled);
-    let hours = choices.into_iter().map(|(label, until)| {
-        let mut o = kit::act_then(cx, label, Action::WaitUntil { at: until }, vec![Tap::Home]);
-        o.note = format!("Until {}.", kit::when(until));
-        o
-    });
+    // Until then the next thing is the council. It stands last: the days before it are there to be used.
+    let open = kit::chamber_opens(w);
+    if !w.council_done && open > now {
+        choices.push(("Until the chamber opens", open));
+    }
+    let hours = choices.into_iter().map(|(label, t)| kit::until(cx, label, t));
     let opts: Vec<Opt> = onward.into_iter().chain(hours).collect();
     let wide = cx.t(400.0).min(520.0);
     let tall = kit::options_height(cx, &opts, wide - 18.0);
