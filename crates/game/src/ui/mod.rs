@@ -1,0 +1,801 @@
+//! The game's interface. Drawn by this module into a [`DrawList`] and rendered by [`gpu::UiRenderer`]; no HTML.
+//!
+//! [`Ui::frame`] takes the input of one frame and the [`World`], returns the draw list and the
+//! [`UiCommand`]s the shell must apply. The interface never changes the world itself.
+//!
+//! Input is applied against the hit regions of the previous frame, so a control is always the
+//! one that was drawn under the finger. A press that moves past the slop never activates a control.
+pub mod data;
+pub mod draw;
+pub mod gpu;
+pub mod input;
+pub mod ornament;
+pub mod portrait;
+pub mod screens;
+pub mod text;
+pub mod theme;
+pub mod widgets;
+
+#[cfg(test)]
+mod tests;
+
+use bb_sim::{Action, EventId, ItemId, PersonId, PlaceId, World};
+use draw::{DrawList, Rect};
+use glam::Vec2;
+use std::collections::HashMap;
+use text::TextSystem;
+use widgets::Cx;
+
+pub use draw::Color as UiColor;
+pub use text::Atlas;
+
+/// Edge insets in dp, for notches, rounded corners and system gesture areas.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Insets {
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
+    pub left: f32,
+}
+
+/// The target: its size in pixels, the device pixels per dp and the safe area in dp.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Viewport {
+    pub width_px: u32,
+    pub height_px: u32,
+    pub px_per_dp: f32,
+    pub safe: Insets,
+}
+
+/// Which of the two layouts is used. Chosen from the viewport, never from the platform.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layout {
+    /// Phone in landscape, 16:9 to 21:9, and 4:3 tablets.
+    Phone,
+    /// Desktop, as in the references.
+    Desktop,
+}
+
+impl Viewport {
+    pub fn new(width_px: u32, height_px: u32, px_per_dp: f32) -> Self {
+        Viewport { width_px, height_px, px_per_dp, safe: Insets::default() }
+    }
+
+    pub fn size_dp(&self) -> Vec2 {
+        Vec2::new(self.width_px as f32, self.height_px as f32) / self.px_per_dp
+    }
+
+    pub fn layout(&self) -> Layout {
+        let s = self.size_dp();
+        let (w, h) = (s.x.max(s.y), s.x.min(s.y));
+        let aspect = w / h.max(1.0);
+        if h < 600.0 || (aspect < 1.5 && h < 900.0) {
+            Layout::Phone
+        } else {
+            Layout::Desktop
+        }
+    }
+
+    /// The part of the screen clear of the notch and gesture edges.
+    pub fn content_rect(&self) -> Rect {
+        let s = self.size_dp();
+        Rect::new(
+            self.safe.left,
+            self.safe.top,
+            (s.x - self.safe.left - self.safe.right).max(0.0),
+            (s.y - self.safe.top - self.safe.bottom).max(0.0),
+        )
+    }
+}
+
+/// What the player used last. Prompts follow it at once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Device {
+    Touch,
+    #[default]
+    Pointer,
+    Keyboard,
+}
+
+/// Keyboard and gamepad navigation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Nav {
+    Up,
+    Down,
+    Left,
+    Right,
+    Confirm,
+    /// Esc or the browser back gesture: leaves the current screen, or opens the pause menu.
+    Back,
+    /// Tab: management.
+    Tab,
+    /// J: the Journal.
+    Journal,
+    /// M: the estate map.
+    Map,
+}
+
+/// Input of one frame.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UiInput {
+    pub pointers: Vec<input::PointerEvent>,
+    /// Wheel or pinch-style zoom in lines, positive zooms in.
+    pub wheel: f32,
+    /// Where the wheel was used, in dp.
+    pub wheel_at: Vec2,
+    pub nav: Vec<Nav>,
+    pub device: Device,
+    /// Text size as a multiplier of the defaults, from the settings.
+    pub text_scale: f32,
+    /// Seconds since the previous frame.
+    pub dt: f32,
+}
+
+impl Default for UiInput {
+    fn default() -> Self {
+        UiInput {
+            pointers: Vec::new(),
+            wheel: 0.0,
+            wheel_at: Vec2::ZERO,
+            nav: Vec::new(),
+            device: Device::Pointer,
+            text_scale: 1.0,
+            dt: 1.0 / 60.0,
+        }
+    }
+}
+
+/// Settings the player edits here. The shell stores them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Settings {
+    pub text_scale: f32,
+    pub sensitivity: f32,
+    pub left_handed: bool,
+    pub stick_size: f32,
+    pub opacity: f32,
+    pub vibration: bool,
+    pub volume_music: f32,
+    pub volume_effects: f32,
+    pub volume_voices: f32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            text_scale: 1.0,
+            sensitivity: 1.0,
+            left_handed: false,
+            stick_size: 1.0,
+            opacity: 0.8,
+            vibration: true,
+            volume_music: 0.7,
+            volume_effects: 0.8,
+            volume_voices: 0.9,
+        }
+    }
+}
+
+/// How a new game starts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StartKind {
+    NewGame,
+    Continue,
+    Load,
+}
+
+/// What the shell must do. The shell validates and applies every one.
+#[derive(Clone, Debug, PartialEq)]
+pub enum UiCommand {
+    /// Try this action for `actor`, through `World::apply`.
+    Act { actor: PersonId, action: Action },
+    Start(StartKind),
+    Resume,
+    ToTitle,
+    Quit,
+    /// The settings changed. Stored by the shell.
+    Settings(Settings),
+}
+
+#[derive(Clone, Debug)]
+pub struct UiOutput {
+    pub draw: DrawList,
+    pub commands: Vec<UiCommand>,
+    /// A light pulse for a visible event, such as a seal breaking.
+    pub haptic: bool,
+}
+
+/// The screens. The stack starts at [`Screen::Title`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Screen {
+    Title,
+    Controls,
+    Hud,
+    Overview,
+    Dynasty,
+    Council,
+    Estates,
+    Journal,
+    Dialogue,
+    Pause,
+    Settings,
+}
+
+impl Screen {
+    /// The management screens reached from the tab bar.
+    pub fn is_tab(self) -> bool {
+        matches!(self, Screen::Overview | Screen::Dynasty | Screen::Council | Screen::Estates)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JournalFilter {
+    All,
+    Letters,
+    Events,
+}
+
+/// An edit made from a settings control.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Edit {
+    TextScale(f32),
+    Sensitivity(f32),
+    LeftHanded,
+    StickSize(f32),
+    Opacity(f32),
+    Vibration,
+    VolumeMusic(f32),
+    VolumeEffects(f32),
+    VolumeVoices(f32),
+}
+
+/// What a control does when it is tapped.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Tap {
+    None,
+    Cmd(UiCommand),
+    Push(Screen),
+    /// Replaces the top of the stack, as the tab bar does.
+    Replace(Screen),
+    Pop,
+    Person(PersonId),
+    Place(PlaceId),
+    /// Selects a Journal entry, or clears the selection with `None`.
+    Entry(Option<EventId>),
+    Filter(JournalFilter),
+    Edit(Edit),
+    /// Zoom a region around its centre by this factor.
+    Zoom { region: u64, factor: f32 },
+    /// Several taps in order.
+    Seq(Vec<Tap>),
+}
+
+/// Selections the screens show.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Selection {
+    pub person: Option<PersonId>,
+    pub place: Option<PlaceId>,
+    pub entry: Option<EventId>,
+    pub filter: JournalFilter,
+    pub item: Option<ItemId>,
+}
+
+impl Default for Selection {
+    fn default() -> Self {
+        Selection {
+            person: Some(bb_sim::ids::person::YSABEL),
+            place: Some(bb_sim::ids::place::HERON_BRIDGE),
+            entry: None,
+            filter: JournalFilter::All,
+            item: None,
+        }
+    }
+}
+
+/// Pan and zoom of a region, in dp. A content point `c` (laid out at the region's base scale) is drawn at
+/// `region.min + offset + c * base * scale`. `scale` is the zoom, 1.0 at rest.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct View {
+    pub offset: Vec2,
+    pub scale: f32,
+}
+
+impl Default for View {
+    fn default() -> Self {
+        View { offset: Vec2::ZERO, scale: 1.0 }
+    }
+}
+
+pub const ZOOM_MIN: f32 = 0.6;
+pub const ZOOM_MAX: f32 = 3.0;
+
+/// A control or a scrollable/zoomable region, as drawn by the last frame.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Hit {
+    pub id: u64,
+    /// Absolute dp.
+    pub rect: Rect,
+    pub clip: Option<Rect>,
+    pub kind: HitKind,
+    pub tap: Tap,
+    pub enabled: bool,
+    /// Why a disabled control cannot be used. Shown when it is tapped.
+    pub reason: Option<String>,
+    /// For a region: the scale its content is laid out at before the view's zoom is applied.
+    pub base: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HitKind {
+    Button,
+    /// A region that takes drags and wheel input. `zoom` allows pinch and zoom.
+    Region { zoom: bool },
+}
+
+/// The interface.
+pub struct Ui {
+    pub text: TextSystem,
+    stack: Vec<Screen>,
+    pub settings: Settings,
+    pub sel: Selection,
+    hits: Vec<Hit>,
+    focus: Option<u64>,
+    pointers: input::Pointers,
+    views: HashMap<u64, View>,
+    momentum: HashMap<u64, Vec2>,
+    notice: Option<(String, f32)>,
+    portraits: HashMap<PersonId, u32>,
+    hover: Option<Vec2>,
+    time: f32,
+    layout: Layout,
+    ppdp: f32,
+}
+
+impl Default for Ui {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Ui {
+    pub fn new() -> Self {
+        Ui {
+            text: TextSystem::new(),
+            stack: vec![Screen::Title],
+            settings: Settings::default(),
+            sel: Selection::default(),
+            hits: Vec::new(),
+            focus: None,
+            pointers: input::Pointers::default(),
+            views: HashMap::new(),
+            momentum: HashMap::new(),
+            notice: None,
+            portraits: HashMap::new(),
+            hover: None,
+            time: 0.0,
+            layout: Layout::Desktop,
+            ppdp: 1.0,
+        }
+    }
+
+    /// The glyph atlas. The renderer uploads it when it changed.
+    pub fn atlas_mut(&mut self) -> &mut Atlas {
+        &mut self.text.atlas
+    }
+
+    pub fn top(&self) -> Screen {
+        *self.stack.last().unwrap_or(&Screen::Title)
+    }
+
+    pub fn stack(&self) -> &[Screen] {
+        &self.stack
+    }
+
+    /// The hit regions of the last frame. Useful to inspect targets.
+    pub fn hits(&self) -> &[Hit] {
+        &self.hits
+    }
+
+    /// Registers the image for a person's portrait. Until one is registered the interface draws a silhouette.
+    pub fn set_portrait(&mut self, who: PersonId, texture: u32) {
+        self.portraits.insert(who, texture);
+    }
+
+    pub fn view(&self, key: u64) -> View {
+        self.views.get(&key).copied().unwrap_or_default()
+    }
+
+    /// Builds one frame.
+    pub fn frame(&mut self, input: &UiInput, world: &World, vp: Viewport) -> UiOutput {
+        self.time += input.dt;
+        self.ppdp = vp.px_per_dp;
+        self.layout = vp.layout();
+        self.text.set_px_per_dp(vp.px_per_dp);
+        if let Some((_, t)) = self.notice.as_mut() {
+            *t -= input.dt;
+        }
+        if self.notice.as_ref().is_some_and(|(_, t)| *t <= 0.0) {
+            self.notice = None;
+        }
+        let mut commands = Vec::new();
+        let mut haptic = false;
+
+        for &nav in &input.nav {
+            self.nav(nav, &mut commands);
+        }
+        self.pointer_events(input, &mut commands, &mut haptic);
+        self.integrate_momentum(input.dt);
+
+        let size = vp.size_dp();
+        let mut list = DrawList::new(vp.px_per_dp, self.text.atlas.white_uv());
+        let hover_id = self.hover.and_then(|p| self.hit_at(p).map(|h| h.id));
+        let pressed = self.pointers.pressed_id();
+        let hits = {
+            let mut cx = Cx {
+                list: &mut list,
+                text: &mut self.text,
+                world,
+                layout: self.layout,
+                size,
+                safe: vp.safe,
+                text_scale: input.text_scale.max(0.5),
+                hits: Vec::new(),
+                focus: self.focus,
+                hover: hover_id,
+                pressed,
+                sel: &self.sel,
+                settings: &self.settings,
+                views: &self.views,
+                portraits: &self.portraits,
+                notice: self.notice.as_ref().map(|(s, _)| s.as_str()),
+                device: input.device,
+                time: self.time,
+                stack: &self.stack,
+            };
+            screens::draw(&mut cx);
+            std::mem::take(&mut cx.hits)
+        };
+        self.hits = hits;
+        if let Some(f) = self.focus {
+            if !self.hits.iter().any(|h| h.id == f) {
+                self.focus = None;
+            }
+        }
+        UiOutput { draw: list, commands, haptic }
+    }
+
+    /// Replaces the stack after a command the shell has accepted.
+    pub fn accepted(&mut self, cmd: &UiCommand) {
+        match cmd {
+            UiCommand::Start(_) => self.stack = vec![Screen::Hud],
+            UiCommand::Resume => {
+                if self.stack.last() == Some(&Screen::Pause) {
+                    self.stack.pop();
+                }
+            }
+            UiCommand::ToTitle => self.stack = vec![Screen::Title],
+            _ => {}
+        }
+    }
+
+    /// Opens a screen directly, for tests and for the shell's own menus.
+    pub fn open(&mut self, screen: Screen) {
+        self.stack.push(screen);
+    }
+
+    /// The selection the screens show.
+    /// The reason shown by the last tap on a disabled control, while it is still on screen.
+    pub fn notice(&self) -> Option<&str> {
+        self.notice.as_ref().map(|(s, _)| s.as_str())
+    }
+
+    pub fn selection(&self) -> &Selection {
+        &self.sel
+    }
+
+    fn hit_at(&self, p: Vec2) -> Option<&Hit> {
+        self.hits
+            .iter()
+            .rev()
+            .find(|h| h.kind == HitKind::Button && h.rect.contains(p) && h.clip.is_none_or(|c| c.contains(p)))
+    }
+
+    fn region_at(&self, p: Vec2) -> Option<&Hit> {
+        self.hits.iter().rev().find(|h| {
+            matches!(h.kind, HitKind::Region { .. })
+                && h.rect.contains(p)
+                && h.clip.is_none_or(|c| c.contains(p))
+        })
+    }
+
+    fn nav(&mut self, nav: Nav, commands: &mut Vec<UiCommand>) {
+        match nav {
+            Nav::Down | Nav::Right => self.move_focus(1),
+            Nav::Up | Nav::Left => self.move_focus(-1),
+            Nav::Confirm => {
+                if let Some(h) = self.focus.and_then(|f| self.hits.iter().find(|h| h.id == f).cloned()) {
+                    if h.kind == HitKind::Button {
+                        self.activate(&h, commands);
+                    }
+                }
+            }
+            Nav::Back => {
+                if self.top() == Screen::Hud {
+                    self.stack.push(Screen::Pause);
+                } else if self.top() == Screen::Pause {
+                    commands.push(UiCommand::Resume);
+                } else if self.stack.len() > 1 {
+                    self.stack.pop();
+                }
+            }
+            Nav::Tab => self.toggle_screen(Screen::Dynasty),
+            Nav::Journal => self.toggle_screen(Screen::Journal),
+            Nav::Map => self.toggle_screen(Screen::Estates),
+        }
+    }
+
+    fn toggle_screen(&mut self, s: Screen) {
+        if self.top() == s {
+            self.stack.pop();
+        } else if matches!(self.top(), Screen::Hud | Screen::Overview | Screen::Dynasty | Screen::Council | Screen::Estates | Screen::Journal) {
+            if self.top().is_tab() || self.top() == Screen::Journal || self.top() == Screen::Hud {
+                self.stack.push(s);
+            }
+        }
+    }
+
+    fn move_focus(&mut self, step: i32) {
+        let buttons: Vec<u64> = self.hits.iter().filter(|h| h.kind == HitKind::Button).map(|h| h.id).collect();
+        if buttons.is_empty() {
+            self.focus = None;
+            return;
+        }
+        let cur = self.focus.and_then(|f| buttons.iter().position(|&b| b == f));
+        let n = buttons.len() as i32;
+        let next = match cur {
+            Some(i) => (i as i32 + step).rem_euclid(n),
+            None => {
+                if step > 0 {
+                    0
+                } else {
+                    n - 1
+                }
+            }
+        };
+        self.focus = Some(buttons[next as usize]);
+    }
+
+    fn activate(&mut self, h: &Hit, commands: &mut Vec<UiCommand>) {
+        if !h.enabled {
+            if let Some(r) = &h.reason {
+                self.notice = Some((r.clone(), 3.0));
+            }
+            return;
+        }
+        let tap = h.tap.clone();
+        self.apply_tap(tap, commands);
+    }
+
+    fn apply_tap(&mut self, tap: Tap, commands: &mut Vec<UiCommand>) {
+        match tap {
+            Tap::None => {}
+            Tap::Cmd(c) => {
+                self.accepted(&c);
+                commands.push(c);
+            }
+            Tap::Push(s) => {
+                if self.stack.last() != Some(&s) {
+                    self.stack.push(s);
+                }
+            }
+            Tap::Replace(s) => {
+                if let Some(top) = self.stack.last_mut() {
+                    *top = s;
+                } else {
+                    self.stack.push(s);
+                }
+            }
+            Tap::Pop => {
+                if self.stack.len() > 1 {
+                    self.stack.pop();
+                }
+            }
+            Tap::Person(p) => self.sel.person = Some(p),
+            Tap::Place(p) => self.sel.place = Some(p),
+            Tap::Entry(e) => self.sel.entry = e,
+            Tap::Filter(f) => self.sel.filter = f,
+            Tap::Edit(e) => {
+                let s = &mut self.settings;
+                match e {
+                    Edit::TextScale(d) => s.text_scale = (s.text_scale + d).clamp(0.85, 1.6),
+                    Edit::Sensitivity(d) => s.sensitivity = (s.sensitivity + d).clamp(0.3, 2.5),
+                    Edit::LeftHanded => s.left_handed = !s.left_handed,
+                    Edit::StickSize(d) => s.stick_size = (s.stick_size + d).clamp(0.7, 1.6),
+                    Edit::Opacity(d) => s.opacity = (s.opacity + d).clamp(0.2, 1.0),
+                    Edit::Vibration => s.vibration = !s.vibration,
+                    Edit::VolumeMusic(d) => s.volume_music = (s.volume_music + d).clamp(0.0, 1.0),
+                    Edit::VolumeEffects(d) => s.volume_effects = (s.volume_effects + d).clamp(0.0, 1.0),
+                    Edit::VolumeVoices(d) => s.volume_voices = (s.volume_voices + d).clamp(0.0, 1.0),
+                }
+                commands.push(UiCommand::Settings(self.settings.clone()));
+            }
+            Tap::Zoom { region, factor } => {
+                let (w, h) = self.region_rect(region).map(|r| (r.w(), r.h())).unwrap_or((400.0, 300.0));
+                let centre = Vec2::new(w, h) * 0.5;
+                self.zoom_at(region, centre, factor);
+            }
+            Tap::Seq(list) => {
+                for t in list {
+                    self.apply_tap(t, commands);
+                }
+            }
+        }
+    }
+
+    fn region_rect(&self, key: u64) -> Option<Rect> {
+        self.hits.iter().find(|h| h.id == key).map(|h| h.rect)
+    }
+
+    fn region_base(&self, key: u64) -> f32 {
+        self.hits.iter().find(|h| h.id == key).map(|h| h.base).unwrap_or(1.0)
+    }
+
+    /// Zooms a region by `factor` keeping the content point under `p` (relative to the region) still.
+    fn zoom_at(&mut self, key: u64, p: Vec2, factor: f32) {
+        let base = self.region_base(key);
+        let v = self.views.entry(key).or_default();
+        let eff = base * v.scale;
+        let c = (p - v.offset) / eff;
+        let s = (v.scale * factor).clamp(ZOOM_MIN, ZOOM_MAX);
+        v.offset = p - c * (base * s);
+        v.scale = s;
+    }
+
+    fn pointer_events(&mut self, input: &UiInput, commands: &mut Vec<UiCommand>, haptic: &mut bool) {
+        let dt = input.dt.max(1.0 / 240.0);
+        for ev in &input.pointers {
+            match ev.phase {
+                input::Phase::Hover => {
+                    self.hover = Some(ev.pos);
+                }
+                input::Phase::Down => {
+                    self.hover = Some(ev.pos);
+                    let target = self.hit_at(ev.pos).cloned();
+                    let region = self.region_at(ev.pos).map(|h| (h.id, matches!(h.kind, HitKind::Region { zoom: true })));
+                    let track = input::Track {
+                        id: ev.id,
+                        start: ev.pos,
+                        pos: ev.pos,
+                        vel: Vec2::ZERO,
+                        moved: false,
+                        target,
+                        region: region.map(|r| r.0),
+                        zoomable: region.is_some_and(|r| r.1),
+                    };
+                    self.pointers.push(track);
+                    // A second finger on the same zoomable region starts a pinch.
+                    if self.pointers.len() == 2 && self.pointers.pinch.is_none() {
+                        let (a, b) = (self.pointers.tracks()[0].clone(), self.pointers.tracks()[1].clone());
+                        if let (Some(ra), Some(rb)) = (a.region, b.region) {
+                            if ra == rb && a.zoomable {
+                                let v = self.view(ra);
+                                let base = self.region_base(ra);
+                                let d0 = (a.pos - b.pos).length().max(1.0);
+                                // The view offset is relative to the region, so the fingers are too.
+                                let origin = self.region_rect(ra).map(|r| r.min).unwrap_or(Vec2::ZERO);
+                                let c0 = (a.pos + b.pos) * 0.5 - origin;
+                                let s0 = v.scale;
+                                self.pointers.pinch = Some(input::Pinch {
+                                    region: ra,
+                                    d0,
+                                    s0,
+                                    anchor: (c0 - v.offset) / (base * s0),
+                                    base,
+                                });
+                                self.pointers.mark_all_moved();
+                            }
+                        }
+                    }
+                }
+                input::Phase::Move => {
+                    self.hover = Some(ev.pos);
+                    let Some(t) = self.pointers.get_mut(ev.id) else { continue };
+                    let delta = ev.pos - t.pos;
+                    let dist = (ev.pos - t.start).length();
+                    if !t.moved && dist > input::DRAG_SLOP_DP {
+                        t.moved = true;
+                        t.target = None;
+                    }
+                    t.pos = ev.pos;
+                    if t.moved {
+                        let inst = delta / dt;
+                        t.vel = t.vel.lerp(inst, 0.5);
+                    }
+                    let region = t.region;
+                    let moved = t.moved;
+                    if let Some(p) = self.pointers.pinch {
+                        self.update_pinch(p);
+                    } else if moved {
+                        if let Some(key) = region {
+                            let v = self.views.entry(key).or_default();
+                            v.offset += delta;
+                            self.momentum.remove(&key);
+                        }
+                    }
+                }
+                input::Phase::Up | input::Phase::Cancel => {
+                    let Some(t) = self.pointers.remove(ev.id) else { continue };
+                    if self.pointers.pinch.is_some() && self.pointers.len() < 2 {
+                        self.pointers.pinch = None;
+                    }
+                    if ev.phase == input::Phase::Up && !t.moved {
+                        if let Some(h) = t.target {
+                            if h.kind == HitKind::Button {
+                                if h.enabled {
+                                    *haptic |= matches!(h.tap, Tap::Cmd(UiCommand::Act { .. }));
+                                }
+                                self.activate(&h, commands);
+                            }
+                        }
+                    } else if t.moved && self.pointers.pinch.is_none() {
+                        if let Some(key) = t.region {
+                            if t.vel.length() > 60.0 {
+                                self.momentum.insert(key, t.vel);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if input.wheel != 0.0 {
+            if let Some(h) = self.region_at(input.wheel_at).cloned() {
+                if let HitKind::Region { zoom: true } = h.kind {
+                    self.zoom_at(h.id, input.wheel_at - h.rect.min, (input.wheel * 0.12).exp());
+                } else {
+                    let v = self.views.entry(h.id).or_default();
+                    v.offset.y -= input.wheel * 24.0;
+                }
+            }
+        }
+    }
+
+    fn update_pinch(&mut self, p: input::Pinch) {
+        let tracks = self.pointers.tracks();
+        if tracks.len() < 2 {
+            return;
+        }
+        let (a, b) = (tracks[0].pos, tracks[1].pos);
+        let d = (a - b).length().max(1.0);
+        let origin = self.region_rect(p.region).map(|r| r.min).unwrap_or(Vec2::ZERO);
+        let c = (a + b) * 0.5 - origin;
+        let s = (p.s0 * d / p.d0).clamp(ZOOM_MIN, ZOOM_MAX);
+        let v = self.views.entry(p.region).or_default();
+        v.scale = s;
+        v.offset = c - p.anchor * (p.base * s);
+    }
+
+    fn integrate_momentum(&mut self, dt: f32) {
+        let keys: Vec<u64> = self.momentum.keys().copied().collect();
+        for k in keys {
+            let m = self.momentum[&k];
+            let v = self.views.entry(k).or_default();
+            v.offset += m * dt;
+            let decayed = m * (-4.0 * dt).exp();
+            if decayed.length() < 4.0 {
+                self.momentum.remove(&k);
+            } else {
+                self.momentum.insert(k, decayed);
+            }
+        }
+    }
+}
+
+/// Stable identifier for a named control. Same name, same id, every frame.
+pub fn id(key: &str) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in key.bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    h
+}
+
