@@ -683,6 +683,8 @@ impl App {
             .and_then(|m| staging::talk(*m, aspect, |at, dir, far| self.place.clear(at, dir, far)));
         if let Some(camera) = &talk {
             staging::make_room(&mut marks, camera);
+        } else if !sitting && matches!(scene_of, Stage::Street) {
+            staging::clear_the_lens(&mut marks, self.game.walker.camera().eye, self.game.walker.at);
         }
         self.cast.draw(
             &mut g.renderer,

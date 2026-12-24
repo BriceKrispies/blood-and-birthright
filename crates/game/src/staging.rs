@@ -65,11 +65,25 @@ pub fn talk(m: Mark, aspect: f32, clear: impl Fn(Vec3, Vec3, f32) -> f32) -> Opt
     let front = Vec3::new(-m.yaw.sin(), 0.0, -m.yaw.cos());
     let side = Vec3::new(front.z, 0.0, -front.x);
     let face = m.at + Vec3::Y * if m.seated { 1.18 } else { 1.52 };
-    let out = front * 1.75 + side * 1.1 + Vec3::Y * 0.06;
-    let far = out.length();
-    let free = clear(face, out / far, far + 0.2) - 0.2;
+    // From their right, their left, or straight before them, whichever has room; the first is the best picture.
+    let ways = [
+        (1.75, 1.1),
+        (1.75, -1.1),
+        (2.0, 0.35),
+        (2.0, -0.35),
+        (1.0, 1.75),
+        (1.0, -1.75),
+    ];
+    let looks = ways.map(|(ahead, aside)| {
+        let out = front * ahead + side * aside + Vec3::Y * 0.06;
+        let far = out.length();
+        let free = (clear(face, out / far, far + 0.2) - 0.2).min(far);
+        (out / far, free)
+    });
+    let widest = looks.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1));
+    let (dir, free) = looks.into_iter().find(|l| l.1 > 1.6).or(widest)?;
     // The words also fill the foot of the picture.
-    (free > 1.3).then(|| aside(face + out / far * free.min(far), face, FOV, aspect, 0.4))
+    (free > 1.0).then(|| aside(face + dir * free, face, FOV, aspect, 0.4))
 }
 
 /// Leaves out whoever stands nearer to the camera than the one who speaks, for they would fill the picture.
@@ -77,6 +91,20 @@ pub fn make_room(marks: &mut Vec<Mark>, camera: &Camera) {
     let away = |m: &Mark| (m.at - camera.eye).with_y(0.0).length();
     let near = marks.iter().filter(|m| m.speaking).map(away).fold(0.0, f32::max);
     marks.retain(|m| m.speaking || away(m) > near + 0.3);
+}
+
+/// Leaves out whoever stands between the walking camera and the player, or close beside the lens.
+pub fn clear_the_lens(marks: &mut Vec<Mark>, eye: Vec3, player: Vec3) {
+    let eye = eye.with_y(0.0);
+    let ahead = player.with_y(0.0) - eye;
+    let far = ahead.length();
+    let ahead = ahead.normalize_or(Vec3::NEG_Z);
+    marks.retain(|m| {
+        let to = m.at.with_y(0.0) - eye;
+        let along = to.dot(ahead);
+        let aside = (to - ahead * along).length();
+        along < 0.0 || to.length() > 1.3 && (along > far - 0.3 || aside > 0.7)
+    });
 }
 
 /// Looks at a face so that it stands left of the middle of the picture and `above` it, as a share of half its height.
@@ -115,6 +143,49 @@ mod tests {
         let camera = talk(marks[0], 1.8, |_, _, far| far).unwrap();
         make_room(&mut marks, &camera);
         assert_eq!(marks.iter().map(|m| m.who.0).collect::<Vec<_>>(), [7, 9]);
+    }
+
+    #[test]
+    fn a_wall_beside_the_speaker_moves_the_camera_to_the_other_side() {
+        let m = Mark {
+            who: PersonId(7),
+            at: Vec3::ZERO,
+            yaw: 0.0,
+            seated: false,
+            speaking: true,
+            voting: false,
+        };
+        let open = talk(m, 1.8, |_, _, far| far).unwrap();
+        // No room at all on the side the camera likes best.
+        let kept = open.eye.x.signum();
+        let blocked = talk(m, 1.8, |_, dir, far| if dir.x * kept > 0.0 { 0.3 } else { far }).unwrap();
+        assert!(
+            blocked.eye.x * kept < 0.0 && blocked.eye.z < -1.0,
+            "{}",
+            blocked.eye
+        );
+        assert!(talk(m, 1.8, |_, _, _| 0.4).is_none());
+    }
+
+    #[test]
+    fn nobody_fills_the_picture_while_the_player_walks() {
+        let mark = |n: u16, x: f32, z: f32| Mark {
+            who: PersonId(n),
+            at: Vec3::new(x, 0.0, z),
+            yaw: 0.0,
+            seated: false,
+            speaking: false,
+            voting: false,
+        };
+        // The player stands at the origin and looks along -Z, the camera behind and above them.
+        let mut marks = vec![
+            mark(1, 0.3, 1.2),
+            mark(2, 1.0, 2.0),
+            mark(3, 0.4, -1.6),
+            mark(4, -1.4, 0.4),
+        ];
+        clear_the_lens(&mut marks, Vec3::new(0.4, 1.8, 2.4), Vec3::ZERO);
+        assert_eq!(marks.iter().map(|m| m.who.0).collect::<Vec<_>>(), [3, 4]);
     }
 
     #[test]
