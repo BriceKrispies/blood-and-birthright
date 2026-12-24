@@ -70,8 +70,6 @@ pub struct Ctx<'a> {
     /// The words of the last picture read, so that an unchanged picture is not read twice.
     last_words: Option<(Vec<u8>, Vec<Word>)>,
     pub frames: u64,
-    /// The last date read on the screen, for the captions of key moments.
-    date: String,
     /// A moment waiting for a picture that shows the place and its people.
     pending: Option<(String, u8)>,
 }
@@ -94,7 +92,6 @@ impl<'a> Ctx<'a> {
             mem_limit_kb: mem_mb * 1024,
             last_words: None,
             frames: 0,
-            date: String::new(),
             pending: None,
         }
     }
@@ -140,25 +137,17 @@ impl<'a> Ctx<'a> {
             .collect();
         self.ev
             .event("observe_text", json!({"frame_ms": frame.t_ms, "lines": text}))?;
-        // Today's date stands on the plate at the top, or says so; other dates on a page are deadlines.
-        let today: Vec<String> = ocr::text_lines(&words)
-            .into_iter()
-            .filter(|l| l.conf > 60.0)
-            .filter(|l| {
-                l.rect.y < frame.h * 14 / 100 || l.text.contains("It is ") || l.text.contains("Today is ")
-            })
-            .map(|l| l.text)
-            .collect();
-        if let Some(date) = date_in(&today) {
-            self.date = date;
-        }
         self.last_words = Some((frame.rgb.clone(), words.clone()));
         Ok(pilot::Seen { frame, words })
     }
 
-    /// Marks this picture as a key moment.
+    /// Marks this picture as a key moment, dated by what this same picture shows.
     pub fn moment(&mut self, caption: &str, rank: u8, frame: &Frame) -> Res<()> {
-        self.ev.moment(caption, rank, &self.date, frame)
+        let date = match &self.last_words {
+            Some((rgb, words)) if *rgb == frame.rgb => date_shown(words, frame.h),
+            _ => date_shown(&ocr::read(frame, None, &self.scratch)?, frame.h),
+        };
+        self.ev.moment(caption, rank, &date.unwrap_or_default(), frame)
     }
 
     /// Marks a moment to be pictured at the next view of the street or a speaker.
@@ -187,6 +176,24 @@ impl<'a> Ctx<'a> {
         self.ev.decision(&what.replace(' ', "-"), frame)?;
         Ok(())
     }
+}
+
+/// The day's date as this picture states it: on the plate at the top, or in words such as "It is". A date that
+/// is a deadline ("due", "by noon") is not today's. A picture that states none gets none.
+pub fn date_shown(words: &[Word], height: u32) -> Option<String> {
+    let today: Vec<String> = ocr::text_lines(words)
+        .into_iter()
+        .filter(|l| l.conf > 60.0)
+        .filter_map(|l| {
+            let plate = l.rect.y < height * 16 / 100;
+            let said = l.text.contains("It is ") || l.text.contains("Today is ");
+            let deadline = ["noon", "needed", "make Edric"]
+                .iter()
+                .any(|t| l.text.contains(t));
+            (said || plate && !deadline).then(|| l.text.split("due ").next().unwrap_or("").to_string())
+        })
+        .collect();
+    date_in(&today)
 }
 
 /// The first date written in these lines, such as "14 Oct" or "1 December 1462".

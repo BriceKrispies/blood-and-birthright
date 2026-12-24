@@ -3,7 +3,8 @@
 
 use crate::Res;
 use crate::frame::Frame;
-use crate::perceive::change_score;
+use crate::perceive::{change_score, ocr};
+use crate::strategy::date_shown;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -64,12 +65,15 @@ fn choose(mut all: Vec<Moment>) -> Vec<Moment> {
 pub fn make(dir: &Path) -> Res<PathBuf> {
     let list =
         std::fs::read_to_string(dir.join("moments.jsonl")).map_err(|_| "this run marked no moments")?;
+    std::fs::create_dir_all(dir.join("sheet-tiles"))?;
     let mut all = Vec::new();
     for line in list.lines() {
         let m: Value = serde_json::from_str(line)?;
         let file = dir.join(m["file"].as_str().ok_or("a moment without a file")?);
         let frame = Frame::from_png(&std::fs::read(&file)?, 0)?;
-        let date = m["date"].as_str().unwrap_or("");
+        // The date is read from the kept picture itself, so a caption never carries another moment's day.
+        let words = ocr::read(&frame, None, &dir.join("sheet-tiles"))?;
+        let date = date_shown(&words, frame.h).unwrap_or_default();
         let caption = tidy(m["caption"].as_str().unwrap_or(""));
         let caption = if date.is_empty() {
             caption
