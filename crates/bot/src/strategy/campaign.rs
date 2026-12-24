@@ -163,7 +163,11 @@ fn classify(s: &Seen) -> Option<Screen> {
         Screen::People
     } else if s.has("Oakwood") && s.has("Goldacre") && s.has("Vale Keep") && s.has("Leave") {
         Screen::Travel
-    } else if s.has("Speaking") && s.has("Leave") {
+    } else if s.has("Leave")
+        && ["Speaking", "Other matters", "Reply", "is not here"]
+            .iter()
+            .any(|t| s.has(t))
+    {
         Screen::Speaking
     } else if s.has("Errands") && s.has("Travel") && s.has("Affairs") {
         Screen::Errands
