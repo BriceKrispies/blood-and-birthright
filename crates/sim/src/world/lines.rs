@@ -1209,7 +1209,7 @@ pub(crate) const LINES: &[Line] = &[
     to_edric(
         OREN,
         &[WARDEN, Promise(P::Chapel, S::Made)],
-        "Lady Day approaches, Warden. I say this with no interest beyond the salvation of a ceiling.",
+        "Lady Day comes sooner than masons do, Warden. I say this with no interest beyond the salvation of a ceiling.",
         &[say("It's in the accounts.", "“So was the bridge money.”")],
     ),
     to_edric(

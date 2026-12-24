@@ -423,8 +423,8 @@ pub struct Selection {
     pub spot_age: Option<f32>,
     /// The spot last left, from which the journey now being made is measured.
     pub came_from: Option<bb_sim::Spot>,
-    /// The herald was still crying when the player walked out of earshot.
-    pub herald_cut: bool,
+    /// Where in his cry the herald takes up again, after the player walked out of earshot.
+    pub herald_cut: Option<f32>,
     /// What has just changed, the weightiest first.
     pub news: Vec<String>,
     /// How strongly the street still shows it.
@@ -465,7 +465,7 @@ impl Default for Selection {
             herald: None,
             spot_age: None,
             came_from: None,
-            herald_cut: false,
+            herald_cut: None,
             news: Vec::new(),
             news_alpha: 0.0,
             rider: None,
@@ -505,6 +505,8 @@ pub struct Hit {
     pub enabled: bool,
     /// Why a disabled control cannot be used. Shown when it is tapped.
     pub reason: Option<String>,
+    /// Whether that reason is also written on the control.
+    pub told: bool,
     /// For a region: the scale its content is laid out at before the view's zoom is applied.
     pub base: f32,
 }
@@ -573,6 +575,8 @@ struct Watch {
     /// Goldacre's stores, to tell what was eaten over a long wait.
     grain: i32,
     influence: i32,
+    /// The clock when last looked at, in minutes.
+    now: i64,
     age: f32,
     spot: Option<bb_sim::Spot>,
     /// Results of the council the player has heard of, and whether one has yet to be talked over.
@@ -846,7 +850,12 @@ impl Ui {
             .count();
         w.to_tell |= !w.fresh && results > w.results;
         w.results = results;
-        if let Some(left) = w.spot.filter(|s| *s != world.player_spot) {
+        let moved = w.spot.is_some_and(|s| s != world.player_spot);
+        // What he has been heard to say is not said over at the next place: he goes on to what comes next.
+        if moved {
+            self.sel.herald = self.sel.herald.map(screens::words::herald_next);
+        }
+        if let Some(left) = w.spot.filter(|_| moved) {
             self.sel.spot_age = Some(0.0);
             self.sel.came_from = Some(left);
             // Notices belong to the place they came in.
@@ -857,11 +866,11 @@ impl Ui {
         let earshot = world.player_spot.place() == bb_sim::ids::place::CROWNMARKET
             && !matches!(world.player_spot, CouncilChamber | Guildhall);
         if !earshot {
-            self.sel.herald_cut |= self.sel.herald.take().is_some();
-        } else if std::mem::take(&mut self.sel.herald_cut)
+            self.sel.herald_cut = self.sel.herald.take().or(self.sel.herald_cut);
+        } else if let Some(from) = self.sel.herald_cut.take()
             && world.now.date() == bb_sim::Time::at(1462, 10, 14, 0, 0).date()
         {
-            self.sel.herald = Some(0.0);
+            self.sel.herald = Some(from).filter(|t| screens::words::herald_cue(*t).is_some());
         }
         w.spot = Some(world.player_spot);
         // He cries as the campaign opens, while the letter is held out.
@@ -870,6 +879,7 @@ impl Ui {
             && world.offers.contains_key(&bb_sim::ids::item::YSABEL_LETTER)
         {
             self.sel.herald = Some(0.0);
+            self.sel.herald_cut = None;
         }
         w.age += dt;
         if w.age > NEWS_SECONDS {
@@ -954,6 +964,12 @@ impl Ui {
         w.treasury = world.treasury.whole_gold();
         w.grain = world.grain.stock;
         w.influence = world.influence;
+        // A notice does not outlive the hours: what was said before them is not said after.
+        let hours_on = world.now.0 - w.now >= 60;
+        w.now = world.now.0;
+        if hours_on && fresh_news.is_empty() {
+            self.sel.news.clear();
+        }
         if !fresh_news.is_empty() {
             w.age = 0.0;
             self.sel.news = fresh_news;

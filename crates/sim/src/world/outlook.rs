@@ -111,7 +111,7 @@ fn milestone_words(w: &World, m: Milestone) -> (&'static str, String) {
         Milestone::Winter1462 if w.warden == Some(ROLF) => (
             "Winter, and Rolf's levy",
             format!(
-                "Goldacre holds {} measures. The collectors come with the frost.",
+                "A levy is grain the Warden takes from the farms. Goldacre holds {} measures.",
                 w.grain.stock
             ),
         ),

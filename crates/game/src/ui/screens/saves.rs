@@ -9,7 +9,17 @@ pub fn draw(cx: &mut Cx<'_>) {
     let title = if writing { "Save the game" } else { "Load a game" };
     let body = kit::frame(cx, title, Some(("Back", Tap::Pop)));
     let mut opts = Vec::new();
-    for info in &cx.sel.saves {
+    // To load, the newest first and the empty places last; to save, each place stays where it is.
+    let mut slots: Vec<_> = cx.sel.saves.iter().collect();
+    let order = |s: &SlotState| match s {
+        SlotState::Saved { order, .. } => *order,
+        _ => 0,
+    };
+    if !writing {
+        slots.sort_by_key(|i| std::cmp::Reverse(order(&i.state)));
+    }
+    let newest = slots.iter().map(|i| order(&i.state)).max().unwrap_or(0);
+    for info in slots {
         let slot = info.slot;
         if writing && matches!(slot, Slot::Auto(_)) {
             continue;
@@ -20,6 +30,7 @@ pub fn draw(cx: &mut Cx<'_>) {
         };
         let (note, filled, sound) = match &info.state {
             SlotState::Empty => ("Empty".to_string(), false, false),
+            SlotState::Saved { label, order } if *order == newest => (format!("Latest: {label}"), true, true),
             SlotState::Saved { label, .. } => (label.clone(), true, true),
             SlotState::Damaged(why) => (format!("Damaged: {why}."), true, false),
         };

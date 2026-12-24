@@ -3,19 +3,44 @@
 //! negative ones come before it. Without a camera the player's own is used.
 //! `SCENE=council SIT=8` shows the council in the hour of the vote with person 8 speaking (0: nobody).
 //! `TALK=8` stands the player before person 8, who speaks, and looks through the talk camera.
+//! `PUT=x,y,z,yaw` stands the one who speaks there (yaw in degrees, as the layout's posts), for a place at a time
+//! when they are not in it. `ARRIVE=Archive` stands the player where they arrive at that spot, turned to a free look.
 mod offscreen;
 use bb_game::{
     asset::Model,
     cast::{self, *},
+    dressing,
     render::*,
     scene::{Scene, Season},
     staging,
     street::Walker,
     ui::screens::people,
 };
-use bb_sim::{Action, PersonId, World, ids::person::EDRIC};
-use glam::Vec3;
+use bb_sim::{Action, PersonId, Spot, World, ids::person::EDRIC};
+use glam::{Mat4, Vec2, Vec3};
 use std::f32::consts::PI;
+
+const SPOTS: [Spot; 19] = [
+    Spot::Arcade,
+    Spot::Market,
+    Spot::Guildhall,
+    Spot::CouncilChamber,
+    Spot::Cathedral,
+    Spot::RiverStairs,
+    Spot::Lanes,
+    Spot::Mill,
+    Spot::Keep,
+    Spot::Archive,
+    Spot::Tollhouse,
+    Spot::FerryLanding,
+    Spot::Crossing,
+    Spot::Cottages,
+    Spot::GrainStores,
+    Spot::Farms,
+    Spot::Village,
+    Spot::TimberYard,
+    Spot::Chapel,
+];
 
 fn vector(s: &str) -> Vec<f32> {
     s.split(',').map(|v| v.parse().expect("a number")).collect()
@@ -38,14 +63,28 @@ fn main() {
     };
     let scene_file = format!("environment/{place}.json");
     let scene = Scene::parse(&read(&scene_file), season).unwrap();
-    let layout = scene.layout;
+    let (layout, mut place, mut moving) = (scene.layout, scene.place, scene.moving);
     let open = scene.sky == bb_game::scene::Sky::Open;
+    let mut moved = vec![];
     for (file, instances) in scene.models {
-        let id = r.add_model(&Model::parse(&read(&file)).unwrap());
-        r.add_batch(id, instances, false);
+        let model = Model::parse(&read(&file)).unwrap();
+        place.drawn.add(&model, &instances);
+        let id = r.add_model(&model);
+        let batch = r.add_batch(id, instances, false);
+        if let Some(i) = moving.iter().position(|m| m.file == file) {
+            moved.push((i, batch));
+        }
+    }
+    // `SET_OUT=Table,Vale` with SCENE=heron_bridge: pieces of the last scene.
+    let set_out = std::env::var("SET_OUT").unwrap_or_default();
+    for piece in dressing::PIECES {
+        if set_out.split(',').any(|n| n == format!("{piece:?}")) {
+            let id = r.add_model(&dressing::model(piece));
+            r.add_batch(id, vec![Instance::at(Mat4::IDENTITY)], false);
+        }
     }
     let mut birds = open.then(|| bb_game::birds::Birds::new(&mut r, &scene_file));
-    let mut flown = 0.0;
+    let mut flown = vector(&args[3])[0].min(0.0);
     let mut cast = Cast::default();
     for f in FILES {
         cast.add(&mut r, f, Model::parse(&read(f)).unwrap());
@@ -54,7 +93,26 @@ fn main() {
     if !layout.spots.contains_key(&world.player_spot) {
         world.player_spot = *layout.spots.keys().next().expect("a spot");
     }
+    // `HOUR=18` lets the day go on to that hour.
+    if let Ok(h) = std::env::var("HOUR") {
+        let on = (h.parse::<i64>().unwrap() * 60 - world.now.0.rem_euclid(24 * 60)).rem_euclid(24 * 60);
+        world.now = world.now.plus_minutes(on);
+    }
     let mut walker = Walker::opening();
+    let named = |var: &str| -> Option<Spot> {
+        let name = std::env::var(var).ok()?;
+        let spot = SPOTS.into_iter().find(|s| format!("{s:?}") == name);
+        Some(spot.expect("a spot's name"))
+    };
+    // `FROM=Farms` arrives by the way from there.
+    if let Some(spot) = named("ARRIVE") {
+        let post = layout.arrival(named("FROM"), spot).expect("an arrival");
+        world.player_spot = spot;
+        let turned = people::greeting(&world, &layout, post.at);
+        walker = Walker::arrived(post.at, turned.unwrap_or(post.yaw));
+        walker.settle(&place);
+        walker.update(&place, Vec2::ZERO, false, 1.0 / 60.0);
+    }
     let speaker = std::env::var("SIT")
         .ok()
         .map(|s| PersonId(s.parse().expect("a person's number")));
@@ -74,9 +132,14 @@ fn main() {
         },
     );
     const TAKEN: f32 = 100.0;
+    let put = std::env::var("PUT").ok().map(|s| {
+        let v = vector(&s);
+        (Vec3::new(v[0], v[1], v[2]), v[3].to_radians() + PI)
+    });
     let marks = |w: &World| -> Vec<Mark> {
         people::standing(w, &layout)
             .into_iter()
+            .filter(|s| put.is_none() || Some(s.who) != talker)
             .map(|s| Mark {
                 who: s.who,
                 at: s.at,
@@ -85,6 +148,14 @@ fn main() {
                 speaking: speaker.or(talker) == Some(s.who),
                 voting: false,
             })
+            .chain(put.zip(talker).map(|((at, yaw), who)| Mark {
+                who,
+                at,
+                yaw,
+                seated: false,
+                speaking: true,
+                voting: false,
+            }))
             .chain(cast::watch(&scene_file))
             .collect()
     };
@@ -110,8 +181,23 @@ fn main() {
             m.at + Vec3::new(-m.yaw.sin(), 0.0, -m.yaw.cos()) * 1.7,
             m.yaw + PI,
         );
-        staging::talk(m, size.0 as f32 / size.1 as f32, |_, _, far| far).expect("room for the camera")
+        staging::talk(m, size.0 as f32 / size.1 as f32, &place).unwrap_or_else(|| {
+            eprintln!("no free look at {}: the walker's camera is used", m.who.0);
+            walker.camera()
+        })
     });
+    for m in marks(&world) {
+        if let Some(p) = world.people.get(&m.who) {
+            let age = world.now.date().year - p.born;
+            println!(
+                "{} {} {:?} {age} wears {}",
+                m.who.0,
+                p.name,
+                p.trade,
+                costume(&world, m.who)[0]
+            );
+        }
+    }
     cast.unseen = other.is_some();
     cast.draw(&mut r, &world, &walker, &marks(&world), 0.0);
     for f in std::mem::take(&mut cast.wanted) {
@@ -130,12 +216,18 @@ fn main() {
         }
         cast.draw(&mut r, &world, &walker, &marks(&world), TAKEN + t);
         println!("{t}: letter at {}", cast.last.w_axis.truncate());
-        if let Some(b) = &mut birds {
-            // In small steps, as they fly in the game.
-            while flown < t {
+        // In small steps, as things move in the game.
+        while flown < t {
+            if let Some(b) = &mut birds {
                 b.update(&mut r, 1.0 / 30.0, &[walker.at], true);
-                flown += 1.0 / 30.0;
             }
+            for m in &mut moving {
+                m.update(&mut place, walker.at, 1.0 / 30.0);
+            }
+            flown += 1.0 / 30.0;
+        }
+        for (i, batch) in &moved {
+            r.place(*batch, &[moving[*i].instance()]);
         }
         offscreen::save(&mut r, size, &camera, TAKEN + t, &format!("{}-{n}.png", args[1]));
         println!("{} triangles in {} draw calls", r.drawn_triangles, r.draw_calls);

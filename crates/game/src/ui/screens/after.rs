@@ -50,6 +50,24 @@ pub fn draw(cx: &mut Cx<'_>) {
         .iter()
         .map(|s| (format!("\u{201c}{s}\u{201d}"), said))
         .collect();
+    // What the result changes, in plain words, before the reasons for it.
+    let changed = match w.warden {
+        Some(bb_sim::ids::person::EDRIC) => {
+            "You are Warden now. The bridge, the stores and your promises are yours to settle before winter."
+                .to_string()
+        }
+        Some(_) => "Rolf is Warden, not you. He may levy grain from your farms this winter: see to your \
+                    stores and your friends before you let time pass to it."
+            .to_string(),
+        None if w.council_done => "Nobody is Warden, and Rolf keeps the chain. See to your stores and your \
+                                   friends before winter."
+            .to_string(),
+        None => format!(
+            "Nobody is Warden yet. Win one more voice before the council sits on {}.",
+            w.vote_at.date()
+        ),
+    };
+    paras.push((changed, said));
     paras.extend(a.why.iter().map(|s| (s.clone(), why)));
     let opts: Vec<Opt> = a
         .ways
@@ -58,7 +76,9 @@ pub fn draw(cx: &mut Cx<'_>) {
         .map(|(i, way)| {
             let mut taps = vec![Tap::Home];
             taps.extend(open(cx, way.goto));
-            Opt::new(format!("way-{i}"), way.text.clone(), "", Tap::Seq(taps))
+            let o = Opt::new(format!("way-{i}"), way.text.clone(), "", Tap::Seq(taps));
+            // One way on is marked out; the others are there for who wants them.
+            if i == 0 { o.primary() } else { o }
         })
         .collect();
     let title = w.people[&a.speaker].name.clone();

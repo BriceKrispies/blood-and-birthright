@@ -91,7 +91,7 @@ def verify(name):
     bpy.context.view_layer.update()
     pts = np.array([(o.matrix_world @ v.co)[:] for o in meshes for v in o.data.vertices])
     lo, hi = pts.min(0), pts.max(0)
-    check(abs(lo[2]) < 0.012 and (1.2 if name == "hugh_child" else 1.45) < hi[2] < 2.1, f"{name}: feet at {lo[2]:.3f}, top at {hi[2]:.3f} m")
+    check(abs(lo[2]) < 0.012 and (1.2 if "child" in name else 1.45) < hi[2] < 2.1, f"{name}: feet at {lo[2]:.3f}, top at {hi[2]:.3f} m")
     at = lambda b: arm.matrix_world @ bones[b].head_local
     check(at("toe_l").y < at("foot_l").y and at("hand_l").x > at("hand_r").x, f"{name}: faces glTF +Z, left hand on +X")
     arm.data.pose_position = "POSE"

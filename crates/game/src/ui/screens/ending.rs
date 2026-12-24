@@ -132,14 +132,17 @@ pub fn ending(cx: &mut Cx<'_>) {
         let x = inner.min.x + column * (half + 8.0);
         Rect::new(x, inner.max.y - 102.0 + row * 54.0, half, 48.0)
     };
-    let turn = |to: usize, ok: bool, why: &'static str| {
-        let b = Btn::tap(Tap::Leaf(to));
-        if ok { b } else { b.disabled(why) }
-    };
-    let prev = turn(leaf.saturating_sub(1), leaf > 0, "This is the first page.");
-    let next = turn(leaf + 1, leaf + 1 < leaves.len(), "This is the last page.");
-    cx.button("text-prev", at(0.0, 0.0), "Previous", prev);
-    cx.button("text-next", at(1.0, 0.0), "Next", next);
+    if leaf > 0 {
+        cx.button(
+            "text-prev",
+            at(0.0, 0.0),
+            "Previous",
+            Btn::tap(Tap::Leaf(leaf - 1)),
+        );
+    }
+    if leaf + 1 < leaves.len() {
+        cx.button("text-next", at(1.0, 0.0), "Next", Btn::tap(Tap::Leaf(leaf + 1)));
+    }
     cx.button(
         "end-title",
         at(0.0, 1.0),
@@ -162,7 +165,6 @@ pub fn credits(cx: &mut Cx<'_>) {
         "Blood & Birthright.",
         "Bodies and faces: built on MakeHuman / MPFB2 body data by the MakeHuman Community, CC0 1.0; reshaped, dressed, retextured and re-rigged.",
         "Lettering: Alegreya. Copyright 2011 The Alegreya Project Authors. SIL Open Font License 1.1.",
-        "The concept pictures used as visual targets are not part of the game.",
     ]
     .map(String::from);
     let body = kit::frame(cx, "Credits", Some(("Close", Tap::Pop)));

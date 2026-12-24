@@ -470,7 +470,10 @@ class MB:
                 for r, h in ((r0, h0), (r1, h1)):
                     verts.append((c[0] + ca * r * scale[0], c[1] + h, c[2] + sa * r * scale[1]))
                     normals.append((ca * nr / scale[0], ny, sa * nr / scale[1]))
-                    uvs.append((around * (1 - k / seg), -(c[1] + run + (d if h == h1 else 0)) / tv))
+                    if abs(ny) > 0.9 and r0 + r1 > 0.6:  # a broad flat ring is laid like a floor, not wound round
+                        uvs.append((verts[-1][0] / tu, verts[-1][2] / tv))
+                    else:
+                        uvs.append((around * (1 - k / seg), -(c[1] + run + (d if h == h1 else 0)) / tv))
             if smooth:
                 for k in range(seg):
                     a0, a1, b0, b1 = 2 * k, 2 * k + 1, 2 * k + 2, 2 * k + 3

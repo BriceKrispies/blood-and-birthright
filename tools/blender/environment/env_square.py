@@ -117,7 +117,7 @@ def platform(mb):
 def fruit(mb, c, r, colour):
     """Rounder in outline where the opening camera is close."""
     at = mb._xf(c)
-    near = math.hypot(at[0] - 0.8, at[2] - 2.3) < 12.0
+    near = math.hypot(at[0] - 0.8, at[2] - 2.3) < 9.0
     T.round_fruit(mb, c, r, colour, mb.rng, T.BALL if near else T.BALL_FAR)
 
 

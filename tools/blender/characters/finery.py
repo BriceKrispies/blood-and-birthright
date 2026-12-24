@@ -46,26 +46,33 @@ def fur(colour):
         return col, 0.96, 0.0, hair * 3 + tuft * 3
     return f
 
-def pelt(K, grid, colour, rng, n, closed=False, length=0.046):
-    """Overlapping locks of fur lying down a grid of cloth, rows running from the top edge to the lower one."""
+def pelt(K, grid, colour, rng, n, closed=False, length=0.034):
+    """Tufts of fur lying down a grid of cloth, rows running from the top edge to the lower one, each over the roots of
+    those below it. They all lie one way, as on an animal's back, and turn only slowly from place to place."""
     rows, cols = grid.shape[:2]
-    base = cards.linear(colour) * 2.6 + 0.004
-    order = sorted(((rows - 1) * rng.rand(), rng.rand() * (cols if closed else cols - 1)) for _ in range(n))
+    base = cards.linear(colour) * (1.55 if max(colour) < 0.4 else 1.0)
+    # evenly spread, by the golden ratio, so that no bare cloth is left between them
+    order = sorted((((k + 0.5) / n + 0.02 * rng.randn(), (k * 0.6180339 + 0.01 * rng.randn()) % 1.0) for k in range(n)), reverse=True)
     centre = grid.mean((0, 1))
-    for r, c in reversed(order):
+    for r, c in order:
+        r, c = np.clip(r, 0, 1) * (rows - 1), c * (cols if closed else cols - 1)
         def at(r_, c_):
             r_ = min(max(r_, 0.0), rows - 1.001)
+            c_ = c_ if closed else min(max(c_, 0.0), cols - 1.001)
             i, j = int(r_), int(c_) % cols
             fr, fc, k = r_ - i, c_ - int(c_), (j + 1) % cols if closed else min(j + 1, cols - 1)
             return (grid[i, j] * (1 - fc) + grid[i, k] * fc) * (1 - fr) + (grid[i + 1, j] * (1 - fc) + grid[i + 1, k] * fc) * fr
         p = at(r, c)
         down, side = cloth.norm(at(r + 0.5, c) - at(r - 0.5, c)), cloth.norm(at(r, c + 0.5) - at(r, c - 0.5))
         out = cloth.norm(np.cross(down, side))
-        out = out if out @ (p - centre * [1, 1, 1] + [0, 0, 0.12]) > 0 else -out
-        go = cloth.norm(down + side * 0.20 * (rng.rand() - 0.5) * 2 + out * 0.10)
-        ln = length * (0.7 + 0.6 * rng.rand())
-        pts = [p + out * 0.0005, p + go * ln + out * (0.003 + 0.006 * rng.rand()) - np.array([0, 0, 0.003])]
-        K.add(pts, [out, cloth.norm(out + go * 0.4)], 0.029 * (0.8 + 0.5 * rng.rand()), base * (0.85 + 0.45 * rng.rand()), rng, kind=cards.FULL + cards.SPLIT, taper=0.5, root=0.60, tip=1.5, flat=True)
+        out = out if out @ (p - centre + [0, 0, 0.12]) > 0 else -out
+        sway = 0.30 * np.sin(p[0] * 31 + 2.0 * np.sin(p[1] * 23)) + 0.16 * rng.randn()
+        go = cloth.norm(down + side * sway)
+        ln = length * (0.80 + 0.4 * rng.rand())
+        pts = [p - go * ln * 0.25 + out * 0.001, p + go * ln * 0.30 + out * (0.006 + 0.003 * rng.rand()), p + go * ln * 0.80 + out * (0.004 + 0.005 * rng.rand())]
+        patch = 1 + 0.16 * np.sin(p[0] * 47 + 1.3) * np.sin(p[2] * 61 + p[1] * 37)
+        K.add(pts, [out, cloth.norm(out + go * 0.12), cloth.norm(out + go * 0.35)], 0.034 * (0.85 + 0.35 * rng.rand()), base * patch * (0.86 + 0.28 * rng.rand()), rng,
+              kind=tuple(range(cards.COLUMNS)), taper=0.10, narrow=0.95, root=0.58 + 0.55 * min(1.0, base.max()), tip=1.30 - 0.3 * min(1.0, base.max()), spread=0.25, flat=True)
 
 def links(A, path, normals, weights, rect, painter, pitch=0.036):
     """A chain of separate links along a path, lying turn and turn about."""
@@ -106,19 +113,67 @@ def collar_path(tree, centre, front=-0.62, side=0.98, back=0.72, lift=0.007, n=7
     pts[-1] = pts[0]
     return pts, np.array(nrms)
 
-def plate(colour=(0.36, 0.335, 0.30)):
-    """Worked steel: a middle ridge, rolled edges, rivets and the wear of years."""
+def plate():
+    """Worked steel with a rolled edge and rivets."""
     def f(q):
-        P = q["P"].reshape(-1, 3)
-        dent = paint.noise3(P, 40, 103).reshape(q["X"].shape)
-        scratch = paint.noise3(P * [1, 1, 8], 160, 104).reshape(q["X"].shape)
-        x = q["P"][..., 0]
-        ridge = np.exp(-(x / 0.012) ** 2)
+        col, r = burnished(q)
         edge = np.minimum(q["DB"], np.minimum(q["Y"], np.minimum(q["DL"], q["DR"])))
-        roll = np.exp(-((edge - 0.008) / 0.004) ** 2)
-        rivet = ((np.mod(q["X"], 0.055) - 0.0275) ** 2 + (edge - 0.022) ** 2 < 0.0048 ** 2).astype(np.float32)
-        col = np.array(colour, np.float32) * (0.78 + 0.3 * dent + 0.14 * scratch + 0.25 * ridge + 0.28 * roll + 0.3 * rivet)[..., None]
-        return col, 0.46 + 0.2 * scratch, 0.80, ridge * 4 + roll * 3 + rivet * 4 + dent * 2
+        rivet = ((np.mod(q["X"], 0.055) - 0.0275) ** 2 + (edge - 0.022) ** 2 < 0.0042 ** 2).astype(np.float32)
+        col, r, h = border(q, col, r, 0 * edge, edge, 0.0115)
+        return paint.mix(col, GILT, rivet), r, 0.88, h + rivet * 4
+    return f
+
+GILT = np.array((0.62, 0.44, 0.20), np.float32)
+
+def burnished(q, seed=103):
+    """Steel rubbed bright: broad cloud no stronger than a breath, fine scratches every way."""
+    P = q["P"].reshape(-1, 3)
+    n = lambda f, s, k=(1, 1, 1): paint.noise3(P * list(k), f, s).reshape(q["X"].shape)
+    scratch = np.maximum(n(130, seed, (1, 1, 9)), n(130, seed + 1, (7, 7, 1)))
+    return np.array((0.45, 0.445, 0.435), np.float32) * (0.93 + 0.08 * n(25, seed + 2) + 0.10 * scratch)[..., None], 0.27 + 0.16 * scratch + 0.06 * n(60, seed + 3)
+
+def border(q, col, r, h, near, width=0.016):
+    """A gilt band inside the edge with a twisted roll at the edge itself, and the dirt that gathers beside it."""
+    band = ((near > 0.007) & (near < width)).astype(np.float32)
+    lines = np.exp(-((near - 0.0068) / 0.0010) ** 2) + np.exp(-((near - width) / 0.0010) ** 2)
+    along = q["X"] + q["Y"]
+    twist = np.where(near < 0.006, 0.75 + 0.25 * np.sin(along * 900), 1.0)
+    leaf = np.where(band > 0, 0.80 + 0.20 * np.sign(np.sin(along * 420) * np.sin((near - 0.0115) * 700)), 1.0)
+    col = paint.mix(col, GILT, band) * (twist * leaf * (1 - 0.60 * np.clip(lines, 0, 1)))[..., None]
+    return col, r + 0.25 * np.clip(lines, 0, 1), h + (near < 0.006) * 3 * twist - lines * 2
+
+def fluted(mid, waist):
+    """A breastplate: flutes fanning from the waist to the breast, a gilt border, rivets for the straps."""
+    def f(q):
+        col, r = burnished(q)
+        near = np.minimum(np.minimum(q["DL"], q["DR"]), np.minimum(q["Y"] - 0.008, q["DB"] + 0.004))
+        x, z = q["P"][..., 0], q["P"][..., 2] - waist
+        up = np.clip(z / 0.36, 0, 1)
+        fan = x / (0.55 + 0.85 * up)            # the flutes spread as they rise
+        k = np.round(fan / 0.016)
+        off = (fan - k * 0.016) * (0.55 + 0.85 * up)
+        on = (np.abs(k) >= 1) & (np.abs(k) <= 5)
+        length = 0.30 - 0.030 * np.abs(k)
+        there = on * paint.smooth(0.0, 0.02, z) * paint.smooth(length, length - 0.03, z)
+        groove = np.exp(-(off / 0.0017) ** 2) * there
+        lip = np.exp(-((np.abs(off) - 0.0042) / 0.0016) ** 2) * there
+        col = col * (1 - 0.55 * groove + 0.16 * lip)[..., None]
+        col, r, h = border(q, col, r + 0.2 * groove, lip * 2.5 - groove * 4, near)
+        rivet = np.zeros_like(x)
+        for a, b in ((0.095, 0.02), (0.088, 0.335), (0.135, 0.12)):
+            rivet = np.maximum(rivet, paint.smooth(0.0058, 0.0044, np.hypot(np.abs(x) - a, z - b)))
+        col = paint.mix(col, GILT * 1.05, rivet)
+        return col, r, 0.88, h + rivet * 4
+    return f
+
+def lame():
+    def f(q):
+        col, r = burnished(q, 113)
+        near = q["DB"]
+        rivet = ((np.mod(q["X"], 0.09) - 0.045) ** 2 + (q["Y"] - 0.013) ** 2 < 0.0042 ** 2).astype(np.float32)
+        col = col * (0.55 + 0.45 * paint.smooth(0.0, 0.010, q["Y"]))[..., None]        # the shade of the plate above
+        col, r, h = border(q, col, r, 0 * near, near, 0.010)
+        return paint.mix(col, GILT, rivet), r, 0.88, h + rivet * 3
     return f
 
 def linen_veil(colour=(0.80, 0.73, 0.58)):

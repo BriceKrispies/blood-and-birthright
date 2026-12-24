@@ -26,7 +26,9 @@ fn absent(promises: &[(Spot, Term)]) -> World {
     }
     go(&mut w, Action::Travel { to: Spot::Keep });
     let after = w.vote_at.plus_minutes(24 * 60);
-    go(&mut w, Action::WaitUntil { at: after });
+    while w.now < after {
+        go(&mut w, Action::WaitUntil { at: after });
+    }
     w
 }
 

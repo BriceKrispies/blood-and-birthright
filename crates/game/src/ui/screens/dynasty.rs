@@ -52,7 +52,7 @@ pub fn draw(cx: &mut Cx<'_>, content: Rect) {
 /// The house's shield, name and motto. Returns the height taken.
 fn heading(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
     let title = TextStyle::new(cx.t(if phone { 20.0 } else { 36.0 }), Face::Medium, theme::IVORY);
-    let motto = TextStyle::new(cx.t(if phone { 14.0 } else { 17.0 }), Face::Italic, theme::IVORY);
+    let motto = TextStyle::new(cx.t(if phone { 16.0 } else { 17.0 }), Face::Italic, theme::IVORY);
     let tw = cx.text.measure("House Vale", &title, None).x;
     let mw = cx.text.measure(data::MOTTO, &motto, None).x;
     let h = title.size * 1.25 + if phone { 0.0 } else { motto.size * 1.3 };
@@ -212,7 +212,7 @@ fn tree(cx: &mut Cx<'_>, r: Rect, phone: bool) {
             name = format!("{name}, {}", if you { "you" } else { mark });
         }
         let lw = (ux * 1.1 * k.clamp(0.8, 1.3)).max(96.0);
-        let style = TextStyle::new(cx.t(if phone { 14.0 } else { 18.0 }), Face::Medium, theme::IVORY)
+        let style = TextStyle::new(cx.t(if phone { 16.0 } else { 18.0 }), Face::Medium, theme::IVORY)
             .align(Align::Center);
         let nr = Rect::new(c.x - lw * 0.5, c.y + prs + 3.0, lw, name_h);
         match mark {
@@ -276,7 +276,7 @@ fn ribbon(cx: &mut Cx<'_>, c: Vec2, s: &str, h: f32) {
     cx.label(
         r,
         s,
-        TextStyle::new(cx.t(13.0), Face::Bold, theme::INK_DARK).align(Align::Center),
+        TextStyle::new(cx.t(16.0), Face::Bold, theme::INK_DARK).align(Align::Center),
     );
 }
 
@@ -323,7 +323,11 @@ fn known_reason(cx: &Cx<'_>, p: PersonId) -> Option<String> {
 fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     let p = selected(cx);
     let bh = if phone { 48.0 } else { 54.0 };
-    let by = r.max.y - bh * 2.0 - 6.0;
+    // The marriage button grows where it has to say why it is greyed.
+    let wide = r.w() - if phone { 0.0 } else { 16.0 };
+    let marry = no_marriage(cx, p);
+    let under = cx.greyed_height(marry.as_deref(), wide, bh);
+    let by = r.max.y - bh - under - 6.0;
     let role = if cx.world.people[&p].alive {
         format!(
             "{}  \u{2022}  Age {}",
@@ -350,7 +354,7 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
         cx.label(
             Rect::new(tx, y + cx.t(21.0), tw, cx.t(18.0)),
             &role,
-            TextStyle::new(cx.t(14.0), Face::Italic, theme::IVORY),
+            TextStyle::new(cx.t(16.0), Face::Italic, theme::IVORY),
         );
         if p != cx.world.player && cx.world.people[&p].alive {
             let oy = y + cx.t(39.0) + cx.t(9.0);
@@ -358,7 +362,7 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
             cx.label(
                 Rect::new(tx + 18.0, oy - cx.t(9.0), tw - 18.0, cx.t(18.0)),
                 &format!("Opinion {op:+}"),
-                TextStyle::new(cx.t(14.0), Face::Medium, theme::IVORY),
+                TextStyle::new(cx.t(16.0), Face::Medium, theme::IVORY),
             );
         }
         y += (pr * 2.0 + 8.0).max(cx.t(58.0));
@@ -411,9 +415,9 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     if cx.world.council.contains_key(&p) && cx.world.player == EDRIC {
         let stance = common::known(cx, p);
         let (word, col, sym) = match stance {
-            Some(Stance::Supports) => ("Supports your claim", theme::POSITIVE, Some(Sym::Check)),
+            Some(Stance::Supports) => ("Means to name you", theme::POSITIVE, Some(Sym::Check)),
             Some(Stance::Undecided) => ("Undecided", theme::GOLD_LIGHT, Some(Sym::Question)),
-            Some(Stance::Opposes) => ("Opposes your claim", theme::NEGATIVE, Some(Sym::Cross)),
+            Some(Stance::Opposes) => ("Means to name Rolf", theme::NEGATIVE, Some(Sym::Cross)),
             None => ("Has not told you", theme::INK_MUTED, None),
         };
         let lh = cx.t(if phone { 18.0 } else { 22.0 });
@@ -428,19 +432,19 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
             cx.label(
                 Rect::new(tx, y, r.max.x - tx, lh),
                 "The Succession Vote",
-                TextStyle::new(cx.t(if phone { 14.0 } else { 19.0 }), Face::Medium, theme::IVORY),
+                TextStyle::new(cx.t(if phone { 16.0 } else { 19.0 }), Face::Medium, theme::IVORY),
             );
             cx.label(
                 Rect::new(tx, y + lh, r.max.x - tx, lh),
                 word,
-                TextStyle::new(cx.t(if phone { 14.0 } else { 17.0 }), Face::Italic, col),
+                TextStyle::new(cx.t(if phone { 16.0 } else { 17.0 }), Face::Italic, col),
             );
             y += lh * 2.0 + 6.0;
         }
     }
     // The reason heard, then the family ties, as many as fit above the actions.
     let mut lines: Vec<(String, TextStyle)> = Vec::new();
-    let small = cx.t(if phone { 14.0 } else { 16.0 });
+    let small = cx.t(if phone { 16.0 } else { 16.0 });
     if let Some(why) = known_reason(cx, p) {
         lines.push((why, center(small, Face::Italic, theme::IVORY)));
     }
@@ -459,6 +463,26 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     actions(cx, r, p, by, bh, phone);
 }
 
+/// Why no marriage can be arranged for this person, if none can: the house arranges one in each generation.
+fn no_marriage(cx: &Cx<'_>, p: PersonId) -> Option<String> {
+    let me = cx.world.player;
+    let person = &cx.world.people[&p];
+    let (name, alive, spouse) = (&person.name, person.alive, person.spouse);
+    let wed = if me == HUGH_VALE { HUGH_VALE } else { YSABEL };
+    if p != wed {
+        let whom = if wed == me {
+            "your own".to_string()
+        } else {
+            format!("{}'s", cx.world.people[&wed].name)
+        };
+        Some(format!("The house has only {whom} marriage to arrange."))
+    } else if !alive {
+        Some(format!("{name} is dead."))
+    } else {
+        spouse.map(|s| format!("{name} is married to {}.", cx.world.people[&s].name))
+    }
+}
+
 /// What can be done with the person on the card.
 fn actions(cx: &mut Cx<'_>, r: Rect, p: PersonId, by: f32, bh: f32, phone: bool) {
     let x = r.min.x + if phone { 0.0 } else { 8.0 };
@@ -466,7 +490,7 @@ fn actions(cx: &mut Cx<'_>, r: Rect, p: PersonId, by: f32, bh: f32, phone: bool)
     let first = Rect::new(x, by, w, bh);
     let me = cx.world.player;
     let person = &cx.world.people[&p];
-    let (name, alive, spouse) = (person.name.clone(), person.alive, person.spouse);
+    let (name, alive) = (person.name.clone(), person.alive);
     let letter_known = cx.world.knows(
         me,
         |k| matches!(k, EventKind::ItemGiven { item: i, .. } if *i == item::YSABEL_LETTER),
@@ -490,27 +514,15 @@ fn actions(cx: &mut Cx<'_>, r: Rect, p: PersonId, by: f32, bh: f32, phone: bool)
         cx.button("dyn-letter", first, "Seek them out", b);
     }
 
-    // The house arranges one marriage in each generation.
-    let wed = if me == HUGH_VALE { HUGH_VALE } else { YSABEL };
-    let why = if p != wed {
-        let whom = if wed == me {
-            "your own".to_string()
-        } else {
-            format!("{}'s", cx.world.people[&wed].name)
-        };
-        Some(format!("The house has only {whom} marriage to arrange."))
-    } else if !alive {
-        Some(format!("{name} is dead."))
-    } else {
-        spouse.map(|s| format!("{name} is married to {}.", cx.world.people[&s].name))
-    };
+    let why = no_marriage(cx, p);
+    let under = cx.greyed_height(why.as_deref(), w, bh);
     let tap = Tap::Seq(vec![Tap::Push(Screen::Affairs), Tap::Section(affairs::FAMILY)]);
     let b = Btn::tap(tap).icon(Icon::Rings);
     let b = match &why {
         Some(why) => b.disabled(why),
         None => b,
     };
-    let second = Rect::new(x, by + bh + 4.0, w, bh);
+    let second = Rect::new(x, by + bh + 4.0, w, under);
     cx.button("dyn-marry", second, "Arrange a marriage", b);
 }
 

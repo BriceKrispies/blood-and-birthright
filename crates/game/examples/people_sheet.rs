@@ -107,7 +107,8 @@ fn main() {
                 voting: false,
             };
             let size = (1280, 720);
-            let camera = staging::talk(mark, 16.0 / 9.0, |_, _, far| far).expect("open ground");
+            let camera =
+                staging::talk(mark, 16.0 / 9.0, &bb_game::street::Place::default()).expect("open ground");
             r.resize(size);
             offscreen::save(
                 &mut r,

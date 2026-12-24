@@ -55,6 +55,86 @@
    "stride": 1.14
   }
  },
+ "child_boy": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "child_boy_lod1": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "child_girl": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1,
+   "loop": true,
+   "speed": 1.0364,
+   "stride": 1.14
+  }
+ },
+ "child_girl_lod1": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1,
+   "loop": true,
+   "speed": 1.0364,
+   "stride": 1.14
+  }
+ },
  "clerk": {
   "idle": {
    "duration": 4.0,
@@ -541,6 +621,54 @@
    "stride": 1.34
   }
  },
+ "townsman_carter": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "townsman_carter_lod1": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
  "townsman_labourer": {
   "idle": {
    "duration": 4.0,
@@ -614,6 +742,102 @@
   }
  },
  "townsman_merchant_lod1": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1,
+   "loop": true,
+   "speed": 1.0364,
+   "stride": 1.14
+  }
+ },
+ "townsman_youth": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "townsman_youth_lod1": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "townswoman_goodwife": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1,
+   "loop": true,
+   "speed": 1.0364,
+   "stride": 1.14
+  }
+ },
+ "townswoman_goodwife_lod1": {
   "idle": {
    "duration": 4.0,
    "loop": true

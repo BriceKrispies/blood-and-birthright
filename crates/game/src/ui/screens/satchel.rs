@@ -229,7 +229,18 @@ fn case(cx: &mut Cx<'_>, r: Rect) {
             Claim::Proven => "Proved.",
         };
         if o.enabled {
-            o.note = format!("{state} {}", o.note);
+            let at_stake = match subject {
+                Subject::Beran => "Named before the town, he will answer for it.",
+                Subject::Aldren => "Named before the town, it falls on your own house.",
+            };
+            o.note = format!("{state} {at_stake} {}", o.note).trim().to_string();
+        } else if known_claim(w, w.player, subject) == Claim::None {
+            let lacking = match subject {
+                Subject::Beran => "Nothing yet ties Beran Holt to the missing silver.",
+                Subject::Aldren => "Nothing yet shows that your father knew of it.",
+            };
+            let lacking = words::kin(w, lacking);
+            o = o.refused(format!("{lacking} Set two papers side by side first."));
         }
         opts.push(o);
     }

@@ -391,12 +391,16 @@ fn sealing(cx: &mut Cx<'_>, option: CharterOption) {
         "",
         Tap::Tell(Told::Table, w.at_the_table().len()),
     );
-    let set = kit::act_then(
+    let mut set = kit::act_then(
         cx,
         "Set your seal to it",
         Action::SettleCharter { option },
         vec![Tap::Home],
     );
+    if set.enabled {
+        // What is about to be bound is named once more.
+        set.note = format!("You {}.", label(option));
+    }
     let opts = vec![back, set];
     let phone = cx.layout == Layout::Phone;
     let area = kit::safe(cx).inset(if phone { 5.0 } else { 14.0 });

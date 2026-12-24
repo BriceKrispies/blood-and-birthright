@@ -8,7 +8,11 @@ use bb_game::{
     ui::portrait::{CELL, FACES, ROW},
 };
 use glam::{Mat4, Vec3};
-use image::{RgbaImage, imageops};
+use image::{
+    RgbaImage,
+    codecs::png::{CompressionType, FilterType, PngEncoder},
+    imageops,
+};
 
 /// Drawn larger and brought down, so that edges are smooth.
 const DRAWN: u32 = CELL * 4;
@@ -63,5 +67,12 @@ fn main() {
         );
         r.batches[batch].visible = false;
     }
-    sheet.save(&args[1]).unwrap();
+    // The sheet is part of the opening download: no alpha, and no steps finer than the eye can tell.
+    let mut plain = image::DynamicImage::from(sheet).to_rgb8();
+    for v in plain.iter_mut() {
+        *v &= 0xfc;
+    }
+    let out = std::fs::File::create(&args[1]).unwrap();
+    let packed = PngEncoder::new_with_quality(out, CompressionType::Best, FilterType::Adaptive);
+    plain.write_with_encoder(packed).unwrap();
 }

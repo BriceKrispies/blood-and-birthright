@@ -237,13 +237,13 @@ impl Campaign {
         }
         let from = self.came_from.take();
         self.walker = match self.layout.arrival(from, spot) {
-            Some(post) if from.is_some() || spot != Spot::Arcade => Walker::arriving(post.at, post.yaw),
+            Some(post) if from.is_some() || spot != Spot::Arcade => Walker::arrived(post.at, post.yaw),
             _ => Walker::opening(),
         };
         if spot != Spot::Arcade {
             let turned = people::greeting(&self.world, &self.layout, self.walker.at);
             if let Some(yaw) = turned {
-                self.walker = Walker::arriving(self.walker.at, yaw);
+                self.walker = Walker::arrived(self.walker.at, yaw);
             }
         }
     }
@@ -449,7 +449,10 @@ impl App {
             self.next = Some(Scene::parse(&data, self.season)?);
         } else if let Some(i) = self.expected.iter().position(|(f, _)| f == path) {
             let (_, instances) = self.expected.swap_remove(i);
-            let id = g.renderer.add_model(&Model::parse(&data)?);
+            let model = Model::parse(&data)?;
+            // What is drawn counts for the lens, so that a look is not taken through a shutter or a cupboard.
+            self.place.drawn.add(&model, &instances);
+            let id = g.renderer.add_model(&model);
             let batch = g.renderer.add_batch(id, instances, false);
             self.scenery.push(batch);
             if let Some(e) = self.evidence.iter_mut().find(|(f, ..)| f == path) {
@@ -582,6 +585,8 @@ impl App {
         if waiting {
             return;
         }
+        // The models of the place are all in by now, so the way they face can be looked at.
+        self.game.walker.settle(&self.place);
         self.game.pass(&self.ui, dt);
         for (m, _) in &mut self.moving {
             let ride = m.update(&mut self.place, self.game.walker.at, dt);
@@ -671,9 +676,10 @@ impl App {
         {
             marks.push(staging::beside(who, self.game.walker.at, self.game.walker.yaw));
         }
-        // Where a place is full, whoever is spoken to steps up to the player.
+        // Where a place is full, whoever is spoken to steps up to the player. Someone asked after from afar does not.
         if let (Some(who), Stage::Speaker(_), false) = (speaking, scene_of, sitting)
             && !marks.iter().any(|m| m.who == who)
+            && self.game.world.locate(who) == self.game.world.player_spot
         {
             marks.push(staging::beside(who, self.game.walker.at, self.game.walker.yaw));
         }
@@ -713,16 +719,20 @@ impl App {
                 let at_table = matches!(scene_of, Stage::AtTable(_));
                 m.speaking && !self.waiting && !sitting && !at_table
             })
-            .and_then(|m| staging::talk(*m, aspect, |at, dir, far| self.place.clear(at, dir, far)));
+            .and_then(|m| staging::talk(*m, aspect, &self.place));
         let speaker = marks.iter().find(|m| m.speaking).map(|m| m.at);
         self.cast.unseen = talk
             .as_ref()
             .zip(speaker)
             .is_some_and(|(c, s)| staging::covers(c, s, self.game.walker.at));
-        if let Some(camera) = &talk {
-            staging::make_room(&mut marks, camera);
-        } else if !sitting && matches!(scene_of, Stage::Street) {
-            staging::clear_the_lens(&mut marks, self.game.walker.camera().eye, self.game.walker.at);
+        match &talk {
+            Some(camera) => {
+                staging::make_room(&mut marks, camera);
+            }
+            None if !sitting && matches!(scene_of, Stage::Street) => {
+                staging::clear_the_lens(&mut marks, self.game.walker.camera().eye, self.game.walker.at);
+            }
+            None => {}
         }
         self.cast.draw(
             &mut g.renderer,
@@ -768,17 +778,7 @@ impl App {
             let table = chairs.iter().map(|p| p.at).sum::<Vec3>() / chairs.len().max(1) as f32;
             staging::shot(&marks, house, speaking, table, aspect)
         } else if let Stage::Table = scene_of {
-            let w = &self.game.walker;
-            let house = Mark {
-                who: self.game.world.player,
-                at: w.at,
-                yaw: w.yaw,
-                seated: false,
-                speaking: false,
-                voting: false,
-            };
-            let aspect = g.config.width as f32 / g.config.height.max(1) as f32;
-            staging::shot(&marks, house, None, dressing::TABLE, aspect)
+            dressing::over_the_table(g.config.width as f32 / g.config.height.max(1) as f32)
         } else if let Stage::AtTable(who) = scene_of
             && let Some(m) = marks.iter().find(|m| m.who == who)
         {
@@ -1161,6 +1161,7 @@ fn opening_ground() -> Place {
             min: Vec3::new(-7.5, 0.0, -1.75),
             max: Vec3::new(7.5, 0.0, 4.0),
         }],
+        ..Place::default()
     }
 }
 

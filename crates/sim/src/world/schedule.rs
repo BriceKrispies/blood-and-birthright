@@ -90,6 +90,20 @@ impl World {
 
     /// Runs every happening due up to and including `until`, then sets the clock to `until`.
     pub(crate) fn run_until(&mut self, until: Time) {
+        self.run(until, |_, _| false);
+    }
+
+    /// The same, but nobody goes on waiting when word comes of an offer that they can still answer.
+    pub(crate) fn wait_until(&mut self, until: Time) {
+        self.run(until, |w, what| match what {
+            Happening::News { event, to } if *to == w.player => w.history.iter().any(|e| {
+                e.id == *event && matches!(e.kind, EventKind::Approached { oath, chair, held: false, .. } if oath || chair)
+            }),
+            _ => false,
+        });
+    }
+
+    fn run(&mut self, until: Time, ends_the_wait: impl Fn(&Self, &Happening) -> bool) {
         loop {
             let key = match self.schedule.first_key_value() {
                 Some((key, _)) if key.0 <= until => *key,
@@ -100,7 +114,11 @@ impl World {
                 .remove(&key)
                 .expect("the key was just read from the queue");
             self.now = key.0;
+            let stop = ends_the_wait(self, &what);
             self.fire(what);
+            if stop {
+                return;
+            }
         }
         if until > self.now {
             self.now = until;

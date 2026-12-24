@@ -212,7 +212,7 @@ impl Set {
             let talk = marks
                 .iter()
                 .find(|m| m.speaking)
-                .and_then(|m| staging::talk(*m, aspect, |at, dir, far| scene.place.clear(at, dir, far)));
+                .and_then(|m| staging::talk(*m, aspect, &scene.place));
             if let Some(c) = &talk {
                 staging::make_room(&mut marks, c);
             }
