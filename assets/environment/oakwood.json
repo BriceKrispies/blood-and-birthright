@@ -26,8 +26,8 @@
   },
   "oakwood_1": {
    "file": "assets/environment/oakwood_1.glb",
-   "triangles": 62834,
-   "bytes": 3316656,
+   "triangles": 62650,
+   "bytes": 3304172,
    "instances": 1
   },
   "oakwood_great_oak": {
@@ -6027,11 +6027,46 @@
    "triangles": 248
   }
  ],
- "moving": [],
+ "moving": [
+  {
+   "name": "chapel_door_west",
+   "file": "assets/environment/mv_oakwood_chapel_door_west.glb",
+   "position": [
+    -0.9,
+    0.02,
+    -19.3
+   ],
+   "rotation_y_deg": 142.0,
+   "triangles": 128,
+   "closed_rotation_y_deg": 0.0,
+   "axis": [
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "name": "chapel_door_east",
+   "file": "assets/environment/mv_oakwood_chapel_door_east.glb",
+   "position": [
+    0.9,
+    0.02,
+    -19.3
+   ],
+   "rotation_y_deg": 38.0,
+   "triangles": 128,
+   "closed_rotation_y_deg": 180.0,
+   "axis": [
+    0,
+    1,
+    0
+   ]
+  }
+ ],
  "budget": {
-  "instanced_triangles": 156622,
+  "instanced_triangles": 156694,
   "limit_triangles": 300000,
-  "total_bytes": 4210520,
+  "total_bytes": 4276476,
   "limit_total_bytes": 8388608
  }
 }

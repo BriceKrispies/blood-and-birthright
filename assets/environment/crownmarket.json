@@ -9007,7 +9007,7 @@
     -2.62
    ],
    "rotation_y_deg": -12.0,
-   "triangles": 92,
+   "triangles": 128,
    "closed_rotation_y_deg": -90.0,
    "axis": [
     0,
@@ -9024,7 +9024,7 @@
     -0.18
    ],
    "rotation_y_deg": 12.0,
-   "triangles": 92,
+   "triangles": 128,
    "closed_rotation_y_deg": 90.0,
    "axis": [
     0,
@@ -9034,9 +9034,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 287072,
+  "instanced_triangles": 287144,
   "limit_triangles": 450000,
-  "total_bytes": 12718188,
+  "total_bytes": 12722020,
   "limit_total_bytes": 26214400
  }
 }

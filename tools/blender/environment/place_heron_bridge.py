@@ -287,6 +287,20 @@ def river_banks(P, mb):
             P.block(x, 0.35, 0.24, 0.24, 0.0, 0.6)
 
 
+def ferry(mb):
+    """The flat ferry, about the middle of its deck at the stage's level."""
+    mb.box("planks", (0.0, -0.09, 0.0), 4.4, 0.16, 2.9, bevel=0.02)
+    hull = [(0.0, -0.1), (0.5, -0.55), (3.9, -0.55), (4.4, -0.1)]
+    mb.extrude("oak", [hull], (-2.2, -0.06, 0.0), (1, 0, 0), (0, 1, 0), 2.7)
+    for pz in (-1.4, 1.4):
+        for px in (-1.95, -0.7, 0.7, 1.95):
+            mb.box("oak", (px, 0.45, pz), 0.11, 0.95, 0.11, bevel=0.02)
+        for y in (0.55, 0.9):
+            E.beam(mb, "planks", (-2.0, y, pz), (2.0, y, pz), 0.04)
+    for pz in (1.4, -1.4):  # the blocks the rope runs through
+        mb.box("oak", (1.2, 1.05, pz), 0.2, 0.24, 0.14, bevel=0.04)
+
+
 def landing(P, mb):
     """Steps down the quay to the ferry stage, the flat ferry and its rope to the far bank."""
     x = 8.6
@@ -317,32 +331,27 @@ def landing(P, mb):
         for pz in (-4.4, -0.4):
             mb.lathe("oak", (px, -5.4, pz), [(0.14, 0.0), (0.13, 2.2 if pz < -1 else 1.7)], seg=8)
     P.walk(end - 0.05, end + 6.0, -4.45, -0.02, LANDING, "landing")
-    # the ferry: a flat boat with low rails, lying against the stage's downstream end
+    # the ferry: a flat boat with low rails, lying against the stage's downstream end; it can cross
     f0 = end + 6.15
-    mb.box("planks", (f0 + 2.2, LANDING - 0.09, -3.1), 4.4, 0.16, 2.9, bevel=0.02)
-    hull = [(0.0, -0.1), (0.5, -0.55), (3.9, -0.55), (4.4, -0.1)]
-    mb.extrude("oak", [hull], (f0, LANDING - 0.06, -3.1), (1, 0, 0), (0, 1, 0), 2.7)
+    centre = (f0 + 2.2, LANDING, -3.1)
+    P.moving("ferry", ferry, centre, end=[round(centre[0], 3), round(LANDING, 3), round(SPAN1 + 1.9, 3)])
     for pz in (-4.5, -1.7):
-        for px in (f0 + 0.25, f0 + 1.5, f0 + 2.9, f0 + 4.15):
-            mb.box("oak", (px, LANDING + 0.45, pz), 0.11, 0.95, 0.11, bevel=0.02)
-        for y in (0.55, 0.9):
-            E.beam(mb, "planks", (f0 + 0.2, LANDING + y, pz), (f0 + 4.2, LANDING + y, pz), 0.04)
         P.block(f0 + 2.2, pz, 4.4, 0.2, LANDING, 1.0)
     P.walk(end + 5.9, f0 + 4.3, -4.4, -1.8, LANDING, "ferry")
     P.block(f0 + 4.4, -3.1, 0.2, 2.9, LANDING, 1.0)
-    # the rope: from a post on the stage, through the ferry's two blocks, up to a post on the far bank
+    # the far mooring: a short stage under the other bank
+    for i in range(14):
+        mb.box("planks", (f0 + 0.3 + 0.3 * i, LANDING - 0.06, SPAN1 - 0.25), 0.285, 0.12, 1.3, bevel=0.01,
+               tint=(0.88, 0.84, 0.76))
+    for px in (f0 + 0.3, f0 + 4.2):
+        mb.lathe("oak", (px, -5.4, SPAN1 + 0.3), [(0.14, 0.0), (0.13, 2.4)], seg=8)
+    # the rope: level from bank to bank, so that the ferry's blocks ride it anywhere along the crossing
     rx = f0 + 3.4
     for z, base in ((-0.35, LANDING), (SPAN1 + 0.6, -0.1)):
         mb.box("oak", (rx, base + 1.3, z), 0.24, 2.6 if base < -1 else 2.8, 0.24, bevel=0.05)
         P.block(rx, z, 0.3, 0.3, base, 2.0)
-    for pz in (-1.7, -4.5):
-        mb.box("oak", (rx, LANDING + 1.05, pz), 0.2, 0.24, 0.14, bevel=0.04)
-    pts = [(rx, LANDING + 2.45, -0.35), (rx, LANDING + 1.08, -1.7), (rx, LANDING + 1.08, -4.5)]
-    n = 18
-    for i in range(1, n + 1):
-        t = i / n
-        pts.append((rx, (LANDING + 1.08) * (1 - t) + 2.5 * t - 2.6 * math.sin(math.pi * t),
-                    -4.5 + (SPAN1 + 0.6 + 4.5) * t))
+    pts = [(rx, LANDING + 2.45, -0.35), (rx, LANDING + 1.08, -1.2), (rx, LANDING + 1.08, SPAN1 + 1.4),
+           (rx, 2.5, SPAN1 + 0.6)]
     mb.sweep("paint", pts, [(-0.028, 0.0), (0.0, -0.028), (0.028, 0.0), (0.0, 0.028)], (1, 0, 0),
              tint=(0.55, 0.42, 0.24))
     # coil, pole and crates waiting to cross

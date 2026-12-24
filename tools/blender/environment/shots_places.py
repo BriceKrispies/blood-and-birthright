@@ -79,7 +79,7 @@ def main():
         x, y, z = p["position"]
         models.append(f"{os.path.join(ROOT, p['file'])}@{x},{y},{z},{p.get('rotation_y_deg', 0)}")
     for m in [m for m in doc.get("moving", []) if m.get("when") in (None, season)]:
-        x, y, z = m["position"]
+        x, y, z = m["end"] if os.environ.get("END") and "end" in m else m["position"]
         yaw = m.get("closed_rotation_y_deg", m["rotation_y_deg"]) if os.environ.get("CLOSED") else m["rotation_y_deg"]
         models.append(f"{os.path.join(ROOT, m['file'])}@{x},{y},{z},{yaw}")
     env = dict(os.environ, LP_NUM_THREADS="2", RAYON_NUM_THREADS="2")

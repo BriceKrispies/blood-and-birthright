@@ -4,11 +4,34 @@ import math
 import random
 
 from env_common import MB, add, sub, mul, norm
+import env_moving
 import env_place as E
 import env_winter as W
 import env_country as R
 
 SKY = "open"
+
+
+def sails(mb):
+    """Four lattices on their whips, set square to each other and turned a little, about the hub at the origin."""
+    for k in range(4):
+        a = math.radians(32 + 90 * k)
+        d = (math.cos(a), math.sin(a), 0.0)
+        s = (-d[1], d[0], 0.0)
+
+        def at(r, w, dz=0.12, d=d, s=s):
+            return (d[0] * r + s[0] * w, d[1] * r + s[1] * w, dz)
+
+        E.beam(mb, "oak", at(0.0, 0.0), at(8.6, 0.0), 0.09, caps=True)
+        for w in (0.75, 1.5):
+            E.beam(mb, "planks", at(1.8, w), at(8.5, w), 0.035, caps=True)
+        r = 1.8
+        while r <= 8.51:
+            E.beam(mb, "planks", at(r, 0.0), at(r, 1.5), 0.035, caps=True)
+            r += 0.74
+        cloth = [at(2.6, 0.08, 0.08), at(7.7, 0.08, 0.08), at(7.7, 1.42, 0.08), at(2.6, 1.42, 0.08)]
+        if k % 2 == 0:
+            mb.face("cloth", cloth, tint=(0.93, 0.88, 0.74))
 
 
 def windmill(P, mb):
@@ -29,24 +52,8 @@ def windmill(P, mb):
     hub = (cx, 11.6, cz + 4.2)
     E.beam(mb, "oak", (cx, 11.6, cz + 2.4), hub, 0.22, caps=True)
     mb.lathe("iron", (hub[0], hub[1] - 0.3, hub[2] + 0.12), [(0.0, 0.0), (0.3, 0.3), (0.0, 0.6)], seg=8)
-    for k in range(4):
-        a = math.radians(32 + 90 * k)
-        d = (math.cos(a), math.sin(a), 0.0)
-        s = (-d[1], d[0], 0.0)
-
-        def at(r, w, dz=0.12, d=d, s=s):
-            return (hub[0] + d[0] * r + s[0] * w, hub[1] + d[1] * r + s[1] * w, hub[2] + dz)
-
-        E.beam(mb, "oak", at(0.0, 0.0), at(8.6, 0.0), 0.09, caps=True)
-        for w in (0.75, 1.5):
-            E.beam(mb, "planks", at(1.8, w), at(8.5, w), 0.035, caps=True)
-        r = 1.8
-        while r <= 8.51:
-            E.beam(mb, "planks", at(r, 0.0), at(r, 1.5), 0.035, caps=True)
-            r += 0.74
-        cloth = [at(2.6, 0.08, 0.08), at(7.7, 0.08, 0.08), at(7.7, 1.42, 0.08), at(2.6, 1.42, 0.08)]
-        if k % 2 == 0:
-            mb.face("cloth", cloth, tint=(0.93, 0.88, 0.74))
+    # they turn: a part of their own, about the axle
+    P.moving("mill_sails", sails, hub, axis=[0, 0, 1])
     for i in range(3):
         E.sack(mb, cx - 2.2 - 0.55 * i, 0.0, cz + 5.2 + 0.2 * (i % 2), 0.95)
     P.block_round(cx, cz, 4.3, 0.0, 4.0)
@@ -70,7 +77,9 @@ def barn(P, mb, sacks):
     mb.box("stone_old", ((x0 + x1) / 2, 0.14, z0 - 0.1), x1 - x0 + 0.5, 0.3, 0.3, bevel=0.05)
     for sg in (-1, 1):  # the leaves thrown open
         x = (x0 + 6.5) + sg * 2.15
-        E.plank_door(mb, x + sg * 0.55, 0.02, z1 + 0.95, 1.9, 3.1, yaw=math.radians(90 - sg * 55), key="planks")
+        P.moving(f"barn_door_{'west' if sg < 0 else 'east'}", env_moving.door(1.95, 3.1, key="planks"),
+                 (x0 + 6.5 + sg * 2.0, 0.02, z1 + 0.18), -90.0 + sg * 41.0,
+                 closed_rotation_y_deg=-90.0 - sg * 90.0, axis=[0, 1, 0])
         P.block(x + sg * 0.55, z1 + 0.95, 1.2, 1.6, 0.0, 2.0)
     mb.push(((x0 + x1) / 2, 0, (z0 + z1) / 2), math.pi / 2)
     E.pitched_roof(mb, z1 - z0, x1 - x0, H_, 4.2, "thatch", over=0.6, gable_key="planks")

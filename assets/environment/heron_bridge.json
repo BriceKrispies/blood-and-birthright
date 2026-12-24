@@ -26,14 +26,14 @@
   },
   "heron_bridge_1": {
    "file": "assets/environment/heron_bridge_1.glb",
-   "triangles": 71927,
-   "bytes": 3399772,
+   "triangles": 72193,
+   "bytes": 3402520,
    "instances": 1
   },
   "heron_bridge_2": {
    "file": "assets/environment/heron_bridge_2.glb",
-   "triangles": 11342,
-   "bytes": 1159912,
+   "triangles": 10940,
+   "bytes": 1153252,
    "instances": 1
   },
   "heron_bridge_autumn_1": {
@@ -4974,11 +4974,28 @@
    "triangles": 455
   }
  ],
- "moving": [],
+ "moving": [
+  {
+   "name": "ferry",
+   "file": "assets/environment/mv_heron_bridge_ferry.glb",
+   "position": [
+    21.27,
+    -3.6,
+    -3.1
+   ],
+   "rotation_y_deg": 0.0,
+   "triangles": 472,
+   "end": [
+    21.27,
+    -3.6,
+    -42.1
+   ]
+  }
+ ],
  "budget": {
-  "instanced_triangles": 158228,
+  "instanced_triangles": 158564,
   "limit_triangles": 300000,
-  "total_bytes": 6575780,
+  "total_bytes": 6647352,
   "limit_total_bytes": 8388608
  }
 }
