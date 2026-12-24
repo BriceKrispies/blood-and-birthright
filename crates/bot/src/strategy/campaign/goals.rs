@@ -454,32 +454,33 @@ fn choice_anywhere(seen: &Seen, label: &str, note: &str) -> bool {
 }
 
 fn reopen(ctx: &mut Ctx, seen: &Seen, screen: Screen, w: &mut Witnessed) -> Res<()> {
-    if screen != Screen::Affairs {
-        return errand(ctx, seen, screen, "Affairs");
-    }
     if seen.has("Tolls running") {
         ctx.ev.event("tolls_reopened", json!({"read": text(seen)}))?;
         ctx.moment_later("The tolls reopened, as promised", 2);
         return met(ctx, "reopen the tolls", seen, w);
     }
+    // The tollhouse offers to open them, and then asks which way.
+    if seen.has("on the old arrangement") {
+        w.progress.misses += 1;
+        if w.progress.misses > 2 {
+            return Err("the tolls could not be reopened".into());
+        }
+        ctx.moment("At the tollhouse: which way to open the bridge", 2, &seen.frame)?;
+        let why = "reopen the tolls as promised";
+        return press(ctx, seen, why, "on the old arrangement", None);
+    }
+    if seen.has("Open the tolls") {
+        let key = (screen == Screen::Street).then_some("e");
+        return press(ctx, seen, "open the tolls", "Open the tolls", key);
+    }
+    if screen != Screen::Affairs {
+        return errand(ctx, seen, screen, "Affairs");
+    }
     // Away from the tollhouse the bridge page offers only the way there.
     if seen.has("Go to the tollhouse") {
         return press(ctx, seen, "go to the tollhouse", "Go to the tollhouse", None);
     }
-    if !seen.has("Reopen the tolls") {
-        return press(ctx, seen, "turn to the bridge", "Bridge", None);
-    }
-    w.progress.misses += 1;
-    if w.progress.misses > 2 {
-        return Err("the tolls could not be reopened".into());
-    }
-    press(
-        ctx,
-        seen,
-        "reopen the tolls as promised",
-        "on the old arrangement",
-        None,
-    )
+    press(ctx, seen, "turn to the bridge", "Bridge", None)
 }
 
 #[cfg(test)]
