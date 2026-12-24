@@ -24,11 +24,11 @@ pub fn place_name(p: PlaceId) -> &'static str {
 /// Where a holding sits on the illustrated map, as fractions of the map's width and height.
 pub fn place_at(p: PlaceId) -> Vec2 {
     match p {
-        x if x == place::VALE_KEEP => Vec2::new(0.18, 0.26),
-        x if x == place::GOLDACRE => Vec2::new(0.74, 0.34),
-        x if x == place::HERON_BRIDGE => Vec2::new(0.47, 0.52),
-        x if x == place::OAKWOOD => Vec2::new(0.20, 0.78),
-        _ => Vec2::new(0.72, 0.80),
+        x if x == place::VALE_KEEP => Vec2::new(0.19, 0.30),
+        x if x == place::GOLDACRE => Vec2::new(0.77, 0.31),
+        x if x == place::HERON_BRIDGE => Vec2::new(0.47, 0.54),
+        x if x == place::OAKWOOD => Vec2::new(0.18, 0.76),
+        _ => Vec2::new(0.77, 0.77),
     }
 }
 

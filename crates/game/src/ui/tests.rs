@@ -227,3 +227,57 @@ fn enter_on_the_title_starts_a_game_and_the_letter_can_be_taken_only_in_reach() 
     world.apply(actor, action).expect("the letter can be taken");
     assert!(ui.interact(&world).is_none(), "she no longer holds it");
 }
+
+#[test]
+fn the_journal_can_break_the_seal_of_a_held_letter() {
+    use super::UiCommand;
+    use bb_sim::action::Action;
+    use bb_sim::ids::{item, person::YSABEL};
+    let mut world = World::new(1);
+    let me = world.player;
+    let take = Action::TakeOfferedItem {
+        item: item::YSABEL_LETTER,
+        from: YSABEL,
+    };
+    world.apply(me, take).expect("the letter is offered at the start");
+    let mut ui = Ui::new();
+    ui.open(Screen::Hud);
+    ui.open(Screen::Journal);
+    ui.frame(&input(vec![]), &world, phone());
+    let at = centre_of(&ui, "journal-break");
+    let out = ui.frame(&input(vec![down(1, at), up(1, at)]), &world, phone());
+    let [UiCommand::Act { actor, action }] = &out.commands[..] else {
+        panic!("one action is asked for, not {:?}", out.commands);
+    };
+    world
+        .apply(*actor, action.clone())
+        .expect("the held letter can be read");
+    ui.frame(&input(vec![]), &world, phone());
+    let still = ui.hits().iter().any(|h| h.id == super::id("journal-break"));
+    assert!(!still, "a letter already read is not offered for breaking again");
+}
+
+#[test]
+fn a_change_of_heart_the_player_has_not_heard_of_is_not_drawn() {
+    use bb_sim::Stance;
+    use bb_sim::ids::person::BERAN;
+    let drawn = |world: &World, screen: Screen| {
+        let mut ui = Ui::new();
+        ui.open(Screen::Hud);
+        if screen != Screen::Hud {
+            ui.open(screen);
+        }
+        ui.frame(&input(vec![]), world, phone());
+        let out = ui.frame(&input(vec![]), world, phone());
+        bytemuck::cast_slice::<_, u8>(&out.draw.vertices).to_vec()
+    };
+    let told = World::new(1);
+    let mut secret = World::new(1);
+    secret.council.insert(BERAN, Stance::Supports);
+    for screen in [Screen::Hud, Screen::Overview, Screen::Council] {
+        assert!(
+            drawn(&told, screen) == drawn(&secret, screen),
+            "{screen:?} shows a stance nobody has told the player"
+        );
+    }
+}

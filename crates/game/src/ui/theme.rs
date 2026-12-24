@@ -1,10 +1,10 @@
 //! Colours sampled by eye from the references (see docs/REFERENCES.md). Values are sRGB.
 use super::draw::Color;
 
-pub const BACKDROP: Color = Color::hex(0x0b1422);
-pub const PANEL: Color = Color::hex(0x15233b);
-pub const PANEL_HI: Color = Color::hex(0x1e3152);
-pub const PANEL_LO: Color = Color::hex(0x0e1828);
+pub const BACKDROP: Color = Color::hex(0x070d14);
+pub const PANEL: Color = Color::hex(0x0f1c28);
+pub const PANEL_HI: Color = Color::hex(0x172a3d);
+pub const PANEL_LO: Color = Color::hex(0x0a131c);
 pub const GOLD: Color = Color::hex(0xd6a94e);
 pub const GOLD_LIGHT: Color = Color::hex(0xf3d98c);
 pub const GOLD_DARK: Color = Color::hex(0x7d5f27);
@@ -28,9 +28,19 @@ pub const WATER: Color = Color::hex(0x3d7aa6);
 pub const LAND: Color = Color::hex(0x7f9a4a);
 pub const WHEAT: Color = Color::hex(0xd8b75a);
 
+/// The fill of the selected tab and other gilded plaques.
+pub const PLAQUE: Color = Color::hex(0xa87427);
+pub const PLAQUE_HI: Color = Color::hex(0xd9a84a);
+pub const LEATHER: Color = Color::hex(0x141a26);
+pub const PAGE: Color = Color::hex(0xf3dcbf);
+pub const PAGE_SHADE: Color = Color::hex(0xd7b78f);
+pub const IVORY: Color = Color::hex(0xefe6cc);
+
 /// Smallest touch target on either side, in dp (brief, section 12).
 pub const MIN_TARGET_DP: f32 = 48.0;
 /// Body text, in dp, at the default setting.
 pub const BODY_DP: f32 = 17.0;
+/// Letters on a key cap.
+pub const KEY_DP: f32 = 15.0;
 /// The smallest a label may be shrunk to before it wraps, in dp.
 pub const MIN_TEXT_DP: f32 = 16.0;

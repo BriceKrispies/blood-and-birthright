@@ -6,31 +6,29 @@ use super::super::text::{Align, Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx, Icon};
 use super::super::{Edit, Layout, Screen, StartKind, Tap, UiCommand};
+use glam::Vec2;
 
 pub fn title(cx: &mut Cx<'_>) {
     let phone = cx.layout == Layout::Phone;
     let full = Rect::new(0.0, 0.0, cx.size.x, cx.size.y);
     let bh = if phone { 48.0 } else { 52.0 };
     let gap = 8.0;
-    let (plaque_w, head_top) = if phone {
-        (300.0, full.min.y + 24.0)
+    let (frame_w, head_top, head_h) = if phone {
+        (640.0, full.min.y + 10.0, 100.0)
     } else {
-        (420.0, full.min.y + full.h() * 0.12)
+        (660.0, full.min.y + full.h() * 0.05, 170.0)
     };
-    let head = Rect::new(full.center().x - plaque_w * 0.5, head_top, plaque_w, 78.0);
-    ornament::pointed_plaque(cx.list, head, theme::PANEL_HI, theme::GOLD);
-    cx.title(
-        Rect::new(head.min.x, head.min.y + 6.0, head.w(), 40.0),
-        "Blood & Birthright",
-        if phone { 24.0 } else { 34.0 },
-        Face::Bold,
-    );
-    cx.label(
-        Rect::new(head.min.x, head.min.y + 46.0, head.w(), 26.0),
-        data::MOTTO,
-        TextStyle::new(cx.t(17.0), Face::Italic, theme::INK_MUTED).align(Align::Center),
-    );
-    let items: Vec<(&str, &str, Btn<'_>)> = vec![
+    let head = Rect::new(full.center().x - frame_w * 0.5, head_top, frame_w, head_h);
+    masthead(cx, head, phone);
+    for (corner, dir) in [
+        (full.min, Vec2::new(1.0, 1.0)),
+        (Vec2::new(full.max.x, full.min.y), Vec2::new(-1.0, 1.0)),
+        (full.max, Vec2::new(-1.0, -1.0)),
+        (Vec2::new(full.min.x, full.max.y), Vec2::new(1.0, -1.0)),
+    ] {
+        ornament::corner_foliage(cx.list, corner + dir * 6.0, dir, full.h() * 0.22);
+    }
+    let mut items: Vec<(&str, &str, Btn<'_>)> = vec![
         (
             "title-new",
             "New Game",
@@ -63,11 +61,15 @@ pub fn title(cx: &mut Cx<'_>) {
         ),
         ("title-quit", "Quit", Btn::tap(Tap::Cmd(UiCommand::Quit))),
     ];
+    // A web page cannot close itself.
+    if cfg!(target_arch = "wasm32") {
+        items.retain(|i| i.0 != "title-quit");
+    }
     if phone {
         // Two columns, four rows, under the plaque.
         let cw = 300.0;
         let x0 = full.center().x - cw - gap * 0.5;
-        let y0 = head.max.y + 14.0;
+        let y0 = head.max.y + 6.0;
         for (i, (key, label, b)) in items.into_iter().enumerate() {
             let col = (i % 2) as f32;
             let row = (i / 2) as f32;
@@ -84,6 +86,41 @@ pub fn title(cx: &mut Cx<'_>) {
         }
     }
     cx.notice_line(full);
+}
+
+/// The name of the game between two heron shields, with its motto.
+fn masthead(cx: &mut Cx<'_>, r: Rect, phone: bool) {
+    let mid = r.center().x;
+    let shield = if phone {
+        Vec2::new(46.0, 56.0)
+    } else {
+        Vec2::new(76.0, 92.0)
+    };
+    let title = TextStyle::new(cx.t(if phone { 30.0 } else { 52.0 }), Face::Medium, theme::IVORY)
+        .align(Align::Center);
+    let tw = cx.text.measure("Blood & Birthright", &title, None).x.min(r.w());
+    let th = title.size * 1.25;
+    let y = r.min.y + if phone { 8.0 } else { 26.0 };
+    for side in [-1.0f32, 1.0] {
+        let c = Vec2::new(mid + side * (tw * 0.5 + shield.x * 0.5 + 22.0), y + th * 0.75);
+        ornament::heron_shield(
+            cx.list,
+            Rect::new(c.x - shield.x * 0.5, c.y - shield.y * 0.5, shield.x, shield.y),
+        );
+    }
+    cx.label(Rect::new(r.min.x, y, r.w(), th), "Blood & Birthright", title);
+    ornament::divider(cx.list, mid - tw * 0.5, mid + tw * 0.5, y + th + 2.0, theme::GOLD);
+    let motto = TextStyle::new(
+        cx.t(if phone { 16.0 } else { 21.0 }),
+        Face::Italic,
+        theme::INK_MUTED,
+    )
+    .align(Align::Center);
+    cx.label(
+        Rect::new(r.min.x, y + th + 8.0, r.w(), motto.size * 1.3),
+        data::MOTTO,
+        motto,
+    );
 }
 
 pub fn pause(cx: &mut Cx<'_>) {
@@ -139,18 +176,34 @@ pub fn pause(cx: &mut Cx<'_>) {
     cx.notice_line(full);
 }
 
+fn sheet(cx: &mut Cx<'_>, phone: bool) -> Rect {
+    let full = Rect::new(0.0, 0.0, cx.size.x, cx.size.y);
+    let r = if phone {
+        full.inset(8.0)
+    } else {
+        full.centered(full.w().min(1060.0), full.h().min(580.0))
+    };
+    cx.panel(r);
+    r
+}
+
 pub fn settings(cx: &mut Cx<'_>) {
     let phone = cx.layout == Layout::Phone;
     let full = Rect::new(0.0, 0.0, cx.size.x, cx.size.y);
     let s = cx.settings.clone();
-    cx.panel(full.inset(if phone { 8.0 } else { 24.0 }));
+    let sheet_r = sheet(cx, phone);
     cx.title(
-        Rect::new(full.min.x, full.min.y + 12.0, full.w(), 34.0),
+        Rect::new(
+            sheet_r.min.x,
+            sheet_r.min.y + if phone { 6.0 } else { 18.0 },
+            sheet_r.w(),
+            34.0,
+        ),
         "Settings",
         26.0,
         Face::Bold,
     );
-    let inner = full.inset(if phone { 20.0 } else { 40.0 });
+    let inner = sheet_r.inset(if phone { 12.0 } else { 32.0 });
     let col_w = (inner.w() - 20.0) * 0.5;
     let rh = if phone { 48.0 } else { 58.0 };
     let gap = if phone { 2.0 } else { 4.0 };
@@ -269,14 +322,19 @@ enum Row {
 pub fn controls(cx: &mut Cx<'_>) {
     let phone = cx.layout == Layout::Phone;
     let full = Rect::new(0.0, 0.0, cx.size.x, cx.size.y);
-    cx.panel(full.inset(if phone { 8.0 } else { 24.0 }));
+    let sheet_r = sheet(cx, phone);
     cx.title(
-        Rect::new(full.min.x, full.min.y + 12.0, full.w(), 34.0),
+        Rect::new(
+            sheet_r.min.x,
+            sheet_r.min.y + if phone { 6.0 } else { 18.0 },
+            sheet_r.w(),
+            34.0,
+        ),
         "Controls",
         26.0,
         Face::Bold,
     );
-    let inner = full.inset(if phone { 24.0 } else { 44.0 });
+    let inner = sheet_r.inset(if phone { 16.0 } else { 36.0 });
     let col = (inner.w() - 24.0) * 0.5;
     let touch = [
         "Left thumb: a stick where the thumb lands. Push to the edge to run.",
@@ -290,37 +348,22 @@ pub fn controls(cx: &mut Cx<'_>) {
         "Esc backs out or pauses. Arrow keys move focus, Enter confirms.",
         "Wheel zooms or scrolls the tree, map and lists.",
     ];
-    let head = |cx: &mut Cx<'_>, r: Rect, s: &str| {
-        cx.label(r, s, TextStyle::new(cx.t(19.0), Face::Bold, theme::GOLD_LIGHT))
-    };
-    head(
-        cx,
-        Rect::new(inner.min.x, inner.min.y + 40.0, col, 28.0),
-        "On a touch screen",
-    );
-    head(
-        cx,
-        Rect::new(inner.min.x + col + 24.0, inner.min.y + 40.0, col, 28.0),
-        "With a keyboard or mouse",
-    );
-    for (i, line) in touch.iter().enumerate() {
-        cx.paragraph(
-            Rect::new(inner.min.x, inner.min.y + 78.0 + i as f32 * 52.0, col, 50.0),
-            line,
-            TextStyle::new(cx.t(16.0), Face::Regular, theme::INK),
-        );
-    }
-    for (i, line) in keys.iter().enumerate() {
-        cx.paragraph(
-            Rect::new(
-                inner.min.x + col + 24.0,
-                inner.min.y + 78.0 + i as f32 * 52.0,
-                col,
-                50.0,
-            ),
-            line,
-            TextStyle::new(cx.t(16.0), Face::Regular, theme::INK),
-        );
+    let y0 = inner.min.y + 40.0;
+    for (x, title, lines) in [
+        (inner.min.x, "On a touch screen", touch),
+        (inner.min.x + col + 24.0, "With a keyboard or mouse", keys),
+    ] {
+        let hs = TextStyle::new(cx.t(19.0), Face::Medium, theme::GOLD_LIGHT);
+        cx.label(Rect::new(x, y0, col, hs.size * 1.3), title, hs);
+        let mut y = y0 + hs.size * 1.3 + 2.0;
+        ornament::divider(cx.list, x, x + col, y, theme::GOLD_DARK);
+        y += 6.0;
+        let st = TextStyle::new(cx.t(if phone { 14.0 } else { 17.0 }), Face::Regular, theme::IVORY);
+        for line in lines {
+            ornament::diamond(cx.list, Vec2::new(x + 5.0, y + st.size * 0.7), 4.0, theme::GOLD);
+            let h = cx.paragraph(Rect::new(x + 18.0, y, col - 18.0, 200.0), line, st);
+            y += h + if phone { 5.0 } else { 14.0 };
+        }
     }
     cx.button(
         "controls-back",

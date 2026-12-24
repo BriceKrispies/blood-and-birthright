@@ -1,13 +1,17 @@
 //! Renders every interface screen offscreen to PNG, in both layouts, through the installed Vulkan driver
 //! (lavapipe, an llvmpipe software renderer, on the test machine).
 //!
-//! Usage: `cargo run -p bb-game --example ui_shots -- <output directory>`
+//! Usage: `cargo run -p bb-game --example ui_shots -- <output directory> [name,name]`
 //!
 //! Sizes: 844x390 dp at two device pixels per dp (phone landscape), 1180x820 dp (4:3 tablet), 1280x720 and
 //! 1920x1080 (desktop). Software rendering shows layout and drawing, not hardware performance.
-use bb_game::ui::{Screen, Ui, UiCommand, UiInput, Viewport, gpu::UiRenderer};
+use bb_game::ui::{Device, Screen, Ui, UiCommand, UiInput, Viewport, gpu::UiRenderer};
 use bb_sim::World;
-use bb_sim::ids::person::EDRIC;
+use bb_sim::action::Action;
+use bb_sim::ids::{
+    item,
+    person::{BERAN, EDRIC, YSABEL},
+};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
@@ -19,7 +23,16 @@ const SIZES: [(&str, u32, u32, f32); 4] = [
     ("1080p", 1920, 1080, 1.0),
 ];
 
-/// Every screen, with the stack that reaches it.
+/// How far the letter has got when a shot is taken.
+#[derive(Clone, Copy, PartialEq)]
+enum Letter {
+    Offered,
+    Held,
+    Read,
+}
+
+/// Every screen, with the stack that reaches it. Phone shots use touch prompts, the others a keyboard.
+/// Street shots lie over a pale field, the worst case for legibility.
 fn screens() -> Vec<(&'static str, Vec<Screen>)> {
     vec![
         ("title", vec![Screen::Title]),
@@ -33,16 +46,22 @@ fn screens() -> Vec<(&'static str, Vec<Screen>)> {
         ("council", vec![Screen::Hud, Screen::Council]),
         ("estates", vec![Screen::Hud, Screen::Estates]),
         ("journal", vec![Screen::Hud, Screen::Journal]),
+        ("hud-far", vec![Screen::Hud]),
+        ("journal-unread", vec![Screen::Hud, Screen::Journal]),
+        ("journal-read", vec![Screen::Hud, Screen::Journal]),
+        ("overview-read", vec![Screen::Hud, Screen::Overview]),
+        ("council-beran", vec![Screen::Hud, Screen::Council]),
     ]
 }
 
 fn main() {
     let out = std::env::args().nth(1).unwrap_or_else(|| "ui-shots".to_string());
+    let only = std::env::args().nth(2).unwrap_or_default();
     std::fs::create_dir_all(&out).expect("create output directory");
-    pollster::block_on(run(&out));
+    pollster::block_on(run(&out, &only));
 }
 
-async fn run(out: &str) {
+async fn run(out: &str, only: &str) {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     let adapter = instance
         .request_adapter(&wgpu::RequestAdapterOptions {
@@ -59,38 +78,83 @@ async fn run(out: &str) {
         .await
         .expect("device");
 
-    let world = World::new(1);
     for (sname, sz_w, sz_h, ppdp) in SIZES {
         let (w_px, h_px) = ((sz_w as f32 * ppdp) as u32, (sz_h as f32 * ppdp) as u32);
         for (name, stack) in screens() {
-            let mut ui = Ui::new();
-            // Build the stack as the game would reach it.
-            ui.accepted(&UiCommand::Start(bb_game::ui::StartKind::NewGame));
-            if stack[0] == Screen::Title {
-                ui.accepted(&UiCommand::ToTitle);
-            }
-            for s in &stack {
-                if *s == Screen::Hud && stack[0] == Screen::Hud {
+            for scale in [1.0f32, 1.3] {
+                let suffix = if scale > 1.0 { "-text130" } else { "" };
+                let full_name = format!("{name}-{sname}{suffix}");
+                let wanted = only.is_empty() && (scale == 1.0 || sname == "phone")
+                    || only.split(',').any(|f| !f.is_empty() && full_name == f);
+                if !wanted {
                     continue;
                 }
-                ui.open(*s);
+                let letter = match name {
+                    "journal-read" | "overview-read" => Letter::Read,
+                    "journal-unread" | "journal" | "dynasty" => Letter::Held,
+                    _ => Letter::Offered,
+                };
+                let world = story(letter);
+                let mut ui = Ui::new();
+                // Build the stack as the game would reach it.
+                ui.accepted(&UiCommand::Start(bb_game::ui::StartKind::NewGame));
+                if stack[0] == Screen::Title {
+                    ui.accepted(&UiCommand::ToTitle);
+                }
+                for s in &stack {
+                    if *s == Screen::Hud && stack[0] == Screen::Hud {
+                        continue;
+                    }
+                    ui.open(*s);
+                }
+                if name == "council-beran" {
+                    ui.sel.person = Some(BERAN);
+                }
+                ui.reach = (name != "hud-far").then_some(YSABEL);
+                let vp = Viewport::new(w_px, h_px, ppdp);
+                let input = UiInput {
+                    device: if sname == "phone" {
+                        Device::Touch
+                    } else {
+                        Device::Keyboard
+                    },
+                    text_scale: scale,
+                    ..UiInput::default()
+                };
+                // Two frames: the first records hit regions, the second draws with them in place.
+                let _ = ui.frame(&input, &world, vp);
+                let out_frame = ui.frame(&input, &world, vp);
+                let pale = matches!(stack.last(), Some(Screen::Hud | Screen::Dialogue));
+                let pixels = render(&device, &queue, &mut ui, &out_frame.draw, w_px, h_px, pale);
+                let file = format!("{out}/{full_name}-{sz_w}x{sz_h}.png");
+                image::RgbaImage::from_raw(w_px, h_px, pixels)
+                    .expect("image size")
+                    .save(&file)
+                    .expect("write png");
+                eprintln!("wrote {file}");
             }
-            let vp = Viewport::new(w_px, h_px, ppdp);
-            let input = UiInput::default();
-            // Two frames: the first records hit regions, the second draws with them in place.
-            let _ = ui.frame(&input, &world, vp);
-            let out_frame = ui.frame(&input, &world, vp);
-
-            let pixels = render(&device, &queue, &mut ui, &out_frame.draw, w_px, h_px);
-            let file = format!("{out}/{name}-{sname}-{}x{}.png", sz_w, sz_h);
-            image::RgbaImage::from_raw(w_px, h_px, pixels)
-                .expect("image size")
-                .save(&file)
-                .expect("write png");
-            eprintln!("wrote {file}");
         }
     }
-    let _ = EDRIC;
+}
+
+fn story(letter: Letter) -> World {
+    let mut world = World::new(1);
+    if letter != Letter::Offered {
+        let take = Action::TakeOfferedItem {
+            item: item::YSABEL_LETTER,
+            from: YSABEL,
+        };
+        world
+            .apply(EDRIC, take)
+            .expect("the letter is offered at the start");
+    }
+    if letter == Letter::Read {
+        let read = Action::ReadItem {
+            item: item::YSABEL_LETTER,
+        };
+        world.apply(EDRIC, read).expect("the letter is held");
+    }
+    world
 }
 
 fn render(
@@ -100,6 +164,7 @@ fn render(
     list: &bb_game::ui::draw::DrawList,
     w: u32,
     h: u32,
+    pale: bool,
 ) -> Vec<u8> {
     let target = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("shot"),
@@ -129,11 +194,20 @@ fn render(
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: 0.04,
-                        g: 0.06,
-                        b: 0.09,
-                        a: 1.0,
+                    load: wgpu::LoadOp::Clear(if pale {
+                        wgpu::Color {
+                            r: 0.72,
+                            g: 0.70,
+                            b: 0.66,
+                            a: 1.0,
+                        }
+                    } else {
+                        wgpu::Color {
+                            r: 0.04,
+                            g: 0.06,
+                            b: 0.09,
+                            a: 1.0,
+                        }
                     }),
                     store: wgpu::StoreOp::Store,
                 },
