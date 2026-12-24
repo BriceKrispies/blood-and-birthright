@@ -22,14 +22,16 @@ const FEEDING: [[f32; 3]; 14] = [
     [-13.3, -1.2, -8.6],
     [-13.0, -1.2, -9.0],
 ];
-const ROOKS: usize = 18;
+const ROOKS: usize = 21;
+/// In an instance's wind: the colours are the bird's own.
+const OWN: f32 = -1.0;
 /// How near a walker may come before a pigeon leaves, in metres.
 const SHY: f32 = 2.6;
-const ROOK: Vec3 = Vec3::new(0.011, 0.012, 0.017);
+const ROOK: Vec3 = Vec3::new(0.016, 0.017, 0.023);
 /// The length of a pigeon, in metres.
-const PIGEON: f32 = 0.34;
+const PIGEON: f32 = 0.30;
 /// How high a standing pigeon's middle is above the stones.
-const STANDS: f32 = 0.105;
+const STANDS: f32 = 0.092;
 
 /// How one bird is held at a moment.
 #[derive(Clone, Copy, Debug)]
@@ -56,8 +58,8 @@ fn chance(seed: u32) -> f32 {
 /// The way of rook `n` over the roofs. The flock goes round together, and each bird strays round its own place in it.
 fn way(n: usize, home: Vec3, t: f32) -> Vec3 {
     let own = |k: u32| chance(n as u32 * 7 + k);
-    // Two loose parties, half a round apart.
-    let lag = own(0) * 0.55 + if n.is_multiple_of(3) { PI } else { 0.0 };
+    // Three loose parties a third of a round apart, so that the sky is never empty.
+    let lag = own(0) * 0.7 + (n % 3) as f32 * TAU / 3.0;
     let a = t * 0.28 + lag;
     let round = Vec3::new(a.sin() * 36.0, (a * 2.0).sin() * 2.2, a.cos() * 28.0);
     let b = t * (0.22 + 0.12 * own(1)) + own(2) * TAU;
@@ -266,7 +268,7 @@ impl Pigeon {
 fn placed(p: Pose, size: f32, tint: Vec3) -> (Instance, [Instance; 2], [Instance; 2]) {
     let of = |transform| Instance {
         transform,
-        tint: tint.extend(0.0),
+        tint: tint.extend(OWN),
     };
     let body = Mat4::from_scale_rotation_translation(Vec3::splat(size), p.turn, p.at);
     let wing = |left: bool| {
@@ -302,20 +304,24 @@ impl Mesh {
         let normal = (corners[1] - corners[0])
             .cross(corners[2] - corners[0])
             .normalize_or(Vec3::Y);
+        self.round(corners.iter().map(|p| (*p, normal)), Vec3::splat(shade));
+    }
+    /// A face whose corners each have their own normal, so that it blends into its neighbours.
+    fn round(&mut self, corners: impl Iterator<Item = (Vec3, Vec3)>, color: Vec3) {
         let base = self.0.len() as u32;
-        let c = (shade * 255.0) as u8;
-        for p in corners {
+        let [r, g, b] = (color * 255.0).to_array().map(|c| c as u8);
+        for (p, normal) in corners {
             self.0.push(Vertex {
-                position: (*p).into(),
+                position: p.into(),
                 normal: normal.into(),
-                tangent: [1.0, 0.0, 0.0, 1.0],
+                tangent: normal.any_orthonormal_vector().extend(1.0).into(),
                 uv: [0.0; 2],
-                color: [c, c, c, 255],
+                color: [r, g, b, 255],
                 joints: [0; 4],
                 weights: [0; 4],
             });
         }
-        for i in 1..corners.len() as u32 - 1 {
+        for i in 1..self.0.len() as u32 - base - 1 {
             self.1.extend([base, base + i, base + i + 1]);
         }
     }
@@ -355,10 +361,10 @@ impl Mesh {
 /// A body one unit long from beak to tail, flying toward -Z.
 fn body() -> Model {
     let mut m = Mesh::default();
-    const SIDES: usize = 8;
+    const SIDES: usize = 12;
     // Along the bird: how far back, how high, how wide.
     let rings: [(f32, f32, f32); 9] = [
-        (-0.50, 0.050, 0.004),
+        (-0.50, 0.050, 0.010),
         (-0.42, 0.060, 0.022),
         (-0.37, 0.068, 0.060),
         (-0.30, 0.066, 0.070),
@@ -372,15 +378,40 @@ fn body() -> Model {
         let a = i as f32 / SIDES as f32 * TAU;
         Vec3::new(a.cos() * r, y + a.sin() * r * 0.95, z)
     };
+    let out = |i: usize| {
+        let a = i as f32 / SIDES as f32 * TAU;
+        Vec3::new(a.cos(), a.sin(), 0.0)
+    };
     for (n, w) in rings.windows(2).enumerate() {
         for i in 0..SIDES {
-            // The beak and the nape are darker, and the belly paler than the back.
-            let belly = -(((i as f32 + 0.5) / SIDES as f32) * TAU).sin();
-            let shade = [0.45, 0.55, 0.62, 0.66, 0.80, 0.85, 0.80, 0.70][n] + belly * 0.12;
-            m.face(
-                &[at(w[0], i), at(w[1], i), at(w[1], i + 1), at(w[0], i + 1)],
-                shade,
+            // A dark head, a sheen of green and purple on the neck, and a paler belly than back.
+            let belly = 1.0 - (((i as f32 + 0.5) / SIDES as f32) * TAU).sin() * 0.14;
+            let color = match n {
+                0 => Vec3::new(0.42, 0.38, 0.36),
+                1 | 2 => Vec3::new(0.40, 0.44, 0.50),
+                3 => Vec3::new(0.30, 0.50, 0.44),
+                4 => Vec3::new(0.52, 0.40, 0.56),
+                _ => Vec3::splat(0.82),
+            };
+            let corners = [(w[0], i), (w[1], i), (w[1], i + 1), (w[0], i + 1)];
+            m.round(
+                corners.into_iter().map(|(r, i)| (at(r, i), out(i))),
+                color * belly,
             );
+        }
+    }
+    // The eyes: a bright ring and a dark ball in it.
+    for x in [-1.0, 1.0] {
+        for (r, off, color) in [
+            (0.016, 0.060, Vec3::new(1.0, 0.55, 0.25)),
+            (0.010, 0.063, Vec3::splat(0.05)),
+        ] {
+            let c = Vec3::new(off * x, 0.085, -0.36);
+            let ring = (0..6).map(|k| {
+                let a = k as f32 / 6.0 * TAU;
+                (c + Vec3::new(0.0, a.sin(), a.cos()) * r, Vec3::X * x)
+            });
+            m.round(ring, color);
         }
     }
     let tail = [
@@ -390,7 +421,7 @@ fn body() -> Model {
         Vec3::new(0.0, 0.035, 0.53),
         Vec3::new(-0.085, 0.03, 0.50),
     ];
-    m.face(&tail, 0.5);
+    m.face(&tail, 0.6);
     m.model()
 }
 
@@ -440,20 +471,31 @@ fn wing(outer: bool) -> Model {
                     v(x1, tip + 0.025),
                     v(x1, tip),
                 ],
-                0.55,
+                0.50,
             );
         }
     } else {
-        m.face(
-            &[
-                v(-0.05, -0.05),
-                v(-0.05, 0.22),
-                v(ARM, 0.22),
-                v(ARM, -0.07),
-                v(ARM * 0.5, -0.09),
-            ],
-            0.85,
-        );
+        let edge = [
+            (-0.05, 0.05),
+            (-0.04, 0.14),
+            (0.02, 0.21),
+            (ARM, 0.22),
+            (ARM, -0.07),
+            (ARM * 0.5, -0.09),
+            (0.04, -0.06),
+            (-0.03, -0.01),
+        ];
+        m.face(&edge.map(|(x, z)| v(x, z)), 0.88);
+        // Two dark bars across the coverts, on both sides of the wing.
+        for (z, up) in [(0.08, 0.010), (0.15, 0.010), (0.08, -0.010), (0.15, -0.010)] {
+            let bar = [
+                v(-0.02, z),
+                v(-0.02, z + 0.03),
+                v(ARM - 0.03, z + 0.03),
+                v(ARM - 0.03, z),
+            ];
+            m.face(&bar.map(|p| p + Vec3::Y * up), 0.22);
+        }
     }
     m.model()
 }
@@ -472,7 +514,7 @@ impl Birds {
     pub fn new(r: &mut Renderer, scene: &str) -> Self {
         let market = scene.contains("crownmarket");
         let home = if market {
-            Vec3::new(-2.0, 17.0, -46.0)
+            Vec3::new(-2.0, 16.0, -42.0)
         } else {
             Vec3::new(0.0, 27.0, -22.0)
         };
@@ -524,9 +566,9 @@ impl Birds {
             })
         });
         let pigeons = self.pigeons.iter().map(|p| {
-            let grey = Vec3::new(0.050, 0.057, 0.080) * (0.75 + 0.6 * p.own);
+            let grey = Vec3::new(0.17, 0.19, 0.23) * (0.75 + 0.6 * p.own);
             let coat = if p.own > 0.82 {
-                Vec3::new(0.20, 0.17, 0.14)
+                Vec3::new(0.24, 0.17, 0.13)
             } else {
                 grey
             };
@@ -548,7 +590,7 @@ impl Birds {
                     Quat::from_rotation_y(p.yaw),
                     at,
                 ),
-                tint: Vec4::new(0.22, 0.035, 0.025, 0.0),
+                tint: Vec4::new(0.36, 0.06, 0.05, OWN),
             });
         }
         parts

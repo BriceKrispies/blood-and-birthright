@@ -77,7 +77,8 @@ fn place(v: VIn, skin: mat4x4f) -> VOut {
     o.normal = (model * vec4f(v.normal, 0.0)).xyz;
     o.tangent = vec4f((model * vec4f(v.tangent.xyz, 0.0)).xyz, v.tangent.w);
     o.uv = v.uv;
-    o.color = vec4f(v.color.rgb * v.tint.rgb, 1.0);
+    // A thing that never sways may say with a negative wind that its colours are its own, not shade painted into the set.
+    o.color = vec4f(v.color.rgb * v.tint.rgb, select(1.0, 0.0, v.tint.w < 0.0));
     // Where nothing sways, vertex alpha is the height above the ground in steps of 5 cm, from a metre below it.
     o.high = select(v.color.a * 12.75 - 1.0, 12.0, v.tint.w > 0.0);
     o.years = 0.0;

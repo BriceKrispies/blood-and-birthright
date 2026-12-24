@@ -212,7 +212,8 @@ struct FrameData {
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct Instance {
     pub transform: Mat4,
-    /// Colour multiplier, and in `w` how far soft vertices move in the wind, in metres; on a
+    /// Colour multiplier, and in `w` how far soft vertices move in the wind, in metres (below 0: the
+    /// vertex colours are the thing's own, not shade painted into the set); on a
     /// person, how far they have aged since they were painted, 0 to 1.
     pub tint: Vec4,
 }
