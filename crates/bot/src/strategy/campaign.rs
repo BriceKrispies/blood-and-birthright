@@ -407,8 +407,14 @@ fn estates(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
 /// Answers a matter put as talk. One that can be put off is put off, so that what the route has already settled
 /// stands; otherwise the choices are tried from the first.
 fn matter(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
-    let offered = choices(seen);
-    let at = match seen.find_in("Put it off", Area::ALL) {
+    // The answers lie under the way out; what is level with it is the matter's own title.
+    let top = seen.find_in("Leave", Area::ALL).map_or(0, |r| r.y + r.h * 2);
+    let offered: Vec<Rect> = choices(seen).into_iter().filter(|r| r.y > top).collect();
+    let later = ocr::text_lines(&seen.words)
+        .into_iter()
+        .find(|l| l.text.to_lowercase().contains("put it off"))
+        .map(|l| l.rect);
+    let at = match later {
         Some(r) if w.choice == 0 => r,
         _ => match offered.get(w.choice) {
             Some(&r) => r,
@@ -416,12 +422,15 @@ fn matter(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
             None => return press(ctx, seen, "leave the matter", "Leave", Some("Escape")),
         },
     };
-    let before = signature(seen);
     act(ctx, seen, "answer the matter put here", "a choice", at, Act::Tap)?;
     settle(ctx, seen, signature)?;
     let now = ctx.see()?;
-    if signature(&now) == before {
+    // The same answers still standing under it mean that nothing was taken.
+    if now.has("Put it off") || now.has("off until spring") || signature(&now) == signature(seen) {
         w.choice += 1;
+        if w.choice > 3 {
+            return press(ctx, &now, "leave the matter", "Leave", Some("Escape"));
+        }
     } else {
         w.choice = 0;
         w.answered += 1;
