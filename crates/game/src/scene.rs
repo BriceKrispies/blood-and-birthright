@@ -1,7 +1,7 @@
 //! Reads a place description made by the Blender scripts: what stands where, and where one can walk.
 use crate::render::Instance;
 use crate::street::{Block, Ground, Place};
-use bb_sim::Spot;
+use bb_sim::{ItemId, Spot, ids::item};
 use glam::{Mat4, Vec3};
 use serde::Deserialize;
 use std::{collections::BTreeMap, f32::consts::PI};
@@ -65,7 +65,21 @@ pub struct Posts {
 pub struct Prop {
     pub name: String,
     pub position: [f32; 3],
+    #[serde(default)]
+    pub rotation_y_deg: f32,
     pub file: String,
+}
+impl Prop {
+    /// The piece of evidence this object is.
+    pub fn item(&self) -> Option<ItemId> {
+        match self.name.as_str() {
+            "ferry_book" => Some(item::FERRY_BOOK),
+            "mason_tally" => Some(item::MASON_TALLY),
+            "sealed_order" => Some(item::SEALED_ORDER),
+            "guild_register" => Some(item::GUILD_REGISTER),
+            _ => None,
+        }
+    }
 }
 
 /// A way out on foot, to a spot in another scene.
@@ -199,6 +213,12 @@ impl Scene {
                 * Mat4::from_rotation_y(i.rotation_y_deg.to_radians())
                 * Mat4::from_scale(i.scale.into());
             let file = asset.file.strip_prefix("assets/").unwrap_or(&asset.file);
+            models.entry(file).or_default().push(Instance::at(at));
+        }
+        for p in &f.props {
+            let at = Mat4::from_translation(p.position.into())
+                * Mat4::from_rotation_y(p.rotation_y_deg.to_radians());
+            let file = p.file.strip_prefix("assets/").unwrap_or(&p.file);
             models.entry(file).or_default().push(Instance::at(at));
         }
         let blocks = f.collision_boxes.iter().map(|b| {

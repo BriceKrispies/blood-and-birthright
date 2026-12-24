@@ -10,8 +10,8 @@ here, with the reason). Record facts, never estimates of duration.
   campaign can be reached on screen. The Crownmarket set is committed. The character files are not yet, because
   their next versions are still being made; without them the street is empty of people. The other places are being built to
   the format in `docs/CONTRACTS.md`; travel by menu was played to the council chamber and
-  Heron Bridge in a desktop window, and to Heron Bridge by touch in emulated phone Chromium (WebGL2). Leaving through an
-  exit on foot is covered by a unit test only.
+  Heron Bridge in a desktop window, and to Heron Bridge by touch in emulated phone Chromium (WebGL2). Leaving the council
+  chamber on foot into the guildhall was played in the desktop window.
 - **Known failing tests:** none. `bb-game` 29 and `bb-sim` 33 pass.
 - **Launch command:** desktop `cargo run -p bb-game`; phone `scripts/build-web.sh`, then serve `dist/web`.
 - **Evidence:** scripted desktop key presses with screenshots, kept outside git. No playthrough of the campaign on screen yet.
@@ -42,7 +42,7 @@ here, with the reason). Record facts, never estimates of duration.
 | --- | --- | --- | --- |
 | 2 | Visual checklist | in progress | `docs/REFERENCES.md`; no captures to compare yet |
 | 3 | Opening encounter and letter handoff | in progress | handoff drawn and inspected at exact moments with `examples/stage.rs`; arm reach tested in `cast.rs`; no herald, crowd or guard yet |
-| 4 | Five locations, interiors, roads, ferry | in progress | Crownmarket, council chamber and Heron Bridge built and visited in play; Vale Keep, Goldacre and Oakwood being built; the ferry cannot be ridden |
+| 4 | Five locations, interiors, roads, ferry | in progress | all six scenes built and pictured with `examples/shot.rs`; council chamber, Heron Bridge and guildhall visited in the game window, the last on foot through a door; the rest not yet visited in play; the ferry cannot be ridden |
 | 4 | Toll investigation with four pieces of evidence | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; evidence objects not yet used in the world |
 | 4 | Routes: Beran, Maud, Agnes, losing or declining | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window |
 | 4 | Live council and vote, including absence | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; not staged in the chamber |
