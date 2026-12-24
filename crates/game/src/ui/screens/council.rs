@@ -416,7 +416,7 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     };
     let role = format!("{}  \u{2022}  {age}", kit::role(cx.world, p));
     let opinion = format!("Opinion {:+}", cx.world.people[&p].opinion);
-    let small = cx.t(if phone { 16.0 } else { 17.0 });
+    let small = cx.t(if phone { 14.0 } else { 17.0 });
     let lh = small * 1.3;
     let mut y;
     if phone {

@@ -484,6 +484,18 @@ fn a_notice_does_not_outlive_the_night() {
 }
 
 #[test]
+fn hours_are_asked_about_before_they_pass_and_minutes_are_not() {
+    use bb_sim::Action;
+    let world = World::new(1);
+    let wait = |minutes| Action::WaitUntil {
+        at: world.now.plus_minutes(minutes),
+    };
+    let tap = |minutes| super::screens::kit::tap(&world, &wait(minutes), Vec::new());
+    assert!(matches!(tap(30), super::Tap::Seq(_)));
+    assert!(matches!(tap(8 * 60), super::Tap::Ask(_)));
+}
+
+#[test]
 fn between_places_the_street_offers_nothing() {
     let mut world = World::new(1);
     let mut ui = Ui::new();

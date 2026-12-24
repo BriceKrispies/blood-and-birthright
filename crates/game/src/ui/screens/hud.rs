@@ -676,7 +676,8 @@ fn tracker_rect(cx: &mut Cx<'_>, safe: Rect, phone: bool) -> Rect {
         let more = lead(cx.world).map_or(0.0, |_| LEAD_DP);
         let goal = cx.layout(GOAL, &goal_style(cx), Some(w - BANNER_DP)).height;
         let loose = loose_words(cx.world).map_or(0.0, |_| cx.t(16.0) * 1.35);
-        (w, goal + cx.t(16.0) * 1.35 + 56.0 + more + loose)
+        let line = cx.layout(&by_noon(cx), &line_style(cx), Some(w - BANNER_DP - 15.0));
+        (w, goal + line.height + 56.0 + more + loose)
     };
     let top = safe.min.y + cx.t(18.0) * 1.32 + 28.0;
     Rect::new(safe.max.x - w - 14.0, top, w, h)
@@ -689,6 +690,22 @@ const BANNER_DP: f32 = 70.0;
 
 fn goal_style(cx: &Cx<'_>) -> TextStyle {
     TextStyle::new(cx.t(18.0), Face::Medium, theme::IVORY)
+}
+
+fn line_style(cx: &Cx<'_>) -> TextStyle {
+    TextStyle::new(cx.t(16.0), Face::Regular, theme::IVORY)
+}
+
+/// What is had and needed, and the hour it is needed by.
+fn by_noon(cx: &Cx<'_>) -> String {
+    let d = cx.world.vote_at.date();
+    let month = bb_sim::calendar::MONTHS[(d.month - 1) as usize];
+    let when = if d == cx.world.now.date() {
+        "noon today".to_string()
+    } else {
+        format!("noon, {} {month}", d.day)
+    };
+    format!("{} by {when}", standing_words(cx))
 }
 
 /// The height of the plate's foot that says what pressing it does.
@@ -737,11 +754,16 @@ fn standing_words(cx: &Cx<'_>) -> String {
 fn slim_lines(cx: &Cx<'_>) -> Vec<(String, TextStyle)> {
     let short = |t: bb_sim::Time| {
         let d = t.date();
-        format!("{} {}", d.day, bb_sim::calendar::MONTHS[(d.month - 1) as usize])
+        // The plate is narrow and the town is under it: the month is cut short here.
+        format!(
+            "{} {}",
+            d.day,
+            &bb_sim::calendar::MONTHS[(d.month - 1) as usize][..3]
+        )
     };
     let now = cx.world.now;
-    let small = TextStyle::new(cx.t(16.0), Face::Regular, theme::IVORY).align(Align::Center);
-    let title = TextStyle::new(cx.t(16.0), Face::Medium, theme::GOLD_LIGHT).align(Align::Center);
+    let small = TextStyle::new(cx.t(14.0), Face::Regular, theme::IVORY).align(Align::Center);
+    let title = TextStyle::new(cx.t(14.0), Face::Medium, theme::GOLD_LIGHT).align(Align::Center);
     if vote_ahead(cx.world) {
         let vote = cx.world.vote_at;
         let by = if vote.date() == now.date() {
@@ -862,14 +884,7 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
         .collect();
     people.sort_by_key(|(won, loose)| (!won, *loose));
     let count = people.len().max(1);
-    let d = cx.world.vote_at.date();
-    let month = bb_sim::calendar::MONTHS[(d.month - 1) as usize];
-    let when = if d == cx.world.now.date() {
-        "noon today".to_string()
-    } else {
-        format!("noon, {} {month}", d.day)
-    };
-    let line = format!("{} by {when}", standing_words(cx));
+    let line = by_noon(cx);
     let line_size = cx.t(16.0);
     let r = tracker_rect(cx, safe, phone);
     cx.plate(r);
@@ -947,18 +962,12 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
             4.0,
             theme::GOLD,
         );
-        cx.label(
-            Rect::new(x + 15.0, ly, r.max.x - x - 22.0, line_size * 1.35),
-            &line,
-            TextStyle::new(line_size, Face::Regular, theme::IVORY),
-        );
+        let st = line_style(cx);
+        let wide = r.w() - BANNER_DP - 15.0;
+        let under = cx.layout(&line, &st, Some(wide)).height;
+        cx.paragraph(Rect::new(x + 15.0, ly, wide, under), &line, st);
         if let Some(words) = loose_words(cx.world) {
-            let at = Rect::new(
-                x + 15.0,
-                ly + line_size * 1.35,
-                r.max.x - x - 22.0,
-                line_size * 1.35,
-            );
+            let at = Rect::new(x + 15.0, ly + under, r.max.x - x - 22.0, line_size * 1.35);
             let st = TextStyle::new(line_size, Face::Italic, theme::IVORY);
             cx.label(at, &words, st);
         }
