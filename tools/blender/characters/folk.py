@@ -213,7 +213,7 @@ def outfit(b, out, P):
 
     # --- a short cloak behind
     if spec.get("cloak"):
-        angles = np.linspace(np.pi - 1.6, np.pi + 1.6, 19)
+        angles = np.linspace(np.pi - 1.3, np.pi + 1.3, 19)
         rows = []
         for k, z in enumerate(np.concatenate([[neck + 0.01, sh + 0.02], np.linspace(sh - 0.08, fit.knee + 0.05, 8)])):
             if k == 0:

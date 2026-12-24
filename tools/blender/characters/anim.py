@@ -18,6 +18,7 @@ class Actor:
         self.sk = sk
         self.end = end
         self.style, self.loose, self.belly = None, False, -0.19
+        self.legs_under = False      # a robe with shins beneath it must stay outside them
         h = sk.head
         self.ankle = {s: h[f"foot_{s}"].copy() for s in "lr"}
         self.hip = h["thigh_l"].z
@@ -643,12 +644,13 @@ def sitting(a, breath, lap=True):
     if "skirt_f1" in a.sk.head:     # the gown goes over the lap and falls from the knees
         G, _ = p.globals()
         thigh = G["thigh_l"].slerp(G["thigh_r"], 0.5)
-        for d, inward, narrow in (("f", 0.0, 0.0), ("l", -0.07, -0.08), ("r", 0.07, 0.08)):
+        k = 0.0 if a.legs_under else 1.0
+        for d, inward, narrow in (("f", 0.0, 0.0), ("l", -0.07 * k, -0.08 * k), ("r", 0.07 * k, 0.08 * k)):
             p.set_global(f"skirt_{d}1", thigh)
             G, _ = p.globals()
             p.set_global(f"skirt_{d}2", G["shin_l"].slerp(G["shin_r"], 0.5))
             # the cloth lies down on the legs instead of standing off them, and still reaches the floor
-            down = Vector((inward, 0.0, -0.068))
+            down = Vector((inward, 0.0, -0.035 if a.legs_under else -0.068))
             under = Vector((narrow, 0.0, 0.085))
             G, _ = p.globals()
             p.move(f"skirt_{d}1", G["pelvis"].inverted() @ down)
@@ -678,6 +680,8 @@ def hang_sleeves(a, p):
         if n in a.sk.head:
             G, _ = p.globals()
             p.set_global(n, G[f"forearm_{s}"].slerp(rig.Quaternion(), 0.7))
+            G, _ = p.globals()      # drawn in over the lap, inside the arms of the chair
+            p.move(n, G[a.sk.parent[n]].inverted() @ Vector((-0.075 if s == "l" else 0.075, 0.0, 0.02)))
 
 def lap_wrist(a, s, sign):
     gown = "skirt_f1" in a.sk.head

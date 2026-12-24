@@ -75,6 +75,7 @@ def build(name):
 def clips(name, sk, P, b):
     a = anim.Actor(sk, P.get("grip_end", "near"))
     kind = P.get("kind", "hero")
+    a.legs_under = P.get("wear", {}).get("length") == "calf"
     a.style, a.loose = P.get("stance"), P["outfit"] == "folk"
     # the front of the belly, so that folded hands rest on the clothes and not in them
     waist = b.bones["thigh_l"][0][2] + 0.13
