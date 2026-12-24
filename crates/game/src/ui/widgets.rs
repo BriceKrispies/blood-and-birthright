@@ -31,7 +31,7 @@ pub struct Cx<'a> {
     pub sel: &'a Selection,
     pub settings: &'a Settings,
     pub views: &'a HashMap<u64, View>,
-    pub portraits: &'a HashMap<PersonId, u32>,
+    pub likenesses: Option<&'a portrait::Likenesses>,
     pub notice: Option<&'a str>,
     pub device: Device,
     pub time: f32,
@@ -440,9 +440,9 @@ impl<'a> Cx<'a> {
 
     /// A portrait of a person: the registered texture if any, otherwise the illustration.
     pub fn portrait(&mut self, who: PersonId, c: Vec2, r: f32) {
-        let has = self.portraits.contains_key(&who);
         let sitter = self.sitter(who);
-        portrait::portrait(self.list, c, r, has, sitter);
+        let face = crate::cast::costume(self.world, who)[0];
+        portrait::portrait(self.list, c, r, self.likenesses, face, sitter);
         self.inked.push(Rect::new(c.x - r, c.y - r, r * 2.0, r * 2.0));
     }
 

@@ -33,7 +33,7 @@ def verify(name):
     tris = sum(len(p.vertices) - 2 for o in meshes for p in o.data.polygons)
     prop = name == "letter"
     lod = name.endswith("_lod1")
-    lead = name.split("_")[0] in ("edric", "ysabel")
+    lead = name in ("edric", "ysabel", "edric_old", "hugh")
     limit = 4000 if lod else (35000 if lead else 12000)
     check(tris <= limit, f"{name}: {tris} triangles (limit {limit})")
     check(all(im.get("mimeType") in ("image/jpeg", "image/png") for im in j.get("images", [])), f"{name}: images are jpeg/png")
@@ -60,7 +60,7 @@ def verify(name):
     bpy.context.view_layer.update()
     pts = np.array([(o.matrix_world @ v.co)[:] for o in meshes for v in o.data.vertices])
     lo, hi = pts.min(0), pts.max(0)
-    check(abs(lo[2]) < 0.012 and 1.45 < hi[2] < 2.1, f"{name}: feet at {lo[2]:.3f}, top at {hi[2]:.3f} m")
+    check(abs(lo[2]) < 0.012 and (1.2 if name == "hugh_child" else 1.45) < hi[2] < 2.1, f"{name}: feet at {lo[2]:.3f}, top at {hi[2]:.3f} m")
     at = lambda b: arm.matrix_world @ bones[b].head_local
     check(at("toe_l").y < at("foot_l").y and at("hand_l").x > at("hand_r").x, f"{name}: faces glTF +Z, left hand on +X")
     arm.data.pose_position = "POSE"

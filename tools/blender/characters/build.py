@@ -46,7 +46,7 @@ def build(name):
     face += skin.teeth(b, work, name)
     face += skin.lashes(b, P["look"], work, name, P.get("lash", 1.0))
     eye_objs = skin.eyes(b, P["look"], work, name)
-    hair_obj = (hair.folk(b, P["look"]["hair"], work, name, P["hair_style"]) if P["hair"] == "folk" else getattr(hair, P["hair"])(b, P["look"]["hair"], work, name))
+    hair_obj = (hair.folk(b, P["look"]["hair"], work, name, P["hair_style"], P.get("beard", 0.0)) if P["hair"] == "folk" else getattr(hair, P["hair"])(b, P["look"]["hair"], work, name))
     if P.get("budget"):
         slim(face, P["budget"])
 
@@ -92,6 +92,8 @@ def clips(name, sk, P):
         add("talk", anim.talk(a))
     if kind == "crowd":
         add("look_about", anim.look_about(a, gown=gown))
+    if kind == "principal":
+        add("talk", anim.talk(a))
     if "herald" in name:
         add("herald_proclaim", anim.herald_proclaim(a, held))
         add("talk", anim.talk(a))
