@@ -58,16 +58,14 @@ VIEWS = {
         "lanes": (9.6, -1.4, -1.2, 17.0, 0.6, -1.4),
         "stairs": (5.2, -18.4, -1.2, 14.0, -2.6, -22.0),
         "mill": (-9.0, -22.6, -1.2, -15.5, -0.6, -27.5),
+        "lane_gate": (11.0, -1.4, -1.2, 20.0, 0.0, -1.4, 55),
     },
 }
 
 
-def main():
-    binary, out, scene = sys.argv[1], sys.argv[2], sys.argv[3]
-    names = sys.argv[4:] or list(VIEWS[scene])
-    os.makedirs(out, exist_ok=True)
-    with open(os.path.join(ROOT, "assets", "environment", scene + ".json")) as f:
-        doc = json.load(f)
+def scene_models(doc):
+    """The `shot` arguments for a scene file at the date in SEASON (autumn, winter or later). CLOSED=1 shuts the
+    doors and END=1 takes the ferry across."""
     season = os.environ.get("SEASON", "autumn")
     shown = [i for i in doc["instances"] if i.get("when") in (None, season)]
     models = []
@@ -82,6 +80,16 @@ def main():
         x, y, z = m["end"] if os.environ.get("END") and "end" in m else m["position"]
         yaw = m.get("closed_rotation_y_deg", m["rotation_y_deg"]) if os.environ.get("CLOSED") else m["rotation_y_deg"]
         models.append(f"{os.path.join(ROOT, m['file'])}@{x},{y},{z},{yaw}")
+    return models
+
+
+def main():
+    binary, out, scene = sys.argv[1], sys.argv[2], sys.argv[3]
+    names = sys.argv[4:] or list(VIEWS[scene])
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(ROOT, "assets", "environment", scene + ".json")) as f:
+        doc = json.load(f)
+    models = scene_models(doc)
     env = dict(os.environ, LP_NUM_THREADS="2", RAYON_NUM_THREADS="2")
     for name in names:
         v = VIEWS[scene][name]
