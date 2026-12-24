@@ -51,7 +51,10 @@ pub fn meanwhile(cx: &mut Cx<'_>) {
     let month = bb_sim::calendar::MONTHS[(w.now.date().month - 1) as usize];
     let mut paras = vec![format!("It is {}.", w.now.date())];
     paras.extend(cx.sel.meanwhile.iter().cloned());
-    let title = "The weeks between";
+    let title = match cx.sel.meanwhile_years {
+        ..=0 => "The weeks between",
+        _ => "The years between",
+    };
     let label = format!("Go out into {month}");
     aside(cx, title, &paras, "meanwhile-done", &label);
 }

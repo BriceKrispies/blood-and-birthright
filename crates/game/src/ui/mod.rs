@@ -369,6 +369,8 @@ pub struct Ask {
 pub struct Selection {
     /// What happened over the months just passed.
     pub meanwhile: Vec<String>,
+    /// How many new years fell in that time.
+    pub meanwhile_years: i32,
     pub person: Option<PersonId>,
     pub place: Option<PlaceId>,
     pub entry: Option<EventId>,
@@ -427,6 +429,7 @@ impl Default for Selection {
             saving: false,
             letter_later: false,
             meanwhile: Vec::new(),
+            meanwhile_years: 0,
             seat: None,
             vote_age: None,
             herald: None,
@@ -879,6 +882,8 @@ impl Ui {
         if passed {
             let treasury = bb_sim::Money::gold(w.treasury);
             self.sel.meanwhile = bb_sim::world::outlook::meanwhile(world, seen, w.grain, treasury);
+            let counted = |e: &&bb_sim::Event| matches!(e.kind, EventKind::Census { .. });
+            self.sel.meanwhile_years = world.history.iter().skip(seen).filter(counted).count() as i32 - 1;
         }
         let inherited = !w.fresh && w.player.is_some_and(|p| p != player);
         if w.fresh {

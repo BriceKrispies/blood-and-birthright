@@ -208,13 +208,25 @@ pub fn lead(w: &World) -> Option<Aim> {
 /// the stores and the treasury held when the wait began.
 pub fn meanwhile(w: &World, from: usize, grain: i32, treasury: Money) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
+    let began = w
+        .history
+        .iter()
+        .skip(from)
+        .map(|e| e.at.year())
+        .min()
+        .unwrap_or(w.now.year());
+    let years = w.now.year() - began;
+    let mut buried = 0;
     for e in w.history.iter().skip(from) {
         use EventKind::*;
+        if let Census { deaths, .. } = e.kind {
+            buried += u32::from(deaths);
+            continue;
+        }
         let told = matches!(
             e.kind,
             TownMood { .. }
                 | Famine { .. }
-                | Census { .. }
                 | Death { .. }
                 | Married { .. }
                 | PromiseDue { .. }
@@ -231,6 +243,35 @@ pub fn meanwhile(w: &World, from: usize, grain: i32, treasury: Money) -> Vec<Str
                 out.push(line);
             }
         }
+    }
+    if buried > 0 {
+        let who = if buried == 1 {
+            "One old neighbour was".into()
+        } else {
+            format!("{buried} old neighbours were")
+        };
+        out.push(format!("{who} buried in the valley."));
+    }
+    if years > 0 {
+        // Years show in the young first.
+        let hugh = &w.people[&HUGH_VALE];
+        if hugh.alive && w.player != HUGH_VALE {
+            let age = w.now.year() - hugh.born;
+            out.push(match age {
+                ..=11 => format!("Hugh is {age}, and asks whose bridge it is."),
+                12..=17 => format!("Hugh is {age}, and sits in when the accounts are read."),
+                _ => format!("Hugh is {age}, a man grown, with opinions."),
+            });
+        }
+        let mood = w.mood_of(crate::ids::place::GOLDACRE);
+        out.push(
+            match mood {
+                ..=-15 => "Goldacre pays its rent and does not look up when you ride by.",
+                -14..=14 => "Goldacre has no strong word for you, good or bad.",
+                _ => "At Goldacre they come to the gate when you ride by.",
+            }
+            .to_string(),
+        );
     }
     let eaten = grain - w.grain.stock;
     if eaten > 0 {

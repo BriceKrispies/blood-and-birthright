@@ -240,7 +240,8 @@ pub fn side(cx: &mut Cx<'_>, title: &str, leave: Option<(&str, Tap)>, w: f32, ta
     let inset = 9.0;
     let head = 54.0;
     // A phone has no height to spare for old news: the street told it, and the Journal keeps it.
-    let strip = if cx.sel.news.is_empty() || phone {
+    // Nor does it belong under a question, where a tap meant for an answer would land on it.
+    let strip = if cx.sel.news.is_empty() || phone || leave.is_none() {
         0.0
     } else {
         54.0
@@ -620,11 +621,7 @@ pub fn tap(w: &World, action: &Action, then: Vec<Tap>) -> Tap {
             "Set your seal to it?"
         }
         Action::AdvanceTo { to } => {
-            lines.push(format!(
-                "It will be {}, {}.",
-                milestone_name(*to),
-                to.time().date()
-            ));
+            lines.push(format!("It will be {}.", to.time().date()));
             lines.extend(pending(w));
             "Let the time pass?"
         }

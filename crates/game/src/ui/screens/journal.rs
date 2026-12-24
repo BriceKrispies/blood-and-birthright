@@ -867,6 +867,14 @@ fn page(cx: &mut Cx<'_>, r: Rect, row: &Row<'_>, phone: bool) {
                 format!("{}, {}. {because}", cx.world.people[&who].name, side(to))
             }));
         }
+        EventKind::DecisionMade { id, option } => {
+            if let Some(d) = cx.world.decisions.get(id) {
+                let c = &d.choices[usize::from(*option)];
+                paragraphs.push(d.prompt.clone());
+                paragraphs.push(format!("Your answer: {}", c.label));
+                paragraphs.push(c.cost.clone());
+            }
+        }
         _ => paragraphs.push(cx.world.describe(row.ev)),
     }
 
