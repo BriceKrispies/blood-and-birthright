@@ -150,7 +150,8 @@ enum Screen {
 }
 
 /// The headings of the scenes that are heard one line at a time.
-const SCENES: [&str; 6] = [
+const SCENES: [&str; 7] = [
+    "The seal",
     "At the table",
     "company's claim",
     "remembers",
@@ -159,7 +160,12 @@ const SCENES: [&str; 6] = [
     "The house passes",
 ];
 
-/// Takes a scene's one button. It stands at the lower right; the plate at the top can say "go on" as well.
+/// A line of Holt's claim that waits for a reply before the scene goes on: no button yet, only things to say.
+fn answerable(s: &Seen) -> bool {
+    s.has("company's claim") && s.has("Leave") && !s.has("Menu") && !s.has("Go on")
+}
+
+/// Takes a scene's one button, or says the first reply where the line waits for one. It stands at the lower right; the plate at the top can say "go on" as well.
 fn told(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
     if !w.spoke_with_holt && seen.has("company's claim") {
         w.spoke_with_holt = true;
@@ -181,6 +187,23 @@ fn told(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
             return settle(ctx, seen, signature);
         }
     }
+    // The replies stand under the Leave button, on the right.
+    let under = seen.find_in("Leave", Area::ALL).map(|r| r.y + r.h);
+    let reply = under.and_then(|under| {
+        ocr::text_lines(&seen.words)
+            .into_iter()
+            .filter(|l| {
+                l.conf > 60.0
+                    && l.rect.y > under
+                    && l.rect.center().x as u32 * 100 > seen.frame.w * 55
+                    && l.text.chars().filter(|c| c.is_alphabetic()).count() >= 4
+            })
+            .min_by_key(|l| l.rect.y)
+    });
+    if let Some(reply) = reply {
+        act(ctx, seen, "answer Holt", &reply.text, reply.rect, Act::Tap)?;
+        return settle(ctx, seen, signature);
+    }
     Err("a scene is being told with no button to go on".into())
 }
 
@@ -199,9 +222,10 @@ fn classify(s: &Seen) -> Option<Screen> {
         || s.has("See the bridge")
         || s.has("Back to the table")
         || (s.has("Go on") && SCENES.iter().any(|t| s.has(t)))
+        || (answerable(s))
     {
         Screen::Told
-    } else if s.has("The seal") && s.has("renew the company") {
+    } else if s.has("Set your seal") || (s.has("The seal") && s.has("renew the company")) {
         Screen::Seal
     } else if s.has("Return to title") {
         Screen::Ending
@@ -346,10 +370,15 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, route: &Route, w: &mut Wit
             if w.settle_tries > 6 {
                 return Err("the company's lease could not be sealed".into());
             }
+            // First the words are said and the table answers; only then is the seal set.
+            if seen.has("Set your seal") {
+                ctx.moment("The seal set to the company's lease", 1, &seen.frame)?;
+                press(ctx, seen, "set the seal", "Set your seal", None)?;
+                ctx.moment_later("The bridge settled", 1);
+                return Ok(());
+            }
             ctx.moment("The seal: what becomes of Heron Bridge", 1, &seen.frame)?;
-            press(ctx, seen, "seal the lease", "renew the company", None)?;
-            ctx.moment_later("The bridge settled: the company's lease sealed", 1);
-            Ok(())
+            press(ctx, seen, "say the seal", "renew the company", None)
         }
         Screen::Errands => press(ctx, seen, "open the affairs of the house", "Affairs", None),
         // The map of the Vale lands is read before the vote and again once it is lost.
