@@ -93,6 +93,17 @@ pub fn make_room(marks: &mut Vec<Mark>, camera: &Camera) {
     marks.retain(|m| m.speaking || away(m) > near + 0.3);
 }
 
+/// Whether someone at `at` covers the one the camera looks at.
+pub fn covers(camera: &Camera, speaker: Vec3, at: Vec3) -> bool {
+    let eye = camera.eye.with_y(0.0);
+    let line = speaker.with_y(0.0) - eye;
+    let to = at.with_y(0.0) - eye;
+    let along = to.dot(line.normalize_or(Vec3::NEG_Z));
+    let aside = (to - line.normalize_or(Vec3::NEG_Z) * along).length();
+    // Close to the lens a shoulder is as wide as the picture.
+    along > -0.3 && along < line.length() && aside < 0.8
+}
+
 /// Leaves out whoever stands between the walking camera and the player, or close beside the lens.
 pub fn clear_the_lens(marks: &mut Vec<Mark>, eye: Vec3, player: Vec3) {
     let eye = eye.with_y(0.0);
@@ -165,6 +176,10 @@ mod tests {
             blocked.eye
         );
         assert!(talk(m, 1.8, |_, _, _| 0.4).is_none());
+        // Where the player stands to talk they cover nothing from the usual side, and do from the other.
+        let player = Vec3::new(0.6, 0.0, -1.35);
+        let hidden = [&open, &blocked].map(|c| covers(c, m.at, player));
+        assert_eq!(hidden.iter().filter(|h| **h).count(), 1, "{hidden:?}");
     }
 
     #[test]
