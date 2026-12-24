@@ -78,6 +78,39 @@ def revolve(centre, profile, nt=28, squash=1.0, tilt=0.0):
     th = np.linspace(0, TAU, nt + 1)
     return np.array([[centre + np.array([np.sin(t) * r, -np.cos(t) * r * squash, z + tilt * -np.cos(t) * r]) for t in th] for r, z in profile])
 
+def fold_wave(theta, k):
+    """Deep irregular folds round a skirt, -1 in the valley to 1 on the ridge; k runs from waist to hem."""
+    main = np.sin(9 * theta + 1.1 * np.sin(3 * theta + 0.7) + 0.6 * k)
+    return 0.78 * np.sign(main) * np.abs(main) ** 0.55 + 0.22 * np.sin(17 * theta + 2.0 + 4.0 * k)
+
+def hanging(base, waist, hem, hip):
+    """Folds painted and raised into a skirt: hanging from gathers at the waist, crumpled across the lap."""
+    def f(q):
+        col, r, met, h = base(q)
+        x, y, z = q["P"][..., 0], q["P"][..., 1], q["P"][..., 2]
+        th = np.arctan2(x, -y)
+        k = np.clip((waist - z) / max(waist - hem, 0.05), 0, 1)
+        s = fold_wave(th, k) * (0.35 + 0.65 * paint.smooth(0.0, 0.6, k))
+        s = s + 0.55 * np.sin(31 * th + 1.5 * np.sin(5 * th)) * np.exp(-((z - waist) / 0.075) ** 2)
+        lap = np.sin(z * 85 + 55 * np.abs(th) + 3.0 * np.sin(5.3 * th + z * 23)) * np.exp(-((z - hip + 0.08) / 0.07) ** 2) * np.maximum(0, np.cos(th)) ** 2
+        s = s + 0.38 * lap * (0.5 + 0.5 * np.sin(7 * th + z * 31))
+        col = col * np.clip(1.0 + 0.34 * s, 0.55, 1.35)[..., None]
+        return col, r, met, h + s * 5.0
+    return f
+
+def creased(base):
+    """A sleeve: long soft folds down it, and short deep ones in the crook of the elbow and above the wrist."""
+    def f(q):
+        col, r, met, h = base(q)
+        u, v = q["U"] * TAU, q["V"]
+        s = 0.45 * np.sin(3 * u + 7 * v + 1.3 * np.sin(2 * u))
+        s = s + 0.55 * np.sin(v * 70 + 3.2 * np.sin(u) + 1.6 * np.sin(2 * u + 2)) * np.exp(-((v - 0.52) / 0.09) ** 2) * (0.5 + 0.5 * np.sin(u + 0.6))
+        s = s + 0.35 * np.sin(v * 95 - 2.6 * np.sin(u + 1)) * np.exp(-((v - 0.86) / 0.06) ** 2)
+        s = s * paint.smooth(0.08, 0.22, v)
+        col = col * np.clip(1.0 + 0.22 * s, 0.65, 1.28)[..., None]
+        return col, r, met, h + s * 4.0
+    return f
+
 def outfit(b, out, P):
     spec = P["wear"]
     name = P["name"]
@@ -132,7 +165,7 @@ def outfit(b, out, P):
 
     # --- skirt of the tunic or gown
     hem = {"thigh": hip - 0.20, "knee": fit.knee + 0.02, "calf": fit.knee - 0.20, "floor": 0.015}[spec.get("length", "thigh")]
-    nt2 = 40
+    nt2 = 54
     th2 = np.linspace(0, TAU, nt2 + 1)
     zz = np.concatenate([[waist + 0.02, waist - 0.02, waist - 0.065], np.linspace(waist - 0.13, hem, 6)])
     rows, prev = [], np.zeros(nt2 + 1)
@@ -142,13 +175,13 @@ def outfit(b, out, P):
         r = np.maximum(r, prev)
         prev = r
         flare = (0.20 if gown else 0.07) * k ** 1.2
-        pleat = np.cos(th2 * 11 + 0.7) * (0.020 if gown else 0.010) * k + np.cos(th2 * 5) * 0.006 * k
+        pleat = fold_wave(th2, k) * (0.004 + (0.030 if gown else 0.015) * k ** 0.8)
         rows.append([fit.axis(z) + cloth.direction(t) * (r[i] + thick + 0.004 + flare + pleat[i]) for i, t in enumerate(th2)])
     skirt = np.array(rows)
     cinch(skirt, th2)
     robe = gown or spec.get("length") in ("floor", "calf")
     sw = (lambda V: skirt_weights(V, waist, hip)) if robe else (lambda V: fit.skirt_weights(V, hip + 0.06, hip - 0.2, 0.8))
-    A.add("skirt", skirt, (0, 384, 1024, 320), wool(spec.get("skirt", spec["body"]), spec.get("edge")), sw)
+    A.add("skirt", skirt, (0, 384, 1024, 320), hanging(wool(spec.get("skirt", spec["body"]), spec.get("edge")), waist, hem, hip), sw)
 
     # --- arms, legs, feet
     for i, s in enumerate("lr"):
@@ -157,9 +190,13 @@ def outfit(b, out, P):
         path = np.concatenate([cloth.along([sho + inward * 0.8, sho, elb], 7), cloth.along([elb, elb + (wri - elb) * 0.97], 6)[1:]])
         radii = np.interp(np.linspace(0, 1, len(path)), [0, 0.12, 0.3, 0.55, 0.9, 1.0], [0.040, 0.062, 0.055, 0.047, 0.034, 0.032])
         sleeve = cloth.tube(fit.arms[s], path, radii, 12, thick * 0.6)
+        along_, round_ = np.linspace(0, 1, len(path))[:, None], np.linspace(0, TAU, sleeve.shape[1])[None, :]
+        ripple = (np.exp(-((along_ - 0.52) / 0.11) ** 2) * np.sin(along_ * 75 + 2.4 * np.sin(round_)) * 0.004
+                  + np.exp(-((along_ - 0.85) / 0.09) ** 2) * np.sin(along_ * 90 - round_) * 0.0022)
+        sleeve = sleeve + cloth.norm(sleeve - path[:, None, :]) * ripple[..., None]
         ring = F.shoulder_join(b, s, next(V for n_, V, *_ in A.pieces if n_ == "body"), sleeve)
         arm_w = fit.near_weights(lambda d, s=s: (is_arm(d) or d in (f"clavicle_{s}", "chest")) and (not str(d)[-2:] in ("_l", "_r") or str(d).endswith("_" + s)))
-        A.add(f"sleeve_{s}", sleeve, (384 + i * 160, 0, 160, 384), wool(spec.get("sleeve", spec["body"]), spec.get("edge")), arm_w)
+        A.add(f"sleeve_{s}", sleeve, (384 + i * 160, 0, 160, 384), creased(wool(spec.get("sleeve", spec["body"]), spec.get("edge"))), arm_w)
         A.add(f"roll_{s}", F.sweep(ring, 0.013 + thick * 0.3, 6, 0.8, ref=(0, -1, 0)), (768, 752 + i * 64, 128, 64), wool(spec.get("roll", spec["body"])), arm_w)
         h, kn, an = (b.bones[f"{n}_{s}"][0] for n in ("thigh", "shin", "foot"))
         legw = fit.near_weights(lambda d, s=s: (is_leg(d) and str(d).endswith("_" + s)) or d == "pelvis")
