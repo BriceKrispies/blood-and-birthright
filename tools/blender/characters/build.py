@@ -13,14 +13,17 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
 ART = f"{ROOT}/art/characters"
 ASSETS = f"{ROOT}/assets/characters"
 
-def slim(objs, budget):
-    """Collapse the big meshes to fit a townsperson's share; shape keys and UVs come along."""
+def slim(objs, budget, floor=0.0):
+    """Collapse the big meshes to fit a townsperson's share; shape keys and UVs come along.
+
+    `floor` is the least share of its triangles a mesh may keep. Garments have few to begin with: asked for more
+    than that, they fall into holes."""
     total = scene.tris(objs)
     if total <= budget:
         return
     big = [o for o in objs if scene.tris([o]) > 500 and "_net_" not in o.name]
     spare = budget - (total - scene.tris(big))
-    ratio = spare / scene.tris(big)
+    ratio = max(floor, spare / scene.tris(big))
     for o in big:
         bpy.ops.object.select_all(action="DESELECT")
         bpy.context.view_layer.objects.active = o
@@ -51,7 +54,7 @@ def build(name):
     if P.get("budget"):
         # the head gets what the clothes can spare: a face is what people are told apart by
         hair_tris = scene.tris(hair_obj if isinstance(hair_obj, list) else [hair_obj])
-        slim(cloth_objs, max(3200, 5600 - hair_tris // 2))
+        slim(cloth_objs, max(3200, 5600 - hair_tris // 2), floor=0.92)
         spent = scene.tris(cloth_objs + eye_objs) + hair_tris
         slim(face, max(P["budget"] - 1500, min(8200, 11900 - spent)))
 
@@ -60,7 +63,10 @@ def build(name):
     sockets = dict(sockets)
     probe = anim.Actor(rig.Skeleton(bones), P.get("grip_end", "near"))
     for s in "lr":
-        sockets.setdefault(f"socket_hand_{s}", (probe.socket(s)[0], f"hand_{s}"))
+        at, x_, y_, _ = probe.socket(s)
+        if s == "r":        # raised on the sheet: the pinch sits low, and the other fingers show under its edge
+            at = at + y_ * P.get("letter_rise", 0.0)
+        sockets.setdefault(f"socket_hand_{s}", (at, f"hand_{s}"))
         g = probe.grip[s]
         print("grip", s, "pad gap %.4f" % g["gap"], "hand inside sheet %.4f" % g["bad"])
     for n, (at, parent) in sockets.items():

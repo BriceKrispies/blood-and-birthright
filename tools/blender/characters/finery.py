@@ -64,7 +64,7 @@ def tufts(path, out, down, rng, n=60, length=0.028):
         quads.append([root - side * w, root + side * w, tip + side * w * 0.15, tip - side * w * 0.15])
     return quads
 
-def links(A, path, normals, weights, rect, painter, pitch=0.028):
+def links(A, path, normals, weights, rect, painter, pitch=0.033):
     """A chain of separate links along a path, lying turn and turn about."""
     path = np.asarray(path)
     seg = np.linalg.norm(np.diff(path, axis=0), axis=1)
@@ -76,7 +76,7 @@ def links(A, path, normals, weights, rect, painter, pitch=0.028):
         side = cloth.norm(np.cross(t, n))
         across = side if k % 2 == 0 else cloth.norm(side * 0.35 + n)
         lift = n * (0.001 if k % 2 == 0 else 0.004)
-        ring = [p + lift + t * np.cos(a) * 0.0150 + across * np.sin(a) * 0.0105 for a in np.linspace(0, TAU, 7)]
+        ring = [p + lift + t * np.cos(a) * 0.0150 + across * np.sin(a) * 0.0105 for a in np.linspace(0, TAU, 6)]
         A.add(f"link_{k}", F.sweep(np.array(ring), 0.0030, 3, ref=tuple(n)), rect, painter, weights)
 
 def collar_path(tree, centre, front=-0.62, side=0.98, back=0.72, lift=0.008, n=72):

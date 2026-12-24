@@ -223,7 +223,8 @@ def outfit(b, out, P):
         ring = F.shoulder_join(b, s, next(V for n_, V, *_ in A.pieces if n_ == "body"), sleeve)
         arm_w = fit.near_weights(lambda d, s=s: (is_arm(d) or d in (f"clavicle_{s}", "chest")) and (not str(d)[-2:] in ("_l", "_r") or str(d).endswith("_" + s)))
         A.add(f"sleeve_{s}", sleeve, (384 + i * 160, 0, 160, 384), creased(cloth_of(spec, "sleeve", spec.get("edge"))) if not spec.get("plate") else armoured(cloth_of(spec, "sleeve", spec.get("edge"))), arm_w)
-        A.add(f"roll_{s}", F.sweep(ring, 0.013 + thick * 0.3, 6, 0.8, ref=(0, -1, 0)), (768, 752 + i * 64, 128, 64), wool(spec.get("roll", spec["body"])), arm_w)
+        if not spec.get("stuff"):
+            A.add(f"roll_{s}", F.sweep(ring, 0.013 + thick * 0.3, 6, 0.8, ref=(0, -1, 0)), (768, 752 + i * 64, 128, 64), wool(spec.get("roll", spec["body"])), arm_w)
         h, kn, an = (b.bones[f"{n}_{s}"][0] for n in ("thigh", "shin", "foot"))
         legw = fit.near_weights(lambda d, s=s: (is_leg(d) and str(d).endswith("_" + s)) or d == "pelvis")
         if spec.get("length") != "floor":

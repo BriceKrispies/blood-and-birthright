@@ -501,7 +501,7 @@ def offer(a, seconds=5.0):
         wrist = sh + Vector((-0.17, -0.39, -0.22 + 0.008 * np.sin(w * 3)))
         along0, palm0 = Vector((-0.02, -0.12, -1)), Vector((1, 0.18, 0))
         if g > 0:
-            along1, palm1 = a.held("r", Vector((-0.93, -0.36, -0.08)), Vector((0.05, -1.0, 0.20)))
+            along1, palm1 = a.held("r", Vector((-0.93, -0.36, -0.08)), Vector((0.05, -0.62, 0.78)))
             a.reach(p, "r", rest.lerp(wrist, g), along0.lerp(along1, g).normalized(), palm0.lerp(palm1, g).normalized(), elbow=(0, 0.5, -0.9))
         a.pinch(p, "r", g)
         # the other hand gathers her skirt

@@ -485,7 +485,7 @@ def folk(b, colour, out, name, style="short", beard=0.0):
         return norm((d + np.array([0, 0.25, -0.5])) * (1 - front) + side * front)
     if style in ("short", "long"):
         length = 0.06 if style == "short" else 0.085
-        for root in sc.sample(46 if style == "short" else 38 if beard else 76, rng):
+        for root in sc.sample(46 if style == "short" else 26 if beard else 76, rng):
             ht = lambda t: 0.004 + 0.008 * np.sin(np.pi * (0.15 + 0.7 * t))
             pts, nr = sculpted(sc, root, length * (0.8 + 0.4 * rng.rand()), 4, comb, ht, rng, gravity=0.3, wave=0.2)
             s.clump(pts, nr, 0.040 if style == "short" else 0.050, 0.005, rng, taper=0.7 if style == "short" else 0.55)
@@ -501,7 +501,7 @@ def folk(b, colour, out, name, style="short", beard=0.0):
         bs = Strips()
         bmat = texture(out, f"{name}_beard", tuple(np.array(colour) * 1.5 + 0.02), seed=9, size=192, strands=110, sheen=0.12, tips=1.2)
         bs.whiskers(b, beard)
-        for mask, count, ln, w, hang in ((low, 90, beard * 0.80, 0.015, 1.0), (tache, 24, 0.022, 0.008, 0.5)):
+        for mask, count, ln, w, hang in ((low, 56, beard * 0.80, 0.019, 1.0), (tache, 24, 0.022, 0.008, 0.5)):
             pool = P[mask]
             if not len(pool):
                 continue
