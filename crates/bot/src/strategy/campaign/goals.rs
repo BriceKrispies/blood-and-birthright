@@ -83,7 +83,7 @@ pub static DEFEAT: Route = Route {
 
 /// Words that only the council's own choices carry.
 pub const SITTING: [&str; 7] = [
-    "to elect",
+    "4 to elect",
     "I am ready",
     "counting loaves",
     "tell you all of it",
