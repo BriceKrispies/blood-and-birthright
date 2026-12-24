@@ -372,7 +372,7 @@ mod tests {
             assert!(at_spot(&w, spot).contains(&who), "{who:?} is not at {spot:?}");
             let post = scene.layout.arrival(None, spot).unwrap();
             let player = crate::street::Walker::arriving(post.at, post.yaw);
-            let faced = in_reach(&w, &scene.layout, player.at, player.facing());
+            let faced = in_reach(&w, &scene.layout, player.at, player.ahead());
             assert_eq!(faced, Some(who), "arriving at {spot:?}");
         }
     }

@@ -158,7 +158,7 @@ impl Campaign {
 
     /// What the interface needs to know from outside the world: who is faced, and what is saved.
     pub fn tell(&self, ui: &mut Ui) {
-        ui.reach = people::in_reach(&self.world, &self.layout, self.walker.at, self.walker.facing());
+        ui.reach = people::in_reach(&self.world, &self.layout, self.walker.at, self.walker.ahead());
         // The compass runs clockwise from north, which lies 25 degrees right of -Z; yaw grows to the left.
         ui.heading = -25f32.to_radians() - self.walker.look_yaw;
         ui.position = Some(Vec2::new(self.walker.at.x, self.walker.at.z));

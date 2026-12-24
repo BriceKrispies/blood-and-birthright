@@ -156,6 +156,10 @@ impl Walker {
     pub fn facing(&self) -> Vec3 {
         Vec3::new(-self.yaw.sin(), 0.0, -self.yaw.cos())
     }
+    /// Where the player looks, along the ground. Walking sideways turns the body but not this.
+    pub fn ahead(&self) -> Vec3 {
+        Vec3::new(-self.look_yaw.sin(), 0.0, -self.look_yaw.cos())
+    }
     fn gaze(&self) -> Vec3 {
         let (s, c) = self.look_pitch.sin_cos();
         Vec3::new(-self.look_yaw.sin() * c, s, -self.look_yaw.cos() * c)
