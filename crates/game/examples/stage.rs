@@ -38,14 +38,18 @@ fn main() {
     };
     let scene_file = format!("environment/{place}.json");
     let scene = Scene::parse(&read(&scene_file), season).unwrap();
-    let layout = scene.layout;
+    let (layout, mut place, mut moving) = (scene.layout, scene.place, scene.moving);
     let open = scene.sky == bb_game::scene::Sky::Open;
+    let mut moved = vec![];
     for (file, instances) in scene.models {
         let id = r.add_model(&Model::parse(&read(&file)).unwrap());
-        r.add_batch(id, instances, false);
+        let batch = r.add_batch(id, instances, false);
+        if let Some(i) = moving.iter().position(|m| m.file == file) {
+            moved.push((i, batch));
+        }
     }
     let mut birds = open.then(|| bb_game::birds::Birds::new(&mut r, &scene_file));
-    let mut flown = 0.0;
+    let mut flown = vector(&args[3])[0].min(0.0);
     let mut cast = Cast::default();
     for f in FILES {
         cast.add(&mut r, f, Model::parse(&read(f)).unwrap());
@@ -130,12 +134,18 @@ fn main() {
         }
         cast.draw(&mut r, &world, &walker, &marks(&world), TAKEN + t);
         println!("{t}: letter at {}", cast.last.w_axis.truncate());
-        if let Some(b) = &mut birds {
-            // In small steps, as they fly in the game.
-            while flown < t {
+        // In small steps, as things move in the game.
+        while flown < t {
+            if let Some(b) = &mut birds {
                 b.update(&mut r, 1.0 / 30.0, &[walker.at], true);
-                flown += 1.0 / 30.0;
             }
+            for m in &mut moving {
+                m.update(&mut place, walker.at, 1.0 / 30.0);
+            }
+            flown += 1.0 / 30.0;
+        }
+        for (i, batch) in &moved {
+            r.place(*batch, &[moving[*i].instance()]);
         }
         offscreen::save(&mut r, size, &camera, TAKEN + t, &format!("{}-{n}.png", args[1]));
         println!("{} triangles in {} draw calls", r.drawn_triangles, r.draw_calls);
