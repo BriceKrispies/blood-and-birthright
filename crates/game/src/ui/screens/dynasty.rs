@@ -475,7 +475,7 @@ fn actions(cx: &mut Cx<'_>, r: Rect, p: PersonId, by: f32, bh: f32, phone: bool)
         let b = Btn::tap(Tap::Replace(Screen::Journal)).icon(Icon::Envelope);
         cx.button("dyn-letter", first, "Read her letter", b);
     } else {
-        let tap = if cx.world.locate(p) == cx.world.player_spot {
+        let tap = if cx.is_here(p) {
             Tap::Seq(vec![Tap::Home, people::speak(p)])
         } else {
             Tap::Seq(vec![Tap::Home, Tap::Talk(p)])

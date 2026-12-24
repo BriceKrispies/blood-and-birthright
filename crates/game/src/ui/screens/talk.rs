@@ -35,7 +35,7 @@ pub fn draw(cx: &mut Cx<'_>) {
     }
     let who = partner(cx);
     let person = &w.people[&who];
-    let here = w.locate(who) == w.player_spot && person.alive;
+    let here = cx.is_here(who);
     let phone = cx.layout == Layout::Phone;
     let area = kit::safe(cx).inset(if phone { 5.0 } else { 14.0 });
 
@@ -76,13 +76,11 @@ pub fn draw(cx: &mut Cx<'_>) {
             opts.extend(satchel::open_or_keep(cx));
             first = opts.first().map(|o| o.key.clone());
         }
-        let mut rest = if section == 1 {
+        let rest = if section == 1 {
             matters(cx, who)
         } else {
             replies(cx, beat, beats.len(), answered.as_deref())
         };
-        // Once something has been said, a chance that has passed is not listed beside what remains.
-        rest.retain(|o| answered.is_none() || o.enabled);
         opts.extend(rest);
         if opts.is_empty() {
             opts.push(Opt::new("say-leave", "Take your leave", "", Tap::Home));
@@ -244,7 +242,7 @@ fn matter(cx: &mut Cx<'_>, id: DecisionId) {
             (place, String::new())
         }
     };
-    let here = voice.is_none_or(|v| w.locate(v.who) == w.player_spot);
+    let here = voice.is_none_or(|v| cx.is_here(v.who));
     let shown = voice.map(|v| v.who).filter(|_| !here);
     words(cx, area, panel.min.x, shown, true, tag, &[line]);
     // Enter takes nothing that settles anything.
@@ -345,8 +343,11 @@ fn quoted(s: &str) -> String {
 fn replies(cx: &Cx<'_>, beat: Option<&Beat>, beats: usize, said: Option<&str>) -> Vec<Opt> {
     let mut opts = Vec::new();
     for (i, reply) in beat.iter().flat_map(|b| b.replies.iter()).enumerate() {
-        // What has just been said is not offered again at once.
+        // What has just been said stays in its place, greyed, so that the lines below do not move up under a tap.
         if said == Some(reply.text) {
+            opts.push(
+                Opt::new(format!("say-{i}"), reply.text, "", Tap::None).refused("You have just said this."),
+            );
             continue;
         }
         let answered = Tap::Answer {

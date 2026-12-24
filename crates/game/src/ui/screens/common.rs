@@ -10,12 +10,16 @@ use bb_sim::{PersonId, Stance, world::council::VOTES_NEEDED};
 use glam::Vec2;
 
 pub fn date_text(cx: &Cx<'_>) -> String {
-    let d = cx.world.now.date();
+    let now = cx.world.now;
+    let d = now.date();
+    let m = now.minute_of_day();
     format!(
-        "{} {} {}",
+        "{} {} {}, {:02}:{:02}",
         d.day,
         bb_sim::calendar::MONTHS[(d.month - 1) as usize],
-        d.year
+        d.year,
+        m / 60,
+        m % 60
     )
 }
 
@@ -53,8 +57,8 @@ pub fn identity(cx: &mut Cx<'_>, origin: Vec2, phone: bool) -> f32 {
     let x = c.x + r + if phone { 14.0 } else { 20.0 };
     let style = TextStyle::new(size, Face::Medium, theme::IVORY);
     let w = cx.text.measure(&name, &style, None).x;
-    let gold = format!("{}", cx.world.treasury.whole_gold());
-    let infl = format!("{}", cx.world.influence);
+    let gold = format!("{} gold", cx.world.treasury.whole_gold());
+    let infl = format!("{} influence", cx.world.influence);
     let st = TextStyle::new(small, Face::Medium, theme::IVORY);
     let gw = cx.text.measure(&gold, &st, None).x;
     let iw = cx.text.measure(&infl, &st, None).x;
