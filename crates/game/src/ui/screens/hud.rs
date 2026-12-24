@@ -92,7 +92,12 @@ pub fn draw(cx: &mut Cx<'_>) {
     } else {
         Rect::new(0.0, 0.0, 0.0, 0.0)
     };
-    if let Some(card) = card {
+    // A narrow panel over the street has the card's place.
+    let aside = matches!(
+        cx.top(),
+        Screen::Errands | Screen::Travel | Screen::Wait | Screen::People | Screen::Confirm
+    );
+    if let Some(card) = card.filter(|_| !aside) {
         interaction_card(cx, safe, phone, card, above);
     }
     shortcuts(cx, safe, phone);

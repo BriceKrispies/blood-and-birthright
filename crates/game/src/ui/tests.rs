@@ -1,7 +1,7 @@
 //! Behaviour tests: what a player would notice. Each test drives the public frame loop.
 use super::draw::Rect;
 use super::input::{Phase, PointerEvent};
-use super::{Device, HitKind, Layout, Screen, Ui, UiInput, Viewport};
+use super::{Device, HitKind, Layout, Nav, Screen, Ui, UiCommand, UiInput, Viewport};
 use bb_sim::World;
 use glam::Vec2;
 
@@ -586,4 +586,105 @@ fn every_button_lies_within_the_safe_area_on_every_screen() {
         }
     }
     assert!(out.is_empty(), "{} buttons out:\n{}", out.len(), out.join("\n"));
+}
+
+/// One frame with keys in hand.
+fn keys(ui: &mut Ui, world: &World, nav: Vec<Nav>) -> Vec<UiCommand> {
+    let input = UiInput {
+        nav,
+        device: Device::Keyboard,
+        dt: 0.1,
+        ..UiInput::default()
+    };
+    ui.frame(&input, world, desktop()).commands
+}
+
+/// What Enter would take on the frame just drawn.
+fn offered(ui: &Ui) -> &super::Hit {
+    let (_, key) = ui
+        .preferred
+        .unwrap_or_else(|| panic!("Enter does nothing on {:?}", ui.top()));
+    ui.hits().iter().find(|h| h.id == key).expect("on the screen")
+}
+
+#[test]
+fn enter_takes_a_first_choice_on_every_screen_that_offers_one_and_never_a_binding_one() {
+    use Screen::*;
+    let mut read = World::new(1);
+    with_the_letter(&mut read);
+    let letter = bb_sim::Action::ReadItem {
+        item: bb_sim::ids::item::YSABEL_LETTER,
+    };
+    read.apply(read.player, letter).unwrap();
+    for screen in [
+        Title, Pause, Dialogue, Wait, Confirm, Travel, Letter, News, Heir, Ending, Credits, Errands, Saves,
+        People, Satchel, Affairs,
+    ] {
+        for section in 0..if screen == Affairs { 5 } else { 1 } {
+            let mut ui = Ui::new();
+            ui.enter_game();
+            ui.sel.talk = Some(bb_sim::ids::person::YSABEL);
+            ui.sel.section = section;
+            ui.sel.ask = Some(super::Ask {
+                title: "Go on?".into(),
+                lines: vec!["A warning.".into()],
+                yes: super::Tap::Home,
+            });
+            let stack = match screen {
+                Title => vec![Title],
+                s => vec![Hud, s],
+            };
+            for _ in 0..2 {
+                ui.stack = stack.clone();
+                keys(&mut ui, &read, vec![]);
+            }
+            let hit = offered(&ui);
+            assert!(hit.enabled, "{screen:?} offers a refused choice");
+            assert!(
+                !super::screens::kit::binding(&hit.tap),
+                "{screen:?} {section} offers {:?}",
+                hit.tap
+            );
+            if screen == Confirm {
+                assert_eq!(hit.id, super::id("confirm-no"));
+            }
+            if screen == Ending {
+                assert_ne!(hit.id, super::id("end-title"));
+            }
+        }
+    }
+}
+
+#[test]
+fn a_whole_sitting_is_heard_with_enter_alone_and_the_call_does_not_move() {
+    use bb_sim::{Action, world::council::CouncilMove};
+    let mut world = sitting();
+    let mut ui = Ui::new();
+    ui.enter_game();
+    keys(&mut ui, &world, vec![]);
+    let mut calls = Vec::new();
+    for _ in 0..40 {
+        if world.session.is_none() {
+            break;
+        }
+        keys(&mut ui, &world, vec![]);
+        let call = super::id(&format!(
+            "act-{:?}",
+            Action::Council {
+                step: CouncilMove::Call
+            }
+        ));
+        if offered(&ui).id == call {
+            calls.push(offered(&ui).rect);
+        }
+        let done = keys(&mut ui, &world, vec![Nav::Confirm]);
+        for command in done {
+            if let UiCommand::Act { actor, action } = command {
+                world.apply(actor, action).unwrap();
+            }
+        }
+    }
+    assert!(world.session.is_none(), "Enter alone reaches the result");
+    assert_eq!(calls.len(), 7);
+    assert!(calls.iter().all(|r| *r == calls[0]), "{calls:?}");
 }

@@ -1,12 +1,12 @@
 //! The council sitting, watched rather than read: the room stays in view on the left, a panel on the right
 //! says who speaks, what they say and what can be done, and a slim strip along the top keeps the seven and
 //! the count. Only what each elector has let be known is shown.
-use super::super::Tap;
 use super::super::draw::{Color, Rect};
 use super::super::ornament;
 use super::super::text::{Align, Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx};
+use super::super::{Layout, Tap};
 use super::{common, kit};
 use bb_sim::world::council::{CouncilMove, ROLL, Seat, Stage, VOTES_NEEDED, view};
 use bb_sim::world::electors::{Candidate, profile};
@@ -117,11 +117,13 @@ fn mark(cx: &Cx<'_>, who: PersonId, seat: Option<Seat>, events: &[&Event], hidde
 
 /// Circle for, diamond against, triangle undecided, open ring not known, empty square absent; a vote is a
 /// shield with the initial of the name given.
-fn seal(cx: &mut Cx<'_>, c: Vec2, r: f32, mark: Mark) {
-    let green = Color::hex(0x5c9433);
-    let amber = Color::hex(0xc8901f);
-    let grey = Color::hex(0x8b8f99);
-    let red = theme::SEAL_RED;
+fn seal(cx: &mut Cx<'_>, c: Vec2, r: f32, mark: Mark, strength: f32) {
+    let green = Color::hex(0x5c9433).alpha(strength);
+    let amber = Color::hex(0xc8901f).alpha(strength);
+    let grey = Color::hex(0x8b8f99).alpha(strength);
+    let red = theme::SEAL_RED.alpha(strength);
+    let ivory = theme::IVORY.alpha(strength);
+    let dark = theme::INK_DARK.alpha(strength);
     let v = |x: f32, y: f32| c + Vec2::new(x * r, y * r);
     let l = &mut *cx.list;
     let line = (r * 0.2).max(1.6);
@@ -131,18 +133,18 @@ fn seal(cx: &mut Cx<'_>, c: Vec2, r: f32, mark: Mark) {
             l.stroke(
                 &[v(-0.45, 0.02), v(-0.1, 0.38), v(0.5, -0.35)],
                 line,
-                theme::IVORY,
+                ivory,
                 false,
             );
         }
         Mark::Against => {
             l.fill_poly(&[v(0.0, -1.15), v(1.15, 0.0), v(0.0, 1.15), v(-1.15, 0.0)], red);
-            l.stroke(&[v(-0.35, -0.35), v(0.35, 0.35)], line, theme::IVORY, false);
-            l.stroke(&[v(0.35, -0.35), v(-0.35, 0.35)], line, theme::IVORY, false);
+            l.stroke(&[v(-0.35, -0.35), v(0.35, 0.35)], line, ivory, false);
+            l.stroke(&[v(0.35, -0.35), v(-0.35, 0.35)], line, ivory, false);
         }
         Mark::Undecided => {
             l.fill_poly(&[v(0.0, -1.1), v(1.15, 0.85), v(-1.15, 0.85)], amber);
-            l.stroke(&[v(-0.35, 0.25), v(0.35, 0.25)], line, theme::INK_DARK, false);
+            l.stroke(&[v(-0.35, 0.25), v(0.35, 0.25)], line, dark, false);
         }
         Mark::Unknown => l.ring(c, r * 0.85, line, grey),
         Mark::Absent => {
@@ -193,11 +195,13 @@ fn strip(
 ) -> f32 {
     let area = kit::safe(cx).inset(4.0);
     let small = cx.t(theme::MIN_TEXT_DP);
-    let h = (small * 1.3 + 30.0).max(theme::MIN_TARGET_DP + 4.0);
+    let h = (small * 1.3 + 33.0).max(theme::MIN_TARGET_DP + 4.0);
     let r = Rect::new(area.min.x, area.min.y, area.w(), h);
     cx.list.rect(r, theme::PANEL_LO.alpha(0.88));
     ornament::gold_frame(cx.list, r, 6.0, theme::GOLD);
     let (edric, rolf) = count(events, hidden);
+    // Once names are being called, those heard stand out and the rest stay quiet.
+    let calling = events.iter().any(|e| vote_of(e).is_some());
     let count_w = cx.t(104.0).min(r.w() * 0.18);
     let cell = (r.w() - count_w - 8.0) / seats.len().max(1) as f32;
     for (i, (who, seat)) in seats.iter().enumerate() {
@@ -216,15 +220,26 @@ fn strip(
             );
         }
         let m = mark(cx, *who, *seat, events, hidden);
-        seal(cx, Vec2::new(at.center().x, at.min.y + 14.0), 10.0, m);
+        let voted = matches!(m, Mark::VotedEdric | Mark::VotedRolf);
+        let (size, strength) = match (voted, calling) {
+            (true, _) => (12.5, 1.0),
+            (false, true) => (8.0, 0.55),
+            (false, false) => (10.0, 1.0),
+        };
+        seal(cx, Vec2::new(at.center().x, at.min.y + 15.0), size, m, strength);
         let full = common::short_name(cx, *who);
-        let st = TextStyle::new(small, Face::Medium, theme::IVORY).align(Align::Center);
+        let (face, ink) = match (voted, calling) {
+            (true, _) => (Face::Bold, theme::GOLD_LIGHT),
+            (false, true) => (Face::Regular, theme::INK_MUTED.alpha(0.7)),
+            (false, false) => (Face::Medium, theme::IVORY),
+        };
+        let st = TextStyle::new(small, face, ink).align(Align::Center);
         let name = if cx.text.measure(&full, &st, None).x <= at.w() - 4.0 {
             full.as_str()
         } else {
             full.split_whitespace().nth(1).unwrap_or(&full)
         };
-        let room = Rect::new(at.min.x + 1.0, at.min.y + 25.0, at.w() - 2.0, at.h() - 26.0);
+        let room = Rect::new(at.min.x + 1.0, at.min.y + 28.0, at.w() - 2.0, at.h() - 29.0);
         cx.label(room, name, st);
         let key = format!("seat-{}", who.0);
         let shown = (cx.sel.seat != Some(*who)).then_some(*who);
@@ -246,15 +261,27 @@ fn strip(
     r.max.y
 }
 
-/// The panel on the right, under the strip. The left of the picture is the room's.
-fn panel(cx: &mut Cx<'_>, top: f32) -> Rect {
+/// The room around the panel's content.
+const PAD: f32 = 12.0;
+
+/// Where the panel stands: its width, and the most height it may take.
+fn panel_room(cx: &Cx<'_>, top: f32) -> (f32, f32) {
     let area = kit::safe(cx).inset(4.0);
-    let x = (cx.size.x * 0.52).max(area.max.x - 560.0);
-    let r = Rect::new(x, top + 6.0, area.max.x - x, area.max.y - top - 6.0);
+    let x = (cx.size.x * 0.52).max(area.max.x - 520.0);
+    (area.max.x - x, area.max.y - top - 6.0)
+}
+
+/// The panel at the lower right, as tall as what it holds, so that the room shows above it. Its foot never
+/// moves, so neither does the button that stands there.
+fn panel(cx: &mut Cx<'_>, top: f32, tall: f32) -> Rect {
+    let area = kit::safe(cx).inset(4.0);
+    let (w, most) = panel_room(cx, top);
+    let h = (tall + 2.0 * PAD).min(most);
+    let r = Rect::new(area.max.x - w, area.max.y - h, w, h);
     cx.panel(r);
     // The room is left to be seen: a passing notice looks for its place in the panel.
-    cx.inked.push(Rect::new(0.0, top, x, cx.size.y - top));
-    r.inset(10.0)
+    cx.inked.push(Rect::new(0.0, top, r.min.x, cx.size.y - top));
+    r.inset(PAD)
 }
 
 /// A centred line across the panel, clear of its corners; returns what is left under it.
@@ -281,11 +308,9 @@ fn match_point(events: &[&Event], hidden: Option<EventId>) -> Option<String> {
 }
 
 /// What the player knows of one of the seven, in place of the step, which waits.
-fn about(cx: &mut Cx<'_>, r: Rect, who: PersonId, events: &[&Event], hidden: Option<EventId>) {
+fn about(cx: &mut Cx<'_>, top: f32, who: PersonId, events: &[&Event], hidden: Option<EventId>) {
     let w = cx.world;
     let name = w.people[&who].name.clone();
-    let body = Rect::new(r.min.x, r.min.y, r.w(), r.h() - theme::MIN_TARGET_DP - 6.0);
-    let body = line(cx, body, &name, 22.0, Face::Medium, theme::GOLD_LIGHT);
     let seat = w
         .session
         .as_ref()
@@ -305,6 +330,14 @@ fn about(cx: &mut Cx<'_>, r: Rect, who: PersonId, events: &[&Event], hidden: Opt
             .last()
             .map(|e| w.describe(e)),
     );
+    let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Regular, theme::INK);
+    let styled: Vec<_> = paras.iter().map(|p| (p.clone(), st)).collect();
+    let (wide, _) = panel_room(cx, top);
+    let need = kit::text_height(cx, &styled, wide - 2.0 * PAD);
+    let tall = cx.t(22.0) * 1.3 + 3.0 + need + 6.0 + theme::MIN_TARGET_DP;
+    let r = panel(cx, top, tall);
+    let body = Rect::new(r.min.x, r.min.y, r.w(), r.h() - theme::MIN_TARGET_DP - 6.0);
+    let body = line(cx, body, &name, 22.0, Face::Medium, theme::GOLD_LIGHT);
     kit::text(cx, body, &paras, theme::INK);
     let b = Rect::new(
         r.min.x,
@@ -313,6 +346,7 @@ fn about(cx: &mut Cx<'_>, r: Rect, who: PersonId, events: &[&Event], hidden: Opt
         theme::MIN_TARGET_DP,
     );
     cx.button("seat-back", b, "Back to the table", Btn::tap(Tap::Seat(None)));
+    cx.prefer("seat-back");
 }
 
 pub fn draw(cx: &mut Cx<'_>) {
@@ -337,22 +371,21 @@ pub fn draw(cx: &mut Cx<'_>) {
     let speaker = voter.unwrap_or(v.speaker);
     let seats: Vec<(PersonId, Option<Seat>)> = v.seats.iter().map(|(p, s)| (*p, Some(*s))).collect();
     let foot = strip(cx, &seats, cx.sel.seat.or(Some(speaker)), &events, hidden);
-    let mut r = panel(cx, foot);
     if let Some(who) = cx.sel.seat {
-        return about(cx, r, who, &events, hidden);
+        return about(cx, foot, who, &events, hidden);
     }
-    // Who speaks and at which step, on one line: the choices need the room.
-    let head = format!("{} \u{b7} {title}", w.people[&speaker].name);
-    r = line(cx, r, &head, theme::BODY_DP, Face::Medium, theme::GOLD_LIGHT);
-    if let Some(near) = match_point(&events, hidden) {
-        r = line(cx, r, &near, theme::BODY_DP, Face::Bold, theme::GOLD_LIGHT);
-    }
-
-    let mut said = vec![if voter.is_some() {
-        v.line.clone()
-    } else {
-        format!("\u{201c}{}\u{201d}", v.line)
-    }];
+    let phone = cx.layout == Layout::Phone;
+    // What is spoken has the size of talk; the reason for a vote stands under it, on a line of its own.
+    let spoken = TextStyle::new(cx.t(if phone { 19.0 } else { 23.0 }), Face::Regular, theme::INK);
+    let beneath = TextStyle::new(cx.t(theme::BODY_DP), Face::Italic, theme::INK_MUTED);
+    let vote = events.iter().rev().find(|e| vote_of(e).is_some());
+    let mut said = match vote.filter(|_| voter.is_some()) {
+        Some(e) => {
+            let (words, reason) = vote_words(w, e);
+            vec![(words, spoken), (reason, beneath)]
+        }
+        None => vec![(format!("\u{201c}{}\u{201d}", v.line), spoken)],
+    };
     // Changes of mind since the last word was spoken.
     let since = events
         .iter()
@@ -365,24 +398,9 @@ pub fn draw(cx: &mut Cx<'_>) {
         .unwrap_or(events.len());
     for e in &events[since..] {
         if let EventKind::MindChanged { .. } = e.kind {
-            said.push(w.describe(e));
+            said.push((w.describe(e), beneath));
         }
     }
-    // The words take what they need, up to their share; the choices have the rest.
-    let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Regular, theme::INK);
-    let need: f32 = said
-        .iter()
-        .map(|s| cx.layout(s, &st, Some(r.w())).height + 8.0)
-        .sum();
-    // With one thing to do, everything but its button is theirs.
-    let most = if v.moves.len() <= 1 {
-        r.h() - theme::MIN_TARGET_DP - 14.0
-    } else {
-        r.h() * 0.4
-    };
-    let tall = need.min(most.max(96.0));
-    kit::text(cx, Rect::new(r.min.x, r.min.y, r.w(), tall), &said, theme::INK);
-    let list = Rect::new(r.min.x, r.min.y + tall + 6.0, r.w(), r.h() - tall - 6.0);
     let mut opts = Vec::new();
     for (step, words) in &v.moves {
         let note = match step {
@@ -398,7 +416,65 @@ pub fn draw(cx: &mut Cx<'_>) {
         o.note = if terse { String::new() } else { note };
         opts.push(o);
     }
+
+    // Who speaks and at which step, on one line: the choices need the room.
+    let head = format!("{} \u{b7} {title}", w.people[&speaker].name);
+    let near = match_point(&events, hidden);
+    let (wide, most) = panel_room(cx, foot);
+    let inner = wide - 2.0 * PAD;
+    let mut heads = 0.0;
+    for (s, face) in [(Some(&head), Face::Medium), (near.as_ref(), Face::Bold)] {
+        if let Some(s) = s {
+            let st = TextStyle::new(cx.t(theme::BODY_DP), face, theme::INK);
+            heads += cx.layout(s, &st, Some(inner)).height + 3.0;
+        }
+    }
+    let need = kit::text_height(cx, &said, inner);
+    let choices = kit::options_height(cx, &opts, inner);
+    let room = most - 2.0 * PAD - heads - 6.0;
+    // With one thing to do, everything but its button is the words'. With several they leave the choices
+    // most of the room.
+    let keep = if opts.len() <= 1 {
+        choices
+    } else {
+        choices.min((room - need).max(room * 0.6))
+    };
+    let tall = need.min((room - keep).max(96.0));
+    let mut r = panel(cx, foot, heads + tall + 6.0 + choices);
+    r = line(cx, r, &head, theme::BODY_DP, Face::Medium, theme::GOLD_LIGHT);
+    if let Some(n) = &near {
+        r = line(cx, r, n, theme::BODY_DP, Face::Bold, theme::GOLD_LIGHT);
+    }
+    kit::text_styled(cx, Rect::new(r.min.x, r.min.y, r.w(), tall), &said, theme::INK);
+    // The last choices stand on the panel's foot, where they stood before.
+    let h = choices.min(r.h() - tall - 6.0);
+    let list = Rect::new(r.min.x, r.max.y - h, r.w(), h);
     kit::options(cx, list, opts, 1);
+}
+
+/// What was said as a name was given, and why.
+fn vote_words(w: &bb_sim::World, e: &Event) -> (String, String) {
+    let EventKind::VoteCast {
+        by,
+        candidate,
+        proxy_of,
+        reasons,
+    } = &e.kind
+    else {
+        return (w.describe(e), String::new());
+    };
+    let for_other = proxy_of
+        .map(|o| format!(", speaking for {},", w.people[&o].name))
+        .unwrap_or_default();
+    let name = match candidate {
+        Candidate::Edric => "Edric",
+        Candidate::Rolf => "Rolf",
+    };
+    let why: Vec<&str> = reasons.iter().map(|r| r.text.as_str()).collect();
+    (
+        format!("{}{for_other} named {name}.", w.people[by].name),
+        why.join(" "),
+    )
 }
 
 fn theme_name(t: bb_sim::world::council::Theme) -> &'static str {
@@ -428,9 +504,8 @@ fn result(cx: &mut Cx<'_>, events: &[&Event], hidden: Option<EventId>) {
     let seats: Vec<(PersonId, Option<Seat>)> = ROLL.into_iter().map(|p| (p, None)).collect();
     let last = events.iter().rev().find_map(|e| vote_of(e)).map(|(p, _)| p);
     let foot = strip(cx, &seats, cx.sel.seat.or(last), events, hidden);
-    let mut r = panel(cx, foot);
     if let Some(who) = cx.sel.seat {
-        return about(cx, r, who, events, hidden);
+        return about(cx, foot, who, events, hidden);
     }
     let decided = events.iter().rev().find_map(|e| match e.kind {
         EventKind::CouncilResult {
@@ -444,7 +519,6 @@ fn result(cx: &mut Cx<'_>, events: &[&Event], hidden: Option<EventId>) {
         Some((_, None, ..)) => "Nobody is Warden yet",
         None => "Word has not reached you",
     };
-    r = line(cx, r, large, 30.0, Face::Bold, theme::GOLD_LIGHT);
     let mut paras = Vec::new();
     if let Some((e, ..)) = decided {
         paras.push(w.describe(e));
@@ -461,11 +535,19 @@ fn result(cx: &mut Cx<'_>, events: &[&Event], hidden: Option<EventId>) {
     {
         paras.insert(0, w.describe(e));
     }
-    let tall = r.h() - theme::MIN_TARGET_DP - 6.0;
     if paras.is_empty() {
         paras.push("The council has voted.".to_string());
     }
-    kit::text(cx, Rect::new(r.min.x, r.min.y, r.w(), tall), &paras, theme::INK);
+    let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Regular, theme::INK);
+    let styled: Vec<_> = paras.iter().map(|p| (p.clone(), st)).collect();
+    let (wide, _) = panel_room(cx, foot);
+    let need = kit::text_height(cx, &styled, wide - 2.0 * PAD);
+    let tall = cx.t(30.0) * 1.3 + 3.0 + need + 6.0 + 52.0;
+    let mut r = panel(cx, foot, tall);
+    r = line(cx, r, large, 30.0, Face::Bold, theme::GOLD_LIGHT);
+    let words = Rect::new(r.min.x, r.min.y, r.w(), r.h() - 52.0 - 6.0);
+    kit::text(cx, words, &paras, theme::INK);
     let b = Rect::new(r.min.x, r.max.y - 52.0, r.w(), 52.0);
     cx.button("rise", b, "Rise from the table", Btn::tap(Tap::Home).primary());
+    kit::prefer_reading(cx, "rise");
 }

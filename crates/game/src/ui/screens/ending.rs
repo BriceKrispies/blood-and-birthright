@@ -29,6 +29,7 @@ fn page(
     for (i, (key, label, tap)) in under.into_iter().enumerate() {
         let r = Rect::new(body.min.x + i as f32 * (w + 8.0), body.max.y - 52.0, w, 52.0);
         cx.button(key, r, label, Btn::tap(tap).primary_if(i == 0));
+        kit::prefer_reading(cx, key);
     }
 }
 
@@ -155,6 +156,8 @@ pub fn ending(cx: &mut Cx<'_>) {
         "Credits",
         Btn::tap(Tap::Push(Screen::Credits)),
     );
+    // Leaving the chronicle is never offered unasked.
+    kit::prefer_reading(cx, "end-credits");
 }
 
 /// Taken from docs/ASSETS.md.

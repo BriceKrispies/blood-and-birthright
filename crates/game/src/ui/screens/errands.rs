@@ -86,6 +86,7 @@ pub fn draw(cx: &mut Cx<'_>) {
         r.min.y + 56.0,
         theme::GOLD,
     );
+    cx.prefer("errand-people");
     let mut y = r.min.y + 60.0;
     for (key, label, note, icon, tap) in rows {
         let at = Rect::new(r.min.x + 8.0, y, r.w() - 16.0, row);
