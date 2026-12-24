@@ -2,6 +2,7 @@
 two ochre lion banners."""
 import math
 
+import env_things as T
 import env_winter
 
 from env_common import MB, rot_y, add, sub, mul, norm, length
@@ -113,30 +114,11 @@ def platform(mb):
     mb.pop()
 
 
-def _dome(seg, lats):
-    """A ball without its underside, which a heap hides: an apex and rings of `seg` down to below the middle."""
-    verts = [(0.0, 1.0, 0.0)]
-    for k, lat in enumerate(lats):
-        c, s = math.cos(math.radians(lat)), math.sin(math.radians(lat))
-        verts += [(c * math.cos(2 * math.pi * (i + 0.5 * k) / seg), s, c * math.sin(2 * math.pi * (i + 0.5 * k) / seg))
-                  for i in range(seg)]
-    tris = [(0, 1 + (i + 1) % seg, 1 + i) for i in range(seg)]
-    for k in range(len(lats) - 1):
-        a, b = 1 + k * seg, 1 + (k + 1) * seg
-        for i in range(seg):
-            tris += [(a + i, a + (i + 1) % seg, b + i), (b + i, a + (i + 1) % seg, b + (i + 1) % seg)]
-    return verts, tris
-
-
-_DOME = _dome(8, (44.0, -18.0))
-_DOME_FAR = _dome(6, (38.0, -25.0))
-
-
 def fruit(mb, c, r, colour):
-    """A small round fruit, smoothly lit; rounder in outline where the opening camera is close."""
+    """Rounder in outline where the opening camera is close."""
     at = mb._xf(c)
-    verts, tris = _DOME if math.hypot(at[0] - 0.8, at[2] - 2.3) < 14.0 else _DOME_FAR
-    mb.mesh("paint", [add(c, mul(d, r * 1.05)) for d in verts], tris, normals=verts, tint=colour)
+    near = math.hypot(at[0] - 0.8, at[2] - 2.3) < 12.0
+    T.round_fruit(mb, c, r, colour, mb.rng, T.BALL if near else T.BALL_FAR)
 
 
 RED = (0.55, 0.06, 0.03)
@@ -180,13 +162,12 @@ def basket(mb, x, y, z, w, d, h, kind):
     for sx in (-1, 1):
         for sz in (-1, 1):
             mb.box("bark", (x + sx * w / 2 * 1.04, y + h / 2, z + sz * d / 2 * 1.04), 0.05, h + 0.02, 0.05)
-    mb.box("paint", (x, y + h - 0.06, z), w * 0.96, 0.02, d * 0.96, tint=(0.1, 0.06, 0.03))
+    mb.box("board", (x, y + h - 0.06, z), w * 0.96, 0.02, d * 0.96, tint=(0.1, 0.06, 0.03))
     heap(mb, x, y + h - 0.01, z, w * 0.94, d * 0.94, kind, 0.2)
 
 
 def pot(mb, x, y, z, h, tint):
-    mb.lathe("paint", (x, y, z), [(0.0, 0.0), (h * 0.24, 0.01), (h * 0.4, h * 0.34), (h * 0.3, h * 0.66),
-                                  (h * 0.14, h * 0.82), (h * 0.19, h), (0.0, h * 0.93)], seg=8, tint=tint)
+    T.pot(mb, x, y, z, h * 0.4, h, tint, seg=10)
 
 
 def wares(mb, x, y, z, w, kind):
@@ -228,10 +209,12 @@ def stall(mb, goods, shut, later, x, z, yaw, W, kinds, trade=0):
     for i in range(int(W / 0.22)):
         px = -W / 2 + 0.15 + 0.22 * i
         drop = 0.065 * (2 + i % 3) + 0.07
+        goods.motion = "swing_"
         goods.box("bark", (px + 0.005, front - 0.07 - drop / 2, D / 2 - 0.04), 0.008, drop, 0.008, skip=("y-", "y+"))
         for j in range(3 + i % 3):
-            fruit(goods, (px + 0.01 * (j % 2), front - 0.12 - 0.065 * j, D / 2 - 0.04), 0.042,
-                  (0.62, 0.45, 0.12) if i % 2 else (0.45, 0.12, 0.06))
+            T.round_fruit(goods, (px + 0.01 * (j % 2), front - 0.12 - 0.065 * j, D / 2 - 0.04), 0.042,
+                          (0.50, 0.34, 0.10) if i % 2 else (0.33, 0.07, 0.035), goods.rng, T.BALL_SMALL)
+        goods.motion = ""
     # sagging striped awning with a scalloped valance
     cols, rows = 14, 6
     ow, z0, z1 = W / 2 + 0.22, -D / 2 - 0.12, D / 2 + 0.38
@@ -258,7 +241,8 @@ def stall(mb, goods, shut, later, x, z, yaw, W, kinds, trade=0):
         m = roof(um, 1.0)
         pts = [a, (a[0], a[1] - 0.17, a[2] + 0.01), (m[0], m[1] - 0.29, m[2] + 0.015),
                (b[0], b[1] - 0.17, b[2] + 0.01), b]
-        mb.mesh("stripe", pts, [(0, 1, 2), (0, 2, 3), (0, 3, 4)], uvs=[(p[0] / 1.6, p[1] / 1.6) for p in pts])
+        with mb.moving("wind_"):
+            mb.mesh("stripe", pts, [(0, 1, 2), (0, 2, 3), (0, 3, 4)], uvs=[(p[0] / 1.6, p[1] / 1.6) for p in pts])
     for part in (mb, goods, later):
         part.pop()
 
@@ -278,9 +262,7 @@ def spear(mb, x, z, lean=0.0, top=3.3, pennon=None):
         d = norm(sub(b, a))
         p = sub(b, mul(d, 0.05))
         q = sub(b, mul(d, 0.42))
-        tip = (p[0] + 0.55, p[1] - 0.22, p[2])
-        mb.face("paint", [p, q, tip], tint=pennon)
-        mb.face("paint", [p, tip, q], tint=pennon)
+        T.streamer(mb, p, q, 0.55, (1.0, 0.0), pennon)
 
 
 def lion_banner(mb, x, z):

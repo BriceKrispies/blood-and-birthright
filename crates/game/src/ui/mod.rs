@@ -575,6 +575,8 @@ struct Watch {
     /// Goldacre's stores, to tell what was eaten over a long wait.
     grain: i32,
     influence: i32,
+    /// The clock when last looked at, in minutes.
+    now: i64,
     age: f32,
     spot: Option<bb_sim::Spot>,
     /// Results of the council the player has heard of, and whether one has yet to be talked over.
@@ -903,6 +905,11 @@ impl Ui {
                 {
                     rider = Some(e.id);
                 }
+                // Word of an offer goes to the head of the strip: it can still be answered.
+                EventKind::Approached { .. } => {
+                    let line = screens::words::news_line(world, e);
+                    fresh_news.splice(0..0, line);
+                }
                 _ => fresh_news.extend(screens::words::news_line(world, e)),
             }
         }
@@ -928,7 +935,7 @@ impl Ui {
                 Some((id, option)) => {
                     changes.extend(screens::words::changed_by(world, id, option));
                     if !changes.is_empty() {
-                        fresh_news.insert(0, changes.join(" "));
+                        fresh_news.insert(0, changes.join("\n"));
                     }
                 }
                 None => fresh_news.extend(changes),
@@ -957,6 +964,12 @@ impl Ui {
         w.treasury = world.treasury.whole_gold();
         w.grain = world.grain.stock;
         w.influence = world.influence;
+        // A notice does not outlive the hours: what was said before them is not said after.
+        let hours_on = world.now.0 - w.now >= 60;
+        w.now = world.now.0;
+        if hours_on && fresh_news.is_empty() {
+            self.sel.news.clear();
+        }
         if !fresh_news.is_empty() {
             w.age = 0.0;
             self.sel.news = fresh_news;

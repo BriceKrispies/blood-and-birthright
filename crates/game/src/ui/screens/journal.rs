@@ -245,6 +245,7 @@ fn rows(world: &World) -> Vec<Row<'_>> {
                 String::new(),
                 Art::Note,
             ),
+            Approached { who, .. } => ("Word of an offer".to_string(), name(*who), Art::Note),
             Challenged { by } => (
                 format!("{} challenges the house", name(*by)),
                 String::new(),

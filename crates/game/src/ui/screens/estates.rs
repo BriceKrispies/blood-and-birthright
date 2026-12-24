@@ -973,6 +973,15 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     if letter {
         notes.push("Ysabel's letter disputes what reached the treasury from here.".to_string());
     }
+    let winter = cx.world.now < bb_sim::Time::at(1463, 4, 1, 0, 0);
+    if pl == place::GOLDACRE
+        && winter
+        && cx
+            .world
+            .knows(cx.world.player, |k| matches!(k, EventKind::Famine { .. }))
+    {
+        notes.push("The barns ran short this winter.".to_string());
+    }
     let st = TextStyle::new(small, Face::Italic, theme::IVORY);
     for note in notes {
         let h = cx.layout(&note, &st, Some(r.w() - 48.0)).height;
@@ -1004,7 +1013,7 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     let book = Tap::Seq(vec![Tap::Push(Screen::Receipts), Tap::Section(book)]);
     if bridge {
         let heir = cx.world.player == HUGH_VALE;
-        let label = if heir { "The bridge claim" } else { "River tolls" };
+        let label = if heir { "The bridge claim" } else { "Toll ledger" };
         let tap = Tap::Seq(vec![Tap::Push(Screen::Affairs), Tap::Section(affairs::BRIDGE)]);
         let half = (w - 4.0) * 0.5;
         cx.button("est-tolls", Rect::new(x, by, half, bh), label, Btn::tap(tap));

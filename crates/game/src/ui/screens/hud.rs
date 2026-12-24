@@ -675,7 +675,8 @@ fn tracker_rect(cx: &mut Cx<'_>, safe: Rect, phone: bool) -> Rect {
         let w = cx.t(310.0);
         let more = lead(cx.world).map_or(0.0, |_| LEAD_DP);
         let goal = cx.layout(GOAL, &goal_style(cx), Some(w - BANNER_DP)).height;
-        (w, goal + cx.t(16.0) * 1.35 + 56.0 + more)
+        let loose = loose_words(cx.world).map_or(0.0, |_| cx.t(16.0) * 1.35);
+        (w, goal + cx.t(16.0) * 1.35 + 56.0 + more + loose)
     };
     let top = safe.min.y + cx.t(18.0) * 1.32 + 28.0;
     Rect::new(safe.max.x - w - 14.0, top, w, h)
@@ -718,6 +719,15 @@ fn pledged(cx: &Cx<'_>) -> (usize, usize) {
     (had, cx.world.council.len())
 }
 
+/// How many of those counted for the house could still be bought.
+fn loose_words(w: &bb_sim::World) -> Option<String> {
+    match bb_sim::world::electors::loose(w) {
+        0 => None,
+        1 => Some("1 of them is not bound".into()),
+        n => Some(format!("{n} of them are not bound")),
+    }
+}
+
 /// What the house has and what it needs.
 fn standing_words(cx: &Cx<'_>) -> String {
     format!("{} for Edric, {VOTES_NEEDED} needed", pledged(cx).0)
@@ -744,6 +754,7 @@ fn slim_lines(cx: &Cx<'_>) -> Vec<(String, TextStyle)> {
         // Two short lines, so that the plate stands no lower than it did and the town is seen under it.
         let goal = format!("{VOTES_NEEDED} of 7 votes make Edric Warden");
         let mut lines = vec![(goal, small), (day, small)];
+        lines.extend(loose_words(cx.world).map(|words| (words, small)));
         if let Some(aim) = lead(cx.world) {
             lines.push((aim.title, title));
         }
@@ -839,20 +850,24 @@ fn aim_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
 }
 
 fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
-    let mut people: Vec<bool> = cx
+    let loose = |p| {
+        let f = bb_sim::world::electors::firmness(cx.world, p);
+        matches!(f, Some(bb_sim::world::electors::Firmness::Loose { .. }))
+    };
+    let mut people: Vec<(bool, bool)> = cx
         .world
         .council
         .keys()
-        .map(|p| known(cx, *p) == Some(Stance::Supports))
+        .map(|p| (known(cx, *p) == Some(Stance::Supports), loose(*p)))
         .collect();
-    people.sort_by_key(|won| !won);
+    people.sort_by_key(|(won, loose)| (!won, *loose));
     let count = people.len().max(1);
     let d = cx.world.vote_at.date();
     let month = bb_sim::calendar::MONTHS[(d.month - 1) as usize];
     let when = if d == cx.world.now.date() {
         "noon today".to_string()
     } else {
-        format!("{} {month}", d.day)
+        format!("noon, {} {month}", d.day)
     };
     let line = format!("{} by {when}", standing_words(cx));
     let line_size = cx.t(16.0);
@@ -876,9 +891,13 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
         // Seven small shields over what is had and needed.
         let (sw, sh, step) = (13.0, 16.0, 18.0);
         let left = r.center().x - step * count as f32 * 0.5;
-        for (i, won) in people.into_iter().enumerate() {
+        for (i, (won, loose)) in people.into_iter().enumerate() {
             let x = left + step * i as f32 + (step - sw) * 0.5;
             ornament::lion_shield(cx.list, Rect::new(x, r.min.y + 6.0, sw, sh), won);
+            if loose {
+                let at = Vec2::new(x + sw * 0.5, r.min.y + 6.0 + sh - 1.0);
+                super::council::coin(cx.list, at, 4.0);
+            }
         }
         slim_words(cx, r, r.min.y + 24.0);
         let tap = tracker_taps(cx);
@@ -933,15 +952,28 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
             &line,
             TextStyle::new(line_size, Face::Regular, theme::IVORY),
         );
+        if let Some(words) = loose_words(cx.world) {
+            let at = Rect::new(
+                x + 15.0,
+                ly + line_size * 1.35,
+                r.max.x - x - 22.0,
+                line_size * 1.35,
+            );
+            let st = TextStyle::new(line_size, Face::Italic, theme::IVORY);
+            cx.label(at, &words, st);
+        }
         x
     };
     let gap = (r.max.x - 8.0 - shields_x) / count as f32;
     let sw = (gap - 4.0).min(24.0);
     let sh = sw * 1.25;
     let y = r.min.y + h - sh - 9.0;
-    for (i, won) in people.into_iter().enumerate() {
+    for (i, (won, loose)) in people.into_iter().enumerate() {
         let c = shields_x + gap * (i as f32 + 0.5);
         ornament::lion_shield(cx.list, Rect::new(c - sw * 0.5, y, sw, sh), won);
+        if loose {
+            super::council::coin(cx.list, Vec2::new(c, y + sh - 2.0), sw * 0.26);
+        }
     }
     // The rest of the plate opens the council.
     let above = Rect::new(r.min.x, r.min.y, r.w(), h);

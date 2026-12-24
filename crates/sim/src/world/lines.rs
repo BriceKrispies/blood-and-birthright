@@ -67,6 +67,23 @@ const fn to_hugh(speaker: PersonId, when: &'static [Cond], text: &'static str, s
 const fn talk(with: PersonId, topic: T) -> Action {
     Action::Talk { with, topic }
 }
+// What of Edric's doing a grown son may hold against him, or for him.
+const ALDREN_PROVEN: Cond = Knows(person::EDRIC, &ClaimAtLeast(Subject::Aldren, Claim::Proven));
+/// His aunt knows that something was put away, and has told him.
+const PUT_AWAY: Cond = Knows(person::YSABEL, &Heard(H::Concealed));
+/// Edric named Beran and never made it good.
+const BERAN_UNPROVED: Cond = All(&[
+    Knows(person::EDRIC, &ClaimAtLeast(Subject::Beran, Claim::Accused)),
+    Not(&Knows(
+        person::EDRIC,
+        &ClaimAtLeast(Subject::Beran, Claim::Proven),
+    )),
+]);
+/// The mason was refused, and still lives to be met.
+const MASONS_TURNED_AWAY: Cond = All(&[
+    Flag(F::MasonsRefused),
+    Not(&Knows(person::EDRIC, &Dead(person::MASON))),
+]);
 const fn promise(to: PersonId, term: Term) -> Action {
     Action::Promise { to, term }
 }
@@ -303,8 +320,8 @@ pub(crate) const LINES: &[Line] = &[
     ),
     to_edric(
         YSABEL,
-        &[After(M::Lent1463)],
-        "Hugh asked me why the bridge matters. I talked for an hour and he fell asleep. You try.",
+        &[After(M::Lent1463), Not(&After(M::Years1465))],
+        "Young Hugh asked me why the bridge matters. I talked for an hour and he fell asleep. You try.",
         &[act(
             "He'll have to know before we're gone.",
             "“Then leave him the papers where a man would find them.”",
@@ -457,14 +474,14 @@ pub(crate) const LINES: &[Line] = &[
             ),
             act(
                 "If Maud wants grain, can we bear it?",
-                "“If we eat plainly and Hugh's tutor waits till spring. Yes. I'll tell the tenants myself.” The keys go on the table between you. “All of them. The archive too.”",
+                "“If we eat plainly and young Hugh's tutor waits till spring. Yes. I'll tell the tenants myself.” The keys go on the table between you. “All of them. The archive too.”",
                 Action::Persuade {
                     who: ELINOR,
                     topic: T::Grain,
                 },
             ),
             say(
-                "How is Hugh?",
+                "How is young Hugh?",
                 "“He drew a heron with four legs and won't be corrected.”",
             ),
         ],
@@ -513,11 +530,21 @@ pub(crate) const LINES: &[Line] = &[
     ),
     to_edric(
         ELINOR,
-        &[WARDEN],
-        "The town has you all day. Hugh and I have you for the length of one candle. Sit.",
+        &[WARDEN, Not(&After(M::Years1465))],
+        "The town has you all day. Young Hugh and I have you for the length of one candle. Sit.",
         &[act(
             "One candle. I'm not moving.",
             "She tells you about the four-legged heron, at length, and nobody wants anything.",
+            talk(ELINOR, T::Winter),
+        )],
+    ),
+    to_edric(
+        ELINOR,
+        &[WARDEN, After(M::Years1465)],
+        "The town has had you all day. I have saved one candle. Sit.",
+        &[act(
+            "One candle. I'm not moving.",
+            "She talks of nothing that needs a seal, and watches that you are listening.",
             talk(ELINOR, T::Winter),
         )],
     ),
@@ -559,7 +586,7 @@ pub(crate) const LINES: &[Line] = &[
     // Young Hugh.
     to_edric(
         HUGH_VALE,
-        &[],
+        &[Not(&After(M::Lent1463))],
         "Is a Warden more than a lord? Aunt Ysa says no and the herald says it depends who's asking.",
         &[
             say(
@@ -679,6 +706,288 @@ pub(crate) const LINES: &[Line] = &[
             "Say what you like. I'll write it down.",
             "“Write this: your grandfather asked me to keep a quiet count. I kept two.”",
             talk(BERAN, T::Charter),
+        )],
+    ),
+    // The boy, who asks whose bridge it is. He is said to be asked by the card of the years between, and here he
+    // can be talked to in person while he is young enough to ask.
+    to_edric(
+        HUGH_VALE,
+        &[After(M::Lent1463), Not(&After(M::Years1465))],
+        "Whose bridge is it? Everyone says it is ours, and then they talk about something else.",
+        &[
+            say(
+                "The house's. Your grandfather built the piers.",
+                "\u{201c}So why does nobody finish the sentence when I ask about him?\u{201d}",
+            ),
+            say(
+                "Ask me when you are older.",
+                "\u{201c}How much older? Give me the day and I'll scratch it on the door.\u{201d}",
+            ),
+        ],
+    ),
+    to_edric(
+        HUGH_VALE,
+        &[After(M::Years1465), Not(&After(M::Years1473))],
+        "If one man counts the bridge money, who counts him?",
+        &[
+            say(
+                "Somebody ought to. Often nobody does.",
+                "\u{201c}I'll do it, when I'm let.\u{201d}",
+            ),
+            say(
+                "Ask your mother. She keeps the keys.",
+                "\u{201c}I did. She asked what I would do with the answer.\u{201d}",
+            ),
+        ],
+    ),
+    // Hugh, grown, with his father in the house. Each beat is offered only for what Edric really did, and only
+    // where the house would know of it.
+    to_edric(
+        HUGH_VALE,
+        &[
+            After(M::Years1473),
+            Knows(EDRIC, &ClaimAtLeast(Subject::Beran, Claim::Accused)),
+            Not(&Knows(EDRIC, &ClaimAtLeast(Subject::Beran, Claim::Proven))),
+        ],
+        "You called Beran a thief and could not make it stick. Mother says you were right. Aunt Ysa says you were early. Which?",
+        &[
+            say(
+                "Early. I had a loss and wanted a thief.",
+                "\u{201c}Then I'll keep my mouth shut until I have two papers on the table.\u{201d}",
+            ),
+            say(
+                "Right. Being right did not carry it.",
+                "\u{201c}It's a poor sort of right, Father.\u{201d}",
+            ),
+        ],
+    ),
+    to_edric(
+        HUGH_VALE,
+        &[
+            After(M::Years1473),
+            Knows(EDRIC, &ClaimAtLeast(Subject::Beran, Claim::Proven)),
+        ],
+        "You had it proved on Beran's nephew, and Holt's wagons still go by the gate. Is that what you wanted?",
+        &[
+            say(
+                "It is what I could get.",
+                "\u{201c}And the rest is waiting for somebody.\u{201d} He does not say who.",
+            ),
+            say(
+                "I wanted it known. It is known.",
+                "\u{201c}Known. Piers Holt still lifts his hat to Mother.\u{201d}",
+            ),
+        ],
+    ),
+    to_edric(
+        HUGH_VALE,
+        &[
+            After(M::Years1473),
+            Knows(EDRIC, &Promise(P::Tolls, S::Kept)),
+            Not(&Knows(EDRIC, &Dead(person::BERAN))),
+        ],
+        "Lord Beran says you are a man of your word. He says it often, and always to me.",
+        &[
+            say(
+                "I gave it. I kept it.",
+                "\u{201c}He means me to hear that it is my turn next.\u{201d}",
+            ),
+            say(
+                "Take care when that man praises you.",
+                "\u{201c}I had noticed he only does it standing close.\u{201d}",
+            ),
+        ],
+    ),
+    to_edric(
+        HUGH_VALE,
+        &[
+            After(M::Years1473),
+            Knows(EDRIC, &Promise(P::Tolls, S::Broken)),
+            Not(&Knows(EDRIC, &Dead(person::BERAN))),
+        ],
+        "Lord Beran still tells people you promised him the tolls. He adds nothing. He just stops there.",
+        &[
+            say(
+                "I did promise. I did not pay.",
+                "\u{201c}So the account will come in one day. I expect it will come to me.\u{201d}",
+            ),
+            say(
+                "Let him tell it.",
+                "\u{201c}He does. That was rather my point.\u{201d}",
+            ),
+        ],
+    ),
+    // The last talk. What the boy has not said is the one thing of Edric's doing that weighs on him most; each
+    // of the beats below shuts out the ones after it.
+    to_edric(
+        HUGH_VALE,
+        &[
+            After(M::Years1473),
+            Spoke(T::Aldren),
+            Not(&Spoke(T::Winter)),
+            ALDREN_PROVEN,
+        ],
+        "You let them prove it on your own father. I keep asking myself whether I could do that to mine.",
+        &[
+            act(
+                "He had done it. My silence would not have undone it.",
+                "\u{201c}No.\u{201d} He is a long while at the window. \u{201c}I'd want you to leave me less to prove.\u{201d}",
+                talk(HUGH_VALE, T::Winter),
+            ),
+            act(
+                "I hope you never need to.",
+                "\u{201c}That isn't an answer.\u{201d} He waits, and takes it anyway.",
+                talk(HUGH_VALE, T::Winter),
+            ),
+        ],
+    ),
+    to_edric(
+        HUGH_VALE,
+        &[
+            After(M::Years1473),
+            Spoke(T::Aldren),
+            Not(&Spoke(T::Winter)),
+            Not(&ALDREN_PROVEN),
+            PUT_AWAY,
+        ],
+        "Aunt Ysa says you put something away where nobody would read it. When it comes to me, shall I leave it there?",
+        &[
+            act(
+                "Leave it. Let it end with me.",
+                "\u{201c}You're asking me to be you.\u{201d} Then, after a moment: \u{201c}I'll see if I can.\u{201d}",
+                talk(HUGH_VALE, T::Winter),
+            ),
+            act(
+                "No. Be braver about it than I was.",
+                "He nods, and finds something to do with his hands. \u{201c}You could still start.\u{201d}",
+                talk(HUGH_VALE, T::Winter),
+            ),
+        ],
+    ),
+    to_edric(
+        HUGH_VALE,
+        &[
+            After(M::Years1473),
+            Spoke(T::Aldren),
+            Not(&Spoke(T::Winter)),
+            Not(&ALDREN_PROVEN),
+            Not(&PUT_AWAY),
+            BERAN_UNPROVED,
+        ],
+        "When you named Beran, I told people you could prove it. I told a great many people.",
+        &[
+            act(
+                "I thought I could.",
+                "\u{201c}So did I. That is what I can't get past.\u{201d}",
+                talk(HUGH_VALE, T::Winter),
+            ),
+            act(
+                "You should not have had to answer for me.",
+                "\u{201c}Who else was going to?\u{201d}",
+                talk(HUGH_VALE, T::Winter),
+            ),
+        ],
+    ),
+    to_edric(
+        HUGH_VALE,
+        &[
+            After(M::Years1473),
+            Spoke(T::Aldren),
+            Not(&Spoke(T::Winter)),
+            Not(&ALDREN_PROVEN),
+            Not(&PUT_AWAY),
+            Not(&BERAN_UNPROVED),
+            MASONS_TURNED_AWAY,
+        ],
+        "The mason won't meet my eye. No paper, no debt. Did you believe that, or only say it?",
+        &[
+            act(
+                "I believed the chest was low.",
+                "\u{201c}He had still done the work.\u{201d}",
+                talk(HUGH_VALE, T::Winter),
+            ),
+            act(
+                "I said it. I have thought about it since.",
+                "\u{201c}You could say that to him. He's only at Oakwood.\u{201d}",
+                talk(HUGH_VALE, T::Winter),
+            ),
+        ],
+    ),
+    to_edric(
+        HUGH_VALE,
+        &[
+            After(M::Years1473),
+            Spoke(T::Aldren),
+            Not(&Spoke(T::Winter)),
+            Not(&ALDREN_PROVEN),
+            Not(&PUT_AWAY),
+            Not(&BERAN_UNPROVED),
+            Not(&MASONS_TURNED_AWAY),
+            Flag(F::FerrymanPensioned),
+        ],
+        "The ferryman told me once that you were a kind man. He had a fire from you. Are you?",
+        &[
+            act(
+                "He was cold. It was twenty-four gold.",
+                "\u{201c}He didn't count it in gold.\u{201d}",
+                talk(HUGH_VALE, T::Winter),
+            ),
+            act(
+                "I try to be, where it can be paid for.",
+                "\u{201c}And where it can't?\u{201d} He truly wants to know, and you have nothing ready.",
+                talk(HUGH_VALE, T::Winter),
+            ),
+        ],
+    ),
+    to_edric(
+        HUGH_VALE,
+        &[
+            After(M::Years1473),
+            Spoke(T::Aldren),
+            Not(&Spoke(T::Winter)),
+            Not(&ALDREN_PROVEN),
+            Not(&PUT_AWAY),
+            Not(&BERAN_UNPROVED),
+            Not(&MASONS_TURNED_AWAY),
+            Not(&Flag(F::FerrymanPensioned)),
+        ],
+        "You have never told me whether you wanted it. The house, the bridge, any of it.",
+        &[
+            act(
+                "It was not a thing I was asked.",
+                "\u{201c}Nor will I be.\u{201d} It is not quite a complaint.",
+                talk(HUGH_VALE, T::Winter),
+            ),
+            act(
+                "Some mornings. Not the bridge.",
+                "He almost laughs. \u{201c}I'd have the bridge. Don't tell Mother.\u{201d}",
+                talk(HUGH_VALE, T::Winter),
+            ),
+        ],
+    ),
+    to_edric(
+        HUGH_VALE,
+        &[After(M::Years1473), Not(&Spoke(T::Aldren))],
+        "Mother wants you at table, and she will not ask twice. Are you coming?",
+        &[
+            say(
+                "Go up. I'll follow.",
+                "\u{201c}She says you always say that.\u{201d}",
+            ),
+            act(
+                "Sit a moment. What have you not said?",
+                "He looks at the door, and then he shuts it.",
+                talk(HUGH_VALE, T::Aldren),
+            ),
+        ],
+    ),
+    to_edric(
+        HUGH_VALE,
+        &[After(M::Years1473), Spoke(T::Aldren), Spoke(T::Winter)],
+        "Supper will be cold by now, and Mother will know whose fault.",
+        &[say(
+            "Come on, then.",
+            "He holds the door for you. He does not usually.",
         )],
     ),
     // Rolf.
@@ -1062,7 +1371,7 @@ pub(crate) const LINES: &[Line] = &[
         "You've got it now. If they ask who gave it you, you found it floating.",
         &[say(
             "What was the heron mark?",
-            "“The man who had those purses showed a little ring. Never gave a name. Didn't need to.”",
+            "“The man who had those purses showed me a seal, a little heron cut in it. Never gave a name. Didn't need to.”",
         )],
     ),
     to_edric(
@@ -1261,7 +1570,7 @@ pub(crate) const LINES: &[Line] = &[
     to_hugh(
         PIERS,
         &[Not(&Spoke(T::Charter))],
-        "Lord Hugh. My firm carried for your grandfather and was never paid in full. The charter says the carrier holds the toll until it is. I have been patient for fifteen years.",
+        "Lord Hugh. My firm carried for your grandfather and was never paid in full. The charter says the carrier holds the toll until it is. I have been patient since the year of the flood.",
         &[
             act(
                 "Say your claim in full. I'll hear it.",
@@ -1329,6 +1638,14 @@ mod tests {
                 && (before.is_none_or(|p| p == ' ')
                     || (after.is_none_or(|n| *n == ' ') && before.is_some_and(|p| ".?!,".contains(p))))
         })
+    }
+
+    /// Every line can be answered: a beat with nothing to say back reads as broken.
+    #[test]
+    fn every_line_has_something_to_say_back() {
+        for l in LINES {
+            assert!(!l.says.is_empty(), "{}", l.text);
+        }
     }
 
     #[test]

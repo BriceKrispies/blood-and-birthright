@@ -466,6 +466,24 @@ fn the_herald_does_not_say_again_at_the_next_place_what_was_heard_at_the_last() 
 }
 
 #[test]
+fn a_notice_does_not_outlive_the_night() {
+    let mut world = World::new(1);
+    let mut ui = Ui::new();
+    ui.enter_game();
+    ui.frame(&input(vec![]), &world, phone());
+    ui.sel.news = vec!["Lady Ysabel Vale gave you her sealed letter.".into()];
+    ui.frame(&input(vec![]), &world, phone());
+    assert!(!ui.sel.news.is_empty());
+    world.advance(17 * 60);
+    ui.frame(&input(vec![]), &world, phone());
+    assert!(
+        ui.sel.news.iter().all(|n| !n.contains("sealed letter")),
+        "{:?}",
+        ui.sel.news
+    );
+}
+
+#[test]
 fn between_places_the_street_offers_nothing() {
     let mut world = World::new(1);
     let mut ui = Ui::new();

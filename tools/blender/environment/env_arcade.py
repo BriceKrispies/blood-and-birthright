@@ -481,7 +481,9 @@ def walls(mb):
     for x in rear[1:-1:2]:
         y, z = 1.95, REAR_Z - 0.42
         mb.box("iron", (x, y + 0.22, REAR_Z - 0.30), 0.05, 0.05, 0.22)
-        mb.box("glow_window", (x, y, z), 0.14, 0.28, 0.14)
+        mb.shell("flame", (x, y - 0.13, z), [(0.03, 0.0), (0.058, 0.06), (0.062, 0.15), (0.045, 0.23), (0.0, 0.27)], 8,
+                 (1.0, 1.0, 1.0))
+        mb.box("iron", (x, y - 0.155, z), 0.18, 0.03, 0.18)
         for sx in (-1, 1):
             for sz in (-1, 1):
                 mb.box("iron", (x + sx * 0.08, y, z + sz * 0.08), 0.022, 0.34, 0.022)
@@ -515,6 +517,7 @@ def hang(mb, key, top, right, width, height, point=0.0, notch=0.0, fringe=True, 
             b, c, d = a + 1, a + cols + 2, a + cols + 1
             tris += [(a, c, b), (a, d, c)]
     old, mb.shade = mb.shade, None
+    was, mb.motion = mb.motion, "wind_"
     mb.mesh(key, verts, tris, uvs=uvs, tint=tint)
     if fringe:
         n = int(width / 0.022)
@@ -524,6 +527,7 @@ def hang(mb, key, top, right, width, height, point=0.0, notch=0.0, fringe=True, 
             ln = 0.07 + 0.015 * (i % 3)
             w = mul(right, 0.008)
             mb.face("gold", [sub(sub(p, w), (0, ln, 0)), sub(add(p, w), (0, ln, 0)), add(p, w), sub(p, w)])
+    mb.motion = was
     if rod:
         a = add(top, mul(right, -width / 2 - 0.08))
         b = add(top, mul(right, width / 2 + 0.08))

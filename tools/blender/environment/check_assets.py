@@ -42,7 +42,7 @@ def check_moving(name, doc, failures):
             continue
         if not os.path.exists(os.path.join(ASSET_DIR, os.path.basename(e["file"]))):
             failures.append(f"{where}: no file")
-        if ("axis" in e) == ("end" in e):
+        if not e.get("pecks") and ("axis" in e) == ("end" in e):
             failures.append(f"{where}: needs an axis or an end position, and not both")
         if "axis" in e and abs(math.hypot(*e["axis"]) - 1.0) > 0.01:
             failures.append(f"{where}: axis is not a unit vector")

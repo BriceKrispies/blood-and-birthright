@@ -26,38 +26,38 @@
   },
   "heron_bridge_1": {
    "file": "assets/environment/heron_bridge_1.glb",
-   "triangles": 72822,
-   "bytes": 3413204,
+   "triangles": 70649,
+   "bytes": 3379904,
    "instances": 1
   },
   "heron_bridge_2": {
    "file": "assets/environment/heron_bridge_2.glb",
-   "triangles": 15230,
-   "bytes": 1382656,
+   "triangles": 17343,
+   "bytes": 1413908,
    "instances": 1
   },
   "heron_bridge_autumn_1": {
    "file": "assets/environment/heron_bridge_autumn_1.glb",
-   "triangles": 1579,
-   "bytes": 87228,
+   "triangles": 1578,
+   "bytes": 87184,
    "instances": 1
   },
   "heron_bridge_later_1": {
    "file": "assets/environment/heron_bridge_later_1.glb",
-   "triangles": 21928,
-   "bytes": 1860176,
+   "triangles": 21935,
+   "bytes": 1871716,
    "instances": 1
   },
   "heron_bridge_spring_autumn_1": {
    "file": "assets/environment/heron_bridge_spring_autumn_1.glb",
-   "triangles": 970,
-   "bytes": 56320,
+   "triangles": 780,
+   "bytes": 17768,
    "instances": 2
   },
   "heron_bridge_spring_autumn_winter_1": {
    "file": "assets/environment/heron_bridge_spring_autumn_winter_1.glb",
-   "triangles": 5400,
-   "bytes": 419476,
+   "triangles": 5387,
+   "bytes": 419292,
    "instances": 3
   },
   "heron_bridge_tuft_flowers": {
@@ -74,8 +74,8 @@
   },
   "heron_bridge_winter_1": {
    "file": "assets/environment/heron_bridge_winter_1.glb",
-   "triangles": 7028,
-   "bytes": 373124,
+   "triangles": 6970,
+   "bytes": 367764,
    "instances": 1
   },
   "tree_a": {
@@ -8295,9 +8295,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 163555,
+  "instanced_triangles": 163502,
   "limit_triangles": 300000,
-  "total_bytes": 6851536,
+  "total_bytes": 6861028,
   "limit_total_bytes": 8388608
  }
 }

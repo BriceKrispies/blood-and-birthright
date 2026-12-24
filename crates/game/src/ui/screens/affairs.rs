@@ -88,7 +88,11 @@ fn waiting_words(w: &World, pick: usize) -> (Option<DecisionId>, usize, Vec<Stri
         None => d.prompt.clone(),
     };
     // Where is on the ride button, or is where the player stands.
-    let lines = vec![format!("{}, by {}.", d.title, d.deadline.date()), asked];
+    let mut lines = vec![format!("{}, by {}.", d.title, d.deadline.date()), asked];
+    if w.player_spot != d.at {
+        let holding = bb_sim::ids::place_name(d.at.place());
+        lines.push(format!("Go yourself and {holding} will think the better of you."));
+    }
     (Some(id), open.len(), lines)
 }
 
@@ -212,6 +216,8 @@ pub fn answers(cx: &Cx<'_>, id: DecisionId) -> Vec<Opt> {
             let mut o = kit::act(cx, c.label.clone(), action);
             o.note = if let Some(why) = c.needs.iter().find_map(|need| unmet(w, need)) {
                 format!("{} {why}", c.cost)
+            } else if away && c.rider {
+                format!("{} A rider can carry it.", c.cost)
             } else if away {
                 format!("{} Settle it in person.", c.cost)
             } else {

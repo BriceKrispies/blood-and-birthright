@@ -26,9 +26,29 @@ pub struct Quality {
     pub mirror: f32,
     /// Frames for which that picture is kept before it is drawn again.
     pub mirror_age: u32,
+    /// How many of the nearest flames light what is about them, at most `LAMPS`.
+    pub lamps: usize,
 }
+/// As many as the shader has room for.
+const LAMPS: usize = 6;
+/// Frames in a row over this many seconds each are slow.
+const SLOW: f32 = 1.0 / 28.0;
+/// How many slow frames, less the quick ones between them, lower the quality by a step.
+const PATIENCE: f32 = 90.0;
 impl Quality {
+    /// A phone, or a browser that has only WebGL2.
     pub const PHONE: Self = Quality {
+        scale: 0.7,
+        shadow_size: 1024,
+        samples: 4,
+        near_shadows: 9.0,
+        far_shadows: 70.0,
+        mirror: 0.22,
+        mirror_age: 3,
+        lamps: 3,
+    };
+    /// A browser with WebGPU on a large screen.
+    pub const BROWSER: Self = Quality {
         scale: 0.7,
         shadow_size: 1024,
         samples: 4,
@@ -36,6 +56,7 @@ impl Quality {
         far_shadows: 70.0,
         mirror: 0.3,
         mirror_age: 2,
+        lamps: 4,
     };
     pub const DESKTOP: Self = Quality {
         scale: 1.0,
@@ -45,7 +66,32 @@ impl Quality {
         far_shadows: 110.0,
         mirror: 0.5,
         mirror_age: 1,
+        lamps: LAMPS,
     };
+
+    /// Where to begin. `short_side` is that of the window in points, not pixels.
+    pub fn start(browser: bool, webgl: bool, short_side: f32) -> Self {
+        match browser {
+            false => Self::DESKTOP,
+            true if webgl || short_side < 600.0 => Self::PHONE,
+            true => Self::BROWSER,
+        }
+    }
+
+    /// The next cheaper picture, if there is one: first water that shows only the sky, then fewer pixels.
+    fn lower(self) -> Option<Self> {
+        if self.mirror > 0.0 {
+            Some(Self { mirror: 0.0, ..self })
+        } else if self.scale > 0.6 {
+            Some(Self {
+                scale: self.scale * 0.8,
+                lamps: self.lamps.min(3),
+                ..self
+            })
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -204,17 +250,18 @@ struct FrameData {
     ground_color: Vec4,
     shadow: Vec4,
     mirror_view_proj: Mat4,
-    /// x: the height of the water, y: 1 if its mirror was drawn.
+    /// x: the height of the water, y: 1 if its mirror was drawn, z: how many lamps follow.
     water: Vec4,
+    /// Where the nearest flames are, and in `w` how brightly they shine.
+    lamps: [Vec4; LAMPS],
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct Instance {
     pub transform: Mat4,
-    /// Colour multiplier, and in `w` how far soft vertices move in the wind, in metres (below 0: the
-    /// vertex colours are the thing's own, not shade painted into the set); on a
-    /// person, how far they have aged since they were painted, 0 to 1.
+    /// Colour multiplier, and in `w` how far a person has aged since they were painted, 0 to 1 (below 0: the vertex
+    /// colours are the thing's own, not shade painted into the set).
     pub tint: Vec4,
 }
 impl Instance {
@@ -245,6 +292,8 @@ pub struct GpuModel {
     max: Vec3,
     /// The box of its water, if it has any.
     water: Option<(Vec3, Vec3)>,
+    /// Its flames, each with its strength.
+    lamps: Vec<Vec4>,
 }
 /// Instances of one model. A skinned character has its own set, because the bones differ.
 pub struct Batch {
@@ -300,6 +349,10 @@ pub struct Renderer {
     pub draw_calls: u32,
     /// The view the mirror was last drawn from, and how many frames ago.
     mirrored: Option<(Mat4, u32)>,
+    /// Slow frames of late, less the quick ones; below 0, frames still to wait before counting again.
+    slow: f32,
+    /// Of the window, in pixels.
+    size: (u32, u32),
 }
 
 /// What every world pass binds first.
@@ -360,6 +413,33 @@ fn image(binding: u32) -> wgpu::BindGroupLayoutEntry {
         count: None,
     }
 }
+/// Metres beyond which nobody asks after a flame.
+const LAMP_RANGE: f32 = 40.0;
+
+/// Where a model burns: one lamp for flames that stand together, the brighter the larger they are.
+fn flames(m: &Model) -> Vec<Vec4> {
+    let mut found: Vec<(Vec3, Vec3)> = Vec::new();
+    let points = m
+        .primitives
+        .iter()
+        .filter(|p| m.materials[p.material].name == "flame")
+        .flat_map(|p| &p.vertices)
+        .map(|v| Vec3::from(v.position));
+    for p in points {
+        match found
+            .iter_mut()
+            .find(|(min, max)| (*min - 0.45).cmple(p).all() && (*max + 0.45).cmpge(p).all())
+        {
+            Some((min, max)) => (*min, *max) = (min.min(p), max.max(p)),
+            None => found.push((p, p)),
+        }
+    }
+    found
+        .iter()
+        .map(|(min, max)| ((*min + *max) / 2.0).extend((0.25 + 3.5 * (*max - *min).max_element()).min(1.4)))
+        .collect()
+}
+
 fn sampling(binding: u32, kind: wgpu::SamplerBindingType) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
@@ -627,12 +707,15 @@ impl Renderer {
             drawn_triangles: 0,
             draw_calls: 0,
             mirrored: None,
+            slow: 0.0,
+            size,
             device,
             queue,
         }
     }
 
     pub fn resize(&mut self, size: (u32, u32)) {
+        self.size = size;
         self.mirrored = None;
         self.target = Target::new(
             &self.device,
@@ -642,6 +725,28 @@ impl Renderer {
             size,
             self.quality,
         );
+    }
+
+    /// Told how long the last frame took, gives up some of the picture where the machine cannot keep pace.
+    pub fn pace(&mut self, seconds: f32) {
+        // A single long stop is loading, or another window, and says nothing of the drawing.
+        if seconds > 0.2 {
+            return;
+        }
+        self.slow = match () {
+            _ if self.slow < 0.0 => self.slow + 1.0,
+            _ if seconds > SLOW => self.slow + 1.0,
+            _ => (self.slow - 1.0).max(0.0),
+        };
+        if self.slow >= PATIENCE {
+            // The new picture gets a longer trial than the first: no flickering from level to level.
+            self.slow = -2.0 * PATIENCE;
+            if let Some(q) = self.quality.lower() {
+                log::info!("slow frames: {q:?}");
+                self.quality = q;
+                self.resize(self.size);
+            }
+        }
     }
 
     pub fn add_model(&mut self, m: &Model) -> usize {
@@ -661,6 +766,7 @@ impl Renderer {
                     .iter()
                     .any(|c| x.name.contains(c));
                 let finish = surface::finish(&x.name);
+                let name = surface::plain(&x.name);
                 let data = [
                     Vec4::from(x.base),
                     Vec3::from(x.emissive).extend(x.cutoff),
@@ -673,13 +779,18 @@ impl Renderer {
                             _ if x.name.ends_with("_skin") => 3.0,
                             _ if ["_hair", "_beard", "_lashes"].iter().any(|n| x.name.ends_with(n)) => 4.0,
                             _ if x.name.ends_with("_eyes") => 5.0,
-                            _ if ["window", "glass", "glow_window"].contains(&x.name.as_str()) => 6.0,
+                            _ if ["window", "glass", "glow_window"].contains(&name) => 6.0,
+                            _ if surface::PAINTED.contains(&name) => 7.0,
+                            _ if x.name.starts_with("wet_") => 8.0,
+                            _ if x.name == "flame" => 9.0,
+                            _ if x.name == "smoke" => 10.0,
                             _ => 0.0,
                         },
                         cloth as u32 as f32,
                     ),
                     finish.grain,
                     finish.wear,
+                    Vec4::new(surface::motion(&x.name), 0.0, 0.0, 0.0),
                 ];
                 let buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                     label: Some(&x.name),
@@ -724,6 +835,7 @@ impl Renderer {
             materials,
             min: m.min,
             max: m.max,
+            lamps: flames(m),
             water: m
                 .primitives
                 .iter()
@@ -855,6 +967,7 @@ impl Renderer {
         let mirrored = self.mirrored.is_some();
         let mirror_view_proj = self.mirrored.map_or(mirror_view_proj, |(from, _)| from);
         mirror = mirror.filter(|_| kept.is_none());
+        let (lamps, count) = self.nearest_lamps(camera.eye + forward * 3.0, light.day);
         let data = FrameData {
             view_proj,
             inv_view_proj: view_proj.inverse(),
@@ -871,7 +984,8 @@ impl Renderer {
                 light.snow,
             ),
             mirror_view_proj,
-            water: Vec4::new(level, mirrored as u32 as f32, 0.0, 0.0),
+            water: Vec4::new(level, mirrored as u32 as f32, count as f32, 0.0),
+            lamps,
         };
         self.queue.write_buffer(&self.shared.frame, 0, bytes_of(&data));
         if mirror.is_some() {
@@ -980,6 +1094,36 @@ impl Renderer {
         self.queue.submit([encoder.finish()]);
         self.drawn_triangles = triangles;
         self.draw_calls = calls;
+    }
+
+    /// The flames nearest to a point. The farthest of them grows as it comes nearer, so that none is lit at a stroke.
+    fn nearest_lamps(&self, to: Vec3, day: f32) -> ([Vec4; LAMPS], usize) {
+        let mut all: Vec<(f32, Vec4)> = self
+            .batches
+            .iter()
+            .filter(|b| b.visible)
+            .flat_map(|b| {
+                let lamps = &self.models[b.model].lamps;
+                b.instances.iter().flat_map(move |i| {
+                    lamps
+                        .iter()
+                        .map(|l| i.transform.transform_point3(l.truncate()).extend(l.w))
+                })
+            })
+            .map(|l| (l.truncate().distance(to), l))
+            .filter(|(d, _)| *d < LAMP_RANGE)
+            .collect();
+        all.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let count = self.quality.lamps.min(LAMPS);
+        let end = all.get(count).map_or(LAMP_RANGE, |l| l.0);
+        let mut near = [Vec4::ZERO; LAMPS];
+        for (n, (d, l)) in near.iter_mut().zip(all.iter().take(count)) {
+            // By day a flame is hardly seen beside the sun.
+            *n = l
+                .truncate()
+                .extend(l.w * ((end - d) / 2.5).clamp(0.0, 1.0) * (1.0 - 0.88 * day));
+        }
+        (near, all.len().min(count))
     }
 
     /// Returns the triangles and the calls it took.
@@ -1282,5 +1426,30 @@ mod hours {
             assert!((a.sun_color - b.sun_color).length() < 0.4, "a jump at minute {m}");
             assert!((a.sky - b.sky).length() < 0.05, "a jump at minute {m}");
         }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_slow_machine_gives_up_reflections_first_and_then_pixels_but_never_without_end() {
+        let start = Quality::start(true, true, 1080.0);
+        assert_eq!(
+            start,
+            Quality::PHONE,
+            "WebGL2 begins with the cheap picture on any screen"
+        );
+        assert_eq!(Quality::start(true, false, 390.0), Quality::PHONE);
+        assert_eq!(Quality::start(true, false, 900.0), Quality::BROWSER);
+        let first = start.lower().unwrap();
+        assert_eq!((first.mirror, first.scale), (0.0, start.scale));
+        let mut last = first;
+        let steps = std::iter::from_fn(|| {
+            last = last.lower()?;
+            Some(last)
+        });
+        assert!(steps.take(10).count() < 4);
+        assert!(last.scale >= 0.5, "still legible");
     }
 }

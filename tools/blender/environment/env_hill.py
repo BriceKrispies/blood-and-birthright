@@ -3,6 +3,7 @@ cathedral whose lantern tower tops the skyline. All of it is built to stand on t
 import math
 import random
 
+import env_things
 from env_common import MB, add, sub, mul, norm, cross, planar_uv
 
 FAR_QUAY = -62.0
@@ -153,9 +154,7 @@ def round_tower(mb, x, z, r, top, roof=True, seg=12):
 
 def flag(mb, x, y, z, h=4.5):
     mb.box("iron", (x, y + h / 2, z), 0.14, h, 0.14)
-    pts = [(x, y + h, z), (x, y + h - 1.3, z), (x + 2.6, y + h - 0.9, z + 0.3), (x + 2.4, y + h - 0.2, z + 0.3)]
-    mb.face("paint", pts, tint=(0.55, 0.05, 0.03))
-    mb.face("paint", pts[::-1], tint=(0.55, 0.05, 0.03))
+    env_things.streamer(mb, (x, y + h, z), (x, y + h - 1.3, z), 2.6, (0.99, 0.11), (0.50, 0.04, 0.025), 0.45)
 
 
 def hall(mb, x, z, w, d, wall_top, rise, yaw=0.0):
