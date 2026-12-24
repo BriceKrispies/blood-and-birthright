@@ -158,7 +158,16 @@ pub fn told(cx: &mut Cx<'_>, told: Told) {
                         said: r.text.clone(),
                         answer: r.answer.clone(),
                     };
-                    Opt::new(format!("say-{i}"), r.text.clone(), "", answered)
+                    match &r.action {
+                        Some(action) => {
+                            let mut o = kit::act_then(cx, r.text.clone(), action.clone(), vec![answered]);
+                            if o.enabled {
+                                o.note = "His price comes down.".into();
+                            }
+                            o
+                        }
+                        None => Opt::new(format!("say-{i}"), r.text.clone(), "", answered),
+                    }
                 })
                 .collect();
             (vec![format!("\u{201c}{}\u{201d}", line.text)], replies)

@@ -7,12 +7,13 @@ use super::promises::{Pledge, Status, Term};
 use super::succession::{CharterOption, CharterStatus, Ending, Inheritance, Phase};
 use super::toll::{Claim, Response, Subject};
 use super::{Spot, Trade, World};
+use crate::action::Action;
 use crate::event::EventId;
 use crate::ids::{item, person::*};
-use crate::{EventKind, PersonId};
+use crate::{EventKind, Money, PersonId};
 
 /// One thing one person says.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Line {
     pub who: PersonId,
     pub text: String,
@@ -24,10 +25,12 @@ pub struct Line {
 
 /// One thing the listener may say back to a line, and the answer it gets. Both are fixed by the world when the
 /// line is made, so the same line gives the same answer to the same reply.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Retort {
     pub text: String,
     pub answer: String,
+    /// What saying it does, where it does something: a paper laid before Holt.
+    pub action: Option<Action>,
 }
 
 const SETTLEMENT: &str = "The settlement of Heron Bridge";
@@ -53,6 +56,7 @@ fn with_retorts(mut l: Line, retorts: &[(&str, &str)]) -> Line {
         .map(|(text, answer)| Retort {
             text: (*text).to_string(),
             answer: (*answer).to_string(),
+            action: None,
         })
         .collect();
     l
@@ -257,9 +261,12 @@ impl World {
     }
 
     /// The company's claim, made out of what Edric really did. Each beat may be answered: Hugh has two or three
-    /// things to say back, and what Piers says in return rests on what Hugh holds and what the house did.
+    /// things to say back, and what Piers says in return rests on what Hugh holds and what the house did. Piers
+    /// is Beran's nephew, and argues for a fee: nothing he offers is anything the rules cannot carry out.
     pub fn company_claim(&self) -> Vec<Line> {
-        let holds_register = charter::case(self).has_register;
+        let case = charter::case(self);
+        let price = case.price.whole_gold();
+        let uncle_lives = self.living(BERAN);
         let mut out = vec![with_retorts(
             line(
                 PIERS,
@@ -269,15 +276,13 @@ impl World {
             &[
                 (
                     "Carried what, and to where?",
-                    "Stone for the middle piers, my lord, and the timber for the staging. Ask any carter who used the road that year.",
+                    "Stone for the middle piers, and timber for the staging. In the flood year nobody stopped to count my carts, which has been my misfortune.",
                 ),
                 (
-                    "Show me the sum you say is unpaid.",
-                    if holds_register {
-                        "It is in the guild's register under my firm's name, and you hold the register. Read it there."
-                    } else {
-                        "It is in my book, and my book is at the booth. Come and count it."
-                    },
+                    "Name the sum you say is unpaid.",
+                    &format!(
+                        "Sums are for lawyers, my lord. For {price} gold I would forget this one and go."
+                    ),
                 ),
             ],
         )];
@@ -288,76 +293,79 @@ impl World {
         };
         match self.settled(SETTLEMENT) {
             Some((Some(0), e)) => say(
-                "Your father reopened the bridge with two clerks counting and the door open. His own clerks wrote down every penny that crossed.",
+                "Your father put two clerks on the bridge and left the door open. They wrote down every penny that crossed.",
                 vec![e],
                 &[
                     (
-                        "Did they count what your firm carried?",
-                        "They counted what crossed the bridge. What I carried for the piers was never on their slate. That is my complaint.",
+                        "And did any of those pennies come to you?",
+                        "Not one. An honest book is very hard on a man who is owed.",
                     ),
                     (
-                        "Then the clerks' book is an honest one?",
-                        "It was honest about the tolls, and about nothing else.",
+                        "Then his books are clean.",
+                        "From the day he opened them. My stone is older than that.",
                     ),
                 ],
             ),
             Some((Some(1), e)) => say(
-                "Your father left the bridge free and paid for the piers himself. Free is not paid, and my account stayed open.",
+                "Your father took the toll off and carried the piers out of his own rents. A free bridge is not a paid debt.",
                 vec![e],
                 &[
                     (
-                        "Then why not close your account on the free bridge?",
-                        "Because the town said free, and I was not the town.",
+                        "A bridge that takes nothing owes nothing.",
+                        "The bridge, no. The house that owns it is another matter, and I am looking at it.",
                     ),
                     (
-                        "Who paid for the piers, then?",
-                        "Your father did, from his own purse. My carriage was not in that purse, and I have said so for fifteen years.",
+                        "He paid for those piers himself.",
+                        "He paid to keep them standing. That is a later bill than the one for putting them up.",
                     ),
                 ],
             ),
             Some((_, e)) => say(
-                "Your father put the question of the bridge off. It has come to you.",
+                "Your father put the question of the bridge off. It has come down to you with the chairs.",
                 vec![e],
                 &[
                     (
-                        "It has. Then answer for what he left.",
-                        "I answer for my account. The question of the bridge is yours, my lord, and I will wait for your answer at the booth.",
+                        "Then you will wait for my answer as you waited for his.",
+                        "By all means. You will find I wait very comfortably beside a toll box.",
                     ),
                     (
-                        "Then the booth stays as it is until I decide.",
-                        "The booth is mine while you think.",
+                        "Why did you not press him?",
+                        "A man wearing the Warden's chain is a poor man to press.",
                     ),
                 ],
             ),
             None => {
-                if let Some(e) = self.history.iter().rev().find_map(|e| match e.kind {
+                if let Some((honest, e)) = self.history.iter().rev().find_map(|e| match e.kind {
                     EventKind::TollsEnacted { honest, .. } => Some((honest, e.id)),
                     _ => None,
                 }) {
-                    if e.0 {
+                    if honest {
                         say(
-                            "Your father reopened the bridge on an open count.",
-                            vec![e.1],
+                            "Your father opened the bridge again, with the count made where anyone could watch.",
+                            vec![e],
                             &[
                                 (
-                                    "Then his count is the honest one.",
-                                    "It was honest about the tolls. I have never said otherwise.",
+                                    "Then you know what it takes in.",
+                                    "To the penny. So I know it can bear what I am owed.",
                                 ),
-                                ("Then what did your share buy?", "Nothing your father wrote down."),
+                                (
+                                    "Did his count find you owed anything?",
+                                    "It counted carts going over, my lord. Nobody asked it what lay under them.",
+                                ),
                             ],
                         );
                     } else {
                         say(
-                            "Your father reopened the bridge on the old arrangement, and my share went where it always had.",
-                            vec![e.1],
+                            "Your father opened the bridge on the old arrangement, and my carriage money came to me as before.",
+                            vec![e],
                             &[
                                 (
-                                    "Who made the arrangement?",
-                                    "Your father kept it, and his signature was on it, and so was Master Beran's.",
+                                    "Then you have been paid.",
+                                    "In crumbs. I have the patience for crumbs, not the gratitude.",
                                 ),
                                 (
-                                    "Then you were paid the old way.",
-                                    "The old way. Which is to say, not in full.",
+                                    "Who made this arrangement?",
+                                    "It was made before his time. He had the good manners not to disturb it.",
                                 ),
                             ],
                         );
@@ -369,35 +377,36 @@ impl World {
             if p.term != Term::RestoreTolls {
                 continue;
             }
-            let name = &self.people[&p.to].name;
             match p.status {
                 Status::Broken => say(
-                    &format!(
-                        "He promised {name} the tolls and did not deliver them. I know what a Vale's word fetches."
-                    ),
+                    "Your father promised my uncle the tolls and never gave them. We price a Vale's word accordingly.",
                     self.last(|k| matches!(k, EventKind::PromiseBroken { id: i } if *i == id)),
                     &[
                         (
-                            "What is owed is mine now. Name the sum.",
-                            "The tolls, my lord. Restore them and I will count it as paid.",
+                            "At what price?",
+                            "Sixty gold, added to what I would take to go. I am not sentimental about it.",
                         ),
                         (
-                            "A promise my father broke is not my debt.",
-                            "Then it is the house's debt, and you are the house.",
+                            "That lies between him and your uncle.",
+                            if uncle_lives {
+                                "My uncle and I dine on Sundays. He does not keep things to himself."
+                            } else {
+                                "My uncle told it to me often enough. I am his heir in that, at least."
+                            },
                         ),
                     ],
                 ),
                 Status::Kept => say(
-                    &format!("He promised {name} the tolls and kept his word. Keep it for him."),
+                    "Your father promised my uncle the tolls, and gave them. I should like to find the habit runs in the family.",
                     self.last(|k| matches!(k, EventKind::PromiseKept { id: i } if *i == id)),
                     &[
                         (
-                            "Then the tolls stay while the booth stands.",
-                            "They do, while they run. Keep them running.",
+                            "He promised your uncle, not you.",
+                            "My uncle's affairs and mine were never far apart.",
                         ),
                         (
-                            "What did the tolls cost the town?",
-                            "Ask the carters. They paid it, not I.",
+                            "And if I take a different road?",
+                            "Then I shall have met two sorts of Vale.",
                         ),
                     ],
                 ),
@@ -407,28 +416,28 @@ impl World {
         if let Some((option, e)) = self.settled(CREDITOR) {
             let (text, retorts): (&str, [(&str, &str); 2]) = match option {
                 Some(0) => (
-                    "He paid my note for the carriage and kept the receipt. A man does not pay for what was never carried.",
+                    "He paid my note for the carriage and took a receipt. Men do not buy receipts for carts that never came.",
                     [
                         (
-                            "Show me the receipt.",
-                            "It is among his papers, my lord, and it says the carriage was paid for. It is yours to find.",
+                            "He paid to be rid of you.",
+                            "And had it written down that he paid for carriage. I am fond of that part.",
                         ),
                         (
-                            "A payment is not proof the stone was carried.",
-                            "No. It is proof the house thought so, and that was enough for your father to pay.",
+                            "What has become of this receipt?",
+                            "Mine is where a judge can ask to see it.",
                         ),
                     ],
                 ),
                 Some(1) => (
-                    "He sold standing timber sooner than sign anything of mine. He never made me tear up the note.",
+                    "He sold his standing timber to keep me waiting. Waiting is not paying.",
                     [
                         (
-                            "Then the note is still good?",
-                            "It is good against the house. It is in my drawer.",
+                            "You have waited very quietly since.",
+                            "He had a name in this town. You are still getting yours.",
                         ),
                         (
-                            "Why would he sell timber rather than sign?",
-                            "To keep from putting his name to my account.",
+                            "He never signed anything of yours.",
+                            "No. He took a great deal of trouble not to.",
                         ),
                     ],
                 ),
@@ -436,25 +445,25 @@ impl World {
                     "He told me to my face that he owed nothing. I kept the note.",
                     [
                         (
-                            "Then he was right, and you kept paper.",
-                            "I kept the paper, my lord, and he was wrong.",
+                            "Then you had your answer.",
+                            "I had his. I have yet to have a court's.",
                         ),
                         (
-                            "What did he owe you, by your reckoning?",
-                            "The carriage for the first stone. Work the sum yourself.",
+                            "What does this note say?",
+                            "Flood carriage, to Holt and Sons, unpaid. It is very short and very clear.",
                         ),
                     ],
                 ),
                 None => (
-                    "I brought my note to his door, and he never answered it.",
+                    "I brought my note to his door and had no answer.",
                     [
                         (
-                            "I was never told of your note.",
-                            "Then bring it to me now. I am answering for the house.",
+                            "Perhaps he never saw it.",
+                            "It lay with him three weeks, and your father had excellent eyes.",
                         ),
                         (
-                            "Why did you not take it further?",
-                            "I brought it to a Vale. That was the only court I had.",
+                            "Why bring it to the Keep at all?",
+                            "He was out of office and at home. It seemed a neighbourly time.",
                         ),
                     ],
                 ),
@@ -463,17 +472,14 @@ impl World {
         }
         match self.settled(GROWTH) {
             Some((Some(0), e)) => say(
-                "He put his own wagons on the road to be rid of me. I noticed.",
+                "He put his own wagons on the road sooner than hire mine. I noticed.",
                 vec![e],
                 &[
                     (
-                        "Why would he take your carrying trade?",
-                        "To be rid of me, as I said. He had the wagons, and I had the debt.",
+                        "A man may carry his own goods.",
+                        "Forty-five gold on wagons? He must have disliked me very much.",
                     ),
-                    (
-                        "Did his wagons carry the stone?",
-                        "They carried his timber. My stone went by my own carts, and nobody paid for them.",
-                    ),
+                    ("Are our wagons in your way?", "Daily. I lift my hat to them."),
                 ],
             ),
             Some((Some(1), e)) => say(
@@ -481,12 +487,12 @@ impl World {
                 vec![e],
                 &[
                     (
-                        "Was the contract honest?",
-                        "Ready money is honest. The carts were not always.",
+                        "That was for our goods, not your old stone.",
+                        "So it was. Yet one does not hire a carrier one believes to be a cheat.",
                     ),
                     (
-                        "What did the contract say about the stone?",
-                        "That I should carry it. That is why I want paying for it.",
+                        "What did he have for his signature?",
+                        "Thirty gold on the day, and my wagons. He seemed pleased with both.",
                     ),
                 ],
             ),
@@ -494,16 +500,16 @@ impl World {
         }
         match self.settled(PIERS_AGAIN) {
             Some((Some(0), e)) => say(
-                "He mended the middle pier and entered every penny. None of it went to me for the first stone.",
+                "He mended the middle pier and entered every penny. Very tidy, and not one line of it for the first stone.",
                 vec![e],
                 &[
                     (
-                        "Then your claim is for the first stone, and nothing else.",
-                        "For the first stone, and every one that followed it. I have a list.",
+                        "So he could keep a book when he chose.",
+                        "When he chose. I only ask that the son should choose as well.",
                     ),
                     (
-                        "Whose silver mended the pier?",
-                        "The house's, my lord. Every penny of it is in his book.",
+                        "Your claim is older than that book.",
+                        "Considerably. Debts keep, my lord, better than piers do.",
                     ),
                 ],
             ),
@@ -512,48 +518,48 @@ impl World {
                 vec![e],
                 &[
                     (
-                        "Patched with whose stone?",
-                        "Not mine, I grant you. The yard's wagons brought it, and the yard sent the bill.",
+                        "Did you offer to mend it?",
+                        "Nobody asked me. Your house asks very little of a carrier.",
                     ),
                     (
-                        "Then the pier stands, and so does your claim?",
-                        "It stands, and so does my account.",
+                        "A patch is no concern of yours.",
+                        "Whatever holds up my toll concerns me.",
                     ),
                 ],
             ),
             _ => {}
         }
         say(
-            "It was proved that this firm was paid for a load it never carried. One load is not the whole account.",
+            "It was proved that my firm took money for carriage it never did. I grant that much, and it does not touch what we did do.",
             self.proven(Subject::Beran),
             &[
                 (
-                    "Which load? Name it.",
-                    "The stone for the middle piers. The mason's tally has the notches. Ask him.",
+                    "And what did you do?",
+                    "Enough to bring a suit on. The particulars I save for the judge.",
                 ),
                 (
-                    "Then whose account is the rest?",
-                    "The house's, my lord. It was your grandfather's order.",
+                    "You owe this house money, then.",
+                    "Set it against what the house owes me, and see which of us is left standing at the booth.",
                 ),
             ],
         );
         say(
-            "And it was proved your grandfather held silver back in secret. So he knew very well what he owed.",
+            "And it was proved your grandfather held silver back in secret. A man who hides his accounts has something owing in them.",
             self.proven(Subject::Aldren),
             &[
                 (
-                    "He held it back for the piers, not for himself.",
-                    "He held it back, and my firm was not in the piers' account.",
+                    "He spent it on the piers.",
+                    "And who do you suppose brought him the stone?",
                 ),
                 (
-                    "Then you should be thankful it was not all of it.",
-                    "I thank nobody in this house.",
+                    "You helped him hide it.",
+                    "I was asked to be discreet. I am very good at what I am asked.",
                 ),
             ],
         );
         if self.proven(Subject::Beran).is_empty() {
             say(
-                "Your father accused Master Beran before the town and never made it good.",
+                "Your father called my uncle a thief before the town and could not make it good. We have not forgotten the evening.",
                 self.last(|k| {
                     matches!(
                         k,
@@ -565,18 +571,18 @@ impl World {
                 }),
                 &[
                     (
-                        "Then Master Beran's name is not proved.",
-                        "It is not. It is said, which in this town does as well.",
+                        "Perhaps I can make it good.",
+                        "He had more years than you, and more friends. Do try.",
                     ),
                     (
-                        "My father was right to accuse him?",
-                        "He was right to say it. He never put it to a court.",
+                        "I am not my father.",
+                        "No. He at least had met me before he made up his mind.",
                     ),
                 ],
             );
         }
         say(
-            "Master Beran paid sixty gold back into your chest. Call the account lighter; it is not closed.",
+            "My uncle put sixty gold back into your chest. Call the account lighter, not closed.",
             self.last(|k| {
                 matches!(
                     k,
@@ -588,81 +594,150 @@ impl World {
             }),
             &[
                 (
-                    "Then what does he still owe?",
-                    "What he took. Sixty is what he gave back, not what he took.",
+                    "A man repays what he took.",
+                    "An old treasurer would pay a good deal to be let alone. It is not the same thing.",
                 ),
-                (
-                    "So the sixty settles nothing?",
-                    "It settles Beran. It does not settle my firm.",
-                ),
+                if uncle_lives {
+                    (
+                        "Then he can answer for the rest.",
+                        "He is old and sleeps badly. Address yourself to me.",
+                    )
+                } else {
+                    (
+                        "He cannot answer for the rest now.",
+                        "No. So you had better be content with me.",
+                    )
+                },
             ],
         );
-        for (object, text, retorts) in [
+        // The papers. What Hugh can quote from one depends on its having been read, and two of them can be laid
+        // before Holt there and then, which brings his price down as it does anywhere.
+        for (object, text) in [
             (
                 item::FERRY_BOOK,
-                "You have the ferryman's book, I see. A ferryman's sums against a charter.",
-                [
-                    (
-                        "It is a book of sums, not a court's.",
-                        "It is kept at the bridge by the man who took the purses. Read the page.",
-                    ),
-                    (
-                        "Is my firm's name in it?",
-                        "Look for H. and S. It is there, for carriage of stone, one.",
-                    ),
-                ],
+                "I am told you have the ferryman's book. Sums by a man who poles a boat, set against a charter.",
             ),
             (
                 item::GUILD_REGISTER,
-                "That is the guild register you have. My firm's name is in it, and I know what else.",
-                [
-                    (
-                        "What else is in it?",
-                        "My entry, in the clerk's hand, and a margin the clerk wrote afterwards. Ask him about the margin.",
-                    ),
-                    (
-                        "Then the guild will stand by it?",
-                        "The guild stands by what its clerk wrote. Ask the clerk.",
-                    ),
-                ],
+                "You have the guild's register, I hear. You will find my firm in it, properly entered.",
             ),
             (
                 item::MASON_TALLY,
-                "A mason's tally. Take notched sticks to a court and see.",
-                [
-                    (
-                        "What does the tally count?",
-                        "The tally counts three piers' worth of stone. It does not count my carts. Count those yourself.",
-                    ),
-                    (
-                        "Who cut the notches?",
-                        "The yard's men, for the yard. Holt's carts were never notched.",
-                    ),
-                ],
+                "A mason's tally. Notched sticks! By all means take those to a court.",
             ),
             (
                 item::SEALED_ORDER,
-                "And your grandfather's order, with his seal. He was a careful man.",
-                [
-                    (
-                        "What does the order say?",
-                        "I have not read it, my lord. I have only been told that it exists.",
-                    ),
-                    (
-                        "Then it was my grandfather's doing, not my father's.",
-                        "Your grandfather's order, and your father's silence. It comes to the same charter.",
-                    ),
-                ],
+                "And your grandfather's order, under his own seal. He was a careful man.",
             ),
         ] {
-            if self.holder.get(&object) == Some(&self.player) {
-                let mut from =
-                    self.last(|k| matches!(k, EventKind::Obtained { item, .. } if *item == object));
-                if from.is_empty() {
-                    from = self.inherited(Inheritance::Evidence);
-                }
-                say(text, from, &retorts);
+            if self.holder.get(&object) != Some(&self.player) {
+                continue;
             }
+            let mut from = self.last(|k| matches!(k, EventKind::Obtained { item, .. } if *item == object));
+            if from.is_empty() {
+                from = self.inherited(Inheritance::Evidence);
+            }
+            if from.is_empty() {
+                continue;
+            }
+            let read = self.toll.inspected.contains(&object);
+            let retorts: [(&str, &str); 2] = match (object, read) {
+                (item::FERRY_BOOK, true) => [
+                    (
+                        "He wrote your firm on every page.",
+                        "For carriage of stone, I believe. I am obliged to him for saying so.",
+                    ),
+                    (
+                        "Three parts went to a purse marked with a heron.",
+                        "Then ask who wears herons, my lord. It is not my bird.",
+                    ),
+                ],
+                (item::FERRY_BOOK, false) => [
+                    (
+                        "It was written at the bridge, week by week.",
+                        "By a man who wanted paying too.",
+                    ),
+                    ("What do you fear is in it?", "Damp, chiefly."),
+                ],
+                (item::GUILD_REGISTER, true) => [
+                    (
+                        "There is a note in the margin.",
+                        "About a licence. A licence is a fee to the guild. Stone will cross without one.",
+                    ),
+                    ("Entered in the spring of the flood.", "We rose to the occasion."),
+                ],
+                (item::GUILD_REGISTER, false) => [
+                    (
+                        "I have yet to read your entry.",
+                        "Do. My name is spelt correctly.",
+                    ),
+                    (
+                        "The clerk may remember more than he wrote.",
+                        "Clerks remember what they are paid to file.",
+                    ),
+                ],
+                (item::MASON_TALLY, true) => [
+                    (
+                        "No other carrier, it says.",
+                        "The mason hires out wagons of his own. Naturally he saw no others.",
+                    ),
+                    (
+                        "Sticks can be counted.",
+                        "So can years. Where were his sticks all this while?",
+                    ),
+                ],
+                (item::MASON_TALLY, false) => [
+                    (
+                        "You seem to know what is on them.",
+                        "I know what a mason thinks of carriers.",
+                    ),
+                    (
+                        "A court may like sticks better than talk.",
+                        "Then I shall bring both.",
+                    ),
+                ],
+                (_, true) => [
+                    (
+                        "\u{2018}Holt will keep the count,\u{2019} it says.",
+                        "Then he trusted a Holt. I am touched.",
+                    ),
+                    (
+                        "Three parts in ten for the piers. Not four.",
+                        "Ask whoever counted the fourth. I am a carrier.",
+                    ),
+                ],
+                (_, false) => [
+                    ("Careful of what?", "Of who was told, my lord."),
+                    (
+                        "You have seen it before, then?",
+                        "I have seen his seal. It was on better news than this.",
+                    ),
+                ],
+            };
+            let mut beat = with_retorts(line(PIERS, text, from), &retorts);
+            let shown = match object {
+                item::GUILD_REGISTER => Some((case.shown_register, 250)),
+                item::MASON_TALLY => Some((case.shown_tally, 200)),
+                _ => None,
+            };
+            if let Some((false, off)) = shown
+                && !self.toll.concealed.contains(&object)
+            {
+                let lower = (price - off).max(150);
+                let text = if object == item::GUILD_REGISTER {
+                    "Read it with me: no cart licence, and no wagon."
+                } else {
+                    "Count the notches with me."
+                };
+                beat.retorts.push(Retort {
+                    text: text.into(),
+                    answer: format!(
+                        "He reads longer than he needs to. \u{201c}We need not trouble a court. Say {lower} gold, and I go.\u{201d}"
+                    ),
+                    action: Some(Action::Present { item: object, to: PIERS }),
+                });
+            }
+            out.push(beat);
         }
         out.retain(|l| !l.from.is_empty());
         out
@@ -952,101 +1027,95 @@ impl World {
 
     /// What those at the table say once Hugh has named the seal he means to set. Holt answers for his price, the
     /// house through whoever speaks for it, and one witness who has spoken, each as they are and as the bridge
-    /// now stands. Every line rests on something that happened.
+    /// now stands. A seal the rules will not allow is answered as one that cannot yet be set.
     pub fn seal_answers(&self, option: CharterOption) -> Vec<Line> {
+        use CharterOption::*;
+        let c = charter::case(self);
+        let price = c.price.whole_gold();
+        let treasury = self.treasury.whole_gold();
+        let allowed = self.check(self.player, &Action::SettleCharter { option }).is_ok();
         let mut out = Vec::new();
         let heard = self.last(|k| matches!(k, EventKind::Talked { with, .. } if *with == PIERS));
-        let piers = match option {
-            CharterOption::RenewToHolt => "Renewed, then. The booth goes on as your father left it.",
-            CharterOption::ReturnToCrown => "The Crown's count. Let a clerk read my book, then.",
-            CharterOption::BuyOut => "Then count it out in front of me, and I will go.",
-            CharterOption::SharedLease => {
-                "Half, then. I want the guild's name in the book and mine in the margin."
+        let piers: String = match option {
+            RenewToHolt => "Wise, my lord. My men need not even move their stools.".into(),
+            ReturnToCrown if c.proof => {
+                "The Crown reads everything and pays slowly. I see I shall have to be patient.".into()
             }
-            CharterOption::FreeBridge => {
-                "No toll. Then I will sell my timber and say nothing more about the bridge."
+            ReturnToCrown => "The Crown, on what you can show it? I shall sleep well.".into(),
+            BuyOut if self.treasury >= c.price => {
+                format!(
+                    "{price} gold, counted where I can see it, and you will not find me at this booth again."
+                )
             }
+            BuyOut => {
+                format!("{price} gold, my lord, and your chest holds {treasury}. I can wait while you look.")
+            }
+            SharedLease if allowed => "Half. I shall want a guildsman who goes home for his dinner.".into(),
+            SharedLease => "I have not said yes to half of anything.".into(),
+            FreeBridge if c.has_register || c.audited => {
+                "No toll, no booth, nothing left to hold. You pay dearly to be rid of one man.".into()
+            }
+            FreeBridge => "Lift the bar if you like. I shall have it put back by law.".into(),
         };
         out.push(line(PIERS, piers, heard));
         let teller = self.teller();
         if let Some(who) = teller {
-            let text = match (who, option) {
-                (ELINOR, CharterOption::RenewToHolt) => "Then we keep the quarrel and pay for the quiet.",
-                (ELINOR, CharterOption::ReturnToCrown) => "The Crown will take its time over us. Let it.",
-                (ELINOR, CharterOption::BuyOut) => "We pay for the booth, then. Let it be the last payment.",
-                (ELINOR, CharterOption::SharedLease) => {
-                    "The guild's name goes beside ours. Make sure it reads both."
+            let text = match option {
+                RenewToHolt => "So nothing changes at that booth. Be sure you can say why.",
+                ReturnToCrown if c.proof => {
+                    "The piers stay where your grandfather set them. Let someone else count over them."
                 }
-                (ELINOR, CharterOption::FreeBridge) => {
-                    "Free, then. Keep the piers standing, or the town will remember who did not."
+                ReturnToCrown => "They will not take it from us on your word alone.",
+                BuyOut if self.treasury >= c.price => "A heavy purse for a light cart. Let it be the last.",
+                BuyOut => "We haven't it. Don't offer what is not in the chest.",
+                SharedLease if allowed => "Two names on it, then. See that one of them can add.",
+                SharedLease => "That is not yet yours to give. Don't seal for other people.",
+                FreeBridge if self.treasury < Money::gold(150) => {
+                    "That wants a hundred and fifty gold. Count it first."
                 }
-                (YSABEL, CharterOption::RenewToHolt) => {
-                    "Then the old count goes on, and the book stays shut."
-                }
-                (YSABEL, CharterOption::ReturnToCrown) => "Good. Let the Crown read what I found.",
-                (YSABEL, CharterOption::BuyOut) => {
-                    "You would pay Holt to keep the book shut. Pay him, and I will still count it."
-                }
-                (YSABEL, CharterOption::SharedLease) => {
-                    "The guild will read it honestly, I think. Make them."
-                }
-                (YSABEL, CharterOption::FreeBridge) => "No toll. Then nobody is asked to pay for the past.",
-                (_, CharterOption::RenewToHolt) => "Renewed. Write it down so that it can be read.",
-                (_, CharterOption::ReturnToCrown) => {
-                    "The Crown, then. Write down why, so that it can be read."
-                }
-                (_, CharterOption::BuyOut) => "Bought, then. Write down the price, so that it can be read.",
-                (_, CharterOption::SharedLease) => "Shared, then. Write down who holds which half.",
-                (_, CharterOption::FreeBridge) => "Free, then. Write down who keeps the piers.",
+                FreeBridge if !(c.has_register || c.audited) => "He will sue, and we shall pay for that too.",
+                FreeBridge => "Then every wet spring is ours to pay for.",
             };
             out.push(line(who, text, self.inherited(Inheritance::Debts)));
         }
-        // The witness who says the most about this seal: Beran when a bargain of Edric's is still in his keeping,
-        // else the first of the others who has spoken and is at the table.
+        let at_table = self.table();
+        // Beran brings his bargain back when the seal touches the tolls; otherwise the first witness at the
+        // table answers, with something different for each seal.
         let bargain = self
             .promises
             .iter()
-            .find(|(_, p)| p.to == BERAN && p.term == Term::RestoreTolls);
-        let beran = bargain.and_then(|(&id, p)| {
-            let (text, from) = match p.status {
+            .find(|(_, p)| p.to == BERAN && p.term == Term::RestoreTolls)
+            .filter(|_| {
+                matches!(option, RenewToHolt | FreeBridge)
+                    && at_table.contains(&BERAN)
+                    && teller != Some(BERAN)
+            });
+        let beran = bargain.map(|(&id, p)| {
+            let (renew, free, from) = match p.status {
                 Status::Made | Status::Due => (
-                    "Everybody has heard of your father's bargain, my lord, and I have not forgotten it. Seal this, and tell me what you mean to do with it.",
+                    "Your father and I had an understanding about the tolls. I should hate it to have died with him.",
+                    "And my tolls, my lord? One does ask.",
                     self.last(|k| matches!(k, EventKind::Promised { id: i, .. } if *i == id)),
                 ),
                 Status::Kept => (
-                    "The tolls ran, as your father promised. I am not asking for more. I am reminding you of what I was given.",
+                    "Your father kept faith with me over the tolls. I have been telling people it runs in the family.",
+                    "You would take away the tolls your father gave me? I shall remember which of you was generous.",
                     self.last(|k| matches!(k, EventKind::PromiseKept { id: i } if *i == id)),
                 ),
                 Status::Broken => (
-                    "Your father broke our bargain. Do not make the same one twice.",
+                    "A bargain everybody has heard of is so hard to forget. Your father managed it. I should not try twice.",
+                    "No tolls at all. Your father only withheld mine; you are more thorough.",
                     self.last(|k| matches!(k, EventKind::PromiseBroken { id: i } if *i == id)),
                 ),
             };
-            Some((BERAN, text, from))
+            (BERAN, if option == RenewToHolt { renew } else { free }, from)
         });
-        let at_table = self.table();
-        let witness = match beran {
-            Some(line) if at_table.contains(&BERAN) && teller != Some(BERAN) => Some(line),
-            _ => [FERRYMAN, MASON, CLERK, SIR_HUGH, OREN, AGNES, BERAN]
+        let witness = beran.or_else(|| {
+            [FERRYMAN, MASON, CLERK, YSABEL, SIR_HUGH, AGNES, OREN, BERAN]
                 .into_iter()
-                .filter(|p| Some(*p) != teller && at_table.contains(p) && !self.told(*p).is_empty())
-                .map(|p| {
-                    let text = match (p, option) {
-                        (FERRYMAN, CharterOption::FreeBridge) => {
-                            "No toll, then the purses are old news. I'll still swear to them."
-                        }
-                        (FERRYMAN, _) => "I'll swear to the purses. I'll not swear to a lease.",
-                        (MASON, _) => "I built them. Whatever paper you seal, the piers went in.",
-                        (CLERK, _) => "Seal on the register, and I will stand by my margin.",
-                        (SIR_HUGH, _) => "I watched the piers go in. I'll not argue the seal with you.",
-                        (AGNES, _) => "The Crown wants a witness it can hear. Seal it, and I will report it.",
-                        (OREN, _) => "God keeps the other book. Seal nothing you would not show Him.",
-                        _ => "I kept two counts. Seal what you like; I know which one is true.",
-                    };
-                    (p, text, self.told(p))
-                })
-                .next(),
-        };
+                .find(|p| Some(*p) != teller && at_table.contains(p) && !self.told(*p).is_empty())
+                .map(|p| (p, self.on_the_seal(p, option, c.proof), self.told(p)))
+        });
         if let Some((who, text, from)) = witness {
             out.push(line(who, text, from));
         }
@@ -1054,16 +1123,92 @@ impl World {
         out
     }
 
+    /// One witness's word on one seal, each in their own way of talking.
+    fn on_the_seal(&self, who: PersonId, option: CharterOption, proof: bool) -> &'static str {
+        use CharterOption::*;
+        let lines: [&str; 5] = match who {
+            FERRYMAN => [
+                "Lease it, then. I'll count 'em over, same as before.",
+                "Let 'em send a man. I'll tell him, if he sits where I can.",
+                "Pay him? He's had his purse. I saw him have it.",
+                "Guild can count what it likes. I'll count after.",
+                "No toll. There goes the last of my counting.",
+            ],
+            MASON => [
+                "Lease him what you like. He still brought no stone.",
+                "Tell the Crown to bring its court. With chairs.",
+                "Pay him for hauling I did myself? Your coin.",
+                "Guild can have half a bridge. I built it whole.",
+                "Free. And who pays me to point it? The Keep, is it?",
+            ],
+            CLERK => [
+                "I shall file the lease beside my margin note. They may quarrel quietly.",
+                "If the Crown asks, I will read it my margin. Twice, if required.",
+                "Whatever else you do, my lord, take a receipt.",
+                "I have been ruling a second column, in hope.",
+                "Then I close the account. I had grown attached to it.",
+            ],
+            YSABEL => [
+                "After all that? I'll go on counting, then, and you'll go on hearing about it.",
+                "Good. I'll tell them what I counted, slowly, so they get it down.",
+                "Pay him if you like. It was still never carried.",
+                "A guildsman at the book. I'll be reading over his shoulder.",
+                "Nothing to count, nothing to skim. Father would have hated it.",
+            ],
+            SIR_HUGH => [
+                "I didn't ask, last time. I'm asking now. Are you sure, lad?",
+                "If the Crown wants an old man who stood by that staging, it can have me.",
+                "Pay him and have him gone. I'd not enjoy watching it.",
+                "There are good men in that hall, lad, if you do the choosing.",
+                "The carters will drink to you. Somebody sober should watch the piers.",
+            ],
+            AGNES => [
+                "I shall record that you knew what you knew.",
+                if proof {
+                    "Then I will set my name under it."
+                } else {
+                    "It does not add up for me yet. It will not for them."
+                },
+                "Enter it as a purchase, not a debt. He knows the difference.",
+                "Two hands on one book. I will want to see both.",
+                "No receipts, and piers to keep. I trust you have added that.",
+            ],
+            OREN => [
+                "I can bless a lease. I should prefer not to be asked.",
+                "Unto the Crown, then. I had a text ready.",
+                "Paying a man to stop is not forgiving him. You may do both.",
+                "Two in one yoke. Look who walks beside you.",
+                "The poor cross free. I shall take some credit on Sunday.",
+            ],
+            _ => [
+                "My nephew will be so grateful. I shall remind him how grateful.",
+                "The Crown. How thorough. I do hope my health permits me to be asked.",
+                "Generous to the boy. Your family always was, in its way.",
+                "Half to the guild. Someone will have to teach them how we count.",
+                "Nothing to count. You have put an old man quite out of work.",
+            ],
+        };
+        lines[match option {
+            RenewToHolt => 0,
+            ReturnToCrown => 1,
+            BuyOut => 2,
+            SharedLease => 3,
+            FreeBridge => 4,
+        }]
+    }
+
     /// What the seal costs in one short line, with what it rests on left to the full terms.
     pub fn price_line(&self, option: CharterOption) -> String {
         let c = charter::case(self);
         let treasury = self.treasury.whole_gold();
         match option {
-            CharterOption::RenewToHolt => "The old arithmetic stays. Silver goes missing as before.".into(),
+            CharterOption::RenewToHolt => "Holt keeps the booth, and silver goes missing as before.".into(),
             CharterOption::ReturnToCrown => "The house gives up the bridge to the Crown's count.".into(),
             CharterOption::BuyOut => format!("{} gold. The chest holds {treasury}.", c.price.whole_gold()),
             CharterOption::SharedLease => "Half the bridge and all the bookkeeping to the guild.".into(),
-            CharterOption::FreeBridge => format!("150 gold to the piers. The chest holds {treasury}."),
+            CharterOption::FreeBridge => {
+                format!("150 gold to the piers, and no toll after. The chest holds {treasury}.")
+            }
         }
     }
 

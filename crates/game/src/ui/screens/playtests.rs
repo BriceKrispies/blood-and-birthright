@@ -439,10 +439,14 @@ impl Player {
                 assert!(w.people[&who].alive, "{who:?} is dead");
                 assert_eq!(w.locate(who), w.player_spot, "{who:?} is not there");
             }
-            if !self.find("tell-next") {
+            // A line that can be answered waits for Hugh to say something back.
+            if self.find("say-0") {
+                self.press("say-0");
+            } else if self.find("tell-next") {
+                self.press("tell-next");
+            } else {
                 break;
             }
-            self.press("tell-next");
         }
         self.press(last);
     }
@@ -468,6 +472,21 @@ impl Player {
 
     fn seal(&mut self, option: CharterOption) {
         self.sit_down();
+        self.set_seal(option);
+    }
+
+    /// Says one seal across the table, hears what comes back, and sets it.
+    fn set_seal(&mut self, option: CharterOption) {
+        // The five seals, in the order the table lays them out.
+        let nth = match option {
+            CharterOption::RenewToHolt => 0,
+            CharterOption::ReturnToCrown => 1,
+            CharterOption::BuyOut => 2,
+            CharterOption::SharedLease => 3,
+            CharterOption::FreeBridge => 4,
+        };
+        self.press(&format!("seal-{nth}"));
+        self.hear("seal-on");
         self.does(Action::SettleCharter { option });
     }
 
@@ -947,9 +966,7 @@ fn by_touch_the_family_wins_the_vote_and_the_heir_shares_the_bridge() {
         option: CharterOption::SharedLease,
     });
     p.hear("tell-done");
-    p.does(Action::SettleCharter {
-        option: CharterOption::SharedLease,
-    });
+    p.set_seal(CharterOption::SharedLease);
     p.finish(Ending::SharedBridge);
 }
 
