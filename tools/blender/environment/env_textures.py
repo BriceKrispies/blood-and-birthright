@@ -97,12 +97,17 @@ def coursed(name, n, courses, widths, tint, seed, joint=1.2, mortar=1.10, vary=0
     blotch = noise(n, seed + 5, 3.0)
     cloud = noise(n, seed + 7, 2.4)
     pits = np.clip((noise(n, seed + 6, 1.0) - 0.72) * 5, 0, 1)
+    runs = np.clip((noise(n, seed + 9, 2.0, (1.0, 7.0), cut=6.0) - 0.56) * 3.2, 0, 1) * np.clip(cloud * 1.8 - 0.4, 0, 1)
+    d1, d2, _ = cells(n, 6, seed + 10)
+    crack = np.clip(1 - (d2 - d1) / 0.015, 0, 1) * np.clip((noise(n, seed + 11, 2.2) - 0.72) * 8, 0, 1)
     alb = colour * (0.92 + 0.16 * grain[..., None]) * (0.96 + 0.08 * fine[..., None])
     pale = np.clip((blotch - 0.55) * 2.5, 0, 1)[..., None] * 0.22 * weather
     alb = alb * (1 - pale) + np.array([0.80, 0.77, 0.70]) * pale
     soot = np.clip((0.5 - cloud) * 2.2, 0, 1)[..., None] * weather
     alb = alb * (1 - soot * np.array([0.14, 0.16, 0.18]))
     alb = alb * (1 - 0.14 * pits[..., None])
+    alb = alb * (1 - runs[..., None] * weather * np.array([0.11, 0.12, 0.13]))
+    alb = alb * (1 - 0.28 * crack[..., None] * min(1.0, weather))
     if moss:
         m = np.clip((noise(n, seed + 8, 2.0) - 0.62) * 4, 0, 1) * np.clip(1.6 - edge / (joint * 6), 0, 1)
         alb = alb * (1 - moss * m[..., None]) + np.array([0.28, 0.29, 0.15]) * moss * m[..., None]
@@ -198,13 +203,22 @@ def grass():
 
 
 def plaster():
+    """Old limewash: mottled, streaked below where rain gets in, cracked, and here and there fallen away."""
     n = 512
     fine = noise(n, 70, 1.2)
     mott = noise(n, 71, 2.8)
     alb = np.array([0.86, 0.78, 0.63]) * (0.82 + 0.3 * mott[..., None]) * (0.93 + 0.13 * fine[..., None])
     damp = np.clip((noise(n, 72, 2.2, (1.0, 0.25)) - 0.62) * 3, 0, 1)[..., None]
     alb = alb * (1 - damp * np.array([0.18, 0.22, 0.28]))
-    emit("plaster", alb, fine * 0.35 + mott * 0.4, depth=3.0)
+    runs = np.clip((noise(n, 73, 2.0, (1.0, 7.0), cut=6.0) - 0.56) * 3.0, 0, 1)[..., None]
+    alb = alb * (1 - runs * np.array([0.15, 0.19, 0.23]))
+    d1, d2, _ = cells(n, 5, 74)
+    crack = np.clip(1 - (d2 - d1) / 0.014, 0, 1) * np.clip((noise(n, 78, 2.2) - 0.68) * 7, 0, 1)
+    alb = alb * (1 - 0.32 * crack[..., None])
+    fallen = np.clip((noise(n, 79, 2.6) - 0.85) * 14, 0, 1)
+    under = np.array([0.66, 0.54, 0.40]) * (0.75 + 0.5 * fine[..., None])
+    alb = alb * (1 - fallen[..., None]) + under * fallen[..., None]
+    emit("plaster", alb, fine * 0.35 + mott * 0.4 - crack * 0.3 - fallen * 0.25, depth=3.0)
 
 
 def trim():

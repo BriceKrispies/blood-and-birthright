@@ -11,7 +11,7 @@ import random
 
 import env_common as C
 from env_common import MB, add, sub, mul, norm, cross, length, rot_y
-from env_city import pitched_roof, chimney, framed_wall, window
+from env_city import pitched_roof, chimney, framed_wall, window, WASHES, TIMBERS
 
 PI = math.pi
 
@@ -124,9 +124,11 @@ def write(place):
     import env_seasons
     import env_ao
     import env_props
+    import env_wear
     placed = [(place.assets[n], pos, deg) for n, pos, deg in place.instances if n in place.assets]
     near = lambda p: abs(p[0]) < 36.0 and -58.0 < p[2] < 40.0  # noqa: E731
     env_ao.bake(place.static, placed=placed, near=near, budget=place.budget)
+    env_wear.weather(place.static, near=near)
     for n, asset in place.assets.items():
         env_ao.roof_over(asset, [(pos, deg) for m, pos, deg in place.instances if m == n]
                        + [(pos, deg) for m, pos, deg, _, _ in place.seasonal_instances if m == n], place.static)
@@ -737,13 +739,17 @@ def cottage(P, mb, x, z, w, d, yaw, roof="thatch", seed=0, door=True, collide=Tr
     k = rng.uniform(0.82, 1.0)
     mb.push((x, 0, z), yaw)
     mb.box("stone_old", (0, 0.2, 0), w + 0.08, 0.4, d + 0.08, bevel=0.03)
-    mb.box("plaster", (0, 0.4 + (h - 0.4) / 2, 0), w - 0.05, h - 0.4, d - 0.05, tint=(k, k * 0.95, k * 0.84))
+    pick = random.Random(seed * 31 + 5)
+    wash = tuple(min(1.0, c * k * 1.04) for c in WASHES[pick.randrange(len(WASHES))])
+    mb.tints["timber"] = TIMBERS[pick.randrange(len(TIMBERS))]
+    mb.box("plaster", (0, 0.4 + (h - 0.4) / 2, 0), w - 0.05, h - 0.4, d - 0.05, tint=wash)
     for turn, width, depth in ((0.0, w, d), (PI / 2, d, w), (-PI / 2, d, w), (PI, w, d)):
         mb.push((0, 0, 0), turn)
         framed_wall(mb, width, 0.4, h - 0.4, depth / 2 - 0.02, brace=True)
         if turn:
             window(mb, rng.uniform(-0.6, 0.6), 1.45, depth / 2 + 0.06, 0.6, 0.55, shutters=True)
         mb.pop()
+    mb.tints.pop("timber")
     if door:
         dx = -w * 0.22
         plank_door(mb, dx, 0.02, d / 2 + 0.07, 0.95, 1.95)

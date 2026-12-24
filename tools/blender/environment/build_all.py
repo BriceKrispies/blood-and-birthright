@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import env_ao  # noqa: E402
+import env_wear  # noqa: E402
 import env_common as C  # noqa: E402
 import env_moving  # noqa: E402
 import env_seasons  # noqa: E402
@@ -242,7 +243,9 @@ def main():
     town.seasonal.setdefault(("autumn",), []).append(fallen)
     town.arcade = builders
     far = {"town_far", "hill_terrain", "hill_castle"}
-    env_ao.bake([b for b in builders if b.name not in far], near=lambda p: abs(p[0]) < 30.0 and -48.0 < p[2] < 30.0, budget=15000)
+    env_ao.bake([b for b in builders if b.name not in far], near=lambda p: abs(p[0]) < 30.0 and -48.0 < p[2] < 30.0, budget=8000)
+    env_wear.weather([b for b in builders if b.name not in far], levels=(-1.2, 0.0),
+                     near=lambda p: abs(p[0]) < 22.0 and -30.0 < p[2] < 14.0)
     triangles = share_out(builders)
     extra, dated = env_seasons.pack(town, [b for b in builders if b.name not in far],
                                     near=lambda p: abs(p[0]) < 30.0 and -48.0 < p[2] < 30.0)

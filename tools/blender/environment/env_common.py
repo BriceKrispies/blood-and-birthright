@@ -88,6 +88,9 @@ SPECS = {
 }
 
 
+CHIPPED = {"stone", "stone_old", "trim"}  # worked stone, which loses its corners
+
+
 def rot_y(p, a):
     c, s = math.cos(a), math.sin(a)
     return (p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c)
@@ -155,6 +158,7 @@ class MB:
         self.rng = random.Random(zlib.crc32((seed or name).encode()))
         self.stack = []  # (yaw, translation)
         self.tint = (1.0, 1.0, 1.0)
+        self.tints = {}  # by material, over self.tint
         self.shade = None  # f(point, normal) -> multiplier
 
     # ---- transforms ----------------------------------------------------------------------------
@@ -163,6 +167,10 @@ class MB:
 
     def pop(self):
         self.stack.pop()
+
+    def plot(self):
+        """Where the builder now stands, for choices that follow the place."""
+        return self._xf((0.0, 0.0, 0.0))
 
     def _xf(self, p, direction=False):
         for ry, pos in reversed(self.stack):
@@ -182,7 +190,7 @@ class MB:
         """Add triangles. Flat shaded unless per-vertex normals are given. Coordinates are local."""
         part = self.part(key)
         tile = SPECS[key]["tile"]
-        base = tint or self.tint
+        base = tint or self.tints.get(key, self.tint)
         world = [self._xf(v) for v in verts]
 
         def colour(p, n):
@@ -355,7 +363,24 @@ class MB:
                 for sz_ in (-1, 1):
                     sg = (sx_, sy_, sz_)
                     emit([vert(sg, 0), vert(sg, 1), vert(sg, 2)], mid_of(sg))
+        if key in CHIPPED and b >= 0.015:
+            self._chip(verts, index, b, c)
         self.mesh(key, verts, tris, normals=normals, uvs=uvs, **kw)
+
+    def _chip(self, verts, index, b, at):
+        """Knock a corner off here and there: its three vertices move in together, so the block stays closed."""
+        rng = random.Random(zlib.crc32(("%.3f %.3f %.3f" % at).encode()))
+        for sg in ((sx, sy, sz) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)):
+            if rng.random() > 0.22:
+                continue
+            mine = [i for (corner, _), i in index.items() if corner == sg]
+            if len(mine) < 3:
+                continue
+            middle = tuple(sum(verts[i][k] for i in mine) / len(mine) for k in range(3))
+            inward = norm(sub(at, middle))
+            bite = rng.uniform(0.5, 1.3) * b
+            for i in mine:
+                verts[i] = add(verts[i], mul(inward, bite))
 
     def lathe(self, key, c, profile, seg=16, cap=True, smooth=True, scale=(1.0, 1.0), phase=0.0, **kw):
         """Surface of revolution about +Y. profile is a list of (radius, height) from bottom to top."""

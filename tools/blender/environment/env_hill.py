@@ -42,9 +42,9 @@ def height(x, z):
 
 
 def terrain(mb):
-    step = 4.0
-    xs = [-228 + step * i for i in range(115)]
-    zs = [FAR_QUAY - 0.4 - step * j for j in range(47)]
+    step = 4.8
+    xs = [-228 + step * i for i in range(96)]
+    zs = [FAR_QUAY - 0.4 - step * j for j in range(39)]
     rng = random.Random(3)
     pts = []
     for j, z in enumerate(zs):
