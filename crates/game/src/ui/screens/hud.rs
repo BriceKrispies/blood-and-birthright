@@ -740,8 +740,8 @@ fn pledged(cx: &Cx<'_>) -> (usize, usize) {
 fn loose_words(w: &bb_sim::World) -> Option<String> {
     match bb_sim::world::electors::loose(w) {
         0 => None,
-        1 => Some("1 of them is not bound".into()),
-        n => Some(format!("{n} of them are not bound")),
+        1 => Some("Rolf can still buy 1".into()),
+        n => Some(format!("Rolf can still buy {n}")),
     }
 }
 

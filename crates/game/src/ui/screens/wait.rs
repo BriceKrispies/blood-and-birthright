@@ -222,14 +222,14 @@ pub fn confirm(cx: &mut Cx<'_>) {
     let half = (body.w() - 10.0) * 0.5;
     let y = body.max.y - 52.0;
     let no = Rect::new(body.min.x, y, half, 52.0);
-    cx.button("confirm-no", no, "No, stay", Btn::tap(Tap::Pop).primary());
+    cx.button("confirm-no", no, "No, stay", Btn::tap(Tap::Pop));
     cx.prefer("confirm-no");
     let go = Rect::new(body.min.x + half + 10.0, y, half, 52.0);
     cx.button(
         "confirm-yes",
         go,
         "Yes, go on",
-        Btn::tap(Tap::Seq(vec![Tap::Pop, yes])),
+        Btn::tap(Tap::Seq(vec![Tap::Pop, yes])).primary(),
     );
 }
 
@@ -245,8 +245,14 @@ mod tests {
             at: Time::at(1462, 10, 17, 12, 15),
         };
         let told = kit::crossings(&w, &past).join(" ");
-        assert!(told.contains("Rolf wins unless four of the seven hold"), "{told}");
-        assert!(told.contains("2 you count on are not bound"), "{told}");
+        assert!(
+            told.contains("Rolf wins unless four of the seven name you"),
+            "{told}"
+        );
+        assert!(
+            told.contains("Rolf can still buy 2 of those you count on"),
+            "{told}"
+        );
         let short = Action::WaitUntil {
             at: Time::at(1462, 10, 15, 8, 0),
         };

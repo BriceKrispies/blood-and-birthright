@@ -172,7 +172,7 @@ fn header(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
     let loose = electors::loose(cx.world);
     let secured = match cx.world.warden {
         Some(w) => format!("{} is Warden", common::short_name(cx, w)),
-        None if loose > 0 => format!("{s} for Edric ({loose} not bound), {VOTES_NEEDED} needed"),
+        None if loose > 0 => format!("{s} for Edric ({loose} can be bought), {VOTES_NEEDED} needed"),
         None => format!("{s} for Edric, {VOTES_NEEDED} needed"),
     };
     let sh = sub.size * 1.3;
@@ -480,8 +480,8 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
 
     let (face, sym, word) = seal(stance);
     let word = match electors::firmness(cx.world, p) {
-        Some(Firmness::Loose { .. }) => "Pledged, not bound",
-        Some(Firmness::Bound(_)) => "Pledged and bound",
+        Some(Firmness::Loose { .. }) => "Yours, but can be bought",
+        Some(Firmness::Bound(_)) => "Yours, and bound",
         None => word,
     };
     let sr = if phone { 11.0 } else { 19.0 };

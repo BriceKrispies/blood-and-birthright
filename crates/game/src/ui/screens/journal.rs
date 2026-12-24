@@ -731,21 +731,27 @@ fn list_leaf(cx: &mut Cx<'_>, leaf: Rect, all: &[Row<'_>], shown_id: Option<Even
         );
         let w = rr.max.x - x - 8.0;
         let top = rr.min.y + 4.0;
-        cx.label(
-            Rect::new(x, top, w, date_h),
-            &r.at.date().to_string(),
-            TextStyle::new(cx.t(16.0), Face::Italic, theme::IVORY),
-        );
-        cx.label(
-            Rect::new(x, top + date_h + 1.0, w, title_h),
-            &r.title,
-            TextStyle::new(cx.t(if phone { 16.0 } else { 21.0 }), Face::Medium, theme::IVORY),
-        );
-        cx.label(
-            Rect::new(x, top + date_h + title_h + 4.0, w, sub_h),
-            &r.sub,
-            TextStyle::new(cx.t(16.0), Face::Italic, theme::INK_MUTED),
-        );
+        let title = TextStyle::new(cx.t(if phone { 16.0 } else { 21.0 }), Face::Medium, theme::IVORY);
+        let small = TextStyle::new(cx.t(16.0), Face::Italic, theme::IVORY);
+        // A title of two lines takes the room of the line under it, which then stands beside the date.
+        let smallest = cx.fit(&r.title, title, w);
+        let long = cx.layout(&r.title, &smallest, None).width > w;
+        let date = r.at.date().to_string();
+        let head = if long && !r.sub.is_empty() {
+            format!("{date} \u{00b7} {}", r.sub)
+        } else {
+            date
+        };
+        cx.label(Rect::new(x, top, w, date_h), &head, small);
+        let room = if long { title_h + sub_h + 3.0 } else { title_h };
+        cx.label(Rect::new(x, top + date_h + 1.0, w, room), &r.title, title);
+        if !long {
+            cx.label(
+                Rect::new(x, top + date_h + title_h + 4.0, w, sub_h),
+                &r.sub,
+                TextStyle::new(cx.t(16.0), Face::Italic, theme::INK_MUTED),
+            );
+        }
         // Rows cut by the edge of the leaf are not offered as targets.
         if rr.min.y >= view.min.y - 1.0 && rr.max.y <= view.max.y + 1.0 {
             cx.hit_row(&key, rr, Tap::Entry(Some(r.id)));

@@ -722,11 +722,11 @@ pub fn crossings(w: &World, action: &Action) -> Vec<String> {
             when(w.vote_at),
             when(until)
         ));
-        out.push("Rolf wins unless four of the seven hold for you with your chair empty.".into());
+        out.push("An empty chair changes nobody's mind, but you cannot answer for yourself. Rolf wins unless four of the seven name you.".into());
         match bb_sim::world::electors::loose(w) {
             0 => {}
-            1 => out.push("One you count on is not bound to you.".into()),
-            n => out.push(format!("{n} you count on are not bound to you.")),
+            1 => out.push("Rolf can still buy one of those you count on.".into()),
+            n => out.push(format!("Rolf can still buy {n} of those you count on.")),
         }
     }
     if matches!(action, Action::Travel { .. } | Action::WaitUntil { .. }) && w.session.is_some() {

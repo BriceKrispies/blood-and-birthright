@@ -371,7 +371,7 @@ impl World {
                 }
             }
             ProxyGiven { by, to } => format!(
-                "{} will not attend; {} will speak for {}.",
+                "{} will not come to the chamber; {} will speak for {}.",
                 self.name(*by),
                 self.name(*to),
                 self.people[by].pronoun.object()
