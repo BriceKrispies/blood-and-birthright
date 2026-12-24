@@ -220,7 +220,8 @@ pub fn beside(w: &World, l: &Layout, who: PersonId) -> Option<(Vec3, f32)> {
         .find(|s| s.who == who && s.spot == w.player_spot)?;
     let (sin, cos) = s.yaw.sin_cos();
     Some((
-        s.at + Vec3::new(-sin, 0.0, -cos) * 1.2,
+        // A little to the left, so that the player's back does not hide them.
+        s.at + Vec3::new(-sin, 0.0, -cos) * 1.35 + Vec3::new(cos, 0.0, -sin) * 0.6,
         s.yaw + std::f32::consts::PI,
     ))
 }
