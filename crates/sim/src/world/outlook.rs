@@ -7,7 +7,7 @@ use super::charter;
 use super::dialogue::Flag;
 use super::electors::{Candidate, ELECTORS};
 use super::promises::{Promise, Status, Term};
-use super::succession::{Milestone, Phase};
+use super::succession::{DecisionId, Milestone, Phase};
 use super::toll::{Claim, Link, Subject};
 use crate::ids::item;
 use crate::ids::person::*;
@@ -18,8 +18,8 @@ use crate::{Event, EventId, EventKind, ItemId, Money, PersonId, Time};
 pub enum Goto {
     /// The sitting of the council.
     Chamber,
-    /// The matters waiting for an answer.
-    Waiting,
+    /// A matter waiting for an answer.
+    Waiting(DecisionId),
     Promises,
     /// Letting the months pass.
     Time,
@@ -85,10 +85,10 @@ fn duty(w: &World, p: &Promise) -> Option<String> {
         Term::RestoreTolls => "Reopen the tolls at the tollhouse.".into(),
         Term::OpenAudit => "Open the books to her.".into(),
         Term::GrainReserve { measures, gold } => format!(
-            "Lock away {measures} measures and {} gold at the grain stores.",
-            gold.whole_gold()
+            "Lock away {measures} measures and {} at the grain stores.",
+            gold.words()
         ),
-        Term::ChapelRepair { gold } => format!("Pay {} gold for the roof at Oakwood.", gold.whole_gold()),
+        Term::ChapelRepair { gold } => format!("Pay {} for the roof at Oakwood.", gold.words()),
     })
 }
 
@@ -138,7 +138,7 @@ fn heir_aims(w: &World, out: &mut Vec<Aim>) {
     let case = charter::case(w);
     if !case.heard_claim {
         let line = "Piers Holt claims the bridge. Nothing can be settled unheard.";
-        out.push(aim("Hear Holt's claim", line, None, Goto::Person(PIERS)));
+        out.push(aim("The bridge claim", line, None, Goto::Person(PIERS)));
         return;
     }
     let next = charter::WITNESSES
@@ -154,11 +154,11 @@ fn heir_aims(w: &World, out: &mut Vec<Aim>) {
         "The Crown would hear what you have. Seal the bridge one way or another.".to_string()
     } else {
         format!(
-            "Holt will be gone for {} gold. The choice is yours.",
-            case.price.whole_gold()
+            "Holt will be gone for {}. The choice is yours.",
+            case.price.words()
         )
     };
-    out.push(aim("Settle the bridge", line, None, Goto::Bridge));
+    out.push(aim("The bridge claim", line, None, Goto::Bridge));
 }
 
 /// Before the vote: the open question, and what the evidence calls for next. `None` before the letter has been
@@ -328,13 +328,13 @@ pub fn meanwhile(w: &World, from: usize, grain: i32, treasury: Money) -> Vec<Str
             w.grain.stock
         ));
     }
-    let gold = w.treasury.whole_gold() - treasury.whole_gold();
-    if gold != 0 {
-        let way = if gold > 0 { "took in" } else { "paid out" };
+    let change = w.treasury - treasury;
+    if change.0 != 0 {
+        let way = if change.0 > 0 { "took in" } else { "paid out" };
         out.push(format!(
-            "The treasury {way} {} gold, and holds {}.",
-            gold.abs(),
-            w.treasury.whole_gold()
+            "The treasury {way} {}, and holds {}.",
+            Money(change.0.abs()).words(),
+            w.treasury.words()
         ));
     }
     // What waits comes last: it is what to do next.
@@ -381,13 +381,13 @@ pub fn aims(w: &World) -> Vec<Aim> {
             out.push(aim(title, line, Some(date), made_good(p)));
         }
     }
-    for d in w.decisions.values().filter(|d| d.answer.is_none()) {
+    for (id, d) in w.decisions.iter().filter(|(_, d)| d.answer.is_none()) {
         let line = if d.choices.iter().any(|c| c.rider) {
             format!("Answer it at {}, or send a rider.", d.at.name())
         } else {
             format!("Answer it at {}.", d.at.name())
         };
-        out.push(aim(d.title.clone(), line, Some(d.deadline), Goto::Waiting));
+        out.push(aim(d.title.clone(), line, Some(d.deadline), Goto::Waiting(*id)));
     }
     if matches!(phase, Phase::Warden | Phase::Opposition | Phase::Vacant) {
         if w.claim(Subject::Beran) == Claim::Accused && w.people[&AGNES].alive {

@@ -105,7 +105,7 @@ fn something_is_always_at_stake_until_the_story_ends() {
                 .find(|(_, d)| d.answer.is_none())
                 .map(|(id, d)| (*id, d.at, d.choices.len()))
             {
-                assert!(aims(&w).iter().any(|a| a.goto == Goto::Waiting));
+                assert!(aims(&w).iter().any(|a| matches!(a.goto, Goto::Waiting(_))));
                 if w.player_spot != at {
                     go(&mut w, Action::Travel { to: at });
                 }

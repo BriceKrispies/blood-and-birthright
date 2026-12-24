@@ -165,6 +165,21 @@ impl World {
         (s.received, s.repairs, s.holt)
     }
 
+    /// What the bridge brings the house in a month as things stand: what reaches the treasury, after costs and any
+    /// share taken off. Nothing while the tolls are not running.
+    pub fn toll_month_received(&self) -> Money {
+        if self.tolls_active {
+            self.toll_month(!self.skimmed).0
+        } else {
+            Money(0)
+        }
+    }
+
+    /// The household's monthly income as the screens state it: the holdings' rents and the bridge's tolls.
+    pub fn monthly_takings(&self) -> Money {
+        self.monthly_income() + self.toll_month_received()
+    }
+
     pub fn grain_free(&self) -> i32 {
         self.grain.stock - self.grain.reserve
     }
