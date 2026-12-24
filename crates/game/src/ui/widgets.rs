@@ -38,6 +38,8 @@ pub struct Cx<'a> {
     pub stack: &'a [Screen],
     /// The person close enough to deal with.
     pub reach: Option<PersonId>,
+    /// Everyone who can be dealt with from here, as the shell found them.
+    pub company: Option<&'a [PersonId]>,
     /// Compass bearing the player faces, radians clockwise from north.
     pub heading: f32,
     /// The player's feet in the opening set's metres, x and z, when the shell knows them.
@@ -214,6 +216,19 @@ impl<'a> Cx<'a> {
     /// Names the control Enter takes on this screen. The first to be named stands.
     pub fn prefer(&mut self, key: &str) {
         self.preferred.get_or_insert(id(key));
+    }
+
+    /// Everyone who can be dealt with from where the player stands.
+    pub fn company(&self) -> Vec<PersonId> {
+        self.company.map_or_else(
+            || super::screens::people::at_spot(self.world, self.world.player_spot),
+            <[PersonId]>::to_vec,
+        )
+    }
+
+    /// Whether this person can be dealt with from where the player stands.
+    pub fn is_here(&self, who: PersonId) -> bool {
+        self.world.people.get(&who).is_some_and(|p| p.alive) && self.company().contains(&who)
     }
 
     /// A control. Enforces the 48 dp minimum by growing the target about its centre.

@@ -166,6 +166,7 @@ impl Campaign {
     /// What the interface needs to know from outside the world: who is faced, and what is saved.
     pub fn tell(&self, ui: &mut Ui) {
         ui.reach = people::in_reach(&self.world, &self.layout, self.walker.at, self.walker.ahead());
+        ui.company = Some(people::within_reach(&self.world, &self.layout, self.walker.at));
         // The compass runs clockwise from north, which lies 25 degrees right of -Z; yaw grows to the left.
         ui.heading = -25f32.to_radians() - self.walker.look_yaw;
         ui.position = Some(Vec2::new(self.walker.at.x, self.walker.at.z));
@@ -317,6 +318,12 @@ impl Campaign {
                 Err(why) => ui.say(format!("Not saved: {why}.")),
             },
             UiCommand::Approach(who) => {
+                // Walking up to someone at the next spot takes the player there, as walking does.
+                let spot = self.world.locate(who);
+                if spot != self.world.player_spot && scene::file(spot) == scene::file(self.world.player_spot)
+                {
+                    self.leave_for(ui, spot);
+                }
                 if let Some((at, yaw)) = people::beside(&self.world, &self.layout, who) {
                     self.walker = Walker::arriving(at, yaw);
                 }

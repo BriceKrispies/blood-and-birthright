@@ -35,7 +35,7 @@ pub fn draw(cx: &mut Cx<'_>) {
     }
     let who = partner(cx);
     let person = &w.people[&who];
-    let here = w.locate(who) == w.player_spot && person.alive;
+    let here = cx.is_here(who);
     let phone = cx.layout == Layout::Phone;
     let area = kit::safe(cx).inset(if phone { 5.0 } else { 14.0 });
 
@@ -242,7 +242,7 @@ fn matter(cx: &mut Cx<'_>, id: DecisionId) {
             (place, String::new())
         }
     };
-    let here = voice.is_none_or(|v| w.locate(v.who) == w.player_spot);
+    let here = voice.is_none_or(|v| cx.is_here(v.who));
     let shown = voice.map(|v| v.who).filter(|_| !here);
     words(cx, area, panel.min.x, shown, true, tag, &[line]);
     // Enter takes nothing that settles anything.
