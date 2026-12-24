@@ -24,7 +24,7 @@ EXPRESSIONS = {
 REST = {"eye-left-closure": 0.035, "eye-right-closure": 0.035, "mouth-compression": 0.6, "mouth-parling": -0.5}
 
 class Body:
-    def __init__(self, male, age, height, muscle=0.5, weight=0.5, ideal=0.5, details=None, expressions=None):
+    def __init__(self, male, age, height, muscle=0.5, weight=0.5, ideal=0.5, details=None, expressions=None, mix=None):
         v = BASE.verts.copy()
         mh.macro(v, male, age, muscle, weight, 0.5, ideal)
         mh.details(v, details or {})
@@ -50,6 +50,7 @@ class Body:
         self._relax()
         self.keys = {}
         for key, units in EXPRESSIONS.items():
+            units = (mix or {}).get(key, units)
             d = np.zeros_like(self.v)
             for unit, w in units.items():
                 i, off = mh.target(_X + unit)

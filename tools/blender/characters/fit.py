@@ -58,6 +58,11 @@ def keep_skin(b, fit, neckline=None):
         c = P.mean(0)
         if d in ("head", "jaw", "neck") or is_hand(d):
             return True
+        # the throat below the collar's dip: without it the neckline shows slits into the body
+        if c[2] > fit.neck - 0.055 and abs(c[0]) < 0.075 and not str(d).startswith(("upperarm", "clavicle_")):
+            return True
+        if neckline is None and abs(c[0]) < 0.06 and fit.neck - 0.075 < c[2] <= fit.neck - 0.055:
+            return True
         if str(d).startswith("forearm"):
             return np.linalg.norm(c - hands[d[-1]]) < 0.075
         if neckline is not None:

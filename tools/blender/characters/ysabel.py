@@ -132,7 +132,8 @@ def outfit(b, out):
         radii = np.interp(np.linspace(0, 1, len(upper)), [0, 0.15, 0.3, 1.0], [0.030, 0.050, 0.044, 0.034])
         sleeve = cloth.tube(fit.arms[s], upper, radii, 16, 0.005)
         ring = F.shoulder_join(b, s, next(V for n_, V, *_ in A.pieces if n_ == "bodice"), sleeve)
-        A.add(f"sleeve_{s}", sleeve, (1536 + i * 256, 0, 256, 320), trim(RED, 0.022, 0.003, ("DB",), velvet(RED, cell=0.09)), arm_w)
+        from folk import creased
+        A.add(f"sleeve_{s}", sleeve, (1536 + i * 256, 0, 256, 320), creased(trim(RED, 0.022, 0.003, ("DB",), velvet(RED, cell=0.09))), arm_w)
         A.add(f"roll_{s}", F.sweep(ring, 0.010, 6, 0.8), (i * 256, 1536, 256, 64), trim(RED, 0.012, 0.004, ("DB",), velvet(RED, cell=0.09)), arm_w)
         lower = cloth.along([elb - (elb - sho) * 0.05, elb, elb + (wri - elb) * 0.98], 11)
         rr = np.interp(np.linspace(0, 1, 11), [0, 0.3, 0.9, 1], [0.038, 0.034, 0.027, 0.026])
