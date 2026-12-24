@@ -45,6 +45,20 @@ pub fn shot(marks: &[Mark], player: Mark, speaker: Option<PersonId>, table: Vec3
     aside(eye, face, FOV, aspect, 0.2)
 }
 
+/// Someone who has come to speak with the player: before them, a little to the right.
+pub fn beside(who: PersonId, player: Vec3, yaw: f32) -> Mark {
+    let ahead = Vec3::new(-yaw.sin(), 0.0, -yaw.cos());
+    let right = Vec3::new(-ahead.z, 0.0, ahead.x);
+    Mark {
+        who,
+        at: player + ahead * 1.35 + right * 0.6,
+        yaw: yaw + std::f32::consts::PI,
+        seated: false,
+        speaking: true,
+        voting: false,
+    }
+}
+
 /// A look past the player at the person they talk with. `clear` tells how far a line runs before it meets a wall;
 /// without room for the camera there is no such look.
 pub fn talk(m: Mark, aspect: f32, clear: impl Fn(Vec3, Vec3, f32) -> f32) -> Option<Camera> {
