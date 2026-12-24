@@ -67,7 +67,9 @@ pub fn grade(dir: &Path) -> Res<(bool, Value)> {
     if outcome["scenario"] == "defeat" && status == "success" {
         for kind in [
             "vote_lost",
+            "lands_kept_after_defeat",
             "heir_page",
+            "heard_holt",
             "chronicle",
             "credits_shown",
             "returned_to_title",

@@ -11,6 +11,7 @@ use crate::backend::Input;
 use crate::frame::{Frame, Rect};
 use crate::perceive::ocr::{self, Word};
 use serde_json::json;
+use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
 /// How long a step may wait for what it expects.
@@ -201,6 +202,13 @@ pub fn act(ctx: &mut Ctx, seen: &Seen, why: &str, target: &str, at: Rect, how: A
     send(ctx, how, at)
 }
 
+/// Whether two signatures differ by more than the odd word read differently: fewer than five words in six shared.
+fn differs(a: &str, b: &str) -> bool {
+    let (a, b): (BTreeSet<&str>, BTreeSet<&str>) = (a.split(' ').collect(), b.split(' ').collect());
+    let shared = a.intersection(&b).count();
+    shared * 6 < a.union(&b).count() * 5
+}
+
 /// Waits until the screen says something else than `before` did, as `signature` sees it. An unchanged screen is not
 /// an error here: the caller decides what to try next.
 pub fn settle(ctx: &mut Ctx, before: &Seen, signature: fn(&Seen) -> String) -> Res<()> {
@@ -213,7 +221,7 @@ pub fn settle(ctx: &mut Ctx, before: &Seen, signature: fn(&Seen) -> String) -> R
         looks += 1;
         // A picture with hardly a word on it is one in between, such as the dark between two places.
         let now = signature(&seen);
-        if now != was && now.len() > 12 {
+        if differs(&was, &now) && now.len() > 12 {
             ctx.ev.event(
                 "confirmed",
                 json!({"after_ms": sent.elapsed().as_millis() as u64}),
@@ -290,5 +298,21 @@ pub fn step(ctx: &mut Ctx, s: &Step) -> Res<Seen> {
             )
             .into());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::differs;
+
+    #[test]
+    fn one_word_read_differently_is_not_a_change() {
+        let page = "affairs screen: waiting promises time bridge family nothing waits your answer today";
+        assert!(!differs(page, page));
+        assert!(!differs(page, &page.replace("today", "toaay")));
+        assert!(differs(
+            page,
+            "affairs screen: waiting promises time bridge family today october milestone winter"
+        ));
     }
 }

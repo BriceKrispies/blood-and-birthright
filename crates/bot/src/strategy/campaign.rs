@@ -43,6 +43,9 @@ struct Witnessed {
     choice: usize,
     spoke_with_holt: bool,
     settle_tries: usize,
+    /// The number of holdings the Estates map gave before the vote and after it was lost.
+    lands_before: Option<u32>,
+    lands_after: Option<u32>,
 }
 
 fn drive(ctx: &mut Ctx) -> Res<String> {
@@ -87,6 +90,8 @@ enum Screen {
     Affairs,
     Errands,
     Speaking,
+    Journal,
+    Estates,
     Street,
 }
 
@@ -103,6 +108,10 @@ fn classify(s: &Seen) -> Option<Screen> {
         Screen::Credits
     } else if s.has("Affairs of the house") {
         Screen::Affairs
+    } else if s.has("Vale Lands") {
+        Screen::Estates
+    } else if s.has("All entries") {
+        Screen::Journal
     } else if s.has("Speaking") && s.has("Leave") {
         Screen::Speaking
     } else if s.has("Errands") && s.has("Travel") && s.has("Affairs") {
@@ -123,8 +132,9 @@ fn signature(s: &Seen) -> String {
     let Some(screen) = classify(s) else {
         return String::new();
     };
-    if screen == Screen::Street {
-        return "the street, nothing open".into();
+    // Both lie over the moving street, so their words alone cannot say that anything happened.
+    if matches!(screen, Screen::Street | Screen::Errands) {
+        return format!("{screen:?} screen, the street behind it");
     }
     let mut words: Vec<String> = s
         .words
@@ -164,6 +174,7 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, w: &mut Witnessed) -> Res<
                 ctx.log_decision("read the chronicle", &seen.frame, json!({}))?;
                 ctx.human.reading(14);
             }
+            ctx.ev.event("chronicle_page", json!({"read": text(seen)}))?;
             if w.credits {
                 press(ctx, seen, "return to the title", "Return to title", None)
             } else {
@@ -176,11 +187,18 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, w: &mut Witnessed) -> Res<
             press(ctx, seen, "close the credits", "Close", None)
         }
         Screen::Errands => press(ctx, seen, "open the affairs of the house", "Affairs", None),
-        Screen::Street => {
-            // The card for Ysabel's letter is gone; everything else goes through the Errands.
-            press(ctx, seen, "open the errands", "Errands", Some("q"))
+        // The map of the Vale lands is read before the vote and again once it is lost.
+        Screen::Street
+            if ctx.has_keys() && (w.lands_before.is_none() || (w.vote_lost && w.lands_after.is_none())) =>
+        {
+            press(ctx, seen, "look at the Vale lands", "Estates", Some("m"))
         }
+        // Everything else goes through the Errands.
+        Screen::Street => press(ctx, seen, "open the errands", "Errands", Some("q")),
+        Screen::Estates => estates(ctx, seen, w),
         Screen::Speaking => speaking(ctx, seen, w),
+        // Opened by a touch that arrived late, on the news at the foot of a page: put it away again.
+        Screen::Journal => press(ctx, seen, "close the Journal", "Close", Some("j")),
         Screen::Affairs => affairs(ctx, seen, w),
         Screen::Title => Ok(()),
     }
@@ -236,6 +254,40 @@ fn choices(seen: &Seen) -> Vec<Rect> {
     out
 }
 
+/// The number written before "holdings" on the Estates map.
+fn holdings(seen: &Seen) -> Option<u32> {
+    ocr::text_lines(&seen.words).iter().find_map(|l| {
+        let before = l
+            .text
+            .split("holding")
+            .next()
+            .filter(|b| b.len() < l.text.len())?;
+        before.split_whitespace().last()?.parse().ok()
+    })
+}
+
+fn estates(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
+    let count = holdings(seen).ok_or("the number of holdings could not be read on the Estates map")?;
+    ctx.log_decision("read the Vale lands", &seen.frame, json!({"holdings": count}))?;
+    if !w.vote_lost {
+        w.lands_before = Some(count);
+        ctx.ev.event("lands_before_vote", json!({"holdings": count}))?;
+    } else {
+        let before = w.lands_before.ok_or("the lands were not read before the vote")?;
+        if count < before {
+            return Err(
+                format!("losing the vote took lands away: {before} holdings before, {count} after").into(),
+            );
+        }
+        w.lands_after = Some(count);
+        ctx.ev.event(
+            "lands_kept_after_defeat",
+            json!({"holdings": count, "before": before}),
+        )?;
+    }
+    press(ctx, seen, "put the map away", "Estates", Some("m"))
+}
+
 fn affairs(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
     if seen.has("To be settled at") {
         if seen.has("Go there") {
@@ -282,6 +334,10 @@ fn affairs(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
         if seen.has("Go to the tollhouse") {
             return press(ctx, seen, "go to the tollhouse", "Go to the tollhouse", None);
         }
+        // The page says so itself while the claim is unheard.
+        if seen.has("Hear the company") || seen.has("Hear him out") {
+            w.spoke_with_holt = false;
+        }
         if !w.spoke_with_holt && seen.has("Speak with Piers Holt") {
             return press(ctx, seen, "hear Piers Holt", "Speak with Piers Holt", None);
         }
@@ -296,17 +352,11 @@ fn affairs(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
 }
 
 fn speaking(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
-    if !w.spoke_with_holt {
-        let offered = choices(seen);
-        // The two tabs come first; the first reply is the one below them.
-        let reply = offered
-            .iter()
-            .find(|r| (r.center().y as u32) * 100 > seen.frame.h * 33);
-        if let Some(&at) = reply {
-            w.spoke_with_holt = true;
-            act(ctx, seen, "answer Piers Holt", "the first reply", at, Act::Tap)?;
-            return settle(ctx, seen, signature);
-        }
+    if !w.spoke_with_holt && seen.has("claim in full") {
+        w.spoke_with_holt = true;
+        press(ctx, seen, "hear the company's claim", "claim in full", None)?;
+        ctx.ev.event("heard_holt", json!({}))?;
+        return Ok(());
     }
     press(ctx, seen, "leave the talk", "Leave", None)?;
     let now = ctx.see()?;
