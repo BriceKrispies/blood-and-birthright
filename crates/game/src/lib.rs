@@ -4,6 +4,7 @@ pub mod app;
 pub mod asset;
 pub mod audio;
 pub mod cast;
+pub mod dressing;
 pub mod files;
 pub mod input;
 pub mod moving;

@@ -6,13 +6,14 @@ use super::super::text::{Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx};
 use super::super::{Tap, UiCommand};
+use super::bridge::Told;
 use super::kit::{self, Opt};
 use bb_sim::ids::{item, person::*};
-use bb_sim::world::charter;
+use bb_sim::world::charter::{self, WITNESSES};
 use bb_sim::world::journal::item_name;
 use bb_sim::world::outlook;
 use bb_sim::world::promises::{Pledge, Promise, Status};
-use bb_sim::world::succession::{CharterOption, DecisionId, Milestone, Phase, unmet};
+use bb_sim::world::succession::{DecisionId, Milestone, Phase, unmet};
 use bb_sim::{Action, Spot, World};
 
 pub const WAITING: usize = 0;
@@ -78,12 +79,11 @@ fn lead_and(cx: &mut Cx<'_>, r: Rect, lead: &[String], share: f32, opts: Vec<Opt
 fn waiting_words(w: &World, pick: usize) -> (Option<DecisionId>, usize, Vec<String>) {
     let open: Vec<_> = w.decisions.iter().filter(|(_, d)| d.answer.is_none()).collect();
     if open.is_empty() {
-        let mut lines = vec!["Nothing waits for your answer. Ahead of the house:".to_string()];
-        lines.extend(
-            outlook::aims(w)
-                .into_iter()
-                .map(|a| format!("{}. {}", a.title, a.line)),
-        );
+        let mut lines = vec!["Nothing waits for your answer.".to_string()];
+        lines.extend(outlook::aims(w).into_iter().map(|a| match a.goto {
+            outlook::Goto::Time => format!("{} comes next, when you let time pass.", a.title),
+            _ => a.line,
+        }));
         return (None, 0, lines);
     }
     let (&id, d) = open[pick % open.len()];
@@ -312,16 +312,6 @@ fn time(cx: &mut Cx<'_>, r: Rect) {
     kit::text(cx, below, &lead, theme::INK);
 }
 
-fn charter_label(o: CharterOption) -> &'static str {
-    match o {
-        CharterOption::RenewToHolt => "Renew the company's lease",
-        CharterOption::ReturnToCrown => "Return the bridge to the Crown",
-        CharterOption::BuyOut => "Buy the company out",
-        CharterOption::SharedLease => "Share the bridge with the guild",
-        CharterOption::FreeBridge => "Free the bridge of its toll",
-    }
-}
-
 fn bridge(cx: &mut Cx<'_>, r: Rect) {
     let w = cx.world;
     let totals = w.toll_totals();
@@ -336,16 +326,28 @@ fn bridge(cx: &mut Cx<'_>, r: Rect) {
         w.treasury.whole_gold(),
     )];
     let mut opts = Vec::new();
-    let go = |cx: &Cx<'_>, opts: &mut Vec<Opt>| {
-        if cx.world.player_spot != Spot::Tollhouse {
-            let a = Action::Travel { to: Spot::Tollhouse };
-            opts.push(kit::act(cx, "Go to the tollhouse", a).primary());
+    let go = |cx: &Cx<'_>, opts: &mut Vec<Opt>, to: Spot| {
+        if cx.world.player_spot != to {
+            let a = Action::Travel { to };
+            let name = format!("Go to {}", to.name());
+            opts.push(kit::act_then(cx, name, a, vec![Tap::Home]));
         }
     };
     if w.phase() == Phase::Heir {
+        // The record of what Hugh has, and where to go next. Nothing is decided from this page.
         let c = charter::case(w);
+        let list = |v: &[&str]| {
+            if v.is_empty() {
+                "none".to_string()
+            } else {
+                v.join(", ")
+            }
+        };
         if !c.heard_claim {
-            lead.push("Piers Holt claims the bridge. Hear him out before anything can be bound.".to_string());
+            lead.push(
+                "Piers Holt claims the bridge. Hear him out at the tollhouse before anything can be bound."
+                    .to_string(),
+            );
         } else {
             let names: Vec<&str> = c.witnesses.iter().map(|p| w.people[p].name.as_str()).collect();
             let papers: Vec<&str> = item::EVIDENCE
@@ -353,13 +355,6 @@ fn bridge(cx: &mut Cx<'_>, r: Rect) {
                 .filter(|i| w.holder.get(i) == Some(&w.player))
                 .map(item_name)
                 .collect();
-            let list = |v: &[&str]| {
-                if v.is_empty() {
-                    "none".to_string()
-                } else {
-                    v.join(", ")
-                }
-            };
             lead.push(format!("Witnesses who have told you: {}.", list(&names)));
             lead.push(format!("Papers in your hand: {}.", list(&papers)));
             lead.push(format!(
@@ -372,37 +367,38 @@ fn bridge(cx: &mut Cx<'_>, r: Rect) {
                 }
             ));
         }
-        go(cx, &mut opts);
-        opts.push(Opt::new(
-            "find-piers",
-            "Speak with Piers Holt",
-            "",
-            Tap::Talk(PIERS),
-        ));
-        for o in [CharterOption::BuyOut, CharterOption::SharedLease] {
-            let label = format!("Put to Holt: {}", charter_label(o).to_lowercase());
-            opts.push(kit::act(cx, label, Action::Negotiate { option: o }));
+        let unasked = WITNESSES
+            .into_iter()
+            .find(|p| w.people[p].alive && !c.witnesses.contains(p) && charter::will_testify(w, *p));
+        if w.player_spot == Spot::Tollhouse && c.heard_claim {
+            let sit = Tap::Seq(vec![Tap::Home, Tap::Tell(Told::Table, 0)]);
+            opts.push(Opt::new("sit-down", "Sit down to the charter", "", sit).primary());
+        } else {
+            go(cx, &mut opts, Spot::Tollhouse);
         }
-        for o in [
-            CharterOption::RenewToHolt,
-            CharterOption::ReturnToCrown,
-            CharterOption::BuyOut,
-            CharterOption::SharedLease,
-            CharterOption::FreeBridge,
-        ] {
-            let label = format!("Seal it: {}", charter_label(o).to_lowercase());
-            opts.push(kit::act(cx, label, Action::SettleCharter { option: o }));
+        if c.heard_claim
+            && let Some(p) = unasked
+        {
+            let spot = super::people::usually(w, p);
+            lead.push(format!(
+                "{} has not been asked, and is usually at {}.",
+                w.people[&p].name,
+                spot.name()
+            ));
+            if spot != Spot::Tollhouse {
+                go(cx, &mut opts, spot);
+            }
         }
     } else {
         if !w.tolls_active {
-            go(cx, &mut opts);
+            go(cx, &mut opts, Spot::Tollhouse);
         }
         let honest = Action::EnactTolls { honest: true };
         let old = Action::EnactTolls { honest: false };
         opts.push(kit::act(cx, "Reopen the tolls with an open count", honest));
         opts.push(kit::act(cx, "Reopen the tolls on the old arrangement", old));
     }
-    lead_and(cx, r, &lead, 0.36, opts, 2);
+    lead_and(cx, r, &lead, 0.5, opts, 1);
 }
 
 fn family(cx: &mut Cx<'_>, r: Rect) {

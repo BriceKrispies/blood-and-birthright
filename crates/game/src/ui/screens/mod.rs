@@ -2,6 +2,7 @@
 //! the references. [`draw`] chooses by the stack's top screen and the viewport's [`Layout`].
 pub mod affairs;
 pub mod after;
+pub mod bridge;
 pub mod common;
 pub mod council;
 pub mod dynasty;
@@ -68,7 +69,7 @@ pub fn draw(cx: &mut Cx<'_>) {
         Screen::Confirm => over(cx, wait::confirm),
         Screen::Affairs => over(cx, affairs::draw),
         Screen::News => over(cx, ending::news),
-        Screen::Heir => over(cx, ending::heir),
+        Screen::Heir => bridge::news(cx),
         Screen::Meanwhile => over(cx, ending::meanwhile),
         Screen::Ending => ending::ending(cx),
         Screen::Credits if from_title => ending::credits(cx),

@@ -22,6 +22,7 @@ pub mod widgets;
 mod tests;
 
 use crate::store::{Slot, SlotInfo};
+use bb_sim::world::dialogue::Topic;
 use bb_sim::world::succession::{DecisionId, Milestone};
 use bb_sim::{Action, EventId, EventKind, ItemId, PersonId, PlaceId, World};
 use draw::{DrawList, Rect};
@@ -327,6 +328,10 @@ pub enum Tap {
     Seq(Vec<Tap>),
     /// Opens the conversation with someone.
     Talk(PersonId),
+    /// Opens something told a speaker at a time, at this step.
+    Tell(screens::bridge::Told, usize),
+    /// Turns to another step of what is being told.
+    Step(usize),
     /// Hears a waiting matter, from whoever puts it, if anyone does.
     Matter(DecisionId, Option<PersonId>),
     /// Hears a matter on reaching the place where it is settled.
@@ -371,6 +376,12 @@ pub struct Ask {
 /// Selections the screens show.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Selection {
+    /// What is being told in the conversation, when it is one of the bridge's scenes.
+    pub scene: Option<screens::bridge::Told>,
+    /// Which line of it, or of the news or the last words.
+    pub step: usize,
+    /// Whoever the player was last walked up to for it.
+    pub stood: Option<PersonId>,
     /// The matter being heard, when the conversation is about one.
     pub matter: Option<DecisionId>,
     /// The matter to hear once the ride there is over.
@@ -440,6 +451,9 @@ impl Default for Selection {
             meanwhile_years: 0,
             matter: None,
             arriving: None,
+            scene: None,
+            step: 0,
+            stood: None,
             seat: None,
             vote_age: None,
             herald: None,
@@ -700,10 +714,12 @@ impl Ui {
         }
         self.pointer_events(input, &mut commands, &mut haptic);
         self.integrate_momentum(input.dt);
+        self.open_what_is_told(world, &commands);
         // Commands just issued are applied by the shell after this frame; the next one reads the result.
         if commands.is_empty() {
             self.watch(world, input.dt);
             self.arrive_at_a_matter(world, &mut commands);
+            self.walk_up_to_the_speaker(world, &mut commands);
         }
 
         let size = vp.size_dp();
@@ -870,16 +886,31 @@ impl Ui {
             }
         }
         if !w.fresh {
+            let mut changes = Vec::new();
             let gold = world.treasury.whole_gold() - w.treasury;
             if gold > 0 {
-                fresh_news.push(format!("The treasury gained {gold} gold."));
+                changes.push(format!("The treasury gained {gold} gold."));
             } else if gold < 0 {
-                fresh_news.push(format!("The treasury is {} gold the poorer.", -gold));
+                changes.push(format!("The treasury is {} gold the poorer.", -gold));
             }
             let influence = world.influence - w.influence;
             if influence != 0 {
                 let way = if influence > 0 { "gained" } else { "spent" };
-                fresh_news.push(format!("You {way} {} influence.", influence.abs()));
+                changes.push(format!("You {way} {} influence.", influence.abs()));
+            }
+            // After a matter the gold and the feelings are one notice, and the first.
+            let decided = world.history.iter().skip(seen).find_map(|e| match e.kind {
+                EventKind::DecisionMade { id, option } => Some((id, option)),
+                _ => None,
+            });
+            match decided {
+                Some((id, option)) => {
+                    changes.extend(screens::words::changed_by(world, id, option));
+                    if !changes.is_empty() {
+                        fresh_news.insert(0, changes.join(" "));
+                    }
+                }
+                None => fresh_news.extend(changes),
             }
         }
         // Months let pass are shown, not only dated.
@@ -921,17 +952,22 @@ impl Ui {
             self.sel.talk = None;
             self.sel.news.clear();
             self.stack = vec![Screen::Hud, Screen::Heir];
+            (self.sel.step, self.sel.stood, self.sel.scene) = (0, None, None);
         }
         if passed {
             self.sel.news.clear();
             self.sel.leaf = 0;
+            // The death comes before anything else; the years are read after it.
             self.stack.retain(|s| matches!(s, Screen::Hud | Screen::Heir));
-            self.stack.push(Screen::Meanwhile);
+            let under = self.stack.iter().position(|s| *s == Screen::Heir);
+            self.stack
+                .insert(under.unwrap_or(self.stack.len()), Screen::Meanwhile);
         }
         let shows = |s: &[Screen]| self.stack.iter().any(|x| s.contains(x));
         if world.ending.is_some() {
             if !shows(&[Screen::Ending]) {
                 self.sel.leaf = 0;
+                (self.sel.step, self.sel.stood, self.sel.scene) = (0, None, None);
                 self.stack = vec![Screen::Hud, Screen::Ending];
             }
         } else if world.session.is_some()
@@ -949,6 +985,60 @@ impl Ui {
                 self.stack.push(Screen::Aftermath);
                 self.fresh_screen();
             }
+        }
+    }
+
+    /// Puts one page or scene over the street, for the developer's pictures.
+    pub fn lay_out(&mut self, screen: Screen, told: Option<screens::bridge::Told>, step: usize) {
+        self.stack = vec![Screen::Hud, screen];
+        (self.sel.scene, self.sel.step) = (told, step);
+    }
+
+    fn tell(&mut self, told: screens::bridge::Told, step: usize) {
+        self.sel.news.clear();
+        if self.stack.last() != Some(&Screen::Dialogue) {
+            self.stack.push(Screen::Dialogue);
+        }
+        self.fresh_screen();
+        (self.sel.talk, self.sel.matter) = (None, None);
+        (self.sel.scene, self.sel.step, self.sel.stood) = (Some(told), step, None);
+    }
+
+    /// However Hugh asks about the bridge, or puts terms, what follows is heard as a scene.
+    fn open_what_is_told(&mut self, world: &World, commands: &[UiCommand]) {
+        use screens::bridge::Told;
+        if world.player != bb_sim::ids::person::HUGH_VALE {
+            return;
+        }
+        for c in commands {
+            let UiCommand::Act { action, .. } = c else {
+                continue;
+            };
+            match action {
+                Action::Talk {
+                    with,
+                    topic: Topic::Charter,
+                } if *with == bb_sim::ids::person::PIERS => self.tell(Told::Claim, 0),
+                Action::Talk {
+                    with,
+                    topic: Topic::Charter,
+                } if bb_sim::world::charter::WITNESSES.contains(with) => self.tell(Told::Testimony(*with), 0),
+                Action::Negotiate { .. } => self.tell(Told::Answer, 0),
+                _ => {}
+            }
+        }
+    }
+
+    /// In a scene the player stands before whoever is speaking.
+    fn walk_up_to_the_speaker(&mut self, world: &World, commands: &mut Vec<UiCommand>) {
+        use screens::bridge::Stage;
+        let told = self.sel.scene.is_some() || matches!(self.top(), Screen::Heir | Screen::Ending);
+        let (Stage::Speaker(who) | Stage::AtTable(who)) = self.stage(world) else {
+            return;
+        };
+        if told && self.travelling.is_none() && self.sel.stood != Some(who) {
+            self.sel.stood = Some(who);
+            commands.push(UiCommand::Approach(who));
         }
     }
 
@@ -1177,6 +1267,7 @@ impl Ui {
                     // Opened from elsewhere, a conversation is with whoever holds something out or is near.
                     if s == Screen::Dialogue {
                         self.sel.talk = None;
+                        self.sel.scene = None;
                         self.sel.matter = None;
                         self.sel.news.clear();
                     }
@@ -1227,6 +1318,8 @@ impl Ui {
                     self.apply_tap(t, commands);
                 }
             }
+            Tap::Tell(told, step) => self.tell(told, step),
+            Tap::Step(step) => self.sel.step = step,
             Tap::Matter(id, who) => {
                 self.sel.news.clear();
                 self.sel.arriving = None;
@@ -1234,11 +1327,13 @@ impl Ui {
                     self.stack.push(Screen::Dialogue);
                 }
                 self.fresh_screen();
+                self.sel.scene = None;
                 self.sel.matter = Some(id);
                 self.sel.talk = who;
             }
             Tap::Arriving(id) => self.sel.arriving = Some(id),
             Tap::Talk(who) => {
+                self.sel.scene = None;
                 self.sel.matter = None;
                 self.sel.news.clear();
                 self.sel.talk = Some(who);
@@ -1281,6 +1376,7 @@ impl Ui {
                 }
                 self.sel.answer = None;
                 self.sel.matter = None;
+                self.sel.scene = None;
             }
             Tap::Saves(writing) => {
                 self.sel.saving = writing;

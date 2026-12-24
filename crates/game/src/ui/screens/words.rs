@@ -1,6 +1,7 @@
 //! News as a person would tell it: one plain sentence to the player for each change worth knowing.
 use bb_sim::ids::item;
 use bb_sim::world::journal::{item_from, item_name};
+use bb_sim::world::succession::{DecisionId, Effect};
 use bb_sim::{Event, EventKind, ItemId, World};
 
 fn thing(object: ItemId) -> &'static str {
@@ -27,7 +28,9 @@ pub fn news_line(w: &World, e: &Event) -> Option<String> {
         | Addressed { .. }
         | VoteCast { .. }
         | Census { .. }
-        | LetterRead { .. } => return None,
+        | LetterRead { .. }
+        // The speaker's reply has said what was chosen; what changed is told by `changed_by`.
+        | DecisionMade { .. } => return None,
         LetterOffered { to, .. } if *to == me => "Ysabel holds out her sealed letter to you.".into(),
         ItemGiven { item, from, to } if *to == me => format!("{} gave you {}.", name(*from), thing(*item)),
         ItemGiven { item, to, .. } => format!("{} now has {}.", name(*to), item_name(*item)),
@@ -45,6 +48,48 @@ pub fn news_line(w: &World, e: &Event) -> Option<String> {
         }
         _ => w.describe(e),
     })
+}
+
+/// Who thinks differently of the house, and what the house takes in differently, after a matter.
+pub fn changed_by(w: &World, id: DecisionId, option: u8) -> Vec<String> {
+    let Some(choice) = w
+        .decisions
+        .get(&id)
+        .and_then(|d| d.choices.get(usize::from(option)))
+    else {
+        return Vec::new();
+    };
+    let (mut better, mut worse, mut rest) = (Vec::new(), Vec::new(), Vec::new());
+    for effect in &choice.effects {
+        match effect {
+            Effect::Opinion { who, delta } => {
+                if let Some(p) = w.people.get(who).filter(|p| p.alive) {
+                    let side = if *delta > 0 { &mut better } else { &mut worse };
+                    side.push(p.name.clone());
+                }
+            }
+            Effect::Grain(n) => {
+                let way = if *n > 0 { "more" } else { "fewer" };
+                rest.push(format!("Goldacre's stores hold {} measures {way}.", n.abs()));
+            }
+            Effect::Income { holding, delta } => {
+                let way = if delta.0 > 0 { "more" } else { "less" };
+                let name = bb_sim::ids::place_name(*holding);
+                let gold = delta.whole_gold().abs();
+                rest.push(format!("{name} brings in {gold} gold a month {way}."));
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for (names, how) in [(better, "better"), (worse, "worse")] {
+        if !names.is_empty() {
+            let verb = if names.len() > 1 { "think" } else { "thinks" };
+            out.push(format!("{} {verb} {how} of you.", names.join(" and ")));
+        }
+    }
+    out.extend(rest);
+    out
 }
 
 /// Seconds each part of the herald's cry stays up.

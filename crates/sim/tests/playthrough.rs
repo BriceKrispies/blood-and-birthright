@@ -735,3 +735,159 @@ fn a_rider_fetches_an_elector_and_the_rival_sends_him_back() {
             .any(|e| e.text.contains("sent the rider back"))
     );
 }
+
+/// Everyone who speaks is alive and where Hugh stands, and everything said rests on something that happened.
+fn assert_told(w: &World, told: &[bb_sim::world::dispute::Line]) {
+    for l in told {
+        assert!(w.people[&l.who].alive, "{}: the dead speak", l.text);
+        assert_eq!(
+            w.locate(l.who),
+            w.player_spot,
+            "{}: said by someone elsewhere",
+            l.text
+        );
+        assert!(!l.from.is_empty(), "{}: nothing behind it", l.text);
+        assert!(l.from.iter().all(|e| (e.0 as usize) < w.history.len()));
+    }
+}
+
+fn said(lines: &[bb_sim::world::dispute::Line]) -> String {
+    lines
+        .iter()
+        .map(|l| l.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// From Edric's death to every seal, checking what is said on the way.
+fn play_the_dispute(mut w: World) {
+    let news = w.news_of_the_death();
+    assert!(!news.is_empty(), "somebody tells him");
+    assert_told(&w, &news);
+    hugh_hears_the_claim(&mut w);
+    assert_told(&w, &w.company_claim());
+    for (who, object) in [
+        (FERRYMAN, Some(item::FERRY_BOOK)),
+        (MASON, Some(item::MASON_TALLY)),
+        (CLERK, Some(item::GUILD_REGISTER)),
+        (AGNES, None),
+        (YSABEL, None),
+        (ELINOR, None),
+        (SIR_HUGH, None),
+        (BERAN, None),
+        (OREN, None),
+    ] {
+        if !w.people[&who].alive {
+            continue;
+        }
+        hugh_asks(&mut w, who);
+        let told = w.testimony(who);
+        assert!(!told.is_empty(), "{who:?} says nothing");
+        assert_told(&w, &told);
+        if let Some(item) = object
+            && w.holder[&item] != HUGH_VALE
+            && w.check(HUGH_VALE, &Action::Obtain { item }).is_ok()
+        {
+            go(&mut w, Action::Obtain { item });
+        }
+    }
+    to(&mut w, Spot::Tollhouse);
+    for item in [item::GUILD_REGISTER, item::MASON_TALLY] {
+        if w.holder[&item] == HUGH_VALE {
+            go(&mut w, Action::Present { item, to: PIERS });
+        }
+    }
+    for option in [CharterOption::BuyOut, CharterOption::SharedLease] {
+        go(&mut w, Action::Negotiate { option });
+        assert_told(&w, &w.answer_to_terms().into_iter().collect::<Vec<_>>());
+    }
+    assert_told(&w, &w.at_the_table());
+    for p in w.table() {
+        assert_eq!(w.locate(p), Spot::Tollhouse, "{p:?} has left the table");
+    }
+    for (option, ending) in [
+        (CharterOption::RenewToHolt, None),
+        (CharterOption::ReturnToCrown, Some(Ending::LedgerKept)),
+        (CharterOption::BuyOut, Some(Ending::BridgeBought)),
+        (CharterOption::SharedLease, Some(Ending::SharedBridge)),
+        (CharterOption::FreeBridge, Some(Ending::FreeBridge)),
+    ] {
+        let mut after = w.clone();
+        settle(&mut after, option).unwrap_or_else(|e| panic!("{option:?}: {e}"));
+        let rolf = after.warden == Some(ROLF);
+        let expected = ending.unwrap_or(if rolf {
+            Ending::LongOpposition
+        } else {
+            Ending::HoltCharter
+        });
+        assert_eq!(after.ending, Some(expected));
+        assert!(!after.last_words().is_empty());
+        assert_told(&after, &after.last_words());
+        for p in after.gathering() {
+            assert!(after.people[&p].alive);
+        }
+        let causes = after.consequences();
+        assert!(!causes.is_empty() && causes.iter().all(|c| !c.1.is_empty()));
+    }
+}
+
+#[test]
+fn a_wardens_heir_can_set_any_of_the_seals_and_hears_only_what_happened() {
+    let mut w = (1..40)
+        .map(|seed| {
+            let mut w = investigation_campaign(seed);
+            years(&mut w, &[0]);
+            w
+        })
+        .find(|w| [FERRYMAN, MASON, CLERK].iter().all(|p| w.people[p].alive))
+        .expect("some seed spares them");
+    let claim = said(&w.clone().company_claim());
+    assert!(claim.contains("proved"), "the audit is thrown at him: {claim}");
+    w.player_spot = Spot::Keep;
+    play_the_dispute(w);
+}
+
+#[test]
+fn a_loser_s_heir_can_set_any_of_the_seals_and_hears_only_what_happened() {
+    let w = (0..80)
+        .map(|seed| {
+            let mut w = World::new(seed);
+            // The piers mended, the ferryman pensioned, the boy bound to the guild, the masons paid.
+            for m in Milestone::ALL {
+                if w.now < m.time() {
+                    go(&mut w, Action::AdvanceTo { to: m });
+                }
+                if w.player == EDRIC {
+                    let open: Vec<_> = w
+                        .decisions
+                        .iter()
+                        .filter(|(_, d)| d.answer.is_none())
+                        .map(|(&id, d)| (id, d.at, d.title.clone()))
+                        .collect();
+                    for (id, at, title) in open {
+                        to(&mut w, at);
+                        let option = if title == "What Hugh is to learn" { 2 } else { 0 };
+                        if w.decisions[&id].answer.is_none() {
+                            let who = w.player;
+                            let option = [option, 2]
+                                .into_iter()
+                                .find(|&option| w.check(who, &Action::Decide { id, option }).is_ok())
+                                .expect("one is open");
+                            go(&mut w, Action::Decide { id, option });
+                        }
+                    }
+                }
+            }
+            w
+        })
+        .find(|w| w.warden == Some(ROLF) && [FERRYMAN, MASON, CLERK].iter().all(|p| w.people[p].alive))
+        .expect("some seed leaves Rolf in the chair and the witnesses alive");
+    let claim = said(&w.company_claim());
+    // He never took the letter, held no audit and accused nobody.
+    assert!(!claim.contains("proved") && !claim.contains("accused"), "{claim}");
+    let mut at_the_booth = w.clone();
+    at_the_booth.player_spot = Spot::Tollhouse;
+    assert!(!said(&at_the_booth.testimony(YSABEL)).contains("he read it"));
+    assert!(!said(&at_the_booth.testimony(AGNES)).contains("audit I certified"));
+    play_the_dispute(w);
+}

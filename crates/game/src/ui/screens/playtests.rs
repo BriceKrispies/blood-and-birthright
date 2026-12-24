@@ -4,6 +4,7 @@
 use crate::app::Campaign;
 use crate::store::{Memory, Store};
 use crate::ui::input::{Phase, PointerEvent};
+use crate::ui::screens::bridge::{Stage, Told};
 use crate::ui::{Device, HitKind, Nav, Screen, Ui, UiInput, Viewport, id};
 use bb_sim::ids::{item, person::*};
 use bb_sim::world::council::{Answer, CouncilMove, Theme};
@@ -263,7 +264,7 @@ impl Player {
                 Screen::Confirm => self.press("confirm-no"),
                 Screen::Journal => self.press("journal-close"),
                 Screen::Overview | Screen::Dynasty | Screen::Council | Screen::Estates => self.press("back"),
-                Screen::Heir => self.press("heir-go"),
+                Screen::Heir => self.hear("heir-go"),
                 Screen::Meanwhile => self.press("meanwhile-done"),
                 Screen::Sitting => self.press("rise"),
                 _ => self.press("leave"),
@@ -400,6 +401,15 @@ impl Player {
                 self.errand("affairs");
                 self.press("aff-time");
                 self.does(Action::AdvanceTo { to: m });
+                if m == Milestone::EdricDies {
+                    // The death has its own scene before anything is summed up.
+                    assert_eq!(self.ui.top(), Screen::Heir, "the death is announced");
+                    let told = self.game.world.news_of_the_death();
+                    assert!(told.iter().any(|l| l.text.contains("keep of him")));
+                    self.hear("heir-go");
+                    let years = &self.ui.sel.meanwhile;
+                    assert!(!years.iter().any(|l| l.contains("Edric Vale died")), "{years:?}");
+                }
                 assert_eq!(self.ui.top(), Screen::Meanwhile, "the months are shown passing");
                 self.press("meanwhile-done");
             }
@@ -408,8 +418,47 @@ impl Player {
             }
         }
         assert_eq!(self.game.world.phase(), Life::Heir);
-        assert_eq!(self.ui.top(), Screen::Heir, "the death is announced");
-        self.press("heir-go");
+        assert_eq!(self.ui.top(), Screen::Hud);
+    }
+
+    /// Hears out whatever is being told, each speaker there to say it, and ends with `last`.
+    fn hear(&mut self, last: &str) {
+        for _ in 0..24 {
+            if let Stage::Speaker(who) | Stage::AtTable(who) = self.ui.stage(&self.game.world) {
+                let w = &self.game.world;
+                assert!(w.people[&who].alive, "{who:?} is dead");
+                assert_eq!(w.locate(who), w.player_spot, "{who:?} is not there");
+            }
+            if !self.find("tell-next") {
+                break;
+            }
+            self.press("tell-next");
+        }
+        self.press(last);
+    }
+
+    /// At the booth: sits down to the charter and hears the table as far as the terms.
+    fn sit_down(&mut self) {
+        self.travel(Spot::Tollhouse);
+        self.home();
+        self.press("interact");
+        assert_eq!(self.ui.sel.scene, Some(Told::Table));
+        for _ in 0..24 {
+            if !self.shows("tell-next") {
+                break;
+            }
+            self.press("tell-next");
+        }
+        assert_eq!(
+            self.ui.stage(&self.game.world),
+            Stage::Table,
+            "the terms are read"
+        );
+    }
+
+    fn seal(&mut self, option: CharterOption) {
+        self.sit_down();
+        self.does(Action::SettleCharter { option });
     }
 
     fn hugh_asks(&mut self, who: PersonId) {
@@ -431,6 +480,7 @@ impl Player {
                         topic: Topic::Charter,
                     },
                 );
+                self.hear("tell-done");
                 return;
             }
         }
@@ -472,6 +522,8 @@ impl Player {
     fn finish(&mut self, ending: Ending) {
         assert_eq!(self.game.world.ending, Some(ending));
         assert_eq!(self.ui.top(), Screen::Ending);
+        self.hear("words-done");
+        assert_eq!(self.ui.stage(&self.game.world), Stage::Bridge(ending));
         self.press("end-credits");
         self.press("leave");
         self.press("end-title");
@@ -661,12 +713,7 @@ fn by_touch_the_toll_is_proved_the_vote_won_and_the_bridge_returned() {
     p.hugh_asks(CLERK);
     p.hugh_asks(FERRYMAN);
     p.hugh_asks(MASON);
-    p.travel(Spot::Tollhouse);
-    p.errand("affairs");
-    p.press("aff-bridge");
-    p.does(Action::SettleCharter {
-        option: CharterOption::ReturnToCrown,
-    });
+    p.seal(CharterOption::ReturnToCrown);
     p.finish(Ending::LedgerKept);
 }
 
@@ -710,12 +757,7 @@ fn by_keys_the_vote_is_missed_a_rider_brings_it_and_the_long_opposition_ends() {
     p.press("leave");
     p.live_out(2);
     p.hugh_asks(PIERS);
-    p.travel(Spot::Tollhouse);
-    p.errand("affairs");
-    p.press("aff-bridge");
-    p.does(Action::SettleCharter {
-        option: CharterOption::RenewToHolt,
-    });
+    p.seal(CharterOption::RenewToHolt);
     p.finish(Ending::LongOpposition);
 }
 
@@ -764,12 +806,7 @@ fn by_mouse_the_tolls_buy_the_vote_and_the_company_keeps_the_bridge() {
     p.does(Action::EnactTolls { honest: false });
     p.live_out(2);
     p.hugh_asks(PIERS);
-    p.travel(Spot::Tollhouse);
-    p.errand("affairs");
-    p.press("aff-bridge");
-    p.does(Action::SettleCharter {
-        option: CharterOption::RenewToHolt,
-    });
+    p.seal(CharterOption::RenewToHolt);
     p.finish(Ending::HoltCharter);
 }
 
@@ -868,15 +905,11 @@ fn by_touch_the_family_wins_the_vote_and_the_heir_shares_the_bridge() {
     p.travel(Spot::Tollhouse);
     p.morning();
     p.later(2);
-    p.errand("affairs");
-    p.press("aff-bridge");
+    p.sit_down();
     p.does(Action::Negotiate {
         option: CharterOption::SharedLease,
     });
-    if p.ui.top() != Screen::Affairs {
-        p.errand("affairs");
-        p.press("aff-bridge");
-    }
+    p.hear("tell-done");
     p.does(Action::SettleCharter {
         option: CharterOption::SharedLease,
     });

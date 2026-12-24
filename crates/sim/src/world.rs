@@ -4,6 +4,7 @@ pub mod charter;
 pub mod chronicle;
 pub mod council;
 pub mod dialogue;
+pub mod dispute;
 pub mod economy;
 pub mod electors;
 pub mod journal;
@@ -405,6 +406,11 @@ impl World {
             return *spot;
         }
         if let Some(spot) = self.held_by_a_matter(p)
+            && self.people[&p].alive
+        {
+            return spot;
+        }
+        if let Some(spot) = self.held_by_the_bridge(p)
             && self.people[&p].alive
         {
             return spot;

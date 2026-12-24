@@ -106,6 +106,13 @@ impl Shooter<'_> {
         eprintln!("wrote {file}");
     }
 
+    /// Whether a control is on the screen.
+    fn shows(&mut self, key: &str) -> bool {
+        self.frame(Vec::new());
+        self.frame(Vec::new());
+        self.ui.hits().iter().any(|h| h.id == id(key))
+    }
+
     fn press(&mut self, key: &str) {
         for _ in 0..8 {
             self.frame(Vec::new());
@@ -375,10 +382,14 @@ impl Shooter<'_> {
         self.shot("24-time");
         self.press("leave");
         self.act_until_hugh();
-        self.shot("24b-years-meanwhile");
-        self.press("meanwhile-done");
         self.shot("25-heir");
+        while self.shows("tell-next") {
+            self.press("tell-next");
+        }
+        self.shot("25a-heir-last");
         self.press("heir-go");
+        self.shot("25b-years-after");
+        self.press("meanwhile-done");
         self.shot("26-street-hugh");
         for (open, name) in [
             ("hud-dynasty", "26a-dynasty-hugh"),
@@ -401,16 +412,28 @@ impl Shooter<'_> {
         self.shot("28-bridge");
         self.press("leave");
         self.to(Spot::Tollhouse);
-        self.skip(Action::Talk {
-            with: PIERS,
-            topic: Topic::Charter,
+        self.press("interact");
+        self.shot("29-claim");
+        self.press("tell-next");
+        self.shot("29a-claim-next");
+        self.press("leave");
+        self.press("interact");
+        while self.shows("tell-next") {
+            self.press("tell-next");
+        }
+        self.shot("29b-terms");
+        self.act(Action::Negotiate {
+            option: CharterOption::BuyOut,
         });
-        self.errand("affairs");
-        self.press("aff-bridge");
+        self.shot("29c-answer");
+        self.press("tell-done");
         self.act(Action::SettleCharter {
             option: CharterOption::RenewToHolt,
         });
-        self.shot("29-ending");
+        self.shot("29d-words");
+        self.press("tell-next");
+        self.press("words-done");
+        self.shot("29e-ending");
         self.press("end-credits");
         self.shot("30-credits");
     }

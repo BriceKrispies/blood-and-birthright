@@ -7,6 +7,7 @@ use super::super::theme;
 use super::super::widgets::{Btn, Cx};
 use super::super::{Tap, UiCommand};
 use super::kit::{self, Opt};
+use crate::dressing;
 use crate::scene::Layout;
 use bb_sim::ids::{person::*, place};
 use bb_sim::{Action, PersonId, Spot, World};
@@ -112,6 +113,24 @@ fn chair(w: &World, l: &Layout, who: PersonId) -> Option<(Vec3, f32)> {
 
 /// Everyone to be seen: those at the player's spot, and those at the other spots of the same place.
 pub fn standing(w: &World, l: &Layout) -> Vec<Standing> {
+    let mut out = as_usual(w, l);
+    // The table and the ending put people where the picture needs them.
+    if l.spots.contains_key(&Spot::Tollhouse)
+        && let Some(placed) = dressing::gathered(w)
+    {
+        out.retain(|s| s.spot != Spot::Tollhouse && !placed.iter().any(|p| p.0 == s.who));
+        out.extend(placed.into_iter().map(|(who, at, yaw)| Standing {
+            who,
+            spot: Spot::Tollhouse,
+            at,
+            yaw,
+            seated: false,
+        }));
+    }
+    out
+}
+
+fn as_usual(w: &World, l: &Layout) -> Vec<Standing> {
     if l.spots.contains_key(&w.player_spot) {
         let mut out = Vec::new();
         for &spot in l.spots.keys() {
@@ -252,7 +271,7 @@ pub fn speak(who: PersonId) -> Tap {
 
 /// Where the public knows someone to be at this hour.
 pub fn usually(w: &World, who: PersonId) -> Spot {
-    if let Some(spot) = w.held_by_a_matter(who) {
+    if let Some(spot) = w.held_by_a_matter(who).or_else(|| w.held_by_the_bridge(who)) {
         return spot;
     }
     let hour = w.now.hour();

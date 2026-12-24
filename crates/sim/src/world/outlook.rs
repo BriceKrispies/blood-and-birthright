@@ -237,7 +237,12 @@ pub fn meanwhile(w: &World, from: usize, grain: i32, treasury: Money) -> Vec<Str
                 | Appointed { .. }
                 | OfficeLapsed { .. }
         );
-        if told {
+        // His death is its own scene, not an item among the years' news.
+        let his_death = matches!(
+            e.kind,
+            Death { of } if of == EDRIC
+        ) || matches!(e.kind, OfficeLapsed { was } if was == EDRIC);
+        if told && !his_death {
             let line = w.describe(e);
             if !out.contains(&line) {
                 out.push(line);

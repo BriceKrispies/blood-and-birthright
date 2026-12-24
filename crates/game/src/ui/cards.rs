@@ -1,11 +1,15 @@
 //! The street's one card: who or what is before the player, and what can be done about it. The card draws it
 //! and the interact keys carry it out, so both always agree.
+use super::screens::bridge::Told;
 use super::screens::{affairs, kit, people, satchel};
 use super::{Screen, Tap, UiCommand, widgets::Icon};
+use bb_sim::ids::person::PIERS;
 use bb_sim::ids::{item, person::YSABEL};
 use bb_sim::world::council::CouncilMove;
+use bb_sim::world::dialogue::Topic;
 use bb_sim::world::journal::item_name;
-use bb_sim::{Action, ItemId, PersonId, World};
+use bb_sim::world::succession::{CharterStatus, Phase};
+use bb_sim::{Action, ItemId, PersonId, Spot, World};
 
 pub struct CardAct {
     pub key: &'static str,
@@ -133,6 +137,40 @@ pub fn card(w: &World, reach: Option<PersonId>, near: Option<ItemId>, letter_lat
         return Some(person(YSABEL, sub.into(), acts));
     }
     let who = reach.filter(|_| w.session.is_none());
+    // Hugh's business at the booth: first the claim, then the table.
+    let disputed = w.phase() == Phase::Heir && w.charter.status == CharterStatus::Disputed;
+    if disputed && w.player_spot == Spot::Tollhouse {
+        let speak = who.map(|who| act("card-second", "Speak", None, people::speak(who)));
+        let (who, title, sub, first) = if w.claim_heard() {
+            let sit = Tap::Tell(Told::Table, 0);
+            let sub = "Those concerned are here.";
+            (
+                None,
+                "The charter",
+                sub,
+                act("interact", "Sit down to it", Some(Icon::Book), sit),
+            )
+        } else {
+            let hear = run(Action::Talk {
+                with: PIERS,
+                topic: Topic::Charter,
+            });
+            let sub = "He claims the bridge.";
+            (
+                Some(PIERS),
+                "Piers Holt",
+                sub,
+                act("interact", "Hear his claim", Some(Icon::Book), hear),
+            )
+        };
+        return Some(Card {
+            who,
+            title: title.into(),
+            sub: sub.into(),
+            opinion: false,
+            acts: std::iter::once(first).chain(speak).collect(),
+        });
+    }
     // A matter that can be settled where the player stands is put to them there.
     let waiting = w
         .decisions

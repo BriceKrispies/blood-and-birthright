@@ -1,9 +1,10 @@
 //! Window, graphics device and frame loop, the same for desktop and the browser.
+use crate::ui::screens::bridge::Stage;
 use crate::{
     asset::Model,
     audio::{self, Audio},
     cast::{self, Cast, Mark},
-    files,
+    dressing, files,
     input::{Command, Device, Input},
     moving::Moving,
     render::{Instance, Light, Quality, Renderer},
@@ -16,7 +17,7 @@ use crate::{
 };
 use bb_sim::{Action, ItemId, Spot, World};
 use glam::camera::rh::{proj::directx as proj, view};
-use glam::{Vec2, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 use std::sync::Arc;
 use web_time::Instant;
 use winit::{
@@ -365,6 +366,8 @@ struct App {
     moving: Vec<(Moving, Option<usize>)>,
     /// The two states of Goldacre's store in winter: whether this one is the full store, and its batch.
     stores: Vec<(bool, usize)>,
+    /// What can be set out at the bridge head.
+    dressing: Vec<(dressing::Piece, usize)>,
     /// The next scene, read but not yet shown.
     next: Option<Scene>,
     /// The player came in on foot and has not let go of the stick or keys since.
@@ -472,6 +475,18 @@ impl App {
                 self.game.layout = scene.layout;
                 self.moving = scene.moving.into_iter().map(|m| (m, None)).collect();
                 self.stores.clear();
+                self.dressing.clear();
+                if wanted == scene::file(Spot::Tollhouse) {
+                    for piece in dressing::PIECES {
+                        let id = g.renderer.add_model(&dressing::model(piece));
+                        let batch = g
+                            .renderer
+                            .add_batch(id, vec![Instance::at(Mat4::IDENTITY)], false);
+                        g.renderer.batches[batch].visible = false;
+                        self.scenery.push(batch);
+                        self.dressing.push((piece, batch));
+                    }
+                }
                 self.game.arrive();
                 scene.models.iter().for_each(|(file, _)| self.request(file));
                 self.expected = scene.models;
@@ -595,9 +610,24 @@ impl App {
         } else if sitting {
             staging::floor(&self.game.world).unzip()
         } else {
-            let talk = self.ui.sel.talk;
-            (talk.filter(|_| self.ui.top() == ui::Screen::Dialogue), None)
+            match self.ui.stage(&self.game.world) {
+                Stage::Speaker(who) | Stage::AtTable(who) => (Some(who), None),
+                _ => (None, None),
+            }
         };
+        let scene_of = self.ui.stage(&self.game.world);
+        match scene_of {
+            // The house sits to the table, or stands in the picture the charter left.
+            Stage::Table => self.game.walker = Walker::arriving(dressing::HOUSE.0, dressing::HOUSE.1),
+            Stage::Bridge(end) if !self.waiting => {
+                let house = dressing::view(end).house;
+                self.game.walker = Walker::arriving(house.0, house.1);
+            }
+            _ => {}
+        }
+        for (piece, batch) in &self.dressing {
+            g.renderer.batches[*batch].visible = dressing::shown(&self.game.world).contains(piece);
+        }
         if sitting && let Some(p) = self.game.layout.seats.get(7) {
             // The house stands to be heard, before the table.
             self.game.walker = Walker::arriving(p.at, p.yaw);
@@ -685,6 +715,24 @@ impl App {
             let table = chairs.iter().map(|p| p.at).sum::<Vec3>() / chairs.len().max(1) as f32;
             let aspect = g.config.width as f32 / g.config.height.max(1) as f32;
             staging::shot(&marks, house, speaking, table, aspect)
+        } else if let Stage::Table = scene_of {
+            let w = &self.game.walker;
+            let house = Mark {
+                who: self.game.world.player,
+                at: w.at,
+                yaw: w.yaw,
+                seated: false,
+                speaking: false,
+                voting: false,
+            };
+            let aspect = g.config.width as f32 / g.config.height.max(1) as f32;
+            staging::shot(&marks, house, None, dressing::TABLE, aspect)
+        } else if let Stage::AtTable(who) = scene_of
+            && let Some(m) = marks.iter().find(|m| m.who == who)
+        {
+            dressing::across(m.at, m.yaw, g.config.width as f32 / g.config.height.max(1) as f32)
+        } else if let Stage::Bridge(end) = scene_of {
+            dressing::camera(end, g.config.width as f32 / g.config.height.max(1) as f32)
         } else {
             let aspect = g.config.width as f32 / g.config.height.max(1) as f32;
             marks
@@ -978,6 +1026,7 @@ pub fn run() {
         evidence: vec![],
         moving: vec![],
         stores: vec![],
+        dressing: Vec::new(),
         next: None,
         veil: 1.0,
         through_door: false,

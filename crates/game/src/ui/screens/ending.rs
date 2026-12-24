@@ -5,7 +5,8 @@ use super::super::text::{Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx};
 use super::super::{Layout, Screen, Tap, UiCommand};
-use super::{journal, kit};
+use super::bridge::{self, Told};
+use super::kit;
 use bb_sim::EventKind;
 
 /// A few paragraphs and the one thing to do about them, in the narrow panel with the street in view.
@@ -83,83 +84,71 @@ pub fn heir(cx: &mut Cx<'_>) {
     aside(cx, "The house passes", &paras, "heir-go", "Take up the house");
 }
 
-/// The family chronicle, written into the same bound book as the Journal.
+/// The last words at the bridge, and then the bridge itself with the family chronicle beside it.
 pub fn ending(cx: &mut Cx<'_>) {
+    if cx.sel.step < bridge::lines(cx.world, Told::LastWords).len() {
+        return bridge::told(cx, Told::LastWords);
+    }
     let phone = cx.layout == Layout::Phone;
-    let full = Rect::new(0.0, 0.0, cx.size.x, cx.size.y);
-    cx.list.rect(full, theme::BACKDROP.alpha(0.92));
-    let safe = kit::safe(cx);
+    let safe = kit::safe(cx).inset(if phone { 5.0 } else { 14.0 });
     let mut paras = cx.world.ending_text();
     let title = if paras.is_empty() {
         "The chronicle".to_string()
     } else {
         paras.remove(0)
     };
+    // What the player's own choices came to is read first.
+    let mut first = vec!["What your choices did:".to_string()];
+    first.extend(cx.world.consequences().into_iter().map(|c| c.0));
+    paras.splice(0..0, first);
+    let wide = (safe.w() * if phone { 0.52 } else { 0.4 }).max(340.0);
+    let panel = Rect::new(safe.max.x - wide, safe.min.y, wide, safe.h());
+    cx.panel(panel);
+    let inner = panel.inset(if phone { 8.0 } else { 14.0 });
     kit::heading(
         cx,
-        Rect::new(safe.center().x - 150.0, safe.min.y + 6.0, 300.0, cx.t(34.0)),
+        Rect::new(inner.min.x, inner.min.y + 2.0, inner.w(), 36.0),
         &title,
     );
-    let top = safe.min.y + if phone { 48.0 } else { 80.0 };
-    let bottom = safe.max.y - if phone { 62.0 } else { 80.0 };
-    let side = if phone { 18.0 } else { safe.w() * 0.09 };
-    let pages = Rect::new(safe.min.x + side, top, safe.w() - side * 2.0, bottom - top);
-    journal::cover(cx.list, pages, phone);
-    let (left, right) = pages.split_left(pages.w() * 0.5);
-    let pad = if phone { 16.0 } else { 34.0 };
-    let st = TextStyle::new(
-        cx.t(if phone { 16.0 } else { 19.0 }),
-        Face::Italic,
-        theme::INK_DARK,
+    let page = Rect::new(
+        inner.min.x,
+        inner.min.y + 44.0,
+        inner.w(),
+        inner.h() - 44.0 - 108.0,
     );
-    let inner = left.inset(pad);
-    let leaves = kit::paginate(cx, &paras, &st, inner.w(), inner.h());
-    let spreads = leaves.len().div_ceil(2).max(1);
-    let spread = cx.sel.leaf.min(spreads - 1);
-    for (side, page) in [left, right].into_iter().enumerate() {
-        cx.parchment(page);
-        journal::page_border(cx.list, page.inset(9.0));
-        let inner = page.inset(pad);
-        cx.list.push_clip(inner);
-        let mut y = inner.min.y;
-        for (piece, h) in leaves.get(spread * 2 + side).into_iter().flatten() {
-            cx.paragraph(Rect::new(inner.min.x, y, inner.w(), *h), piece, st);
-            y += h;
-        }
-        cx.list.pop_clip();
+    let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Italic, theme::INK);
+    let leaves = kit::paginate(cx, &paras, &st, page.w(), page.h());
+    let leaf = cx.sel.leaf.min(leaves.len().saturating_sub(1));
+    cx.list.push_clip(page);
+    let mut y = page.min.y;
+    for (piece, h) in leaves.get(leaf).into_iter().flatten() {
+        cx.paragraph(Rect::new(page.min.x, y, page.w(), *h), piece, st);
+        y += h;
     }
-    journal::spine(cx.list, pages, left.max.x);
+    cx.list.pop_clip();
 
-    let y = safe.max.y - 54.0;
+    let half = (inner.w() - 8.0) * 0.5;
+    let at = |column: f32, row: f32| {
+        let x = inner.min.x + column * (half + 8.0);
+        Rect::new(x, inner.max.y - 102.0 + row * 54.0, half, 48.0)
+    };
     let turn = |to: usize, ok: bool, why: &'static str| {
         let b = Btn::tap(Tap::Leaf(to));
         if ok { b } else { b.disabled(why) }
     };
-    let prev = turn(spread.saturating_sub(1), spread > 0, "This is the first page.");
-    let next = turn(spread + 1, spread + 1 < spreads, "This is the last page.");
-    let w = 150.0;
-    cx.button(
-        "text-prev",
-        Rect::new(safe.min.x + 8.0, y, w, 48.0),
-        "Previous",
-        prev,
-    );
-    cx.button(
-        "text-next",
-        Rect::new(safe.max.x - w - 8.0, y, w, 48.0),
-        "Next",
-        next,
-    );
-    let mid = safe.center().x;
+    let prev = turn(leaf.saturating_sub(1), leaf > 0, "This is the first page.");
+    let next = turn(leaf + 1, leaf + 1 < leaves.len(), "This is the last page.");
+    cx.button("text-prev", at(0.0, 0.0), "Previous", prev);
+    cx.button("text-next", at(1.0, 0.0), "Next", next);
     cx.button(
         "end-title",
-        Rect::new(mid - 214.0, y, 210.0, 48.0),
+        at(0.0, 1.0),
         "Return to title",
         Btn::tap(Tap::Cmd(UiCommand::ToTitle)),
     );
     cx.button(
         "end-credits",
-        Rect::new(mid + 4.0, y, 210.0, 48.0),
+        at(1.0, 1.0),
         "Credits",
         Btn::tap(Tap::Push(Screen::Credits)),
     );

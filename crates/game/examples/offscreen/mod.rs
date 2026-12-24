@@ -1,4 +1,5 @@
 //! Draws without a window, for the developer's pictures.
+#![allow(dead_code)]
 use bb_game::render::*;
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
@@ -28,6 +29,17 @@ pub fn renderer(size: (u32, u32)) -> Renderer {
 }
 
 pub fn save(r: &mut Renderer, size: (u32, u32), camera: &Camera, seconds: f32, path: &str) {
+    save_lit(r, size, camera, &light(), seconds, path);
+}
+
+pub fn save_lit(
+    r: &mut Renderer,
+    size: (u32, u32),
+    camera: &Camera,
+    light: &Light,
+    seconds: f32,
+    path: &str,
+) {
     let texture = r.device.create_texture(&wgpu::TextureDescriptor {
         label: None,
         size: wgpu::Extent3d {
@@ -43,12 +55,7 @@ pub fn save(r: &mut Renderer, size: (u32, u32), camera: &Camera, seconds: f32, p
         view_formats: &[],
         texture_binding_view_dimension: None,
     });
-    r.render(
-        &texture.create_view(&Default::default()),
-        camera,
-        &light(),
-        seconds,
-    );
+    r.render(&texture.create_view(&Default::default()), camera, light, seconds);
     let stride = (size.0 * 4).next_multiple_of(256);
     let buffer = r.device.create_buffer(&wgpu::BufferDescriptor {
         label: None,

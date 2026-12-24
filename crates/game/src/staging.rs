@@ -4,7 +4,7 @@ use crate::{cast::Mark, render::Camera};
 use bb_sim::{EventKind, PersonId, World, ids::person::HERALD, world::council};
 use glam::Vec3;
 
-const FOV: f32 = 38.0;
+pub(crate) const FOV: f32 = 38.0;
 /// How far from the middle of the picture the speaker sits, as a share of half its width.
 const ASIDE: f32 = 0.46;
 
@@ -73,7 +73,7 @@ pub fn talk(m: Mark, aspect: f32, clear: impl Fn(Vec3, Vec3, f32) -> f32) -> Opt
 }
 
 /// Looks at a face so that it stands left of the middle of the picture and `above` it, as a share of half its height.
-fn aside(eye: Vec3, face: Vec3, fov: f32, aspect: f32, above: f32) -> Camera {
+pub(crate) fn aside(eye: Vec3, face: Vec3, fov: f32, aspect: f32, above: f32) -> Camera {
     let ahead = face - eye;
     let right = ahead.cross(Vec3::Y).normalize_or(Vec3::X);
     let fov_y = fov.to_radians();

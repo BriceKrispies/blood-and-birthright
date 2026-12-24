@@ -6,7 +6,7 @@ use super::super::theme;
 use super::super::widgets::{Btn, Cx};
 use super::super::{Layout, Tap};
 use super::kit::{self, Opt};
-use super::{affairs, people, satchel};
+use super::{affairs, bridge, people, satchel};
 use bb_sim::ids::{item, person::*};
 use bb_sim::world::dialogue::{Beat, Topic, lines_for};
 use bb_sim::world::electors::{ELECTORS, Office};
@@ -27,6 +27,9 @@ fn partner(cx: &Cx<'_>) -> PersonId {
 
 pub fn draw(cx: &mut Cx<'_>) {
     let w = cx.world;
+    if let Some(told) = cx.sel.scene {
+        return bridge::told(cx, told);
+    }
     if let Some(id) = cx.sel.matter.filter(|id| w.decisions.contains_key(id)) {
         return matter(cx, id);
     }
@@ -211,7 +214,7 @@ fn matter(cx: &mut Cx<'_>, id: DecisionId) {
 
 /// What is said, at the foot and at the size of speech, under the speaker's name. The portrait is shown only of
 /// someone who is not standing there to be looked at.
-fn words(
+pub(super) fn words(
     cx: &mut Cx<'_>,
     area: Rect,
     right: f32,

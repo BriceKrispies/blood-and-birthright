@@ -735,7 +735,7 @@ pub(crate) const LINES: &[Line] = &[
     to_hugh(
         AGNES,
         &[],
-        "I audited your father. Sit. Which paper do you actually have?",
+        "Sit. Which paper do you actually have?",
         &[act(
             "Tell me what the Crown would accept.",
             "“The book and the register, and somebody alive who saw stone or coin move. Failing that, the audit I already certified.”",

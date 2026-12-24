@@ -1,0 +1,205 @@
+//! The bridge dispute played out: the news to the heir, the company's claim, what each witness says, the table
+//! where the charter is sealed, and the last words over it. One speaker at a time, in the talk's layout.
+use super::super::draw::Rect;
+use super::super::widgets::{Btn, Cx};
+use super::super::{Layout, Screen, Tap, Ui};
+use super::kit::{self, Opt};
+use super::{ending, talk};
+use bb_sim::world::dispute::{self, Line};
+use bb_sim::world::succession::{CharterOption, Ending};
+use bb_sim::{Action, PersonId, World};
+
+/// Something told a speaker at a time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Told {
+    News,
+    Claim,
+    Testimony(PersonId),
+    Table,
+    /// Holt's answer to terms put to him at the table.
+    Answer,
+    LastWords,
+}
+
+/// What the camera should be looking at.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    Street,
+    Speaker(PersonId),
+    /// One of those at the table, seen with the table before them.
+    AtTable(PersonId),
+    /// The whole table, while its terms are read.
+    Table,
+    /// The bridge as the seal left it.
+    Bridge(Ending),
+}
+
+pub fn lines(w: &World, told: Told) -> Vec<Line> {
+    match told {
+        Told::News => w.news_of_the_death(),
+        Told::Claim => w.company_claim(),
+        Told::Testimony(who) => w.testimony(who),
+        Told::Table => w.at_the_table(),
+        Told::Answer => w.answer_to_terms().into_iter().collect(),
+        Told::LastWords => w.last_words(),
+    }
+}
+
+impl Ui {
+    pub fn stage(&self, w: &World) -> Stage {
+        let speaker = |told: Told| lines(w, told).get(self.sel.step).map(|l| Stage::Speaker(l.who));
+        let talked = || self.sel.talk.map_or(Stage::Street, Stage::Speaker);
+        // A warning or the credits laid over a scene leave the camera where it was.
+        for screen in self.stack.iter().rev() {
+            match screen {
+                Screen::Ending => {
+                    let Some(end) = w.ending else { break };
+                    return speaker(Told::LastWords).unwrap_or(Stage::Bridge(end));
+                }
+                Screen::Heir => return speaker(Told::News).unwrap_or(Stage::Street),
+                Screen::Dialogue => {
+                    return match self.sel.scene {
+                        Some(Told::Table) => match speaker(Told::Table) {
+                            Some(Stage::Speaker(who)) => Stage::AtTable(who),
+                            _ => Stage::Table,
+                        },
+                        Some(told) => speaker(told).unwrap_or(Stage::Street),
+                        None => talked(),
+                    };
+                }
+                _ => {}
+            }
+        }
+        Stage::Street
+    }
+}
+
+pub fn news(cx: &mut Cx<'_>) {
+    if lines(cx.world, Told::News).is_empty() {
+        return ending::heir(cx);
+    }
+    told(cx, Told::News);
+}
+
+fn title(w: &World, told: Told) -> String {
+    match told {
+        Told::News => "The house passes".into(),
+        Told::Claim => "The company's claim".into(),
+        Told::Testimony(who) => format!("{} remembers", w.people[&who].name),
+        Told::Table => "At the table".into(),
+        Told::Answer => "Holt's answer".into(),
+        Told::LastWords => "Sealed".into(),
+    }
+}
+
+pub fn told(cx: &mut Cx<'_>, told: Told) {
+    let w = cx.world;
+    let lines = lines(w, told);
+    let step = cx.sel.step;
+    if told == Told::Table && step >= lines.len() {
+        return seal(cx, lines.len());
+    }
+    let line = lines.get(step);
+    let next = |key: &str, label: &str, tap: Tap| Opt::new(key, label, "", tap);
+    let opt = if step + 1 < lines.len() {
+        next("tell-next", "Go on", Tap::Step(step + 1))
+    } else {
+        match told {
+            // What is left of the years, if anything, lies under this and is shown next.
+            Told::News => next("heir-go", "Take up the house", Tap::Pop),
+            Told::Table => next("tell-next", "Read the terms", Tap::Step(lines.len())),
+            Told::Answer => {
+                let back = Tap::Tell(Told::Table, w.at_the_table().len());
+                next("tell-done", "Back to the table", back)
+            }
+            Told::LastWords => next("words-done", "See the bridge", Tap::Step(lines.len())),
+            _ => next("tell-done", "Go on", Tap::Home),
+        }
+    };
+    let key = opt.key.clone();
+    let phone = cx.layout == Layout::Phone;
+    let area = kit::safe(cx).inset(if phone { 5.0 } else { 14.0 });
+    let leave = !matches!(told, Told::News | Told::LastWords);
+    let panel = frame(cx, area, &title(w, told), leave, std::slice::from_ref(&opt), 0.4);
+    if let Some(line) = line {
+        let person = &w.people[&line.who];
+        let tag = (person.name.clone(), kit::role(w, line.who));
+        let text = vec![format!("\u{201c}{}\u{201d}", line.text)];
+        let here = w.locate(line.who) == w.player_spot;
+        let portrait = (!here).then_some(line.who);
+        talk::words(cx, area, panel.0.min.x, portrait, true, tag, &text);
+    }
+    kit::options(cx, panel.1, vec![opt], 1);
+    cx.prefer(&key);
+}
+
+/// The panel at the lower right with a heading, and the room left in it for `opts`.
+fn frame(cx: &mut Cx<'_>, area: Rect, heading: &str, leave: bool, opts: &[Opt], share: f32) -> (Rect, Rect) {
+    let phone = cx.layout == Layout::Phone;
+    let right_w = (area.w() * if phone { share + 0.1 } else { share }).max(340.0);
+    let pad = if phone { 8.0 } else { 14.0 };
+    let tall = 54.0 + kit::options_height(cx, opts, right_w - 2.0 * pad) + 2.0 * pad;
+    let tall = tall.min(area.h());
+    let panel = Rect::new(area.max.x - right_w, area.max.y - tall, right_w, tall);
+    cx.panel(panel);
+    let inner = panel.inset(pad);
+    let mut room = inner.w();
+    if leave {
+        cx.button(
+            "leave",
+            Rect::new(inner.max.x - 136.0, inner.min.y, 136.0, 48.0),
+            "Leave",
+            Btn::tap(Tap::Home).key("Esc"),
+        );
+        room -= 144.0;
+    }
+    kit::heading(cx, Rect::new(inner.min.x, inner.min.y + 4.0, room, 40.0), heading);
+    let body = Rect::new(inner.min.x, inner.min.y + 54.0, inner.w(), inner.h() - 54.0);
+    (panel, body)
+}
+
+fn label(o: CharterOption) -> &'static str {
+    match o {
+        CharterOption::RenewToHolt => "renew the company's lease",
+        CharterOption::ReturnToCrown => "return the bridge to the Crown",
+        CharterOption::BuyOut => "buy the company out",
+        CharterOption::SharedLease => "share the bridge with the guild",
+        CharterOption::FreeBridge => "free the bridge of its toll",
+    }
+}
+
+/// The terms, each with what it rests on and what it costs.
+fn seal(cx: &mut Cx<'_>, first: usize) {
+    let w = cx.world;
+    let mut opts = Vec::new();
+    for o in [
+        CharterOption::RenewToHolt,
+        CharterOption::ReturnToCrown,
+        CharterOption::BuyOut,
+        CharterOption::SharedLease,
+        CharterOption::FreeBridge,
+    ] {
+        let action = Action::SettleCharter { option: o };
+        let mut opt = kit::act_then(cx, format!("Seal: {}", label(o)), action.clone(), vec![Tap::Home]);
+        let (basis, cost) = dispute::terms(w, o);
+        opt.note = format!("{basis} {cost}");
+        if let Err(why) = w.check(w.player, &action) {
+            opt.note = format!("{} {why}", opt.note);
+        }
+        opts.push(opt);
+    }
+    for o in [CharterOption::BuyOut, CharterOption::SharedLease] {
+        let text = format!("Ask Holt: {}?", label(o));
+        opts.push(kit::act(cx, text, Action::Negotiate { option: o }));
+    }
+    let phone = cx.layout == Layout::Phone;
+    let area = kit::safe(cx).inset(if phone { 5.0 } else { 14.0 });
+    let (_, body) = frame(cx, area, "The seal", true, &opts, 0.46);
+    // The last word before the terms stays open to be heard again.
+    let back = Btn::tap(Tap::Step(first.saturating_sub(1)));
+    let at = Rect::new(area.min.x, area.max.y - 48.0, 160.0, 48.0);
+    cx.button("tell-back", at, "Hear again", back);
+    // A seal is never set by a stray key.
+    cx.prefer("tell-back");
+    kit::options(cx, body, opts, 1);
+}

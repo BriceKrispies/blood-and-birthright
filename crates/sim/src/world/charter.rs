@@ -26,7 +26,8 @@ pub const WITNESSES: [PersonId; 9] = [
     person::ELINOR,
 ];
 /// Witnesses who saw coin or stone move themselves, and whose word a court will weigh.
-const FIRSTHAND: [PersonId; 4] = [person::FERRYMAN, person::MASON, person::CLERK, person::SIR_HUGH];
+pub(super) const FIRSTHAND: [PersonId; 4] =
+    [person::FERRYMAN, person::MASON, person::CLERK, person::SIR_HUGH];
 /// What it costs to take the toll away for good.
 const FREE_PRICE: Money = Money::gold(150);
 
