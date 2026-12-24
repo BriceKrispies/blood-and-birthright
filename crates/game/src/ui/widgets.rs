@@ -45,6 +45,8 @@ pub struct Cx<'a> {
     pub plan: &'a super::plan::Plan,
     pub near_prop: Option<bb_sim::ItemId>,
     pub travelling: Option<bb_sim::Spot>,
+    /// The control the screen being drawn offers to Enter before any arrow key.
+    pub preferred: Option<u64>,
     pub person_at: Option<[Vec2; 2]>,
 }
 
@@ -200,6 +202,11 @@ impl<'a> Cx<'a> {
             base,
         });
         rid
+    }
+
+    /// Names the control Enter takes on this screen. The first to be named stands.
+    pub fn prefer(&mut self, key: &str) {
+        self.preferred.get_or_insert(id(key));
     }
 
     /// A control. Enforces the 48 dp minimum by growing the target about its centre.
