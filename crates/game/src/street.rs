@@ -114,6 +114,16 @@ impl Walker {
         }
     }
 
+    /// Just arrived, looking the way they face.
+    pub fn arriving(at: Vec3, yaw: f32) -> Self {
+        Walker {
+            at,
+            yaw,
+            look_yaw: yaw.rem_euclid(TAU),
+            ..Walker::opening()
+        }
+    }
+
     pub fn look(&mut self, by: Vec2) {
         self.look_yaw = (self.look_yaw - by.x).rem_euclid(TAU);
         self.look_pitch = (self.look_pitch - by.y).clamp(-1.0, 0.75);

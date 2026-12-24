@@ -64,6 +64,17 @@ impl Light {
             exposure: 0.72,
         }
     }
+
+    /// The same sun through windows, with less of the sky and more light thrown back by walls and candles.
+    pub fn indoors() -> Self {
+        Light {
+            sky: Vec3::new(0.42, 0.40, 0.42) * 0.7,
+            ground: Vec3::new(0.50, 0.34, 0.20) * 0.8,
+            haze: 0.0,
+            exposure: 0.9,
+            ..Light::afternoon()
+        }
+    }
 }
 
 #[repr(C)]
@@ -213,6 +224,20 @@ fn bind(
         layout,
         entries: &entries,
     })
+}
+
+/// Puts `new` in the first free slot, or at the end, and returns where.
+fn reuse<T>(slots: &mut Vec<T>, free: impl Fn(&T) -> bool, new: T) -> usize {
+    match slots.iter().position(free) {
+        Some(i) => {
+            slots[i] = new;
+            i
+        }
+        None => {
+            slots.push(new);
+            slots.len() - 1
+        }
+    }
 }
 
 impl Renderer {
@@ -480,13 +505,13 @@ impl Renderer {
                 skinned: p.skinned,
             })
             .collect();
-        self.models.push(GpuModel {
+        let model = GpuModel {
             primitives,
             materials,
             min: m.min,
             max: m.max,
-        });
-        self.models.len() - 1
+        };
+        reuse(&mut self.models, |old| old.primitives.is_empty(), model)
     }
 
     fn vertex_buffer(&self, v: &[Vertex]) -> wgpu::Buffer {
@@ -512,15 +537,31 @@ impl Renderer {
             let g = bind(&self.device, &self.bone_layout, vec![b.as_entire_binding()]);
             (b, g)
         });
-        self.batches.push(Batch {
+        let batch = Batch {
             model,
             instances,
             buffer,
             bones,
             faces: vec![],
             visible: true,
-        });
-        self.batches.len() - 1
+        };
+        reuse(&mut self.batches, |old| old.instances.is_empty(), batch)
+    }
+
+    /// Frees a batch and the model only it uses. Their numbers may then be given out again.
+    pub fn remove(&mut self, batch: usize) {
+        let b = &mut self.batches[batch];
+        b.instances.clear();
+        (b.bones, b.faces) = (None, vec![]);
+        let model = b.model;
+        if !self
+            .batches
+            .iter()
+            .any(|b| b.model == model && !b.instances.is_empty())
+        {
+            self.models[model].primitives.clear();
+            self.models[model].materials.clear();
+        }
     }
 
     /// Moves existing instances. The number of them stays the same.

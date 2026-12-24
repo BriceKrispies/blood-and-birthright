@@ -1,9 +1,10 @@
 //! Reads a place description made by the Blender scripts: what stands where, and where one can walk.
 use crate::render::Instance;
 use crate::street::{Block, Ground, Place};
+use bb_sim::Spot;
 use glam::{Mat4, Vec3};
 use serde::Deserialize;
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, f32::consts::PI};
 
 #[derive(Deserialize)]
 struct File {
@@ -11,6 +12,73 @@ struct File {
     instances: Vec<Standing>,
     collision_boxes: Vec<Solid>,
     walkable_areas: Vec<Area>,
+    #[serde(default)]
+    spots: BTreeMap<Spot, SpotPlan>,
+    #[serde(default)]
+    seats: Vec<Stood>,
+    #[serde(default)]
+    props: Vec<Prop>,
+    #[serde(default)]
+    sky: Sky,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Sky {
+    #[default]
+    Open,
+    Indoors,
+}
+#[derive(Deserialize)]
+struct SpotPlan {
+    arrive: Stood,
+    stand: Vec<Stood>,
+}
+#[derive(Clone, Copy, Deserialize)]
+struct Stood {
+    position: [f32; 3],
+    yaw_deg: f32,
+}
+/// Where someone stands or sits. `yaw` is 0 toward -Z, as the walker's; the files count from +Z.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Post {
+    pub at: Vec3,
+    pub yaw: f32,
+}
+impl From<Stood> for Post {
+    fn from(s: Stood) -> Self {
+        Post {
+            at: s.position.into(),
+            yaw: s.yaw_deg.to_radians() + PI,
+        }
+    }
+}
+/// The posts of one spot: where the player arrives, and where others wait.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Posts {
+    pub arrive: Post,
+    pub stand: Vec<Post>,
+}
+/// An object the player can look at closely.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Prop {
+    pub name: String,
+    pub position: [f32; 3],
+    pub file: String,
+}
+
+/// The scene file that holds a spot.
+pub fn file(spot: Spot) -> &'static str {
+    use Spot::*;
+    match spot {
+        Arcade | Market | Guildhall | Cathedral | RiverStairs | Lanes | Mill => {
+            "environment/crownmarket.json"
+        }
+        CouncilChamber => "environment/council.json",
+        Keep | Archive => "environment/keep.json",
+        Tollhouse | FerryLanding | Crossing | Cottages => "environment/heron_bridge.json",
+        GrainStores | Farms => "environment/goldacre.json",
+        Village | TimberYard | Chapel => "environment/oakwood.json",
+    }
 }
 #[derive(Deserialize)]
 struct Asset {
@@ -46,6 +114,10 @@ pub struct Scene {
     pub place: Place,
     /// Model files, relative to the asset root, with every spot each one stands on.
     pub models: Vec<(String, Vec<Instance>)>,
+    pub spots: BTreeMap<Spot, Posts>,
+    pub seats: Vec<Post>,
+    pub props: Vec<Prop>,
+    pub sky: Sky,
 }
 
 impl Scene {
@@ -87,6 +159,23 @@ impl Scene {
                 grounds: grounds.collect(),
             },
             models: models.into_iter().map(|(f, i)| (f.to_string(), i)).collect(),
+            spots: f
+                .spots
+                .into_iter()
+                .map(|(spot, p)| {
+                    let stand = p.stand.into_iter().map(Post::from).collect();
+                    (
+                        spot,
+                        Posts {
+                            arrive: p.arrive.into(),
+                            stand,
+                        },
+                    )
+                })
+                .collect(),
+            seats: f.seats.into_iter().map(Post::from).collect(),
+            props: f.props,
+            sky: f.sky,
         })
     }
 }
@@ -102,7 +191,8 @@ mod tests {
                 r#"{{"assets":{{"pier":{{"file":"assets/environment/pier.glb"}}}},
                 "instances":[{{"asset":"{asset}","position":[1,0,2]}},{{"asset":"pier","position":[3,0,2],"rotation_y_deg":90}}],
                 "collision_boxes":[{{"center":[0,1,0],"size":[4,2,1],"yaw_deg":90}}],
-                "walkable_areas":[{{"min":[-1,-1],"max":[1,1],"y":0.5}}]}}"#
+                "walkable_areas":[{{"min":[-1,-1],"max":[1,1],"y":0.5}}],
+                "spots":{{"Archive":{{"arrive":{{"position":[1,0,2],"yaw_deg":180}},"stand":[]}}}},"sky":"indoors"}}"#
             )
         };
         let s = Scene::parse(make("pier").as_bytes()).unwrap();
@@ -112,6 +202,12 @@ mod tests {
         );
         assert!((s.place.blocks[0].max - Vec3::new(0.5, 2.0, 2.0)).length() < 1e-4);
         assert_eq!(s.place.height(Vec3::new(0.0, 0.5, 0.0)), Some(0.5));
+        // Turned half round in the file is straight ahead, toward -Z, for the walker.
+        assert!(
+            s.spots[&Spot::Archive].arrive.yaw.sin().abs() < 1e-5
+                && s.spots[&Spot::Archive].arrive.yaw.cos() > 0.99
+        );
+        assert_eq!(s.sky, Sky::Indoors);
         assert!(Scene::parse(make("tower").as_bytes()).is_err());
     }
 }

@@ -7,8 +7,9 @@ here, with the reason). Record facts, never estimates of duration.
 ## Now
 
 - **State:** the desktop game draws the opening with Edric, Ysabel and the letter passing between their hands, and the
-  campaign can be reached on screen. The character and environment files are not committed yet, because their final
-  versions are still being made; without them a build shows an empty set.
+  campaign can be reached on screen. The Crownmarket set is committed. The character files are not yet, because
+  their next versions are still being made; without them the street is empty of people. The other places are being built to
+  the format in `docs/CONTRACTS.md`; the shell can read them but does not switch between them yet.
 - **Known failing tests:** three in `bb-game`, all from joining the restyled interface with the campaign screens: both
   playtests (controls overlap on the street) and breaking the seal in the Journal. Being fixed.
 - **Launch command:** desktop `cargo run -p bb-game`; phone `scripts/build-web.sh`, then serve `dist/web`.
