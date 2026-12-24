@@ -84,7 +84,7 @@ pub fn draw(cx: &mut Cx<'_>, content: Rect) {
 fn heading(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
     let title = TextStyle::new(cx.t(if phone { 18.0 } else { 32.0 }), Face::Medium, theme::IVORY)
         .align(Align::Center);
-    let sub = TextStyle::new(cx.t(if phone { 14.0 } else { 17.0 }), Face::Italic, theme::IVORY)
+    let sub = TextStyle::new(cx.t(if phone { 16.0 } else { 17.0 }), Face::Italic, theme::IVORY)
         .align(Align::Center);
     let n = cx.world.owner.values().filter(|p| **p == cx.world.player).count();
     let line = format!(
@@ -773,7 +773,7 @@ fn overlays(cx: &mut Cx<'_>, origin: Vec2, k: f32, map_r: Rect) {
         let selected = cx.sel.place == Some(pl);
         let name = data::place_name(pl);
         let st = TextStyle::new(
-            cx.t(if phone { 14.0 } else { 18.0 }),
+            cx.t(if phone { 16.0 } else { 18.0 }),
             Face::Medium,
             if selected { theme::INK_DARK } else { theme::IVORY },
         )
@@ -873,7 +873,7 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
         TextStyle::new(title, Face::Medium, theme::IVORY).align(Align::Center),
     );
     y += title * 1.3;
-    let small = cx.t(if phone { 14.0 } else { 17.0 });
+    let small = cx.t(if phone { 16.0 } else { 17.0 });
     let lh = small * 1.34;
     if bridge {
         let tolls = if cx.world.tolls_active {

@@ -7,11 +7,12 @@ use super::super::theme;
 use super::super::widgets::{Btn, Cx};
 use super::super::{Ask, Layout, Screen, Tap, UiCommand};
 use bb_sim::ids::person::*;
+use bb_sim::world::Trade;
 use bb_sim::world::electors::OFFICE_INFLUENCE;
 use bb_sim::world::journal::item_name;
 use bb_sim::world::promises::{Status, Term};
 use bb_sim::world::succession::Milestone;
-use bb_sim::{Action, PersonId, Spot, Time, World};
+use bb_sim::{Action, PersonId, Refusal, Spot, Time, World};
 use glam::Vec2;
 
 /// The room inside the safe area.
@@ -76,6 +77,7 @@ pub fn frame(cx: &mut Cx<'_>, title: &str, leave: Option<(&str, Tap)>) -> Rect {
                 | Screen::Credits
                 | Screen::Saves
                 | Screen::Confirm
+                | Screen::Aftermath
         )
     );
     // A phone has no height for old news over the house's business: the Journal keeps it.
@@ -255,7 +257,8 @@ pub fn side(cx: &mut Cx<'_>, title: &str, leave: Option<(&str, Tap)>, w: f32, ta
     let head = 54.0;
     // A phone has no height to spare for old news: the street told it, and the Journal keeps it.
     // Nor does it belong under a question, where a tap meant for an answer would land on it.
-    let strip = if cx.sel.news.is_empty() || phone || leave.is_none() {
+    let told = cx.stack.last() == Some(&Screen::Aftermath);
+    let strip = if cx.sel.news.is_empty() || phone || leave.is_none() || told {
         0.0
     } else {
         54.0
@@ -639,6 +642,14 @@ pub fn role(w: &World, who: PersonId) -> String {
         CLERK => "Keeper of the guild register".into(),
         MILLER => "Miller of Crownmarket".into(),
         PIERS => "Master of Holt & Sons".into(),
+        // A child has no trade yet; the years say more.
+        _ if who.0 >= FIRST_RESIDENT && w.people[&who].trade == Trade::Child => {
+            match w.now.date().year - w.people[&who].born {
+                0 => "Under a year old".into(),
+                1 => "1 year old".into(),
+                n => format!("{n} years old"),
+            }
+        }
         _ if who.0 >= FIRST_RESIDENT => format!("{:?}", w.people[&who].trade),
         _ => office(w, who).unwrap_or_else(|| super::super::data::role(who, w.player).into()),
     }
@@ -658,7 +669,8 @@ pub fn consequence(w: &World, action: &Action) -> String {
         Action::Appoint { to, office } => {
             let (holding, stipend) = office.stipend();
             parts.push(format!(
-                "Costs {OFFICE_INFLUENCE} influence and {} gold a month from {}. {}",
+                "Costs {OFFICE_INFLUENCE} of your influence (your standing, spent on offices and favours) and {} \
+                 gold a month from {}. {}",
                 stipend.whole_gold(),
                 bb_sim::ids::place_name(holding),
                 office.offends(*to)
@@ -773,6 +785,11 @@ pub fn tap(w: &World, action: &Action, then: Vec<Tap>) -> Tap {
             lines.extend(pending(w));
             "Let the time pass?"
         }
+        // Hours are not lost to a finger that only brushed the line.
+        Action::WaitUntil { at } if at.0 - w.now.0 >= LONG_WAIT => {
+            lines.push(format!("It will be {}.", when(*at)));
+            "Let the hours pass?"
+        }
         _ if !lines.is_empty() => "Go on?",
         _ => return yes,
     };
@@ -782,6 +799,9 @@ pub fn tap(w: &World, action: &Action, then: Vec<Tap>) -> Tap {
         yes,
     }))
 }
+
+/// Minutes of waiting that are asked about before they pass.
+const LONG_WAIT: i64 = 120;
 
 /// When a seat can be taken before the vote.
 pub fn chamber_opens(w: &World) -> Time {
@@ -827,6 +847,16 @@ pub fn act_then(cx: &Cx<'_>, label: impl Into<String>, action: Action, then: Vec
     let o = Opt::new(format!("act-{action:?}"), label, note, tap(w, &action, then));
     match w.check(w.player, &action) {
         Ok(()) => o,
+        Err(why @ Refusal::NotOffered) => match action {
+            Action::TakeOfferedItem { item, from } | Action::DeclineOffer { item, from } => {
+                o.refused(if w.holder.get(&item) == Some(&w.player) {
+                    "You have it already.".to_string()
+                } else {
+                    format!("{} is not holding it out now.", w.people[&from].name)
+                })
+            }
+            _ => o.refused(why.to_string()),
+        },
         Err(why) => o.refused(why.to_string()),
     }
 }

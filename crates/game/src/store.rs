@@ -30,7 +30,7 @@ impl Slot {
     }
     pub fn title(self) -> String {
         match self {
-            Slot::Auto(n) => format!("Autosave {}", n + 1),
+            Slot::Auto(n) => format!("Kept by the game, {}", n + 1),
             Slot::Manual(n) => format!("Save {}", n + 1),
         }
     }
@@ -58,6 +58,18 @@ pub struct SlotInfo {
 struct Header {
     order: u64,
     label: String,
+}
+
+/// What a save is known by: whose, where, and on what day at what hour.
+fn label_of(world: &World) -> String {
+    format!(
+        "{}, {}, {:02}:{:02}, {}",
+        world.people[&world.player].name,
+        world.now.date(),
+        world.now.hour(),
+        world.now.minute_of_day() % 60,
+        world.player_spot.name()
+    )
 }
 
 /// Where the bytes go.
@@ -213,14 +225,7 @@ impl Store {
 
     pub fn save(&mut self, slot: Slot, world: &World) -> Result<(), String> {
         let order = Slot::all().filter_map(|s| self.order_of(s)).max().unwrap_or(0) + 1;
-        let date = world.now.date();
-        let label = format!(
-            "{}, {date}, {:02}:{:02}, {}",
-            world.people[&world.player].name,
-            world.now.hour(),
-            world.now.minute_of_day() % 60,
-            world.player_spot.name()
-        );
+        let label = label_of(world);
         let mut data = serde_json::to_vec(&Header {
             order,
             label: label.clone(),
@@ -235,11 +240,20 @@ impl Store {
         Ok(())
     }
 
-    /// Writes over the oldest autosave, taking an empty or damaged place first.
+    /// Writes over the oldest autosave, taking an empty or damaged place first. An autosave that would read
+    /// the same as the last one takes its place, so that no two look alike.
     pub fn autosave(&mut self, world: &World) -> Result<(), String> {
-        let slot = (0..AUTO_SLOTS)
-            .map(Slot::Auto)
-            .min_by_key(|s| self.order_of(*s).unwrap_or(0))
+        let autos = || (0..AUTO_SLOTS).map(Slot::Auto);
+        let label = label_of(world);
+        let same = autos()
+            .filter(|s| {
+                self.slots.iter().any(|i| {
+                    i.slot == *s && matches!(&i.state, SlotState::Saved { label: l, .. } if *l == label)
+                })
+            })
+            .max_by_key(|s| self.order_of(*s));
+        let slot = same
+            .or_else(|| autos().min_by_key(|s| self.order_of(*s).unwrap_or(0)))
             .expect("there is at least one autosave");
         self.save(slot, world)
     }
@@ -311,6 +325,26 @@ mod tests {
         assert_eq!(again.latest(), Some(Slot::Auto(0)));
         assert!(again.load(Slot::Auto(0)).is_ok());
         assert!(again.load(Slot::Auto(1)).is_err());
+    }
+
+    #[test]
+    fn two_autosaves_never_read_alike() {
+        let mut store = Store::new(Box::new(Memory::default()));
+        let mut world = World::new(7);
+        store.autosave(&world).unwrap();
+        store.autosave(&world).unwrap();
+        world.advance(60);
+        store.autosave(&world).unwrap();
+        let labels: Vec<_> = store
+            .slots()
+            .iter()
+            .filter_map(|s| match &s.state {
+                SlotState::Saved { label, .. } => Some(label.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(labels.len(), 2, "{labels:?}");
+        assert_ne!(labels[0], labels[1]);
     }
 
     #[test]

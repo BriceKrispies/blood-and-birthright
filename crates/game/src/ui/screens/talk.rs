@@ -362,7 +362,7 @@ fn replies(cx: &Cx<'_>, beat: Option<&Beat>, beats: usize, said: Option<&str>) -
                 }
                 o
             }
-            None => Opt::new(format!("say-{i}"), reply.text, "Only talk.", answered),
+            None => Opt::new(format!("say-{i}"), reply.text, "", answered),
         });
     }
     if beats > 1 {

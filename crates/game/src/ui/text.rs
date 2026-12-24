@@ -4,7 +4,8 @@
 //! converted back to dp for the draw list.
 use super::draw::{Color, DrawList, Rect};
 use cosmic_text::{
-    Attrs, Buffer, CacheKey, Family, FontSystem, Metrics, Shaping, Style, SwashCache, Weight, fontdb,
+    Attrs, Buffer, CacheKey, Family, FeatureTag, FontFeatures, FontSystem, Metrics, Shaping, Style,
+    SwashCache, Weight, fontdb,
 };
 use glam::Vec2;
 use std::collections::HashMap;
@@ -225,8 +226,16 @@ impl TextSystem {
         self.px_per_dp = v.max(0.1);
     }
 
-    fn attrs(face: Face) -> Attrs<'static> {
-        let a = Attrs::new().family(Family::Name(FONT_FAMILY));
+    fn attrs(face: Face, column: bool) -> Attrs<'static> {
+        // Figures of one height, so that a nought is not read as a letter; in a column, of one width too.
+        let mut figures = FontFeatures::new();
+        figures.enable(FeatureTag::new(b"lnum"));
+        if column {
+            figures.enable(FeatureTag::new(b"tnum"));
+        }
+        let a = Attrs::new()
+            .family(Family::Name(FONT_FAMILY))
+            .font_features(figures);
         match face {
             Face::Regular => a,
             Face::Italic => a.style(Style::Italic),
@@ -243,7 +252,9 @@ impl TextSystem {
         let mut buf = Buffer::new(&mut self.fonts, Metrics::new(size_px, line_px));
         let width_px = max_w.map(|w| (w * ppdp).max(1.0));
         buf.set_size(width_px, None);
-        buf.set_text(text, &Self::attrs(style.face), Shaping::Advanced, None);
+        // What is set against the right edge is set in a column.
+        let attrs = Self::attrs(style.face, style.align == Align::Right);
+        buf.set_text(text, &attrs, Shaping::Advanced, None);
         buf.shape_until_scroll(&mut self.fonts, false);
         let mut lines = Vec::new();
         let mut width: f32 = 0.0;
@@ -337,5 +348,40 @@ impl TextSystem {
         let laid = self.layout(text, style, max_w);
         let block = max_w.or(Some(laid.width));
         self.draw(list, pos, &laid, style, block)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The tallest and shortest of the ten figures as drawn, and whether all have one width.
+    #[test]
+    fn a_nought_stands_as_tall_as_the_other_figures_and_columns_line_up() {
+        let mut text = TextSystem::new();
+        for face in [Face::Regular, Face::Italic, Face::Medium, Face::Bold] {
+            let mut st = TextStyle::new(40.0, face, Color::NONE);
+            let height = |text: &mut TextSystem, s: &str, st: &TextStyle| {
+                let laid = text.layout(s, st, None);
+                let mut list = DrawList::new(1.0, [0.0, 0.0]);
+                text.draw(&mut list, Vec2::ZERO, &laid, st, None);
+                let ys = list.vertices.iter().map(|v| v.pos[1]);
+                let top = ys.clone().fold(f32::MAX, f32::min);
+                ys.fold(f32::MIN, f32::max) - top
+            };
+            let (nought, one, o) = (
+                height(&mut text, "0", &st),
+                height(&mut text, "1", &st),
+                height(&mut text, "o", &st),
+            );
+            assert!(
+                (nought - one).abs() <= 2.0 && nought > o + 4.0,
+                "{face:?}: {nought} {one} {o}"
+            );
+            st.align = Align::Right;
+            let ones = text.measure("1111", &st, None).x;
+            let noughts = text.measure("0000", &st, None).x;
+            assert!((ones - noughts).abs() < 0.5, "{face:?}: {ones} {noughts}");
+        }
     }
 }
