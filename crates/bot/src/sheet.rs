@@ -69,6 +69,10 @@ pub fn make(dir: &Path) -> Res<PathBuf> {
     let mut all = Vec::new();
     for line in list.lines() {
         let m: Value = serde_json::from_str(line)?;
+        // Older runs marked this one before the last words had appeared, so it showed the wrong thing.
+        if m["caption"] == "The bridge settled" {
+            continue;
+        }
         let file = dir.join(m["file"].as_str().ok_or("a moment without a file")?);
         let frame = Frame::from_png(&std::fs::read(&file)?, 0)?;
         // The date is read from the kept picture itself, so a caption never carries another moment's day.

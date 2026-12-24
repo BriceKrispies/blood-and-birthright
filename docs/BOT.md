@@ -1,5 +1,15 @@
 # External playtesting bot
 
+To have the bot play the whole game in a window on your own screen while you watch (Linux with X11):
+
+    scripts/setup.sh
+    scripts/bot/real.sh desktop bargain --watch
+
+It builds the bot and the game, starts a new game, and plays to the family chronicle, the credits and the title.
+**It takes over your mouse and keyboard.** To stop it, click on any other window, or press Ctrl-C in the terminal.
+Without `--watch` it plays on a hidden display of its own and your screen is left alone. Either way the run folder
+under `crates/bot/bot-runs/` holds the video, the decision pictures and a contact sheet, `key-moments.jpg`.
+
 `crates/bot/` is one Rust binary, `bb-bot`, that plays through rendered pixels and sends input the way a person does.
 It never depends on `bb-sim` or `bb-game`, and never reads logs, saves, the DOM, JavaScript state or test hooks.
 The strategies are written by hand by someone who knows the rules; at run time they see only the screen.
@@ -43,22 +53,28 @@ Three states, kept apart on purpose.
 
 | Run | Backend | Outcome | Run folder |
 | --- | --- | --- | --- |
+| `bargain` (full playthrough) | desktop, 960x540, keys and mouse | SUCCESS, grade pass; vote won, 13 matters answered, Hugh, seal, chronicle, credits, title; 3 people reached on foot | `1798136326-bargain-desktop` |
 | `opening` | desktop, 1280x720 | SUCCESS, grade pass; letter words read in full | `1798104804-opening-desktop` |
 | `opening` | phone 844x390, touch, WebGL2 | SUCCESS, grade pass; letter words read in full | `1798107017-opening-phone` |
 | `defeat` | desktop, 960x540, keys and pointer | SUCCESS, grade pass; vote lost, 5 holdings before and after, 8 matters answered, chronicle, credits, title | `1798105015-defeat-desktop` |
 
+Each row names the game as it was on the day of that run. The `opening` and `defeat` rows are from builds before the
+current screens, and have not been repeated since.
+
   The web build's run records no application checksum (`app-fnv1a none`): the bot sees only its address. Runs on the
   phone backend take no checksum of the served files.
 
-- `cargo clippy -p bb-bot --all-targets -- -D warnings` clean; `cargo test -p bb-bot`: 16 passed.
+- `cargo clippy -p bb-bot --all-targets -- -D warnings` clean; `cargo test -p bb-bot`: 18 passed.
 - Clean-up: a desktop run and a phone run (both of the real game) were killed with `SIGKILL`; 15 s later none of the
   programs either had started was still running, including Chromium's crash handlers.
 
 **Unverified or not done**
 
-- `investigation`, `bargain` and `family` have no strategy yet: each reports `not_implemented` and exits nonzero.
-  Investigation also asks for a walk to Heron Bridge without fast travel, which the bot cannot do: it has no steering,
-  and no walk has been tried.
+- `investigation` has no strategy: it reports `not_implemented` and exits nonzero. Its walk to Heron Bridge without
+  fast travel is not attempted: the bot walks to people who are near, and has no steering by compass or map.
+- `family` has a strategy that has never been run.
+- `--watch` on a person's own desktop has not been tried there.
+- Walking to a person does not always arrive: when it does not, the bot goes back to the menus and the trace says so.
 - No real graphics hardware, real phone, WebGPU run of the real game, second world seed, or second desktop size for
   a whole run. No performance figure is claimed.
 - From section 9's suite: save, quit, relaunch and load; journal filters; map pan and zoom; minimap navigation;

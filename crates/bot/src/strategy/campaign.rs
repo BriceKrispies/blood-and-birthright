@@ -373,9 +373,7 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, route: &Route, w: &mut Wit
             // First the words are said and the table answers; only then is the seal set.
             if seen.has("Set your seal") {
                 ctx.moment("The seal set to the company's lease", 1, &seen.frame)?;
-                press(ctx, seen, "set the seal", "Set your seal", None)?;
-                ctx.moment_later("The bridge settled", 1);
-                return Ok(());
+                return press(ctx, seen, "set the seal", "Set your seal", None);
             }
             ctx.moment("The seal: what becomes of Heron Bridge", 1, &seen.frame)?;
             press(ctx, seen, "say the seal", "renew the company", None)
