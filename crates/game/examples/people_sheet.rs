@@ -1,7 +1,7 @@
 //! Photographs people as the talk camera sees them, for judging faces: `[SEASON=indoors] people_sheet ASSETS OUTDIR NAME...`
 //! For each person: `NAME_front`, `NAME_three`, `NAME_side` (heads), `NAME_talk`, `NAME_body`, `NAME_hand_l`, `NAME_hand_r`, and
 //! `NAME_game`, the game's own look at a speaker.
-//! `VIEWS=front,three` keeps only those. `CLIP=talk@1.0` changes the pose. `PLAIN=1` leaves the scenery out.
+//! `VIEWS=front,three` keeps only those. `CLIP=talk@1.0` changes the pose. `YEARS=0.6` ages them. `PLAIN=1` leaves the scenery out.
 mod offscreen;
 use bb_game::{
     anim::Pose,
@@ -37,6 +37,7 @@ fn main() {
             r.add_batch(id, instances, false);
         }
     }
+    let years = var("YEARS").map_or(0.0, |y| y.parse().unwrap());
     for name in &args[2..] {
         let model = Model::parse(&read(&format!("characters/{name}.glb"))).unwrap();
         let node = |n: &str| model.nodes.iter().position(|x| x.name == n).expect("a bone");
@@ -68,7 +69,13 @@ fn main() {
                 continue;
             }
             let stand = Mat4::from_translation(feet) * Mat4::from_rotation_y(turn);
-            r.place(batch, &[Instance::at(stand)]);
+            r.place(
+                batch,
+                &[Instance {
+                    tint: glam::Vec4::new(1.0, 1.0, 1.0, years),
+                    ..Instance::at(stand)
+                }],
+            );
             let target = stand.transform_point3(target);
             let camera = Camera {
                 eye: target + Vec3::new(0.0, 0.04, distance),

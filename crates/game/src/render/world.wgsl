@@ -51,6 +51,7 @@ struct VOut {
     @location(2) tangent: vec4f,
     @location(3) uv: vec2f,
     @location(4) color: vec4f,
+    @location(5) years: f32, // how far a person has aged since they were painted, 0 to 1
 }
 
 fn place(v: VIn, skin: mat4x4f) -> VOut {
@@ -67,6 +68,7 @@ fn place(v: VIn, skin: mat4x4f) -> VOut {
     o.tangent = vec4f((model * vec4f(v.tangent.xyz, 0.0)).xyz, v.tangent.w);
     o.uv = v.uv;
     o.color = vec4f(v.color.rgb * v.tint.rgb, 1.0);
+    o.years = 0.0;
     return o;
 }
 fn skin_matrix(v: VIn) -> mat4x4f {
@@ -78,8 +80,11 @@ fn identity() -> mat4x4f {
 }
 @vertex fn vs_static(v: VIn) -> VOut { return place(v, identity()); }
 @vertex fn vs_skinned(v: VIn) -> VOut {
-    var o = place(v, skin_matrix(v));
+    var still = v;
+    still.tint.w = 0.0; // On people this holds their years, not the wind.
+    var o = place(still, skin_matrix(v));
     o.color.a = 0.0; // No snow settles on people.
+    o.years = v.tint.w * v.color.a; // Fur does not age with its wearer.
     return o;
 }
 // Winter leaves few on the twigs. Steady in space, so nothing flickers.
@@ -282,9 +287,18 @@ fn gloss(nh: f32, rough: f32) -> f32 {
     // Hair and leaves carry the normals of the mass they belong to, so the side of the strip does not matter.
     var gn = normalize(v.normal);
     if cutout { gn = normalize(gn + view * max(0.15 - dot(gn, view), 0.0)); } else if !front { gn = -gn; }
+    // Where a fold of cloth turns its smoothed normal from the viewer, no sky may shine off it.
+    if mat.params.w > 0.0 { gn = normalize(gn + view * max(0.10 - dot(gn, view), 0.0)); }
     let tg = normalize(v.tangent.xyz - gn * dot(gn, v.tangent.xyz) + vec3f(1e-5));
     let along = cross(gn, tg) * v.tangent.w;
-    let n = normalize(tg * nm.x + along * nm.y + gn * nm.z);
+    // The years cut every line of the face a little deeper.
+    let cut = select(1.0, 1.0 + v.years * 0.45, is_kind(3.0));
+    let n = normalize(tg * nm.x * cut + along * nm.y * cut + gn * nm.z);
+    if v.years > 0.0 && is_kind(4.0) {
+        // Hair turns grey lock by lock.
+        let lock = noise(vec2f(v.uv.x * 70.0 + v.color.r * 90.0, v.uv.y * 0.12));
+        albedo = mix(albedo, texel.rgb * vec3f(0.40, 0.385, 0.365), smoothstep(1.0 - v.years * 1.15, 1.25 - v.years * 0.8, lock) * 0.9);
+    }
     if is_kind(3.0) || is_kind(4.0) || is_kind(5.0) {
         return vec4f(finish(haze(person(v.world, gn, n, along, view, albedo, orm.rgb, luminance(texel.rgb)), v.world)), cover);
     }
@@ -331,7 +345,7 @@ fn gloss(nh: f32, rough: f32) -> f32 {
     let carried = mix(vec3f(2.6, 1.5, 0.7), frame.sun_color.rgb * 0.16, smoothstep(0.0, 0.75, frame.ground_color.w));
     let fill = carried * wrap * pow(clamp(1.0 - fill_d / 7.0, 0.0, 1.0), 1.5);
     color += albedo * (1.0 - metal * 0.6) * fill + f0 * fill * pow(max(dot(n, normalize(view + fill_l)), 0.0), 24.0) * (1.0 - rough) * 4.0;
-    let grazing = pow(1.0 - nv, 5.0) * select(1.0, 0.15, cutout);
+    let grazing = pow(1.0 - nv, 5.0) * select(1.0, 0.15, cutout || mat.params.w > 0.0);
     let mirror = mix(ambient, sky(reflect(-view, n)), 1.0 - rough);
     color += (albedo * (1.0 - metal) * ambient + (f0 + (max(vec3f(1.0 - rough), f0) - f0) * grazing) * mirror) * orm.r * mix(0.12, 1.0, shade);
     // Wool and velvet catch light at their edges.
@@ -342,7 +356,7 @@ fn gloss(nh: f32, rough: f32) -> f32 {
 
 struct DepthOut { @builtin(position) clip: vec4f, @location(0) uv: vec2f }
 @vertex fn vs_shadow_static(v: VIn) -> DepthOut { let o = place(v, identity()); return DepthOut(o.clip, o.uv); }
-@vertex fn vs_shadow_skinned(v: VIn) -> DepthOut { let o = place(v, skin_matrix(v)); return DepthOut(o.clip, o.uv); }
+@vertex fn vs_shadow_skinned(v: VIn) -> DepthOut { var still = v; still.tint.w = 0.0; let o = place(still, skin_matrix(v)); return DepthOut(o.clip, o.uv); }
 @fragment fn fs_shadow(v: DepthOut) {
     if fallen(v.uv) { discard; }
     if textureSample(albedo_tex, tex_sampler, v.uv).a * mat.base.a < mat.emissive.w { discard; }

@@ -141,7 +141,7 @@ def grow(surf, cut, hair, rng, grey=0.0):
             out_ = min(1.0, abs(c[0]) / 0.026)
             start = np.array([s * (0.80 + 0.10 * out_), -0.25, -0.75 + 0.10 * out_]) + n * 0.2 + (rng.rand(3) - 0.5) * (0.22 + 0.5 * wild)
             goal = lambda q, t, s=s, o=out_: np.array([s * (0.75 - 0.75 * o * t - 0.35 * t), 0.18 * o, -0.75 - 0.5 * t])
-            ln = cut["tache"] * (0.13 + 0.85 * out_ ** 1.6 + 0.10 * rng.rand())
+            ln = cut["tache"] * (0.13 + (0.42 if cut.get("close") else 0.68) * out_ ** 1.6 + 0.10 * rng.rand())
             high = min(0.0042, cut["bulk"] * 0.55) * (0.7 + 0.5 * rng.rand())
             pts, nr = path(surf, p, n, start, goal, ln, 2, lambda t: 0.0008 + high * np.sin(np.pi * min(0.75, 0.15 + 0.7 * t)), rng, wave=wave * 0.5)
             K.add(pts, nr, (0.0095 if cut.get("close") else 0.0078) * (0.8 + 0.4 * rng.rand()), hair(c, rng), rng, kind=SHORT + AIRY if cut.get("close") else SHORT + AIRY + SPLIT, root=0.70 + 0.2 * grey, tip=1.05, spread=0.4,

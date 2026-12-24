@@ -199,7 +199,7 @@ def outfit(b, out, P):
         for t in th:
             cen = np.array([0, b.bones["neck"][0][1] * 0.5 + b.bones["head"][0][1] * 0.5 - 0.004, z])
             r = cloth.reach(nb, cen, cloth.direction(t), 0.2) or 0.062
-            ring.append(cen + cloth.direction(t) * (min(r, 0.070) + extra) + [0, 0, -0.024 * max(0, np.cos(t)) ** 4])
+            ring.append(cen + cloth.direction(t) * (min(r, 0.092 if z < neck + 0.01 else 0.080) + extra) + [0, 0, -0.024 * max(0, np.cos(t)) ** 4])
         collar.append(ring)
     A.add("body", np.concatenate([low, top, np.array(collar)])[::-1], (0, 0, 384, 384),
           finery.plate() if spec.get("plate") else cloth_of(spec, "body", spec.get("edge") if spec.get("stuff") else None, ("Y",)), fit.torso_weights)
@@ -362,7 +362,7 @@ def outfit(b, out, P):
         outward = lambda p: (p - [0, fit.axis(sh)[1], p[2] - 0.06])
         pelt = cards.Locks()
         P["fur_locks"] = (pelt, fit.torso_weights)
-        finery.pelt(pelt, np.array(rows)[:, :-1], spec["fur"], rng, 640, closed=True)
+        finery.pelt(pelt, np.array(rows)[:, :-1], spec["fur"], rng, 560, closed=True)
         if spec.get("lapels"):      # the pelt turned back down the front of the gown
             grid = np.concatenate([garment[4:], skirt[1:, :1].repeat(nt + 1, 1)]) if False else None
             for k_, side_ in enumerate((-1, 1)):
@@ -382,7 +382,7 @@ def outfit(b, out, P):
                     band.append(row[::side_])
                 band = np.array(band)
                 cover.append(cloth.grid_mesh(band))
-                finery.pelt(pelt, band, spec["fur"], rng, 150)
+                finery.pelt(pelt, band, spec["fur"], rng, 120)
                 lap_w = lambda V: _blend(fit, V, hip) if not robe else skirt_weights(V, waist, hip)
                 A.add(f"lapel_{k_}", band, (896 + k_ * 64, 704 - 320, 64, 320), finery.fur(spec["fur"]), lap_w) if False else \
                     A.add(f"lapel_{k_}", band, (320 - 64 * (k_ + 1) + 704, 0, 64, 384), finery.fur(spec["fur"]), lap_w)
@@ -480,7 +480,7 @@ def outfit(b, out, P):
             row = []
             for t, w in zip(th_, fitting):
                 peak = abs(np.cos(t)) ** 0.7       # two peaks, before and behind
-                z = k * (0.100 + 0.085 * peak) if k > 0.5 else k * 0.185
+                z = min(k, 0.5) * 0.185 + max(0.0, k - 0.5) * 2 * (0.0095 + 0.085 * peak)
                 narrow = 1 - 0.82 * paint.smooth(0.45, 1.0, k)
                 row.append(centre + np.array([np.sin(t) * w * (1 - 0.10 * k), -np.cos(t) * w * narrow, z]))
             rows.append(row)
@@ -578,7 +578,7 @@ def mitre_paint(z0):
         col, r, met, h = base(q)
         x, z = q["P"][..., 0], q["P"][..., 2] - z0
         band = ((np.abs(x) < 0.012) | (z < 0.028) | (np.abs(z - 0.075 + np.abs(x) * 0.6) < 0.005)).astype(np.float32)
-        return paint.mix(col, GOLD, band), np.full(x.shape, 0.6), band * 0.8, h + band * 3
+        return paint.mix(col, GOLD, band), 0.92 - 0.42 * band, band * 0.8, h + band * 3
     return f
 
 def net_paint(hair_colour):

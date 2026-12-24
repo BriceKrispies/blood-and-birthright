@@ -176,7 +176,7 @@ class Locks:
         mat = scene.material(name, image=image, rough=0.5, cutout=True, double=True)
         V = np.array(self.v)
         o = scene.obj(name, V, self.f, self.uv, mat, weights(V), keys=keys(V) if keys else None)
-        scene.colour(o, C / top)
+        scene.colour(o, C / top, 0.0 if "_fur" in name else 1.0)      # without it the shader leaves the years off
         o.data.normals_split_custom_set_from_vertices([Vector(n).normalized() for n in self.n])
         return o
 

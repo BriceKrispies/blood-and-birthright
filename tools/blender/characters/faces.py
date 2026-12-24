@@ -77,7 +77,7 @@ FACE = {
         "head/head-triangular": 0.25, "chin/chin-prominent-incr": 0.5, "chin/chin-cleft-incr": 0.5, "chin/chin-bones-incr": 0.3,
         "cheek/*-cheek-bones-incr": 0.55, "cheek/*-cheek-volume-decr": 0.35, "mouth/mouth-scale-horiz-incr": 0.5, "mouth/mouth-angles-up": 0.25,
         "nose/nose-scale-depth-incr": 0.15, "nose/nose-width1-decr": 0.2, "eyebrows/eyebrows-trans-forward": 0.5}),
-    "herald": dict(age=44, lines=0.35, brow=brow("arched", 0.0054, 0.80, 0.50, 250, 26), skin=(0.64, 0.455, 0.355), weather=0.2, hair=(0.14, 0.095, 0.070), wave=0.14, hair_length=0.105, details={
+    "herald": dict(thrift=0.65, age=44, lines=0.35, brow=brow("arched", 0.0054, 0.80, 0.50, 250, 26), skin=(0.64, 0.455, 0.355), weather=0.2, hair=(0.14, 0.095, 0.070), wave=0.14, hair_length=0.105, details={
         "head/head-invertedtriangular": 0.35, "nose/nose-scale-depth-incr": 0.4, "nose/nose-hump-incr": 0.4, "nose/nose-width1-decr": 0.2,
         "chin/chin-height-incr": 0.25, "cheek/*-cheek-volume-decr": 0.4, "cheek/*-cheek-bones-incr": 0.4, "mouth/mouth-scale-horiz-incr": 0.25,
         "eyebrows/eyebrows-trans-forward": 0.6}),
@@ -88,7 +88,7 @@ FACE = {
     "townsman_labourer": dict(age=29, lines=0.05, brow=brow("level", 0.0054, 0.75, 0.45, 240, 24), skin=(0.60, 0.42, 0.32), weather=0.3, hair=(0.30, 0.18, 0.095), stubble=0.75, details={
         "head/head-square": 0.3, "nose/nose-point-up": 0.25, "nose/nose-width2-incr": 0.35, "ears/*-ear-wing-incr": 0.6,
         "mouth/mouth-scale-horiz-incr": 0.45, "chin/chin-width-incr": 0.35, "cheek/*-cheek-bones-incr": 0.35, "eyebrows/eyebrows-trans-forward": 0.5}),
-    "townsman_merchant": dict(age=60, lines=0.55, brow=brow("sloping", 0.0056, 0.70, 0.40, 240, 24), skin=(0.67, 0.485, 0.39), ruddy=0.8, weather=0.2, hair=(0.25, 0.19, 0.145), greying=0.30, details={
+    "townsman_merchant": dict(age=60, thrift=0.48, lines=0.55, brow=brow("sloping", 0.0056, 0.70, 0.40, 240, 24), skin=(0.67, 0.485, 0.39), ruddy=0.8, weather=0.2, hair=(0.25, 0.19, 0.145), greying=0.30, details={
         "head/head-fat-incr": 0.55, "neck/neck-double-incr": 0.5, "nose/nose-scale-depth-incr": 0.3, "nose/nose-width3-incr": 0.4,
         "eyes/*-eye-scale-decr": 0.2, "eyes/*-eye-bag-incr": 0.5, "mouth/mouth-lowerlip-volume-incr": 0.4, "eyebrows/eyebrows-trans-forward": 0.5}),
     "townswoman_matron": dict(age=58, lines=0.55, brow=brow("level", 0.0046, 0.60, 0.35, 200, 20), skin=(0.665, 0.485, 0.385), weather=0.3, ruddy=0.8, hair=(0.24, 0.17, 0.12), greying=0.2, details={
