@@ -140,7 +140,16 @@ impl<'a> Ctx<'a> {
             .collect();
         self.ev
             .event("observe_text", json!({"frame_ms": frame.t_ms, "lines": text}))?;
-        if let Some(date) = date_in(&text) {
+        // Today's date stands on the plate at the top, or says so; other dates on a page are deadlines.
+        let today: Vec<String> = ocr::text_lines(&words)
+            .into_iter()
+            .filter(|l| l.conf > 60.0)
+            .filter(|l| {
+                l.rect.y < frame.h * 14 / 100 || l.text.contains("It is ") || l.text.contains("Today is ")
+            })
+            .map(|l| l.text)
+            .collect();
+        if let Some(date) = date_in(&today) {
             self.date = date;
         }
         self.last_words = Some((frame.rgb.clone(), words.clone()));
