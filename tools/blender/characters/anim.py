@@ -117,6 +117,55 @@ class Actor:
                 step = step * 0.6
         return found
 
+    # --- round things: a staff, a rolled paper
+    def solve_wrap(self, s, radius):
+        """Curl every finger until it rests on a rod of this radius lying across the palm."""
+        sk = self.sk
+        knuckles = (sk.head[f"index1_{s}"] + sk.head[f"little1_{s}"]) / 2
+        centre = knuckles + self.palm[s] * (radius + 0.012) - self.along[s] * 0.014
+        axis = self.across[s].copy()
+        want = radius + 0.008
+        def away(p):
+            d = p - centre
+            return (d - axis * d.dot(axis)).length
+        curls, thumb = [], [0.0, 0.0, 0.0]
+        for i, f in enumerate(FINGERS):
+            c = [0.0, 0.0, 0.0]
+            for k, top in enumerate((90, 100, 70)):
+                best = None
+                for ang in range(0, top + 1, 3):
+                    c[k] = float(ang)
+                    pose = rig.Pose(sk)
+                    self.fingers(pose, s, [tuple(c) if g == f else (0, 0, 0) for g in FINGERS], thumb=(0, 0, 0))
+                    n = f"{f}{k+1}_{s}"
+                    d = min(away(pose.point(n, sk.head[n].lerp(sk.tail[n], t))) for t in (0.6, 1.0))
+                    cost = abs(d - want) + (max(0, want - 0.003 - d) * 20)
+                    if best is None or cost < best[0]:
+                        best = (cost, float(ang))
+                c[k] = best[1]
+            curls.append(tuple(c))
+        rng = np.random.RandomState(2)
+        best = None
+        for it in range(500):
+            x = np.clip(rng.rand(3) * (50, 50, 60), 0, (45, 50, 60))
+            pose = rig.Pose(sk)
+            self.fingers(pose, s, curls, thumb=tuple(x))
+            tip = away(pose.point(f"thumb3_{s}", sk.head[f"thumb3_{s}"].lerp(sk.tail[f"thumb3_{s}"], 0.8)))
+            mid = away(pose.point(f"thumb2_{s}", sk.tail[f"thumb2_{s}"]))
+            cost = abs(tip - want - 0.004) + max(0, want - mid) * 10
+            if best is None or cost < best[0]:
+                best = (cost, tuple(x))
+        return dict(curls=curls, thumb=best[1], centre=centre, axis=axis, radius=radius)
+
+    def wrap(self, pose, s, grip):
+        self.fingers(pose, s, grip["curls"], thumb=grip["thumb"])
+
+    def carry(self, pose, s, grip, wrist, axis, palm):
+        """Put the wrist at `wrist` with the held rod's axis along `axis` and the palm turned toward `palm`."""
+        g = (frame(axis, palm) @ frame(grip["axis"], self.palm[s]).transposed()).to_quaternion()
+        self.reach(pose, s, wrist, g @ self.along[s], g @ self.palm[s], elbow=(0, 0.5, -0.8))
+        self.wrap(pose, s, grip)
+
     def grip_curls(self, x):
         m = tuple(x[6:9])
         return [tuple(x[:3]), m, (m[0] + 8, m[1] + 5, m[2] + 5), (m[0] + 13, m[1] + 5, m[2] + 5)]
@@ -442,3 +491,84 @@ def take(a, seconds=4.0, point=(-0.20, -0.45, 1.05)):
         a.pinch(p, "r", ss(0.20, 0.42, u), opening=np.sin(np.pi * ss(0.05, 0.42, u)))
         out.append(p)
     return out
+
+
+# --- crowd, herald, guard --------------------------------------------------------------------------------------
+
+def look_about(a, seconds=6.0, gown=False):
+    """A second crowd idle: shifts to the other leg and turns to see what is going on."""
+    out = []
+    for _, u in loop(int(seconds * 30) + 1):
+        w = u * TAU
+        p = a.standing(w * 3, -0.5 - 0.3 * np.sin(w))
+        p.turn("spine2", Z, 7 * np.sin(w))
+        p.turn("neck", Z, 12 * np.sin(w + 0.3))
+        p.turn("head", Z, 16 * np.sin(w + 0.5))
+        p.turn("head", X, 2 + 3 * np.sin(w * 2))
+        a.cloak(p, 0.0, 0.5, w)
+        a.skirts(p, 0, 0, 0.3, w)
+        out.append(p)
+    return out
+
+def herald_pose(a, p, held, w, speak):
+    """Scroll held upright before him in the left hand, right hand open to the square."""
+    sh = p.point("chest", a.sk.head["upperarm_l"])
+    a.carry(p, "l", held["l"], sh + Vector((-0.06, -0.27, -0.21 + 0.008 * np.sin(w))), Vector((-0.12, -0.05, -1.0)), Vector((-1.0, 0.45, 0.0)))
+    if speak <= 0:
+        a.hang(p, "r")
+        a.relaxed(p, "r")
+        return
+    rest = p.point("hand_r", a.sk.head["hand_r"])
+    a.hang(p, "r")
+    sr = p.point("chest", a.sk.head["upperarm_r"])
+    wrist = sr + Vector((-0.20 - 0.05 * np.sin(w * 2), -0.30, -0.02 + 0.05 * np.sin(w * 3)))
+    along = Vector((-0.02, -0.12, -1)).lerp(Vector((-0.55, -0.75, 0.35)), speak)
+    palm = Vector((1, 0.18, 0)).lerp(Vector((0.35, -0.35, 0.85)), speak)
+    a.reach(p, "r", rest.lerp(wrist, speak), along.normalized(), palm.normalized(), elbow=(0, 0.4, -0.9))
+    a.fingers(p, "r", [(8, 12, 8), (16, 22, 14), (24, 30, 18), (32, 36, 22)], thumb=(-4, 4, 6))
+
+def herald_proclaim(a, held, seconds=6.0):
+    out = []
+    for _, u in loop(int(seconds * 30) + 1):
+        w = u * TAU
+        speak = ss(0.08, 0.22, u) * (1 - ss(0.82, 0.95, u))
+        p = a.standing(w * 3, 0.45 * np.sin(w), hands=False)
+        p.turn("chest", X, -3 * speak)
+        p.turn("chest", Z, 6 * np.sin(w * 2) * speak)
+        p.turn("head", X, -7 * speak)
+        p.turn("head", Z, 18 * np.sin(w * 2 + 0.4) * speak)
+        mouth = speak * max(0.0, np.sin(w * 17) * 0.6 + np.sin(w * 29) * 0.4)
+        p.turn("jaw", X, 9 * mouth)
+        herald_pose(a, p, held, w, speak)
+        out.append(p)
+    return out
+
+def carry_idle(a, held, seconds=4.0):
+    """Holding what he holds: the herald his scroll, the guard his staff."""
+    out = []
+    for _, u in loop(int(seconds * 30) + 1):
+        w = u * TAU
+        p = a.standing(w * 2, 0.35 + 0.2 * np.sin(w), hands=False)
+        p.turn("head", Z, 6.0 * np.sin(w + 0.8))
+        if "l" in held:
+            herald_pose(a, p, held, w, 0)
+        else:
+            a.hang(p, "l")
+            a.relaxed(p, "l")
+        if "r" in held:
+            guard_arm(a, p, held["r"])
+        out.append(p)
+    return out
+
+def guard_arm(a, p, grip):
+    wrist = a.sk.head["upperarm_r"] + Vector((-0.11, -0.20, -0.33))
+    a.carry(p, "r", grip, wrist, Vector((0, 0, -1.0)), Vector((1.0, 0.1, 0)))
+
+def carry_walk(a, held, gown=False):
+    poses, stride = walk(a, gown)
+    for i, p in enumerate(poses):
+        if "r" in held:
+            guard_arm(a, p, held["r"])
+        if "l" in held:
+            herald_pose(a, p, held, i / (len(poses) - 1) * TAU, 0)
+    return poses, stride

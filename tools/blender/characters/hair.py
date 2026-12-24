@@ -3,6 +3,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from mathutils import Vector
 import paint, scene, skin, cloth
+TAU = 2 * np.pi
 from body import BASE
 
 def texture(out, name, colour, seed=2, size=512, strands=150, sheen=0.22):
@@ -392,6 +393,35 @@ def ysabel(b, colour, out, name):
     pearl = scene.material(f"{name}_pearl", color=(0.66, 0.60, 0.50), rough=0.3)
     pearls = scene.obj(f"{name}_pearls", pv, pf, [[(0.5, 0.5)] * len(f) for f in pf], pearl, head_weights(np.array(pv)))
     return [obj, pearls]
+
+def folk(b, colour, out, name, style="short"):
+    """Lighter hair for townsfolk: a textured cap, a few clumps, and a bun for women."""
+    rng = np.random.RandomState(7)
+    mat = texture(out, name, colour, seed=6, size=256, strands=90)
+    sc = Scalp(b)
+    eye = b.L["eyes"]
+    crown = np.array([0.0, eye[1] + 0.13, eye[2] + 0.11])
+    s = Strips()
+    s.cap(b, lambda p: 0.004 if style in ("bun", "under") else 0.008, 0.2, parted=style in ("bun", "under"))
+    def comb(p):
+        d = norm(p - crown)
+        front = paint.smooth(0.08, 0.02, p[1] - eye[1]) * paint.smooth(0.02, 0.07, p[2] - eye[2])
+        side = np.array([1.0 if p[0] > -0.02 else -1.0, 0.25, -0.25])
+        return norm((d + np.array([0, 0.25, -0.5])) * (1 - front) + side * front)
+    if style in ("short", "long"):
+        length = 0.06 if style == "short" else 0.11
+        for root in sc.sample(46, rng):
+            ht = lambda t: 0.004 + 0.008 * np.sin(np.pi * (0.15 + 0.7 * t))
+            pts, nr = sculpted(sc, root, length * (0.8 + 0.4 * rng.rand()), 4, comb, ht, rng, gravity=0.3, wave=0.2)
+            s.clump(pts, nr, 0.040, 0.005, rng, taper=0.7)
+    if style == "bun":
+        centre = np.array([0.0, eye[1] + 0.10, eye[2] - 0.02])
+        _, n, _ = sc.near(centre + [0, 0.12, -0.04])
+        base = sc.near(centre + [0, 0.12, -0.04])[0]
+        for k in range(2):
+            path = [base + n * (0.012 + 0.012 * k) + np.array([np.cos(a), 0, np.sin(a)]) * (0.040 - 0.014 * k) for a in np.linspace(0, TAU, 20)]
+            braid(s, path, base, 0.012, rng, 3)
+    return s.object(f"{name}_hair", mat, head_weights)
 
 def icosphere():
     t = (1 + 5 ** 0.5) / 2

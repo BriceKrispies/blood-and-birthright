@@ -25,6 +25,198 @@
    "stride": 1.34
   }
  },
+ "guard": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "guard_lod1": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "herald": {
+  "herald_proclaim": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "herald_lod1": {
+  "herald_proclaim": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "townsman_labourer": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "townsman_labourer_lod1": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "townsman_merchant": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "townsman_merchant_lod1": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "townswoman_matron": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1,
+   "loop": true,
+   "speed": 1.0364,
+   "stride": 1.14
+  }
+ },
+ "townswoman_matron_lod1": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1,
+   "loop": true,
+   "speed": 1.0364,
+   "stride": 1.14
+  }
+ },
+ "townswoman_young": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1,
+   "loop": true,
+   "speed": 1.0364,
+   "stride": 1.14
+  }
+ },
+ "townswoman_young_lod1": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "look_about": {
+   "duration": 6.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1,
+   "loop": true,
+   "speed": 1.0364,
+   "stride": 1.14
+  }
+ },
  "ysabel": {
   "idle": {
    "duration": 4.0,
