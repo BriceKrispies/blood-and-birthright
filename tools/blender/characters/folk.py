@@ -189,6 +189,34 @@ def outfit(b, out, P):
         A.add("cloak", np.array(rows), (704, 0, 320, 384), wool(spec["cloak"], spec.get("edge"), ("DB", "DL", "DR")),
               lambda V: fit.torso_weights(V))
 
+    # --- marks of rank
+    chest = lambda V: {"chest": np.ones(len(V))}
+    grids = {n: V for n, V, *_ in A.pieces}
+    shoulders_at = grids["body"].reshape(-1, nt + 1, 3)
+    if spec.get("fur"):
+        rows = []
+        for j, out_ in ((-3, 0.014), (-4, 0.030), (-5, 0.034), (-7, 0.018)):
+            ring = shoulders_at[j]
+            centre = np.stack([np.zeros(nt + 1), np.full(nt + 1, fit.axis(sh)[1]), ring[:, 2] - 0.03], -1)
+            rows.append(ring + cloth.norm(ring - centre) * out_)
+        A.add("fur_collar", np.array(rows), (896, 752, 128, 96), fur_paint(spec["fur"]), fit.torso_weights)
+    if spec.get("chain"):
+        tree_ = cloth.tree(shoulders_at.reshape(-1, 3), [f for _, f in [(0, q) for q in cloth.grid_mesh(shoulders_at)[1]]])
+        pts = []
+        for t in np.linspace(-np.pi, np.pi, 40):
+            z = neck - 0.015 - 0.20 * max(0.0, np.cos(t)) ** 3
+            d = cloth.direction(t)
+            r = cloth.reach(tree_, fit.axis(z), d, 0.4) or 0.11
+            pts.append(fit.axis(z) + d * (r + 0.040 if spec.get("fur") and z > sh - 0.11 else r + 0.012))
+        A.add("chain", F.sweep(np.array(pts), 0.008 * (1 + 0.45 * np.cos(np.arange(40) * np.pi)), 6, 0.6), (896, 848, 128, 48), steel((0.80, 0.60, 0.24), 0.35), chest)
+    if spec.get("plate"):
+        rows = []
+        for j, out_ in ((-1, 0.016), (-3, 0.022), (-4, 0.026), (-6, 0.028), (-7, 0.020)):
+            ring = shoulders_at[j]
+            centre = np.stack([np.zeros(nt + 1), np.full(nt + 1, fit.axis(sh)[1]), ring[:, 2] - 0.03], -1)
+            rows.append(ring + cloth.norm(ring - centre) * out_)
+        A.add("gorget", np.array(rows), (896, 896, 128, 128), steel((0.42, 0.43, 0.46), 0.34), fit.torso_weights)
+
     # --- what is on the head
     hat = spec.get("hat")
     rigid = lambda V: {"head": np.ones(len(V))}
@@ -222,6 +250,25 @@ def outfit(b, out, P):
             path = np.array([start + np.array([0.012 * k, 0.17 * k, 0.15 * np.sin(k * 2.3)]) for k in np.linspace(0, 1, 12)])
             A.add("plume", F.sweep(path, 0.004 + 0.030 * np.sin(np.pi * np.linspace(0.08, 0.96, 12)) ** 0.8, 8, 0.28, ref=(1, 0, 0)),
                   (896, 752, 128, 48), wool((0.80, 0.74, 0.64)), rigid)
+    elif hat == "mitre":
+        centre = np.array([0.0, eye[1] + 0.088, eye[2] + 0.075])
+        th_ = np.linspace(0, TAU, 25)
+        rows = []
+        for k in np.linspace(1, 0, 7):
+            row = []
+            for t in th_:
+                peak = abs(np.cos(t)) ** 0.7       # two peaks, before and behind
+                z = k * (0.085 + 0.085 * peak) if k > 0.5 else k * 0.17
+                w = 0.100 * (1 - 0.15 * k)
+                d_ = w * (1 - 0.82 * paint.smooth(0.45, 1.0, k))
+                row.append(centre + np.array([np.sin(t) * w, -np.cos(t) * d_ * 1.12, z]))
+            rows.append(row)
+        A.add("mitre", np.array(rows), rect, mitre_paint(centre[2]), rigid)
+        shell, _ = head_shell(b, edge(0.55, -0.35, -0.45), 0.007)
+        A.add("skullcap", shell, (896, 704, 128, 48), wool((0.78, 0.74, 0.64)), rigid)
+    elif hat == "net":
+        shell, _ = head_shell(b, edge(0.80, 0.02, -0.30), 0.022)
+        A.add("net", shell, rect, net_paint(spec["hat_colour"]), rigid)
     elif hat == "helmet":
         centre = np.array([0.0, eye[1] + 0.088, eye[2] + 0.055])
         coif, _ = head_shell(b, edge(0.52, -0.75, -0.75), 0.008)
@@ -249,6 +296,27 @@ def outfit(b, out, P):
 
     objs = A.build(scale=spec.get("scale", 1.0))
     return objs, {}, {}, F.keep_skin(b, fit)
+
+def fur_paint(colour):
+    from ysabel import fur
+    return fur(colour)
+
+def mitre_paint(z0):
+    base = motifs.fabric((0.82, 0.78, 0.68), 0.8)
+    def f(q):
+        col, r, met, h = base(q)
+        x, z = q["P"][..., 0], q["P"][..., 2] - z0
+        band = ((np.abs(x) < 0.012) | (z < 0.028) | (np.abs(z - 0.075 + np.abs(x) * 0.6) < 0.005)).astype(np.float32)
+        return paint.mix(col, GOLD, band), np.full(x.shape, 0.6), band * 0.8, h + band * 3
+    return f
+
+def net_paint(hair_colour):
+    def f(q):
+        a, b_ = q["X"] * 42 + q["Y"] * 42, q["X"] * 42 - q["Y"] * 42
+        line = np.maximum(np.abs(np.sin(a * np.pi)) < 0.22, np.abs(np.sin(b_ * np.pi)) < 0.22).astype(np.float32)
+        col = np.tile(np.array(hair_colour, np.float32), q["X"].shape + (1,))
+        return paint.mix(col, GOLD, line), 0.7 - 0.3 * line, line * 0.8, line * 3
+    return f
 
 def _blend(fit, V, hip):
     """Torso weights above the hips, the skirt's below, so the panel moves with what it lies on."""

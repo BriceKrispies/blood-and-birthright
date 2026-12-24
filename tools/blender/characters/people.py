@@ -37,7 +37,7 @@ def folk(male, age, height, wear, hair, skin=(0.76, 0.56, 0.45), iris=(0.18, 0.1
     """A person built from the shared townsfolk wardrobe."""
     brow = [(0.009, 0.0185), (0.027, 0.0225), (0.043, 0.0232), (0.056, 0.0185)] if male else [(0.011, 0.0235), (0.028, 0.0280), (0.043, 0.0285), (0.055, 0.0240)]
     return dict(outfit="folk", hair="folk", hair_style=style, wear=wear, kind=kind, lod=lod, gown=not male and wear.get("length") == "floor",
-                skin_size=512, budget=5200, grip_end="near",
+                skin_size=512, budget=extra.pop("budget", 5200), grip_end="near",
                 body=dict(male=float(male), age=age, height=height, muscle=muscle, weight=weight, ideal=0.5, details=details or {}),
                 look=dict(skin=skin, hair=hair, iris=iris, stubble=stubble if male else 0.0, cheek=0.3, lips=(0.62, 0.36, 0.33) if male else (0.66, 0.32, 0.31),
                           liner=0.0 if male else 0.2, brow=dict(shape=brow, width=0.0032 if male else 0.0024, count=200, dense=0.45, soft=0.4)),
@@ -66,6 +66,58 @@ FOLK = {
                    details={"chin/chin-width-incr": 0.5, "head/head-rectangular": 0.4, "nose/nose-width2-incr": 0.2}),
 }
 
-PEOPLE = {"edric": EDRIC, "ysabel": YSABEL, **FOLK}
+def principal(male, age, height, wear, hair, **kw):
+    kw.setdefault("kind", "principal")
+    d = folk(male, age, height, wear, hair, lod=False, **kw)
+    d.update(skin_size=1024, budget=kw.get("budget", 6000))
+    return d
+
+# Edric's and his wife's features, shared out to their son so that the likeness holds at both ages
+ELINOR_FACE = {"head/head-oval": 0.3, "cheek/*-cheek-bones-incr": 0.25, "nose/nose-point-up": 0.35, "nose/nose-width1-decr": 0.2,
+               "chin/chin-width-decr": 0.3, "mouth/mouth-lowerlip-volume-incr": 0.35, "eyes/*-eye-scale-incr": 0.2}
+HUGH_FACE = {k: (EDRIC["body"]["details"].get(k, 0) + ELINOR_FACE.get(k, 0)) * (0.5 if k in ELINOR_FACE and k in EDRIC["body"]["details"] else 0.75)
+             for k in {**EDRIC["body"]["details"], **ELINOR_FACE}}
+
+PRINCIPALS = {
+    "beran": principal(True, 48, 1.76, dict(body=(0.20, 0.035, 0.045), legs=(0.08, 0.06, 0.06), length="calf", edge=(0.55, 0.40, 0.18),
+                       fur=(0.20, 0.13, 0.08), chain=True, cloak=(0.16, 0.03, 0.04), hat="cap", hat_colour=(0.20, 0.03, 0.045)),
+                       (0.07, 0.05, 0.04), style="long", budget=4500, beard=0.042, stubble=0.9, weight=0.68, muscle=0.6, skin=(0.72, 0.50, 0.39),
+                       details={"nose/nose-hump-incr": 0.5, "nose/nose-width1-incr": 0.25, "head/head-square": 0.35, "eyebrows/eyebrows-trans-down": 0.4}),
+    "maud": principal(False, 62, 1.62, dict(body=(0.30, 0.28, 0.27), legs=(0.1, 0.1, 0.1), length="floor", edge=(0.60, 0.50, 0.32),
+                      hat="headcloth", hat_colour=(0.80, 0.77, 0.69), chain=True), (0.45, 0.43, 0.40), style="under",
+                      skin=(0.76, 0.57, 0.47), details={"head/head-oval": 0.4, "cheek/*-cheek-volume-decr": 0.4, "nose/nose-scale-depth-incr": 0.25,
+                                                        "mouth/mouth-upperlip-volume-decr": 0.5}),
+    "rolf": principal(True, 51, 1.83, dict(body=(0.06, 0.055, 0.06), legs=(0.05, 0.045, 0.045), length="knee", edge=(0.42, 0.07, 0.05),
+                      fur=(0.10, 0.08, 0.07), chain=True, cloak=(0.24, 0.03, 0.03), thick=0.018), (0.30, 0.27, 0.24), style="short", stubble=0.8,
+                      muscle=0.72, skin=(0.71, 0.49, 0.39), details={"head/head-rectangular": 0.5, "chin/chin-width-incr": 0.4,
+                      "eyebrows/eyebrows-trans-down": 0.6, "mouth/mouth-scale-vert-decr": 0.4, "nose/nose-hump-incr": 0.35}),
+    "agnes": principal(False, 38, 1.68, dict(body=(0.035, 0.035, 0.05), legs=(0.05, 0.05, 0.05), length="floor", edge=(0.60, 0.45, 0.20),
+                       hat="net", hat_colour=(0.09, 0.055, 0.035)), (0.09, 0.055, 0.035), style="under",
+                       details={"head/head-diamond": 0.3, "cheek/*-cheek-bones-incr": 0.5, "nose/nose-scale-vert-incr": 0.2, "chin/chin-prominent-incr": 0.2}),
+    "oren": principal(True, 66, 1.72, dict(body=(0.74, 0.70, 0.60), legs=(0.5, 0.47, 0.4), length="floor", edge=(0.66, 0.47, 0.22),
+                             cloak=(0.70, 0.64, 0.50), hat="mitre", chain=True), (0.62, 0.60, 0.57), style="under", weight=0.72, stubble=0.15,
+                             skin=(0.78, 0.55, 0.46), details={"head/head-round": 0.5, "head/head-fat-incr": 0.6, "nose/nose-width2-incr": 0.4}),
+    "sir_hugh": principal(True, 58, 1.85, dict(body=(0.09, 0.09, 0.11), legs=(0.07, 0.07, 0.08), length="knee", plate=True, thick=0.022,
+                          cloak=(0.06, 0.09, 0.17)), (0.50, 0.48, 0.46), style="long", budget=5500, beard=0.032, stubble=0.9, muscle=0.75,
+                          skin=(0.70, 0.48, 0.38), details={"head/head-rectangular": 0.3, "nose/nose-hump-incr": 0.4, "nose/nose-scale-depth-incr": 0.2}),
+    "elinor": principal(False, 30, 1.65, dict(body=(0.07, 0.13, 0.28), legs=(0.1, 0.1, 0.1), length="floor", edge=(0.70, 0.62, 0.45),
+                        chain=True), (0.34, 0.22, 0.10), style="bun", skin=(0.83, 0.63, 0.52), details=ELINOR_FACE),
+    "hugh_child": principal(True, 9, 1.33, dict(body=(0.07, 0.13, 0.26), legs=(0.11, 0.09, 0.08), length="thigh", edge=(0.66, 0.47, 0.22)),
+                            (0.17, 0.11, 0.06), style="short", stubble=0.0, skin=(0.80, 0.60, 0.48), iris=(0.20, 0.17, 0.12), details=HUGH_FACE),
+}
+
+def heir(age, hair, clips=(), **body):
+    """Edric's wardrobe on another man of the house: older Edric, or Hugh grown. Played, so built like a lead."""
+    d = dict(EDRIC, kind="hero", grip_end="near", clips=list(clips))
+    d["body"] = dict(EDRIC["body"], age=age, **body)
+    d["look"] = dict(EDRIC["look"], hair=hair)
+    return d
+
+HEIRS = {
+    "hugh": heir(23, (0.17, 0.105, 0.055), details=HUGH_FACE, height=1.81, muscle=0.58),
+    "edric_old": heir(55, (0.36, 0.34, 0.32), height=1.81, weight=0.6, muscle=0.55),
+}
+
+PEOPLE = {"edric": EDRIC, "ysabel": YSABEL, **FOLK, **PRINCIPALS, **HEIRS}
 for _name, _p in PEOPLE.items():
     _p["name"] = _name
