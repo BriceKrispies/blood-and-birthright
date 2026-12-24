@@ -135,7 +135,7 @@ fn picture(set: &Set<'_>, game: &mut Campaign, ui: &mut Ui, label: &str) {
         _ => marks
             .iter()
             .find(|m| m.speaking)
-            .and_then(|m| staging::talk(*m, aspect, |at, dir, far| scene.place.clear(at, dir, far)))
+            .and_then(|m| staging::talk(*m, aspect, &scene.place))
             .unwrap_or_else(|| game.walker.camera()),
     };
     people_drawn.draw(&mut r, &game.world, &game.walker, &marks, 0.0);

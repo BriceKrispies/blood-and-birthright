@@ -3,6 +3,8 @@
 //! negative ones come before it. Without a camera the player's own is used.
 //! `SCENE=council SIT=8` shows the council in the hour of the vote with person 8 speaking (0: nobody).
 //! `TALK=8` stands the player before person 8, who speaks, and looks through the talk camera.
+//! `PUT=x,y,z,yaw` stands the one who speaks there (yaw in degrees, as the layout's posts), for a place at a time
+//! when they are not in it. `ARRIVE=Archive` stands the player where they arrive at that spot, turned to a free look.
 mod offscreen;
 use bb_game::{
     asset::Model,
@@ -13,9 +15,31 @@ use bb_game::{
     street::Walker,
     ui::screens::people,
 };
-use bb_sim::{Action, PersonId, World, ids::person::EDRIC};
-use glam::Vec3;
+use bb_sim::{Action, PersonId, Spot, World, ids::person::EDRIC};
+use glam::{Vec2, Vec3};
 use std::f32::consts::PI;
+
+const SPOTS: [Spot; 19] = [
+    Spot::Arcade,
+    Spot::Market,
+    Spot::Guildhall,
+    Spot::CouncilChamber,
+    Spot::Cathedral,
+    Spot::RiverStairs,
+    Spot::Lanes,
+    Spot::Mill,
+    Spot::Keep,
+    Spot::Archive,
+    Spot::Tollhouse,
+    Spot::FerryLanding,
+    Spot::Crossing,
+    Spot::Cottages,
+    Spot::GrainStores,
+    Spot::Farms,
+    Spot::Village,
+    Spot::TimberYard,
+    Spot::Chapel,
+];
 
 fn vector(s: &str) -> Vec<f32> {
     s.split(',').map(|v| v.parse().expect("a number")).collect()
@@ -40,8 +64,11 @@ fn main() {
     let scene = Scene::parse(&read(&scene_file), season).unwrap();
     let layout = scene.layout;
     let open = scene.sky == bb_game::scene::Sky::Open;
+    let mut place = scene.place;
     for (file, instances) in scene.models {
-        let id = r.add_model(&Model::parse(&read(&file)).unwrap());
+        let model = Model::parse(&read(&file)).unwrap();
+        place.drawn.add(&model, &instances);
+        let id = r.add_model(&model);
         r.add_batch(id, instances, false);
     }
     let mut birds = open.then(|| bb_game::birds::Birds::new(&mut r, &scene_file));
@@ -55,6 +82,16 @@ fn main() {
         world.player_spot = *layout.spots.keys().next().expect("a spot");
     }
     let mut walker = Walker::opening();
+    if let Ok(name) = std::env::var("ARRIVE") {
+        let spot = SPOTS
+            .into_iter()
+            .find(|s| format!("{s:?}") == name)
+            .expect("a spot's name");
+        let post = layout.arrival(None, spot).expect("an arrival");
+        walker = Walker::arrived(post.at, post.yaw);
+        walker.settle(&place);
+        walker.update(&place, Vec2::ZERO, false, 1.0 / 60.0);
+    }
     let speaker = std::env::var("SIT")
         .ok()
         .map(|s| PersonId(s.parse().expect("a person's number")));
@@ -74,9 +111,14 @@ fn main() {
         },
     );
     const TAKEN: f32 = 100.0;
+    let put = std::env::var("PUT").ok().map(|s| {
+        let v = vector(&s);
+        (Vec3::new(v[0], v[1], v[2]), v[3].to_radians() + PI)
+    });
     let marks = |w: &World| -> Vec<Mark> {
         people::standing(w, &layout)
             .into_iter()
+            .filter(|s| put.is_none() || Some(s.who) != talker)
             .map(|s| Mark {
                 who: s.who,
                 at: s.at,
@@ -85,6 +127,14 @@ fn main() {
                 speaking: speaker.or(talker) == Some(s.who),
                 voting: false,
             })
+            .chain(put.zip(talker).map(|((at, yaw), who)| Mark {
+                who,
+                at,
+                yaw,
+                seated: false,
+                speaking: true,
+                voting: false,
+            }))
             .chain(cast::watch(&scene_file))
             .collect()
     };
@@ -110,7 +160,10 @@ fn main() {
             m.at + Vec3::new(-m.yaw.sin(), 0.0, -m.yaw.cos()) * 1.7,
             m.yaw + PI,
         );
-        staging::talk(m, size.0 as f32 / size.1 as f32, |_, _, far| far).expect("room for the camera")
+        staging::talk(m, size.0 as f32 / size.1 as f32, &place).unwrap_or_else(|| {
+            eprintln!("no free look at {}: the walker's camera is used", m.who.0);
+            walker.camera()
+        })
     });
     cast.unseen = other.is_some();
     cast.draw(&mut r, &world, &walker, &marks(&world), 0.0);

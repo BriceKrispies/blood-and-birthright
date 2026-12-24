@@ -1,6 +1,10 @@
 //! Where the camera stands when words matter: across the table from whoever has the floor, or at the player's side
 //! in a conversation. The words are on the right of the picture, so the speaker is kept on the left.
-use crate::{cast::Mark, render::Camera};
+use crate::{
+    cast::Mark,
+    render::Camera,
+    street::{Place, SIGHT},
+};
 use bb_sim::{EventKind, PersonId, World, ids::person::HERALD, world::council};
 use glam::Vec3;
 
@@ -59,32 +63,69 @@ pub fn beside(who: PersonId, player: Vec3, yaw: f32) -> Mark {
     }
 }
 
-/// A look past the player at the person they talk with. `clear` tells how far a line runs before it meets a wall;
-/// without room for the camera there is no such look.
-pub fn talk(m: Mark, aspect: f32, clear: impl Fn(Vec3, Vec3, f32) -> f32) -> Option<Camera> {
+/// Where the lens may sit, from the speaker's face: ahead of them and to one side, as (ahead, aside) in metres. About
+/// two metres off and between a third and a half of a turn from the face, so that the face is three-quarters to the
+/// lens, and the head, which turns toward the player, is not seen in profile. The nearer places come last, for a
+/// shorter look is only taken when the far ones are blocked.
+const WAYS: [(f32, f32); 8] = [
+    (1.9, 1.1),
+    (1.9, -1.1),
+    (1.4, 1.4),
+    (1.4, -1.4),
+    (2.0, 0.9),
+    (2.0, -0.9),
+    (1.1, 1.0),
+    (1.1, -1.0),
+];
+/// How far beside the line from face to lens nothing may be drawn, in metres.
+const MARGIN: f32 = 0.15;
+
+/// A look past the player at the person they talk with. A way to the lens is taken only when the line to it, and a
+/// margin round the line, runs free of anything drawn, and the picture has nothing drawn near in its middle. Without
+/// such a way there is no talk look, and the walker's own camera serves.
+pub fn talk(m: Mark, aspect: f32, place: &Place) -> Option<Camera> {
     let front = Vec3::new(-m.yaw.sin(), 0.0, -m.yaw.cos());
     let side = Vec3::new(front.z, 0.0, -front.x);
     let face = m.at + Vec3::Y * if m.seated { 1.18 } else { 1.52 };
-    // From their right, their left, or straight before them, whichever has room; the first is the best picture.
-    let ways = [
-        (1.75, 1.1),
-        (1.75, -1.1),
-        (2.0, 0.35),
-        (2.0, -0.35),
-        (1.0, 1.75),
-        (1.0, -1.75),
+    // The line from face to lens, and lines a margin round it, must all run clear to the lens.
+    let margins = [
+        Vec3::ZERO,
+        side * MARGIN,
+        -side * MARGIN,
+        Vec3::Y * MARGIN,
+        -Vec3::Y * MARGIN,
     ];
-    let looks = ways.map(|(ahead, aside)| {
-        let out = front * ahead + side * aside + Vec3::Y * 0.06;
+    WAYS.iter().find_map(|&(ahead, beside)| {
+        let out = front * ahead + side * beside + Vec3::Y * 0.06;
         let far = out.length();
-        let free = (clear(face, out / far, far + 0.2) - 0.2).min(far);
-        (out / far, free)
-    });
-    let widest = looks.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1));
-    let (dir, free) = looks.into_iter().find(|l| l.1 > 1.6).or(widest)?;
-    // The words also fill the foot of the picture.
-    (free > 1.0).then(|| aside(face + dir * free, face, FOV, aspect, 0.4))
+        let dir = out / far;
+        let free = margins
+            .iter()
+            .all(|o| place.clear(face + *o, dir, far + 0.2) - 0.2 >= far - 0.05);
+        let look = aside(face + dir * far, face, FOV, aspect, 0.4);
+        (free && place.sight(look.eye, look.target - look.eye, look.fov_y, aspect) >= SIGHT).then_some(look)
+    })
 }
+
+/// How far the player may walk from where they talked before the one they talked with is no longer kept out of the way.
+pub const TALK_REACH: f32 = 6.0;
+
+/// Leaves out the one who has just talked with the player, while they stand in the way ahead of the player: they have
+/// said what they had to say and do not stay between the walker and where they go.
+pub fn clear_the_way(marks: &mut Vec<Mark>, who: PersonId, player: Vec3, ahead: Vec3) {
+    marks.retain(|m| {
+        if m.who != who {
+            return true;
+        }
+        let to = m.at.with_y(0.0) - player.with_y(0.0);
+        let along = to.dot(ahead);
+        let aside = (to - ahead * along).length();
+        !(0.0 < along && along < WAY_AHEAD && aside < WAY_WIDTH)
+    });
+}
+/// How far ahead, and how far to either side, the way the player walks is kept clear of the one they talked with.
+const WAY_AHEAD: f32 = 3.0;
+const WAY_WIDTH: f32 = 1.0;
 
 /// Leaves out whoever stands nearer to the camera than the one who speaks, for they would fill the picture.
 pub fn make_room(marks: &mut Vec<Mark>, camera: &Camera) {
@@ -133,6 +174,11 @@ pub(crate) fn aside(eye: Vec3, face: Vec3, fov: f32, aspect: f32, above: f32) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::asset::Model;
+    use crate::scene::{Scene, Season};
+    use crate::street::{Block, Place, SIGHT, Walker};
+    use bb_sim::Spot;
+    use glam::Vec2;
     use glam::Vec4Swizzles;
     use glam::camera::rh::{proj::directx as proj, view};
 
@@ -151,7 +197,7 @@ mod tests {
             mark(8, -0.6, -1.0, false),
             mark(9, 0.0, 4.0, false),
         ];
-        let camera = talk(marks[0], 1.8, |_, _, far| far).unwrap();
+        let camera = talk(marks[0], 1.8, &Place::default()).unwrap();
         make_room(&mut marks, &camera);
         assert_eq!(marks.iter().map(|m| m.who.0).collect::<Vec<_>>(), [7, 9]);
     }
@@ -166,16 +212,35 @@ mod tests {
             speaking: true,
             voting: false,
         };
-        let open = talk(m, 1.8, |_, _, far| far).unwrap();
-        // No room at all on the side the camera likes best.
+        let open = talk(m, 1.8, &Place::default()).unwrap();
+        // No room at all on the side the camera likes best: a wall from the speaker's side out to that side.
         let kept = open.eye.x.signum();
-        let blocked = talk(m, 1.8, |_, dir, far| if dir.x * kept > 0.0 { 0.3 } else { far }).unwrap();
+        let wall = Block {
+            min: Vec3::new(if kept > 0.0 { 0.6 } else { -6.0 }, 0.0, -6.0),
+            max: Vec3::new(if kept > 0.0 { 6.0 } else { -0.6 }, 3.0, 6.0),
+        };
+        let beside = Place {
+            blocks: vec![wall],
+            ..Place::default()
+        };
+        let blocked = talk(m, 1.8, &beside).unwrap();
         assert!(
             blocked.eye.x * kept < 0.0 && blocked.eye.z < -1.0,
             "{}",
             blocked.eye
         );
-        assert!(talk(m, 1.8, |_, _, _| 0.4).is_none());
+        // Walled round about the speaker, no look reaches the lens clear.
+        let ring = |min: Vec3, max: Vec3| Block { min, max };
+        let round = Place {
+            blocks: vec![
+                ring(Vec3::new(1.0, 0.0, -2.0), Vec3::new(1.1, 3.0, 2.0)),
+                ring(Vec3::new(-1.1, 0.0, -2.0), Vec3::new(-1.0, 3.0, 2.0)),
+                ring(Vec3::new(-2.0, 0.0, 1.0), Vec3::new(2.0, 3.0, 1.1)),
+                ring(Vec3::new(-2.0, 0.0, -1.1), Vec3::new(2.0, 3.0, -1.0)),
+            ],
+            ..Place::default()
+        };
+        assert!(talk(m, 1.8, &round).is_none());
         // Where the player stands to talk they cover nothing from the usual side, and do from the other.
         let player = Vec3::new(0.6, 0.0, -1.35);
         let hidden = [&open, &blocked].map(|c| covers(c, m.at, player));
@@ -229,5 +294,278 @@ mod tests {
             let p = p.xyz() / p.w;
             assert!((-0.6..-0.3).contains(&p.x) && (0.0..0.5).contains(&p.y), "{p}");
         }
+    }
+
+    const FILES: [&str; 6] = [
+        "environment/crownmarket.json",
+        "environment/council.json",
+        "environment/keep.json",
+        "environment/heron_bridge.json",
+        "environment/goldacre.json",
+        "environment/oakwood.json",
+    ];
+    /// The aspects of the pictures: a widescreen monitor and a phone held sideways.
+    const ASPECTS: [f32; 2] = [16.0 / 9.0, 844.0 / 390.0];
+
+    /// A scene file as the game holds it once its models have arrived, with the upward-facing ground apart.
+    fn loaded(file: &str) -> (Scene, Vec<[Vec3; 3]>) {
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/");
+        let mut scene =
+            Scene::parse(&std::fs::read(format!("{root}{file}")).unwrap(), Season::Autumn).unwrap();
+        let mut ground = Vec::new();
+        for (model, instances) in &scene.models {
+            let model = Model::parse(&std::fs::read(format!("{root}{model}")).unwrap()).unwrap();
+            scene.place.drawn.add(&model, instances);
+            for prim in model.primitives.iter().filter(|p| !p.skinned) {
+                for inst in instances {
+                    for t in prim.indices.chunks_exact(3) {
+                        let p = [t[0], t[1], t[2]].map(|i| {
+                            inst.transform
+                                .transform_point3(Vec3::from(prim.vertices[i as usize].position))
+                        });
+                        let n = (p[1] - p[0]).cross(p[2] - p[0]);
+                        if n.length_squared() > 1e-12 && n.normalize().y > 0.9 {
+                            ground.push(p);
+                        }
+                    }
+                }
+            }
+        }
+        (scene, ground)
+    }
+
+    /// How near the nearest drawn thing is across the middle of the picture.
+    fn nearest_seen(place: &Place, c: &Camera, aspect: f32) -> f32 {
+        place.sight(c.eye, c.target - c.eye, c.fov_y, aspect)
+    }
+
+    /// Every spot of every place, which the test must not leave out.
+    const SPOTS: [Spot; 19] = [
+        Spot::Arcade,
+        Spot::Market,
+        Spot::Guildhall,
+        Spot::CouncilChamber,
+        Spot::Cathedral,
+        Spot::RiverStairs,
+        Spot::Lanes,
+        Spot::Mill,
+        Spot::Keep,
+        Spot::Archive,
+        Spot::Tollhouse,
+        Spot::FerryLanding,
+        Spot::Crossing,
+        Spot::Cottages,
+        Spot::GrainStores,
+        Spot::Farms,
+        Spot::Village,
+        Spot::TimberYard,
+        Spot::Chapel,
+    ];
+
+    /// From the start of a journey, and for each person who can stand at a spot, the look is not blocked by anything
+    /// drawn nearer than a metre across the middle of the picture, on a widescreen and on a phone.
+    #[test]
+    fn every_journey_and_talk_has_a_free_view() {
+        let mut seen = Vec::new();
+        let mut blocked = Vec::new();
+        for file in FILES {
+            let (scene, _) = loaded(file);
+            for (&spot, posts) in &scene.layout.spots {
+                seen.push(spot);
+                for aspect in ASPECTS {
+                    let mut from = vec![None];
+                    from.extend(scene.layout.exits.iter().map(|e| Some(e.to)));
+                    for f in from {
+                        let Some(post) = scene.layout.arrival(f, spot) else {
+                            continue;
+                        };
+                        let mut w = Walker::arrived(post.at, post.yaw);
+                        w.settle(&scene.place);
+                        w.update(&scene.place, Vec2::ZERO, false, 1.0 / 60.0);
+                        let near = nearest_seen(&scene.place, &w.camera(), aspect);
+                        if near < SIGHT {
+                            blocked.push(format!(
+                                "arriving at {spot:?} from {f:?}, aspect {aspect:.2}: {near:.2} m"
+                            ));
+                        }
+                    }
+                    for p in &posts.stand {
+                        let m = Mark {
+                            who: PersonId(1),
+                            at: p.at,
+                            yaw: p.yaw,
+                            seated: false,
+                            speaking: true,
+                            voting: false,
+                        };
+                        if let Some(c) = talk(m, aspect, &scene.place) {
+                            let near = nearest_seen(&scene.place, &c, aspect);
+                            if near < SIGHT {
+                                blocked.push(format!(
+                                    "talking at {spot:?} from {:?}, aspect {aspect:.2}: {near:.2} m",
+                                    p.at
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            blocked.is_empty(),
+            "views blocked nearer than a metre:\n{}",
+            blocked.join("\n")
+        );
+        seen.sort();
+        let mut all = SPOTS.to_vec();
+        all.sort();
+        assert_eq!(seen, all, "a spot is not covered");
+    }
+
+    /// The speaker is turned three-quarters to the lens, and seen from the chest up at 40 to 50 per cent of the height.
+    #[test]
+    fn the_speaker_is_three_quarters_to_the_lens_and_framed_from_the_chest_up() {
+        let mut checked = 0;
+        for file in FILES {
+            let (scene, _) = loaded(file);
+            for posts in scene.layout.spots.values() {
+                for aspect in ASPECTS {
+                    for p in &posts.stand {
+                        let m = Mark {
+                            who: PersonId(1),
+                            at: p.at,
+                            yaw: p.yaw,
+                            seated: false,
+                            speaking: true,
+                            voting: false,
+                        };
+                        let Some(c) = talk(m, aspect, &scene.place) else {
+                            continue;
+                        };
+                        checked += 1;
+                        let front = Vec3::new(-m.yaw.sin(), 0.0, -m.yaw.cos());
+                        let face = m.at + Vec3::Y * 1.52;
+                        let turn = (c.eye - face)
+                            .with_y(0.0)
+                            .normalize()
+                            .dot(front)
+                            .acos()
+                            .to_degrees();
+                        assert!(
+                            (25.0..=60.0).contains(&turn),
+                            "turned {turn:.0} degrees at {:?}",
+                            p.at
+                        );
+                        let view = proj::perspective(c.fov_y, aspect, 0.1, 50.0)
+                            * view::look_at_mat4(c.eye, c.target, Vec3::Y);
+                        let ndc = |at: Vec3| {
+                            let q = view * at.extend(1.0);
+                            q.xyz() / q.w
+                        };
+                        let (crown, chest) = (ndc(face + Vec3::Y * 0.25), ndc(face - Vec3::Y * 0.35));
+                        let share = (crown.y - chest.y) / 2.0;
+                        assert!(
+                            (0.38..=0.52).contains(&share),
+                            "{share:.2} of the picture from chest up at {:?}",
+                            p.at
+                        );
+                        let at_face = ndc(face);
+                        assert!(
+                            (-0.6..-0.3).contains(&at_face.x) && (0.0..0.5).contains(&at_face.y),
+                            "face at {at_face} at {:?}",
+                            p.at
+                        );
+                    }
+                }
+            }
+        }
+        assert!(checked > 50, "only {checked} talk looks checked");
+    }
+
+    /// Each place's ground is what people stand on: the ground under every post is at the post's height.
+    #[test]
+    fn people_stand_on_the_drawn_ground() {
+        for file in FILES {
+            let (scene, ground) = loaded(file);
+            for (&spot, posts) in &scene.layout.spots {
+                for p in posts.stand.iter().chain([&posts.arrive]) {
+                    let (x, z) = (p.at.x, p.at.z);
+                    let under = ground
+                        .iter()
+                        .filter_map(|t| {
+                            let d = |a: Vec3, b: Vec3| (a.x - b.x) * (z - b.z) - (a.z - b.z) * (x - b.x);
+                            let (d1, d2, d3) = (d(t[0], t[1]), d(t[1], t[2]), d(t[2], t[0]));
+                            let neg = d1 < 0.0 || d2 < 0.0 || d3 < 0.0;
+                            let pos = d1 > 0.0 || d2 > 0.0 || d3 > 0.0;
+                            if neg && pos {
+                                return None;
+                            }
+                            let n = (t[1] - t[0]).cross(t[2] - t[0]);
+                            let y = t[0].y - (n.x * (x - t[0].x) + n.z * (z - t[0].z)) / n.y;
+                            (y <= p.at.y + 0.5).then_some(y)
+                        })
+                        .fold(None, |best: Option<f32>, y| Some(best.map_or(y, |b| b.max(y))));
+                    let y = under.unwrap_or(f32::NAN);
+                    assert!(
+                        (y - p.at.y).abs() < 0.05,
+                        "{spot:?} post at {:?} stands at {y} on the drawn ground",
+                        p.at
+                    );
+                }
+            }
+        }
+    }
+
+    /// A wall of what is drawn across the line to the lens: the look goes round it, and the line is free.
+    #[test]
+    fn the_line_to_the_lens_is_free_of_what_is_drawn() {
+        let mut place = Place::default();
+        let (z, x0, x1) = (-0.7, -3.0, 0.2);
+        for t in [
+            [(x0, 0.0), (x1, 0.0), (x1, 3.0)],
+            [(x0, 0.0), (x1, 3.0), (x0, 3.0)],
+        ] {
+            place.drawn.insert(t.map(|(x, y)| Vec3::new(x, y, z)));
+        }
+        let m = Mark {
+            who: PersonId(7),
+            at: Vec3::ZERO,
+            yaw: 0.0,
+            seated: false,
+            speaking: true,
+            voting: false,
+        };
+        let c = talk(m, 1.8, &place).expect("a look round the wall");
+        let face = Vec3::Y * 1.52;
+        let far = (c.eye - face).length();
+        assert!(
+            place.drawn.hit(face, (c.eye - face) / far, far + 0.2) >= far,
+            "{}",
+            c.eye
+        );
+        assert!(
+            c.eye.z > -0.5 || c.eye.x > 0.0,
+            "the first look was through the wall: {}",
+            c.eye
+        );
+    }
+
+    /// Someone who has just talked with the player is kept out of the way ahead, and is not kept out of the way behind.
+    #[test]
+    fn the_one_talked_with_is_out_of_the_way_only_ahead() {
+        let mark = |who: u16, x: f32, z: f32| Mark {
+            who: PersonId(who),
+            at: Vec3::new(x, 0.0, z),
+            yaw: 0.0,
+            seated: false,
+            speaking: false,
+            voting: false,
+        };
+        let mut marks = vec![mark(7, 0.2, -1.5), mark(7, 0.2, 1.0), mark(8, 0.0, -1.0)];
+        clear_the_way(&mut marks, PersonId(7), Vec3::ZERO, Vec3::NEG_Z);
+        assert_eq!(
+            marks.iter().map(|m| (m.who.0, m.at.z)).collect::<Vec<_>>(),
+            [(7, 1.0), (8, -1.0)]
+        );
     }
 }

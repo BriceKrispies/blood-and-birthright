@@ -15,7 +15,7 @@ use crate::{
     street::{Place, Walker},
     ui::{self, StartKind, Ui, UiCommand, UiInput, Viewport, gpu::UiRenderer, screens::people},
 };
-use bb_sim::{Action, ItemId, Spot, World};
+use bb_sim::{Action, ItemId, PersonId, Spot, World};
 use glam::camera::rh::{proj::directx as proj, view};
 use glam::{Mat4, Vec2, Vec3};
 use std::sync::Arc;
@@ -237,13 +237,13 @@ impl Campaign {
         }
         let from = self.came_from.take();
         self.walker = match self.layout.arrival(from, spot) {
-            Some(post) if from.is_some() || spot != Spot::Arcade => Walker::arriving(post.at, post.yaw),
+            Some(post) if from.is_some() || spot != Spot::Arcade => Walker::arrived(post.at, post.yaw),
             _ => Walker::opening(),
         };
         if spot != Spot::Arcade {
             let turned = people::greeting(&self.world, &self.layout, self.walker.at);
             if let Some(yaw) = turned {
-                self.walker = Walker::arriving(self.walker.at, yaw);
+                self.walker = Walker::arrived(self.walker.at, yaw);
             }
         }
     }
@@ -399,6 +399,8 @@ struct App {
     cast: Cast,
     /// Everyone in the picture before the player left for the next place.
     seen: Vec<Mark>,
+    /// Who the player last talked with, and where they stood, until the player has walked on from there.
+    talked: Option<(PersonId, Vec3)>,
     sound: Soundscape,
     started: Instant,
     last: Instant,
@@ -449,7 +451,10 @@ impl App {
             self.next = Some(Scene::parse(&data, self.season)?);
         } else if let Some(i) = self.expected.iter().position(|(f, _)| f == path) {
             let (_, instances) = self.expected.swap_remove(i);
-            let id = g.renderer.add_model(&Model::parse(&data)?);
+            let model = Model::parse(&data)?;
+            // What is drawn counts for the lens, so that a look is not taken through a shutter or a cupboard.
+            self.place.drawn.add(&model, &instances);
+            let id = g.renderer.add_model(&model);
             let batch = g.renderer.add_batch(id, instances, false);
             self.scenery.push(batch);
             if let Some(e) = self.evidence.iter_mut().find(|(f, ..)| f == path) {
@@ -582,6 +587,8 @@ impl App {
         if waiting {
             return;
         }
+        // The models of the place are all in by now, so the way they face can be looked at.
+        self.game.walker.settle(&self.place);
         self.game.pass(&self.ui, dt);
         for (m, _) in &mut self.moving {
             let ride = m.update(&mut self.place, self.game.walker.at, dt);
@@ -714,16 +721,36 @@ impl App {
                 let at_table = matches!(scene_of, Stage::AtTable(_));
                 m.speaking && !self.waiting && !sitting && !at_table
             })
-            .and_then(|m| staging::talk(*m, aspect, |at, dir, far| self.place.clear(at, dir, far)));
+            .and_then(|m| staging::talk(*m, aspect, &self.place));
         let speaker = marks.iter().find(|m| m.speaking).map(|m| m.at);
         self.cast.unseen = talk
             .as_ref()
             .zip(speaker)
             .is_some_and(|(c, s)| staging::covers(c, s, self.game.walker.at));
-        if let Some(camera) = &talk {
-            staging::make_room(&mut marks, camera);
-        } else if !sitting && matches!(scene_of, Stage::Street) {
-            staging::clear_the_lens(&mut marks, self.game.walker.camera().eye, self.game.walker.at);
+        match &talk {
+            Some(camera) => {
+                if let Some(who) = marks.iter().find(|m| m.speaking).map(|m| m.who) {
+                    self.talked = Some((who, self.game.walker.at));
+                }
+                staging::make_room(&mut marks, camera);
+            }
+            None if !sitting && matches!(scene_of, Stage::Street) => {
+                // Whoever has just talked with the player does not stay in the way they walk on.
+                if let Some((who, from)) = self.talked {
+                    if self.game.walker.at.distance(from) > staging::TALK_REACH {
+                        self.talked = None;
+                    } else {
+                        staging::clear_the_way(
+                            &mut marks,
+                            who,
+                            self.game.walker.at,
+                            self.game.walker.ahead(),
+                        );
+                    }
+                }
+                staging::clear_the_lens(&mut marks, self.game.walker.camera().eye, self.game.walker.at);
+            }
+            None => {}
         }
         self.cast.draw(
             &mut g.renderer,
@@ -1085,6 +1112,7 @@ pub fn run() {
         expected: vec![],
         cast: Cast::default(),
         seen: vec![],
+        talked: None,
         sound: Soundscape::default(),
         started: Instant::now(),
         last: Instant::now(),
@@ -1162,6 +1190,7 @@ fn opening_ground() -> Place {
             min: Vec3::new(-7.5, 0.0, -1.75),
             max: Vec3::new(7.5, 0.0, 4.0),
         }],
+        ..Place::default()
     }
 }
 
