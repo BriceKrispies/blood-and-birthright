@@ -103,6 +103,22 @@ pub fn grade(dir: &Path) -> Res<(bool, Value)> {
             check(kind, kinds(kind) >= 1, format!("{}", kinds(kind)));
         }
     }
+    if outcome["scenario"] == "bargain" && status == "success" {
+        let strides = events
+            .iter()
+            .filter(|e| e["kind"] == "walked" && e["data"]["strides"].as_u64() > Some(0))
+            .count();
+        check(
+            "went_on_foot",
+            strides >= 2,
+            format!("{strides} stretches walked with keys and mouse"),
+        );
+        check(
+            "contact_sheet",
+            dir.join("key-moments.jpg").is_file(),
+            "key-moments.jpg".into(),
+        );
+    }
     if outcome["scenario"] == "family" && status == "success" {
         check(
             "no_hunger_in_the_first_winter",

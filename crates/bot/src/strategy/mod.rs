@@ -70,6 +70,10 @@ pub struct Ctx<'a> {
     /// The words of the last picture read, so that an unchanged picture is not read twice.
     last_words: Option<(Vec<u8>, Vec<Word>)>,
     pub frames: u64,
+    /// The last date read on the screen, for the captions of key moments.
+    date: String,
+    /// A moment waiting for a picture that shows the place and its people.
+    pending: Option<(String, u8)>,
 }
 
 impl<'a> Ctx<'a> {
@@ -90,6 +94,8 @@ impl<'a> Ctx<'a> {
             mem_limit_kb: mem_mb * 1024,
             last_words: None,
             frames: 0,
+            date: String::new(),
+            pending: None,
         }
     }
 
@@ -134,8 +140,29 @@ impl<'a> Ctx<'a> {
             .collect();
         self.ev
             .event("observe_text", json!({"frame_ms": frame.t_ms, "lines": text}))?;
+        if let Some(date) = date_in(&text) {
+            self.date = date;
+        }
         self.last_words = Some((frame.rgb.clone(), words.clone()));
         Ok(pilot::Seen { frame, words })
+    }
+
+    /// Marks this picture as a key moment.
+    pub fn moment(&mut self, caption: &str, rank: u8, frame: &Frame) -> Res<()> {
+        self.ev.moment(caption, rank, &self.date, frame)
+    }
+
+    /// Marks a moment to be pictured at the next view of the street or a speaker.
+    pub fn moment_later(&mut self, caption: impl Into<String>, rank: u8) {
+        self.pending = Some((caption.into(), rank));
+    }
+
+    /// Called with each picture that shows a place and its people.
+    pub fn scene(&mut self, frame: &Frame) -> Res<()> {
+        match self.pending.take() {
+            Some((caption, rank)) => self.moment(&caption, rank, frame),
+            None => Ok(()),
+        }
     }
 
     /// Whether this backend has a keyboard.
@@ -151,6 +178,29 @@ impl<'a> Ctx<'a> {
         self.ev.decision(&what.replace(' ', "-"), frame)?;
         Ok(())
     }
+}
+
+/// The first date written in these lines, such as "14 Oct" or "1 December 1462".
+fn date_in(lines: &[String]) -> Option<String> {
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    lines.iter().find_map(|line| {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        words.windows(2).enumerate().find_map(|(i, w)| {
+            let day: u32 = w[0].parse().ok().filter(|d| (1..=31).contains(d))?;
+            let month = w[1].trim_end_matches(|c: char| !c.is_alphabetic());
+            MONTHS.iter().find(|m| month.starts_with(*m))?;
+            let year = words
+                .get(i + 2)
+                .map(|y| y.trim_end_matches(|c: char| !c.is_ascii_digit()))
+                .filter(|y| y.len() == 4 && y.starts_with("14"));
+            Some(match year {
+                Some(y) => format!("{day} {month} {y}"),
+                None => format!("{day} {month}"),
+            })
+        })
+    })
 }
 
 pub trait Scenario {
@@ -173,3 +223,16 @@ pub fn by_name(name: &str) -> Option<Box<dyn Scenario>> {
 pub const IMPLEMENTED: &[&str] = &["opening", "bargain", "family", "defeat"];
 
 pub const SCENARIOS: &[&str] = &["opening", "investigation", "bargain", "family", "defeat"];
+
+#[cfg(test)]
+mod tests {
+    use super::date_in;
+
+    #[test]
+    fn a_date_is_read_with_or_without_its_year() {
+        let line = |s: &str| date_in(&[s.to_string()]);
+        assert_eq!(line("It is 1 December 1462.").as_deref(), Some("1 December 1462"));
+        assert_eq!(line("14 Oct - vote 17 Oct").as_deref(), Some("14 Oct"));
+        assert_eq!(line("Secure 4 of 7 by noon"), None);
+    }
+}

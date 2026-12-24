@@ -31,6 +31,10 @@ pub struct DesktopOpts {
     pub screen: (u32, u32),
     /// A size to resize the game's window to, as a person dragging its corner would; `None` leaves it alone.
     pub window: Option<(u32, u32)>,
+    /// A display that is already running, such as the person's own, to play on where they can watch. `None` starts
+    /// a hidden one. On a shared display the game takes the pointer and keyboard until the run ends or another
+    /// window is focused.
+    pub display: Option<String>,
     /// Clean HOME and XDG directories for the child programs live under this folder.
     pub home: PathBuf,
 }
@@ -78,6 +82,10 @@ fn child_env(cmd: &mut Command, home: &Path, display: &str) {
         .env("GDK_BACKEND", "x11")
         .env("SDL_VIDEODRIVER", "x11")
         .env("WINIT_UNIX_BACKEND", "x11");
+    // A person's own display asks for its cookie.
+    if let Some(auth) = std::env::var_os("XAUTHORITY") {
+        cmd.env("XAUTHORITY", auth);
+    }
 }
 
 /// Keysyms for the few keys the bot uses.
@@ -127,30 +135,34 @@ impl Desktop {
         std::fs::create_dir_all(o.home.join("xdg"))?;
         std::fs::create_dir_all(o.home.join("config"))?;
         std::fs::create_dir_all(o.home.join("cache"))?;
-        let n = free_display()?;
-        let display = format!(":{n}");
-        let (w, h) = o.screen;
-
-        let mut xcmd = Command::new("Xvfb");
-        xcmd.arg(&display).args([
-            "-screen",
-            "0",
-            &format!("{w}x{h}x24"),
-            "-nolisten",
-            "tcp",
-            "-noreset",
-        ]);
-        xcmd.env_clear().env("PATH", "/usr/local/bin:/usr/bin:/bin");
-        let xserver = Group::spawn("Xvfb", xcmd)?;
-
-        let sock = PathBuf::from(format!("/tmp/.X11-unix/X{n}"));
-        let until = Instant::now() + Duration::from_secs(15);
-        while !sock.exists() {
-            if Instant::now() > until {
-                return Err(format!("X server {display} did not start").into());
+        let (display, xserver) = match &o.display {
+            Some(d) => (d.clone(), None),
+            None => {
+                let n = free_display()?;
+                let display = format!(":{n}");
+                let (w, h) = o.screen;
+                let mut xcmd = Command::new("Xvfb");
+                xcmd.arg(&display).args([
+                    "-screen",
+                    "0",
+                    &format!("{w}x{h}x24"),
+                    "-nolisten",
+                    "tcp",
+                    "-noreset",
+                ]);
+                xcmd.env_clear().env("PATH", "/usr/local/bin:/usr/bin:/bin");
+                let xserver = Group::spawn("Xvfb", xcmd)?;
+                let sock = PathBuf::from(format!("/tmp/.X11-unix/X{n}"));
+                let until = Instant::now() + Duration::from_secs(15);
+                while !sock.exists() {
+                    if Instant::now() > until {
+                        return Err(format!("X server {display} did not start").into());
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                (display, Some(xserver))
             }
-            std::thread::sleep(Duration::from_millis(50));
-        }
+        };
         let (conn, screen) = RustConnection::connect(Some(&display))?;
         let root = conn.setup().roots[screen].root;
         conn.xtest_get_version(2, 2)?.reply()?;
@@ -160,10 +172,16 @@ impl Desktop {
             .reply()?;
         let keys_per_code = mapping.keysyms_per_keycode as usize;
 
-        let mut ocmd = Command::new("openbox");
-        ocmd.arg("--sm-disable");
-        child_env(&mut ocmd, &o.home, &display);
-        let openbox = Group::spawn("openbox", ocmd)?;
+        // A person's display has its own window manager.
+        let openbox = match o.display {
+            Some(_) => None,
+            None => {
+                let mut ocmd = Command::new("openbox");
+                ocmd.arg("--sm-disable");
+                child_env(&mut ocmd, &o.home, &display);
+                Some(Group::spawn("openbox", ocmd)?)
+            }
+        };
 
         let mut acmd = Command::new(&o.app);
         acmd.args(&o.app_args);
@@ -182,8 +200,8 @@ impl Desktop {
         };
         let mut desk = Desktop {
             app: Some(app),
-            openbox: Some(openbox),
-            xserver: Some(xserver),
+            openbox,
+            xserver,
             conn,
             root,
             window,

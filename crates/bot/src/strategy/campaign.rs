@@ -8,6 +8,7 @@
 //! only on the words on the screen and on what it has already seen itself do.
 
 mod goals;
+mod walk;
 
 use super::pilot::{Act, Area, Seen, act, settle, wait_for};
 use super::{Ctx, Outcome, Scenario, opening};
@@ -55,6 +56,8 @@ struct Witnessed {
     /// Which choice to try next when the last one changed nothing.
     choice: usize,
     spoke_with_holt: bool,
+    /// Walk up to Piers Holt at the tollhouse before hearing him.
+    walk_to_holt: bool,
     settle_tries: usize,
     /// The number of holdings the Estates map gave before the vote and after it was lost.
     lands_before: Option<u32>,
@@ -76,6 +79,9 @@ fn drive(ctx: &mut Ctx, route: &Route) -> Res<String> {
             return Err(format!("the same screen came back four times at {screen:?}").into());
         }
         ctx.ev.event("screen", json!({"kind": format!("{screen:?}")}))?;
+        if matches!(screen, Screen::Street | Screen::Speaking | Screen::Matter) {
+            ctx.scene(&seen.frame)?;
+        }
         if screen == Screen::Title {
             if w.chronicle && w.credits {
                 if let Some(goal) = w.progress.open(route.goals) {
@@ -91,6 +97,7 @@ fn drive(ctx: &mut Ctx, route: &Route) -> Res<String> {
                     return Err("back at the title without having read the Vale lands after the vote".into());
                 }
                 ctx.ev.event("returned_to_title", json!({"method": "ocr"}))?;
+                ctx.moment("Back at the title", 2, &seen.frame)?;
                 return Ok(format!(
                     "{} run complete: vote {}, {} matters answered, heir played, bridge settled, chronicle and \
                      credits read, back at the title",
@@ -249,10 +256,13 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, route: &Route, w: &mut Wit
                 ctx.log_decision("read the first winter", &seen.frame, json!({}))?;
             }
             ctx.ev.event("meanwhile_page", json!({"read": read}))?;
+            ctx.moment("Time passes: the season's page", 3, &seen.frame)?;
             press(ctx, seen, "go out into the new season", "Go out into", None)
         }
         Screen::Heir => {
             w.heir = true;
+            ctx.moment("Edric Vale is dead: the house passes to Hugh", 1, &seen.frame)?;
+            ctx.moment_later("Hugh Vale takes up the house", 1);
             ctx.ev.event("heir_page", json!({"read": text(seen)}))?;
             press(ctx, seen, "take up the house", "Take up the house", None)
         }
@@ -262,6 +272,11 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, route: &Route, w: &mut Wit
             }
             if !w.chronicle {
                 w.chronicle = true;
+                let title = ocr::text_lines(&seen.words)
+                    .into_iter()
+                    .find(|l| l.conf > 60.0 && l.text.len() > 6)
+                    .map_or_else(String::new, |l| l.text);
+                ctx.moment(&format!("The family chronicle: {title}"), 1, &seen.frame)?;
                 ctx.ev.event("chronicle", json!({"read": text(seen)}))?;
                 ctx.log_decision("read the chronicle", &seen.frame, json!({}))?;
                 ctx.human.reading(14);
@@ -296,6 +311,15 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, route: &Route, w: &mut Wit
             } else {
                 press(ctx, seen, "close the page", "Close", Some("Escape"))
             }
+        }
+        // Hugh walks up to the man who claims the bridge, to hear him face to face.
+        Screen::Street if w.walk_to_holt && !w.spoke_with_holt => {
+            w.walk_to_holt = false;
+            walk::up_to(ctx, "Piers", "Hugh walks up to Piers Holt at Heron Bridge")?;
+            Ok(())
+        }
+        Screen::Street if seen.has("Hear his claim") => {
+            press(ctx, seen, "hear the claim", "Hear his claim", Some("e"))
         }
         // A matter that can be settled here is offered on a card in the street.
         Screen::Street if seen.has("Hear it") => press(ctx, seen, "hear the matter", "Hear it", Some("e")),
@@ -422,6 +446,13 @@ fn matter(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
             None => return press(ctx, seen, "leave the matter", "Leave", Some("Escape")),
         },
     };
+    let title = ocr::text_lines(&seen.words)
+        .into_iter()
+        .find(|l| {
+            l.conf > 80.0 && l.rect.y > seen.frame.h * 45 / 100 && l.rect.center().x as u32 > seen.frame.w / 2
+        })
+        .map_or_else(String::new, |l| l.text);
+    ctx.moment(&format!("A decision put to the house: {title}"), 2, &seen.frame)?;
     act(ctx, seen, "answer the matter put here", "a choice", at, Act::Tap)?;
     settle(ctx, seen, signature)?;
     let now = ctx.see()?;
@@ -473,6 +504,12 @@ fn affairs(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
             w.choice = 0;
             w.answered += 1;
             ctx.ev.event("matter_answered", json!({"read": text(&now)}))?;
+            let title = ocr::text_lines(&seen.words)
+                .into_iter()
+                .find(|l| l.text.contains(", by "))
+                .and_then(|l| l.text.split(", by ").next().map(str::to_string))
+                .unwrap_or_default();
+            ctx.moment_later(format!("Decided: {title}"), 2);
         }
         return Ok(());
     }
@@ -494,6 +531,7 @@ fn affairs(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
             return press(ctx, seen, "turn to the time", "Time", None);
         }
         if seen.has("Go to the tollhouse") {
+            w.walk_to_holt = ctx.has_keys();
             return press(ctx, seen, "go to the tollhouse", "Go to the tollhouse", None);
         }
         // The page says so itself while the claim is unheard.
@@ -507,7 +545,9 @@ fn affairs(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
         if w.settle_tries > 2 {
             return Err("the company's lease could not be sealed".into());
         }
-        return press(ctx, seen, "settle the bridge", "renew the company", None);
+        press(ctx, seen, "settle the bridge", "renew the company", None)?;
+        ctx.moment_later("The bridge settled: the company's lease sealed", 1);
+        return Ok(());
     }
     // Any other section (promises, family): the time comes next.
     press(ctx, seen, "turn to the time", "Time", None)
@@ -516,6 +556,7 @@ fn affairs(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
 fn speaking(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
     if !w.spoke_with_holt && seen.has("claim in full") {
         w.spoke_with_holt = true;
+        ctx.moment("Piers Holt lays his claim to Heron Bridge", 1, &seen.frame)?;
         press(ctx, seen, "hear the company's claim", "claim in full", None)?;
         ctx.ev.event("heard_holt", json!({}))?;
         return Ok(());

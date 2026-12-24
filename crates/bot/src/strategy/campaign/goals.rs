@@ -1,6 +1,6 @@
 //! What a route sets out to do, and how each thing is done from whatever screen is showing.
 
-use super::{Route, Screen, Witnessed, classify, press, signature, text};
+use super::{Route, Screen, Witnessed, classify, press, signature, text, walk};
 use crate::Res;
 use crate::frame::Rect;
 use crate::perceive::ocr;
@@ -104,6 +104,9 @@ pub struct Progress {
     other: bool,
     pages: u32,
     misses: u32,
+    /// Walk to the person once arrived where they are, and picture the talk once.
+    walk: bool,
+    pictured: bool,
     tabs: u32,
     at_chamber: bool,
     seated: bool,
@@ -233,8 +236,16 @@ fn say(ctx: &mut Ctx, seen: &Seen, screen: Screen, who: &str, words: &[&str], w:
         Screen::Speaking if seen.find_in(who, SPEAKER).is_none() => {
             press(ctx, seen, "leave the talk with someone else", "Leave", None)
         }
-        Screen::Speaking if seen.has("is not here") => press(ctx, seen, "go to them", "Go to", None),
+        Screen::Speaking if seen.has("is not here") => {
+            p.walk = ctx.has_keys();
+            press(ctx, seen, "go to them", "Go to", None)
+        }
         Screen::Speaking => {
+            p.walk = false;
+            if !p.pictured {
+                p.pictured = true;
+                ctx.moment(&format!("Speaking with {who}"), 1, &seen.frame)?;
+            }
             if let Some((at, said)) = choice(seen, words) {
                 let before = signature(seen);
                 act(ctx, seen, "say what the goal needs", words[0], at, Act::Tap)?;
@@ -282,6 +293,11 @@ fn say(ctx: &mut Ctx, seen: &Seen, screen: Screen, who: &str, words: &[&str], w:
             } else {
                 Err(format!("{who} is in neither list of people").into())
             }
+        }
+        Screen::Street if p.walk => {
+            p.walk = false;
+            walk::up_to(ctx, who, &format!("On foot to {who}"))?;
+            Ok(())
         }
         _ => errand(ctx, seen, screen, "People"),
     }
@@ -360,7 +376,10 @@ fn council(
 ) -> Res<()> {
     let p = &mut w.progress;
     if screen == Screen::Sitting {
-        p.seated = true;
+        if !p.seated {
+            p.seated = true;
+            ctx.moment("The council sits: Edric takes his seat", 1, &seen.frame)?;
+        }
         if (seen.has("is Warden") || seen.has("elected")) && !w.won {
             if seen.has("Edric is Warden") || seen.has("Edric has") || !seen.has("Rolf is Warden") {
                 w.won = true;
@@ -368,6 +387,7 @@ fn council(
                 return Err("the council gave the wardenship to Rolf".into());
             }
             ctx.ev.event("council_won", json!({"read": text(seen)}))?;
+            ctx.moment("The vote: Edric is Warden", 1, &seen.frame)?;
             ctx.log_decision("read the result", &seen.frame, json!({}))?;
         }
         let Some(say) = [
@@ -439,6 +459,7 @@ fn reopen(ctx: &mut Ctx, seen: &Seen, screen: Screen, w: &mut Witnessed) -> Res<
     }
     if seen.has("Tolls running") {
         ctx.ev.event("tolls_reopened", json!({"read": text(seen)}))?;
+        ctx.moment_later("The tolls reopened, as promised", 2);
         return met(ctx, "reopen the tolls", seen, w);
     }
     if !seen.has("Reopen the tolls") {

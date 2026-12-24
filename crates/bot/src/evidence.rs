@@ -106,6 +106,22 @@ impl Evidence {
         Ok(())
     }
 
+    /// Keeps a whole frame as a key moment of the story, with the game's date and a caption. A lower rank matters
+    /// more when the contact sheet has to choose.
+    pub fn moment(&mut self, caption: &str, rank: u8, date: &str, f: &Frame) -> Res<()> {
+        fs::create_dir_all(self.dir.join("moments"))?;
+        let n = fs::read_dir(self.dir.join("moments"))?.count() + 1;
+        let file = format!("moments/{n:03}.png");
+        fs::write(self.dir.join(&file), f.to_png()?)?;
+        let line = json!({"file": file, "caption": caption, "rank": rank, "date": date, "t_ms": f.t_ms});
+        let mut list = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.dir.join("moments.jsonl"))?;
+        writeln!(list, "{line}")?;
+        self.event("key_moment", line)
+    }
+
     /// Ends the video cleanly and reports what was written.
     pub fn finish(&mut self) -> Res<Value> {
         self.trace.flush()?;

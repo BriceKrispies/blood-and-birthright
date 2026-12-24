@@ -38,6 +38,10 @@ fn one(b: &mut dyn Backend, human: &mut Human, dir: &Path, line: &str) -> Res<bo
             std::thread::sleep(Duration::from_millis(ms));
             b.send(Input::PointerUp { id: 1 })?;
         }
+        "down" | "up" => b.send(Input::Key {
+            name: a.get(1).ok_or("key name")?.to_string(),
+            down: a[0] == "down",
+        })?,
         "mouse" => b.send(Input::MouseRelative { dx: n(1)?, dy: n(2)? })?,
         "wheel" => b.send(Input::Wheel { notches: n(1)? })?,
         "sleep" => std::thread::sleep(Duration::from_millis(n(1)? as u64)),

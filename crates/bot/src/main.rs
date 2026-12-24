@@ -11,6 +11,7 @@ mod grade;
 mod perceive;
 mod proc;
 mod selftest;
+mod sheet;
 mod strategy;
 
 use backend::{Backend, desktop::Desktop, desktop::DesktopOpts, phone::Phone, phone::PhoneOpts};
@@ -60,6 +61,8 @@ struct RunOpts {
     screen: (u32, u32),
     window: Option<(u32, u32)>,
     graphics: String,
+    /// An already running display to play on, where it can be watched.
+    display: Option<String>,
 }
 
 fn parse_size(s: &str) -> Res<(u32, u32)> {
@@ -70,6 +73,7 @@ fn parse_size(s: &str) -> Res<(u32, u32)> {
 fn parse_run(args: &[String]) -> Res<RunOpts> {
     let fixture = format!("file://{}/fixtures/web/index.html", env!("CARGO_MANIFEST_DIR"));
     let mut o = RunOpts {
+        display: None,
         scenario: String::new(),
         backend: String::new(),
         seed: 1,
@@ -113,6 +117,7 @@ fn parse_run(args: &[String]) -> Res<RunOpts> {
             "--screen" => o.screen = parse_size(&val()?)?,
             "--window" => o.window = Some(parse_size(&val()?)?),
             "--graphics" => o.graphics = val()?,
+            "--display" => o.display = Some(val()?),
             other => return Err(format!("unknown option {other}\n{USAGE}").into()),
         }
         i += 1;
@@ -216,6 +221,12 @@ fn run(args: &[String]) -> Res<ExitCode> {
     }
     let _ = std::fs::remove_dir_all(format!("/tmp/bbot-{}", std::process::id()));
     let video = ev.finish()?;
+    // A run that failed gets the sheet of what it reached.
+    if ev.dir.join("moments.jsonl").exists()
+        && let Err(e) = sheet::make(&ev.dir)
+    {
+        eprintln!("bb-bot: no contact sheet: {e}");
+    }
     let result = json!({
         "scenario": o.scenario,
         "backend": o.backend,
@@ -272,6 +283,7 @@ fn selftest_cmd(args: &[String]) -> Res<ExitCode> {
             window_title: o.window_title.clone(),
             screen: o.screen,
             window: o.window,
+            display: o.display.clone(),
             home: ev.dir.join("home"),
         })?;
         selftest::run_desktop(&mut desk, &ev.dir)?
@@ -322,6 +334,7 @@ fn launch(o: &RunOpts, home_base: &Path) -> Res<Box<dyn Backend>> {
             window_title: o.window_title.clone(),
             screen: o.screen,
             window: o.window,
+            display: o.display.clone(),
             home: home_base.join("home"),
         })?;
         Ok(Box::new(desk))
@@ -366,6 +379,13 @@ fn main() -> ExitCode {
         },
         Some("read") => match args.get(1) {
             Some(png) => read_cmd(Path::new(png)),
+            None => Err(USAGE.into()),
+        },
+        Some("sheet") => match args.get(1) {
+            Some(dir) => sheet::make(Path::new(dir)).map(|p| {
+                println!("{}", p.display());
+                ExitCode::SUCCESS
+            }),
             None => Err(USAGE.into()),
         },
         Some("list") => {

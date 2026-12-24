@@ -60,6 +60,10 @@ pub fn new_game(ctx: &mut Ctx) -> Res<()> {
         ctx,
         &Step::tap("choose New Game", "New Game", &["Take the letter", "Crownmarket"]).gone(&["New Game"]),
     )?;
+    let (street, _) = wait_for(ctx, "the first street", |s| {
+        s.has("Take the letter").then_some(())
+    })?;
+    ctx.moment("A new game: Ysabel holds out her letter", 1, &street.frame)?;
     Ok(())
 }
 
@@ -69,6 +73,7 @@ pub fn read_letter(ctx: &mut Ctx) -> Res<Seen> {
         let f = ocr::fraction_present(&s.words, LETTER);
         (f >= READ_ENOUGH && s.has("Heron Bridge")).then_some(f)
     })?;
+    ctx.moment("Ysabel's letter about the toll ledger", 1, &seen.frame)?;
     ctx.ev.event(
         "letter_text_confirmed",
         json!({"fraction": fraction, "method": "ocr"}),
