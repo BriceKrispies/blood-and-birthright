@@ -679,10 +679,10 @@ impl Ui {
             break (list, hits);
         };
         self.hits = hits;
-        if let Some(f) = self.focus {
-            if !self.hits.iter().any(|h| h.id == f) {
-                self.focus = None;
-            }
+        if let Some(f) = self.focus
+            && !self.hits.iter().any(|h| h.id == f)
+        {
+            self.focus = None;
         }
         UiOutput {
             draw: list,
@@ -855,10 +855,9 @@ impl Ui {
                 if let Some(h) = self
                     .focus
                     .and_then(|f| self.hits.iter().find(|h| h.id == f).cloned())
+                    && h.kind == HitKind::Button
                 {
-                    if h.kind == HitKind::Button {
-                        self.activate(&h, commands);
-                    }
+                    self.activate(&h, commands);
                 }
             }
             Nav::Back => {
@@ -899,10 +898,9 @@ impl Ui {
                 | Screen::Council
                 | Screen::Estates
                 | Screen::Journal
-        ) {
-            if self.top().is_tab() || self.top() == Screen::Journal || self.top() == Screen::Hud {
-                self.stack.push(s);
-            }
+        ) && (self.top().is_tab() || self.top() == Screen::Journal || self.top() == Screen::Hud)
+        {
+            self.stack.push(s);
         }
     }
 
@@ -1113,24 +1111,25 @@ impl Ui {
                             self.pointers.tracks()[0].clone(),
                             self.pointers.tracks()[1].clone(),
                         );
-                        if let (Some(ra), Some(rb)) = (a.region, b.region) {
-                            if ra == rb && a.zoomable {
-                                let v = self.view(ra);
-                                let base = self.region_base(ra);
-                                let d0 = (a.pos - b.pos).length().max(1.0);
-                                // The view offset is relative to the region, so the fingers are too.
-                                let origin = self.region_rect(ra).map(|r| r.min).unwrap_or(Vec2::ZERO);
-                                let c0 = (a.pos + b.pos) * 0.5 - origin;
-                                let s0 = v.scale;
-                                self.pointers.pinch = Some(input::Pinch {
-                                    region: ra,
-                                    d0,
-                                    s0,
-                                    anchor: (c0 - v.offset) / (base * s0),
-                                    base,
-                                });
-                                self.pointers.mark_all_moved();
-                            }
+                        if let (Some(ra), Some(rb)) = (a.region, b.region)
+                            && ra == rb
+                            && a.zoomable
+                        {
+                            let v = self.view(ra);
+                            let base = self.region_base(ra);
+                            let d0 = (a.pos - b.pos).length().max(1.0);
+                            // The view offset is relative to the region, so the fingers are too.
+                            let origin = self.region_rect(ra).map(|r| r.min).unwrap_or(Vec2::ZERO);
+                            let c0 = (a.pos + b.pos) * 0.5 - origin;
+                            let s0 = v.scale;
+                            self.pointers.pinch = Some(input::Pinch {
+                                region: ra,
+                                d0,
+                                s0,
+                                anchor: (c0 - v.offset) / (base * s0),
+                                base,
+                            });
+                            self.pointers.mark_all_moved();
                         }
                     }
                 }
@@ -1154,12 +1153,10 @@ impl Ui {
                     let moved = t.moved;
                     if let Some(p) = self.pointers.pinch {
                         self.update_pinch(p);
-                    } else if moved {
-                        if let Some(key) = region {
-                            let v = self.views.entry(key).or_default();
-                            v.offset += delta;
-                            self.momentum.remove(&key);
-                        }
+                    } else if moved && let Some(key) = region {
+                        let v = self.views.entry(key).or_default();
+                        v.offset += delta;
+                        self.momentum.remove(&key);
                     }
                 }
                 input::Phase::Up | input::Phase::Cancel => {
@@ -1170,32 +1167,32 @@ impl Ui {
                         self.pointers.pinch = None;
                     }
                     if ev.phase == input::Phase::Up && !t.moved {
-                        if let Some(h) = t.target {
-                            if h.kind == HitKind::Button {
-                                if h.enabled {
-                                    *haptic |= matches!(h.tap, Tap::Cmd(UiCommand::Act { .. }));
-                                }
-                                self.activate(&h, commands);
+                        if let Some(h) = t.target
+                            && h.kind == HitKind::Button
+                        {
+                            if h.enabled {
+                                *haptic |= matches!(h.tap, Tap::Cmd(UiCommand::Act { .. }));
                             }
+                            self.activate(&h, commands);
                         }
-                    } else if t.moved && self.pointers.pinch.is_none() {
-                        if let Some(key) = t.region {
-                            if t.vel.length() > 60.0 {
-                                self.momentum.insert(key, t.vel);
-                            }
-                        }
+                    } else if t.moved
+                        && self.pointers.pinch.is_none()
+                        && let Some(key) = t.region
+                        && t.vel.length() > 60.0
+                    {
+                        self.momentum.insert(key, t.vel);
                     }
                 }
             }
         }
-        if input.wheel != 0.0 {
-            if let Some(h) = self.region_at(input.wheel_at).cloned() {
-                if let HitKind::Region { zoom: true } = h.kind {
-                    self.zoom_at(h.id, input.wheel_at - h.rect.min, (input.wheel * 0.12).exp());
-                } else {
-                    let v = self.views.entry(h.id).or_default();
-                    v.offset.y -= input.wheel * 24.0;
-                }
+        if input.wheel != 0.0
+            && let Some(h) = self.region_at(input.wheel_at).cloned()
+        {
+            if let HitKind::Region { zoom: true } = h.kind {
+                self.zoom_at(h.id, input.wheel_at - h.rect.min, (input.wheel * 0.12).exp());
+            } else {
+                let v = self.views.entry(h.id).or_default();
+                v.offset.y -= input.wheel * 24.0;
             }
         }
     }
