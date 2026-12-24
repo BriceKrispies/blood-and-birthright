@@ -10,16 +10,23 @@ import env_place as E
 from env_common import ASSET_DIR, MB
 
 
-def door(w, spring, rise=0.0, key="oak"):
+def door(w, spring, rise=0.0, key="oak", braced=False, tint=None):
     """A builder for one leaf, `w` wide, hinged at the origin: square up to `spring`, then following half of an arch
-    of `rise`, so that two of them shut a doorway of width 2w."""
+    of `rise`, so that two of them shut a doorway of width 2w. A braced leaf has ledges and a slanting brace."""
     def build(mb):
         top = [p for p in E.arch_points(0.0, 2 * w, spring, spring + rise) if p[0] <= w + 1e-6] if rise else \
             [(0.0, spring), (w, spring)]
         if top[-1][0] < w - 1e-3:
             top.append((w, spring + rise))
         mb.extrude(key, [[(0.012, 0.0), (w - 0.006, 0.0)] + [(min(max(x, 0.012), w - 0.006), y) for x, y in top[::-1]]],
-                   (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), 0.09)
+                   (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), 0.09, tint=tint)
+        if braced:
+            for side in (-0.066, 0.066):
+                for y in (0.24, spring * 0.5, spring - 0.22):
+                    mb.box("oak", (w / 2, y, side), w - 0.1, 0.17, 0.045)
+                for lo, hi in ((0.24, spring * 0.5), (spring * 0.5, spring - 0.22)):
+                    E.beam(mb, "oak", (0.12, lo, side), (w - 0.12, hi, side), 0.04)
+            return
         for y in (0.35, spring - 0.25):
             for side in (-0.052, 0.052):
                 mb.box("iron", (w * 0.38, y, side), w * 0.72, 0.07, 0.012)

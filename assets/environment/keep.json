@@ -26,20 +26,20 @@
   },
   "keep_1": {
    "file": "assets/environment/keep_1.glb",
-   "triangles": 70777,
-   "bytes": 3208072,
+   "triangles": 71140,
+   "bytes": 3195116,
    "instances": 1
   },
   "keep_2": {
    "file": "assets/environment/keep_2.glb",
-   "triangles": 40415,
-   "bytes": 2260056,
+   "triangles": 39979,
+   "bytes": 2253096,
    "instances": 1
   },
   "keep_autumn_later_1": {
    "file": "assets/environment/keep_autumn_later_1.glb",
-   "triangles": 1392,
-   "bytes": 112344,
+   "triangles": 2688,
+   "bytes": 112588,
    "instances": 2
   },
   "keep_spring_1": {
@@ -50,14 +50,14 @@
   },
   "keep_spring_autumn_later_1": {
    "file": "assets/environment/keep_spring_autumn_later_1.glb",
-   "triangles": 1088,
-   "bytes": 64828,
+   "triangles": 1058,
+   "bytes": 28828,
    "instances": 3
   },
   "keep_winter_1": {
    "file": "assets/environment/keep_winter_1.glb",
-   "triangles": 6881,
-   "bytes": 322844,
+   "triangles": 6839,
+   "bytes": 317864,
    "instances": 1
   },
   "tree_a": {
@@ -3925,11 +3925,96 @@
    "triangles": 256
   }
  ],
- "moving": [],
+ "moving": [
+  {
+   "name": "hen_1",
+   "file": "assets/environment/mv_keep_hen_1.glb",
+   "position": [
+    -10.4,
+    0.0,
+    5.2
+   ],
+   "rotation_y_deg": 205.87,
+   "triangles": 275,
+   "pecks": true
+  },
+  {
+   "name": "hen_2",
+   "file": "assets/environment/mv_keep_hen_2.glb",
+   "position": [
+    -11.3,
+    0.0,
+    5.8
+   ],
+   "rotation_y_deg": 228.21,
+   "triangles": 275,
+   "pecks": true
+  },
+  {
+   "name": "hen_3",
+   "file": "assets/environment/mv_keep_hen_3.glb",
+   "position": [
+    -10.0,
+    0.0,
+    4.6
+   ],
+   "rotation_y_deg": 294.91,
+   "triangles": 275,
+   "pecks": true
+  },
+  {
+   "name": "hen_4",
+   "file": "assets/environment/mv_keep_hen_4.glb",
+   "position": [
+    9.8,
+    0.0,
+    3.6
+   ],
+   "rotation_y_deg": 100.09,
+   "triangles": 275,
+   "pecks": true
+  },
+  {
+   "name": "hen_5",
+   "file": "assets/environment/mv_keep_hen_5.glb",
+   "position": [
+    10.4,
+    0.0,
+    4.5
+   ],
+   "rotation_y_deg": 235.3,
+   "triangles": 275,
+   "pecks": true
+  },
+  {
+   "name": "hen_6",
+   "file": "assets/environment/mv_keep_hen_6.glb",
+   "position": [
+    -4.4,
+    0.0,
+    12.4
+   ],
+   "rotation_y_deg": 321.55,
+   "triangles": 275,
+   "pecks": true
+  },
+  {
+   "name": "hen_7",
+   "file": "assets/environment/mv_keep_hen_7.glb",
+   "position": [
+    9.2,
+    0.0,
+    4.9
+   ],
+   "rotation_y_deg": 328.05,
+   "triangles": 275,
+   "pecks": true
+  }
+ ],
  "budget": {
-  "instanced_triangles": 132173,
+  "instanced_triangles": 133983,
   "limit_triangles": 300000,
-  "total_bytes": 5894580,
+  "total_bytes": 5954048,
   "limit_total_bytes": 8388608
  }
 }

@@ -245,7 +245,10 @@ impl Store {
     }
 
     pub fn load(&mut self, slot: Slot) -> Result<World, String> {
-        let data = self.backend.read(&slot.key()).ok_or("There is nothing there.")?;
+        let data = self
+            .backend
+            .read(&slot.key())
+            .ok_or_else(|| format!("{} is empty. Nothing to load here.", slot.title()))?;
         match Self::parse(&data) {
             Ok((_, world)) => Ok(world),
             Err(why) => {

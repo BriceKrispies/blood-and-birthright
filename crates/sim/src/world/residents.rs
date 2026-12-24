@@ -1,5 +1,6 @@
 //! Persistent people: the authored principal cast and about two hundred residents generated from the seed.
 //! Residents have homes, work, hours and an evening place, so their whereabouts follow from the time of day.
+use super::electors::Office;
 use super::{Person, Pronoun, Trade, World};
 use crate::geo::{Spot, home_spot};
 use crate::ids::{person, place};
@@ -787,6 +788,27 @@ pub(crate) fn react_town(w: &mut World, trigger: Trigger, cause: EventId) {
 }
 
 impl World {
+    /// The latest of Rolf's offers this person knows of, as the market tells it.
+    fn market_talk(&self, who: PersonId) -> Option<String> {
+        let (to, office) = self
+            .known_to(who)
+            .filter_map(|e| match e.kind {
+                EventKind::Appointed { by, to, office } if by == person::ROLF => Some((to, office)),
+                _ => None,
+            })
+            .last()?;
+        let chair = match office {
+            Office::GuildMaster => "the guild's chair",
+            Office::Chaplain => "a chaplain's stall",
+            Office::Steward => "the stewardship of Goldacre",
+            Office::Auditor => "the auditor's desk",
+        };
+        Some(format!(
+            "Lord Rolf has offered {} {chair}. Chairs vote, I'm told.",
+            self.people[&to].name
+        ))
+    }
+
     /// The average feeling of a holding's households toward the house.
     pub fn mood_of(&self, holding: PlaceId) -> i32 {
         let moods: Vec<i32> = self
@@ -933,6 +955,29 @@ impl World {
                 ],
             },
         };
+        // Before the vote every other neighbour has Rolf's offers to tell of, if they saw one made.
+        if !self.council_done
+            && turn % 2 == 0
+            && let Some(line) = self.market_talk(who)
+        {
+            return line;
+        }
+        // The winter after the barns ran short, those it touched talk of nothing else.
+        let thin = self.now < Time::at(1463, 4, 1, 0, 0)
+            && (h.need == Need::Bread || self.people[&who].home.place() == place::GOLDACRE);
+        if hungry && thin {
+            const HUNGRY: [&str; 4] = [
+                "We were down to the bran by Advent. The youngest would not stop asking.",
+                "Goldacre's barns were swept to the boards. I saw the boards.",
+                "My neighbour sold her spinning wheel for a sack. It was half a sack.",
+                "The Pikes have buried a child. That is what a short barn is.",
+            ];
+            let line = HUNGRY[turn % HUNGRY.len()];
+            // A Pike does not speak of the Pikes' child as a neighbour would.
+            if !(line.contains("Pikes") && self.people[&who].name.ends_with("Pike")) {
+                return line.into();
+            }
+        }
         let line = said[turn % said.len()];
         line.into()
     }

@@ -1,6 +1,7 @@
 //! What lies ahead of the house, and the word it is given after a sitting. Both are read from the state of the
 //! world and change nothing: the next things at stake, most pressing first, and a short moment with someone who
 //! cares how the vote went.
+use super::Stance;
 use super::World;
 use super::charter;
 use super::dialogue::Flag;
@@ -381,7 +382,11 @@ pub fn aims(w: &World) -> Vec<Aim> {
         }
     }
     for d in w.decisions.values().filter(|d| d.answer.is_none()) {
-        let line = format!("Answer it at {}.", d.at.name());
+        let line = if d.choices.iter().any(|c| c.rider) {
+            format!("Answer it at {}, or send a rider.", d.at.name())
+        } else {
+            format!("Answer it at {}.", d.at.name())
+        };
         out.push(aim(d.title.clone(), line, Some(d.deadline), Goto::Waiting));
     }
     if matches!(phase, Phase::Warden | Phase::Opposition | Phase::Vacant) {
@@ -526,6 +531,31 @@ pub fn aftermath(w: &World) -> Option<Aftermath> {
         }
         None if won => said.push("Not a voice against you but his own.".to_string()),
         None => {}
+    }
+    // Anyone the house had counted its own when the table sat, and who named Rolf: who, and what weighed.
+    let sat = w.history[..result.id.0 as usize]
+        .iter()
+        .rposition(|e| matches!(e.kind, EventKind::SessionOpened { .. }))
+        .unwrap_or(0);
+    for &p in &against {
+        let counted = w.history[..sat]
+            .iter()
+            .filter(|e| e.known_by.contains(&EDRIC))
+            .filter_map(|e| match e.kind {
+                EventKind::MindChanged { who, to, .. } if who == p => Some(to),
+                EventKind::LeaningLearned { who, leaning } if who == p => Some(leaning),
+                _ => None,
+            })
+            .last()
+            == Some(Stance::Supports);
+        let why = votes.iter().find(|v| v.0 == p).and_then(|v| v.2.first());
+        if let Some(why) = why.filter(|_| counted) {
+            said.push(format!(
+                "{} was counted yours and named Rolf. {}",
+                name(p),
+                why.text
+            ));
+        }
     }
     let open: Vec<&Promise> = w
         .promises

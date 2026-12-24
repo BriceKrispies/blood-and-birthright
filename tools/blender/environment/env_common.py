@@ -10,6 +10,7 @@ what is built where it stands: see env_high.py.
 """
 import io
 import json
+import contextlib
 import math
 import os
 import random
@@ -91,11 +92,35 @@ SPECS = {
 }
 
 
+# Painted things: no picture, the whole colour on the vertices. The renderer adds the weave or grain by name
+# (surface.rs); `uv` ships texture coordinates for a grain that must follow the shape.
+SPECS.update({
+    "linen": _flat((1.0, 1.0, 1.0, 1.0), 0.95, double_sided=True),
+    "rug": _flat((1.0, 1.0, 1.0, 1.0), 0.97),
+    "sacking": _flat((1.0, 1.0, 1.0, 1.0), 0.95),
+    "clay": _flat((1.0, 1.0, 1.0, 1.0), 0.62),
+    "rind": _flat((1.0, 1.0, 1.0, 1.0), 0.48),
+    "petal": _flat((1.0, 1.0, 1.0, 1.0), 0.75, double_sided=True),
+    "board": _flat((1.0, 1.0, 1.0, 1.0), 0.8, uv=True),
+    "wicker": dict(_flat((1.0, 1.0, 1.0, 1.0), 0.8, uv=True), tile=0.25),
+})
+# Ground on which rain stands: the same picture laid the same way, so that its rim cannot be seen. Red on a vertex is how
+# near the middle of the puddle it is.
+for _key in ("cobble", "dirt", "flag"):
+    SPECS["wet_" + _key] = dict(SPECS[_key])
+
+
+# What moves without being a part of its own: the renderer bends it in the vertex stage, by the first word of the
+# material's name (surface.rs). See `MB.moving`.
+SCREEN_TINTS = {"paint", "rug"}  # tinted in colours as a screen shows them, not in shares of light
+MOTIONS = ("wind_", "swing_", "fly_", "afloat_")
+SPECS.update({m + k: v for m in MOTIONS for k, v in list(SPECS.items())})
+
 CHIPPED = {"stone", "stone_old", "trim"}  # worked stone, which loses its corners
 
 
 # Wood whose grain runs up the texture, and so along each beam.
-GRAIN = {"timber", "oak"}
+GRAIN = {"timber", "oak", "board"}
 
 
 def rot_y(p, a):
@@ -162,6 +187,7 @@ class MB:
     def __init__(self, name, seed=None):
         self.name = name
         self.parts = {}
+        self.motion = ""
         self.rng = random.Random(zlib.crc32((seed or name).encode()))
         self.stack = []  # (yaw, translation)
         self.tint = (1.0, 1.0, 1.0)
@@ -188,21 +214,34 @@ class MB:
         return p
 
     # ---- core ----------------------------------------------------------------------------------
+    @contextlib.contextmanager
+    def moving(self, how):
+        """What is added within moves: "wind_" cloth hanging from its upper edge, "swing_" a stiff thing hung up,
+        "fly_" a flag held by its first point, "afloat_" a hull on the river. Things that touch move as one."""
+        old, self.motion = self.motion, how
+        yield
+        self.motion = old
+
     def part(self, key):
         if key not in self.parts:
             self.parts[key] = dict(pos=[], nrm=[], uv=[], col=[], idx=[])
         return self.parts[key]
 
-    def mesh(self, key, verts, tris, normals=None, uvs=None, tint=None):
-        """Add triangles. Flat shaded unless per-vertex normals are given. Coordinates are local."""
-        part = self.part(key)
+    def mesh(self, key, verts, tris, normals=None, uvs=None, tint=None, tints=None):
+        """Add triangles. Flat shaded unless per-vertex normals are given. Coordinates are local. `tints` gives each
+        vertex a colour of its own."""
+        part = self.part(self.motion + key)
         tile = SPECS[key]["tile"]
         base = tint or self.tints.get(key, self.tint)
+        if key in SCREEN_TINTS:
+            base = tuple(c ** 2.2 for c in base)
+            tints = tints and [tuple(c ** 2.2 for c in t) for t in tints]
         world = [self._xf(v) for v in verts]
 
-        def colour(p, n):
+        def colour(p, n, i):
             k = self.shade(p, n) if self.shade else 1.0
-            return (min(1.0, base[0] * k), min(1.0, base[1] * k), min(1.0, base[2] * k))
+            c = tints[i] if tints else base
+            return (min(1.0, c[0] * k), min(1.0, c[1] * k), min(1.0, c[2] * k))
 
         if normals is None:
             for t in tris:
@@ -216,7 +255,7 @@ class MB:
                     part["pos"].append(p[k])
                     part["nrm"].append(n)
                     part["uv"].append(uvs[i] if uvs else planar_uv(p[k], n, tile))
-                    part["col"].append(colour(p[k], n))
+                    part["col"].append(colour(p[k], n, i))
                 part["idx"].extend((start, start + 1, start + 2))
         else:
             start = len(part["pos"])
@@ -225,7 +264,7 @@ class MB:
                 part["pos"].append(p)
                 part["nrm"].append(n)
                 part["uv"].append(uvs[i] if uvs else planar_uv(p, n, tile))
-                part["col"].append(colour(p, n))
+                part["col"].append(colour(p, n, i))
             for t in tris:
                 part["idx"].extend(start + i for i in t)
 
@@ -462,6 +501,44 @@ class MB:
                     ring.reverse()
                 self.face(key, ring, **kw)
 
+    def shell(self, key, at, profile, seg, tint, bulge=None, lean=(0.0, 0.0)):
+        """A round thing that is not quite round, smooth all over. `profile` is (radius, height) from the foot up, `bulge`
+        (turn 0..1, ring) -> factor on the radius, `tint` a colour or (turn, share of the height, ring) -> colour,
+        `lean` how far the top hangs over."""
+        top = max(h for _, h in profile) or 1.0
+        n = len(profile)
+        grid, tints, uvs = [], [], []
+        around = max(1.0, round(2 * math.pi * max(r for r, _ in profile) / 0.25))
+        run = 0.0
+        for k, (r, h) in enumerate(profile):
+            if k:
+                run += math.hypot(r - profile[k - 1][0], h - profile[k - 1][1])
+            for i in range(seg + 1):
+                t = (i % seg) / seg
+                a, m = 2 * math.pi * t, r * (bulge(t, k) if bulge else 1.0)
+                f = (h / top) ** 1.5
+                grid.append((at[0] + m * math.cos(a) + lean[0] * f, at[1] + h, at[2] + m * math.sin(a) + lean[1] * f))
+                tints.append(tint(t, h / top, k) if callable(tint) else tint)
+                uvs.append((around * (1 - i / seg), -run / 0.25))
+        w = seg + 1
+        normals = []
+        for k in range(n):
+            for i in range(w):
+                q = (i % seg)
+                along = sub(grid[min(k + 1, n - 1) * w + q], grid[max(k - 1, 0) * w + q])
+                round_ = sub(grid[k * w + (q + 1) % seg], grid[k * w + (q - 1) % seg])
+                m = cross(along, round_)
+                normals.append(norm(m) if length(m) > 1e-9 else (0.0, 1.0 if k else -1.0, 0.0))
+        tris = []
+        for k in range(n - 1):
+            for i in range(seg):
+                a, b, c, d = k * w + i, (k + 1) * w + i, (k + 1) * w + i + 1, k * w + i + 1
+                if profile[k + 1][0] > 1e-5:
+                    tris.append((a, b, c))
+                if profile[k][0] > 1e-5:
+                    tris.append((a, c, d))
+        self.mesh(key, grid, tris, normals=normals, uvs=uvs, tints=tints)
+
     def sweep(self, key, path, profile, up, closed_profile=True, smooth=False, caps=False, **kw):
         """Sweep a 2D profile along a path. Profile (a, b): a along the side vector cross(up, tangent),
         b along `up`. The profile is listed counter-clockwise in (a, b)."""
@@ -583,6 +660,9 @@ def write_glb(path, name, parts):
         pos = np.asarray(p["pos"], dtype="<f4")
         nrm = np.asarray(p["nrm"], dtype="<f4")
         uv = np.asarray(p["uv"], dtype="<f4")
+        mapped = "albedo" in spec or "normal" in spec or spec.get("uv")
+        if not mapped:
+            uv = uv * 0  # not shipped, so it must not keep vertices apart
         col = np.ones((len(pos), 4))
         col[:, :3] = np.asarray(p["col"])
         if "high" in p:
@@ -600,7 +680,7 @@ def write_glb(path, name, parts):
             "NORMAL": accessor(nrm, 5126, "VEC3", 34962),
             "COLOR_0": accessor(col, 5121, "VEC4", 34962, normalized=True),
         }
-        if "albedo" in SPECS[key] or "normal" in SPECS[key]:  # flat colours need no texture coordinates
+        if mapped:  # flat colours need no texture coordinates
             attributes["TEXCOORD_0"] = accessor(uv, 5126, "VEC2", 34962)
         indices = accessor(idx.astype("<u2"), 5123, "SCALAR", 34963)
         prims.append({"attributes": attributes, "indices": indices, "material": made[key]})

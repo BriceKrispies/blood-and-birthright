@@ -241,7 +241,7 @@ pub fn settings(cx: &mut Cx<'_>) {
         4.0
     };
     let top = inner.min.y + 52.0;
-    let rows_l: Vec<(&str, Row)> = vec![
+    let mut rows_l: Vec<(&str, Row)> = vec![
         (
             "Text size",
             Row::Stepper(
@@ -276,7 +276,7 @@ pub fn settings(cx: &mut Cx<'_>) {
         ),
         ("Left-handed layout", Row::Toggle(s.left_handed, Edit::LeftHanded)),
     ];
-    let rows_r: Vec<(&str, Row)> = vec![
+    let mut rows_r: Vec<(&str, Row)> = vec![
         ("Vibration", Row::Toggle(s.vibration, Edit::Vibration)),
         ("Captions", Row::Toggle(s.captions, Edit::Captions)),
         (
@@ -304,6 +304,15 @@ pub fn settings(cx: &mut Cx<'_>) {
             ),
         ),
     ];
+    // The settings for a touch screen are kept to the phone: the desktop does not offer them.
+    let touch_only = |label: &str| {
+        matches!(
+            label,
+            "Stick size" | "Control opacity" | "Left-handed layout" | "Vibration"
+        )
+    };
+    rows_l.retain(|(label, _)| phone || !touch_only(label));
+    rows_r.retain(|(label, _)| phone || !touch_only(label));
     for (col, rows) in [(inner.min.x, rows_l), (inner.min.x + col_w + 20.0, rows_r)] {
         for (i, (label, row)) in rows.into_iter().enumerate() {
             let y = top + i as f32 * (rh + gap);
@@ -375,10 +384,10 @@ pub fn controls(cx: &mut Cx<'_>) {
         "Pinch or use the + and - buttons to zoom a map or the tree.",
     ];
     let keys = [
-        "WASD move, mouse look, Shift runs.",
-        "E interacts, Tab opens Dynasty, J the Journal, M the estate map.",
-        "Esc backs out or pauses. Arrow keys move focus, Enter confirms.",
-        "Wheel zooms or scrolls the tree, map and lists.",
+        "WASD move, Shift runs. Click the street, then move the mouse to look.",
+        "E acts, F takes the second choice, Q opens Errands, Tab opens Dynasty, J the Journal, M the map.",
+        "Arrow keys move focus, Enter confirms the one in focus.",
+        "Esc backs out or pauses. The wheel zooms or scrolls the tree, map and lists.",
     ];
     let y0 = inner.min.y + 40.0;
     for (x, title, lines) in [
@@ -401,6 +410,6 @@ pub fn controls(cx: &mut Cx<'_>) {
         "controls-back",
         Rect::new(inner.min.x, inner.max.y - 50.0, 160.0, 48.0),
         "Back",
-        Btn::tap(Tap::Pop).icon(Icon::Chevron),
+        Btn::tap(Tap::Pop),
     );
 }

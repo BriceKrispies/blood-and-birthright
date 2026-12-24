@@ -81,7 +81,7 @@ pub fn frame(cx: &mut Cx<'_>, title: &str, leave: Option<(&str, Tap)>) -> Rect {
     // A phone has no height for old news over the house's business: the Journal keeps it.
     let crowded = phone && cx.stack.last() == Some(&Screen::Affairs);
     if !cx.sel.news.is_empty() && !tells && !crowded {
-        let h = if phone { 48.0 } else { 52.0 };
+        let h = news_height(cx, body.w(), if phone { 48.0 } else { 52.0 });
         news(cx, Rect::new(body.min.x, body.max.y - h, body.w(), h));
         body = Rect::new(body.min.x, body.min.y, body.w(), body.h() - h - 6.0);
     }
@@ -100,12 +100,15 @@ pub fn heading(cx: &mut Cx<'_>, r: Rect, title: &str) {
     }
 }
 
+/// The room kept at the strip's end for the count of news that waits behind it.
+const NEWS_TAIL: f32 = 72.0;
+
 /// How tall the news strip must be for what it has to say in a width: never cut off.
 pub fn news_height(cx: &mut Cx<'_>, w: f32, least: f32) -> f32 {
     let Some(line) = cx.sel.news.first().cloned() else {
         return least;
     };
-    let tail = if cx.sel.news.len() > 1 { 44.0 } else { 0.0 };
+    let tail = if cx.sel.news.len() > 1 { NEWS_TAIL } else { 0.0 };
     let st = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Medium, theme::IVORY).align(Align::Center);
     let need = cx.layout(&line, &st, Some(w - 24.0 - tail)).height;
     least.max(need + 8.0)
@@ -125,7 +128,7 @@ pub fn news(cx: &mut Cx<'_>, r: Rect) {
     cx.list.rect(r, theme::PANEL_LO.alpha(alpha));
     ornament::gold_frame(cx.list, r, 7.0, theme::GOLD.alpha(alpha));
     let more = cx.sel.news.len() - 1;
-    let tail = if more > 0 { 44.0 } else { 0.0 };
+    let tail = if more > 0 { NEWS_TAIL } else { 0.0 };
     let room = Rect::new(r.min.x + 12.0, r.min.y + 2.0, r.w() - 24.0 - tail, r.h() - 4.0);
     let mut st = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Medium, theme::IVORY.alpha(alpha))
         .align(Align::Center);
@@ -142,7 +145,7 @@ pub fn news(cx: &mut Cx<'_>, r: Rect) {
         let st = TextStyle::new(cx.t(16.0), Face::Medium, theme::GOLD_LIGHT.alpha(alpha));
         cx.label(
             Rect::new(r.max.x - tail - 4.0, r.min.y, tail, r.h()),
-            &format!("+{more}"),
+            &format!("{more} more"),
             st,
         );
     }
@@ -647,11 +650,7 @@ pub fn consequence(w: &World, action: &Action) -> String {
     match action {
         Action::TakeOfferedItem { .. } => parts.push("It becomes yours.".into()),
         Action::DeclineOffer { .. } => parts.push("It stays where it is. You can ask later.".into()),
-        Action::Promise { term, .. } => parts.push(format!(
-            "A promise: {}, by {}. Breaking it costs standing.",
-            term_words(*term),
-            term.due().date()
-        )),
+        Action::Promise { term, .. } => parts.push(bb_sim::world::promises::price(w, *term)),
         Action::Obtain { item } => match w.obtain_fee(w.player, *item) {
             Some(fee) if fee.0 > 0 => parts.push(format!("Costs {} gold.", fee.whole_gold())),
             _ => parts.push(format!("You get {}.", item_name(*item))),
@@ -667,7 +666,11 @@ pub fn consequence(w: &World, action: &Action) -> String {
         }
         Action::Present { .. } => parts.push("They will know what it says.".into()),
         Action::Talk { .. } => {}
-        Action::Persuade { .. } => parts.push("The household's stores and archive open to you.".into()),
+        Action::Persuade { .. } => parts.push(format!(
+            "Her price: {} of your {} influence. It opens the stores and the archive.",
+            bb_sim::world::dialogue::FAMILY_PRICE,
+            w.influence
+        )),
         Action::Conceal { .. } => parts.push("Nobody can read it. Its absence may be noticed.".into()),
         Action::SendMessenger { to, .. } => {
             let ride = 2 * bb_sim::geo::news_minutes(w.player_spot.place(), w.locate(*to).place());
@@ -683,6 +686,22 @@ pub fn consequence(w: &World, action: &Action) -> String {
     parts.join(" ")
 }
 
+/// Whether the action would let the council vote with the house's chair empty.
+pub fn misses_vote(w: &World, action: &Action) -> bool {
+    let cost = w.cost(w.player, action);
+    if w.council_done || cost <= 0 {
+        return false;
+    }
+    let until = w.now.plus_minutes(cost);
+    let spot = match action {
+        Action::Travel { to } => *to,
+        _ => w.player_spot,
+    };
+    let passes = w.now < w.vote_at && until >= w.vote_at;
+    passes
+        && (spot != Spot::CouncilChamber || until > w.vote_at || matches!(action, Action::AdvanceTo { .. }))
+}
+
 /// Appointments that an action would run past: the vote, a decision's last day, a promise falling due.
 pub fn crossings(w: &World, action: &Action) -> Vec<String> {
     let cost = w.cost(w.player, action);
@@ -691,21 +710,18 @@ pub fn crossings(w: &World, action: &Action) -> Vec<String> {
         return out;
     }
     let until = w.now.plus_minutes(cost);
-    let travel = match action {
-        Action::Travel { to } => Some(*to),
-        _ => None,
-    };
-    let at_table = travel.unwrap_or(w.player_spot) == Spot::CouncilChamber;
-    let passes = w.now < w.vote_at && until >= w.vote_at;
-    if !w.council_done
-        && passes
-        && (!at_table || until > w.vote_at || matches!(action, Action::AdvanceTo { .. }))
-    {
+    if misses_vote(w, action) {
         out.push(format!(
             "The council votes at {}. This lasts until {}: you would not be there, and they will decide without you.",
             when(w.vote_at),
             when(until)
         ));
+        out.push("Rolf wins unless four of the seven hold for you with your chair empty.".into());
+        match bb_sim::world::electors::loose(w) {
+            0 => {}
+            1 => out.push("One you count on is not bound to you.".into()),
+            n => out.push(format!("{n} you count on are not bound to you.")),
+        }
     }
     if matches!(action, Action::Travel { .. } | Action::WaitUntil { .. }) && w.session.is_some() {
         out.push("The council is sitting. Leave the table and they finish without you.".into());
@@ -776,6 +792,9 @@ pub fn chamber_opens(w: &World) -> Time {
 pub fn until(cx: &Cx<'_>, label: &str, t: Time) -> Opt {
     let mut o = act_then(cx, label, Action::WaitUntil { at: t }, vec![Tap::Home]);
     o.note = format!("Until {}.", when(t));
+    if misses_vote(cx.world, &Action::WaitUntil { at: t }) {
+        o.note.push_str(" The council votes without you.");
+    }
     o
 }
 

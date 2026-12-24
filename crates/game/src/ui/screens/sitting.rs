@@ -287,11 +287,15 @@ fn strip(
     // Said outright, so the count is not taken for what was pledged.
     let third = (h - 6.0) / 3.0;
     let head = TextStyle::new(small, Face::Regular, theme::IVORY).align(Align::Center);
-    cx.label(Rect::new(x, r.min.y + 3.0, count_w, third), "Votes cast", head);
+    cx.label(
+        Rect::new(x, r.min.y + 3.0, count_w, third),
+        &format!("{VOTES_NEEDED} to elect"),
+        head,
+    );
     for (i, (name, n)) in [("Edric", edric), ("Rolf", rolf)].into_iter().enumerate() {
         let at = Rect::new(x, r.min.y + 3.0 + (i + 1) as f32 * third, count_w, third);
         let so_far = if n < VOTES_NEEDED {
-            format!("{name} {n} of {VOTES_NEEDED}")
+            format!("{name}: {n}")
         } else {
             format!("{name} {n}, elected")
         };
@@ -490,7 +494,10 @@ pub fn draw(cx: &mut Cx<'_>) {
         let note = match step {
             CouncilMove::Speak(t) => format!("Speak of {}.", theme_name(*t)),
             CouncilMove::Show(i) => format!("Everyone here will have seen {}.", item_name(*i)),
-            CouncilMove::Answer(a) => answer_note(*a).to_string(),
+            CouncilMove::Answer(a) => match bb_sim::world::council::pledge_price(w) {
+                Some(price) if *a == bb_sim::world::council::Answer::Pledge => price,
+                _ => answer_note(*a).to_string(),
+            },
             _ => String::new(),
         };
         let action = Action::Council { step: *step };

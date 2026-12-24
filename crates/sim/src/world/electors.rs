@@ -5,6 +5,7 @@
 //! **private leaning** ([`World::leaning`]) is derived from the same judgement and has an undecided band. What
 //! the player knows of either comes only from events ([`World::known_stance`]).
 use super::promises::{Pledge, Status};
+use super::schedule::Happening;
 use super::toll::{Claim, Subject};
 use super::{Stance, World};
 use crate::action::{Action, Refusal};
@@ -267,6 +268,18 @@ impl Weigh<'_> {
     }
 }
 
+/// What an open toll bargain with Beran costs the claim in one elector's eyes. The judgement applies it, and the
+/// promise says it beforehand.
+pub(crate) fn toll_bargain_weight(who: PersonId) -> Option<(i32, &'static str)> {
+    match who {
+        person::YSABEL => Some((-15, "Edric is bargaining with the man who signed every page.")),
+        person::SIR_HUGH => Some((-18, "A toll bargain with Beran lands on the guild's carters.")),
+        person::MAUD => Some((-8, "Tolls put a price on every sack from Goldacre.")),
+        person::AGNES => Some((-10, "A vote bought with tolls is a vote bought.")),
+        _ => None,
+    }
+}
+
 /// Derives one elector's choice between Edric and Rolf, with the reasons it rests on.
 pub fn judge(w: &World, who: PersonId) -> Verdict {
     if who == person::ROLF {
@@ -302,9 +315,6 @@ pub fn judge(w: &World, who: PersonId) -> Verdict {
             if concealed {
                 j.add(-50, "Edric put the evidence away.");
             }
-            if toll_bargain {
-                j.add(-15, "Edric is bargaining with the man who signed every page.");
-            }
             if j.knows(|k| matches!(k, EventKind::LetterDeclined { .. }))
                 && !j.knows(|k| matches!(k, EventKind::LetterRead { .. }))
             {
@@ -325,9 +335,6 @@ pub fn judge(w: &World, who: PersonId) -> Verdict {
                 Some(Status::Made | Status::Due) => j.add(25, "Edric has sworn to the guild's liberties."),
                 Some(Status::Broken) => j.add(-50, "Edric swore the guild's liberties and broke it."),
                 None => {}
-            }
-            if toll_bargain {
-                j.add(-18, "A toll bargain with Beran lands on the guild's carters.");
             }
             if father_smeared {
                 j.add(-35, "He will not stand by a son who slanders Aldren.");
@@ -374,9 +381,6 @@ pub fn judge(w: &World, who: PersonId) -> Verdict {
             }
             if j.knows(|k| matches!(k, EventKind::PromiseRevisited { by, .. } if *by == who)) {
                 j.add(-15, "Grain was held at the toll, and she has asked again.");
-            }
-            if toll_bargain {
-                j.add(-8, "Tolls put a price on every sack from Goldacre.");
             }
             if father_smeared || father_proven {
                 j.add(-30, "Edric has dragged her husband's name into the square.");
@@ -442,9 +446,6 @@ pub fn judge(w: &World, who: PersonId) -> Verdict {
                     j.add(10, "He did not spare his own father.");
                 }
             }
-            if toll_bargain {
-                j.add(-10, "A vote bought with tolls is a vote bought.");
-            }
             if concealed {
                 j.add(-50, "Edric held evidence back from the audit.");
             }
@@ -454,6 +455,9 @@ pub fn judge(w: &World, who: PersonId) -> Verdict {
             j.offices(Office::Auditor, 12, 20);
         }
         _ => {}
+    }
+    if toll_bargain && let Some((weight, text)) = toll_bargain_weight(who) {
+        j.add(weight, text);
     }
     for r in w.regard.get(&who).into_iter().flatten() {
         j.add(r.weight, r.text.clone());
@@ -540,21 +544,23 @@ pub(crate) fn reconsider(w: &mut World, who: PersonId, cause: EventId) {
     }
 }
 
+/// The electors Rolf courts, each with the office he holds out.
+pub const COURTED: [(PersonId, Office); 3] = [
+    (person::SIR_HUGH, Office::GuildMaster),
+    (person::OREN, Office::Chaplain),
+    (person::MAUD, Office::Steward),
+];
+
 /// Rolf's campaign. On each of two mornings he makes the counteroffer most likely to take a vote from Edric,
 /// judging by what everyone can see: declared stances and each elector's well-known aim.
 pub(crate) fn rival_campaign(w: &mut World) {
     if w.council_done {
         return;
     }
-    let targets = [
-        (person::SIR_HUGH, Office::GuildMaster),
-        (person::OREN, Office::Chaplain),
-        (person::MAUD, Office::Steward),
-    ];
-    let start = w.rival_order.below(targets.len() as u32) as usize;
+    let start = w.rival_order.below(COURTED.len() as u32) as usize;
     let mut pick = None;
-    for i in 0..targets.len() {
-        let (who, office) = targets[(start + i) % targets.len()];
+    for i in 0..COURTED.len() {
+        let (who, office) = COURTED[(start + i) % COURTED.len()];
         if appointed(w, who, who, person::ROLF, office) || !w.people[&who].alive {
             continue;
         }
@@ -568,9 +574,174 @@ pub(crate) fn rival_campaign(w: &mut World) {
             pick = Some((rank, who, office));
         }
     }
-    if let Some((_, to, office)) = pick {
-        let _ = w.apply(person::ROLF, Action::Appoint { to, office });
+    if let Some((rank, to, office)) = pick {
+        // Whether they were counted for the house before the offer: it may change their public stance at once.
+        let counted = rank == 0;
+        if let Ok(offer) = w.apply(person::ROLF, Action::Appoint { to, office })
+            && counted
+        {
+            send_word(w, to, office, offer);
+        }
     }
+}
+
+/// The promise that answers what a courted elector wants.
+pub fn wanted_pledge(who: PersonId) -> Option<Pledge> {
+    match who {
+        person::SIR_HUGH => Some(Pledge::GuildLiberties),
+        person::OREN => Some(Pledge::Chapel),
+        person::MAUD => Some(Pledge::GrainReserve),
+        _ => None,
+    }
+}
+
+/// Whether the wanted office, given by Edric, is enough to hold them against Rolf's. A stewardship alone does not
+/// hold Lady Maud: she wanted the barns.
+fn office_holds(who: PersonId) -> bool {
+    who != person::MAUD
+}
+
+/// What holds a courted elector to the house.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hold {
+    /// Edric's promise of what they want.
+    Promise,
+    /// The office they want, given by Edric.
+    Office,
+}
+
+/// How safe a supporter is, from what the head of the house himself has done and heard. It never reads their
+/// private leaning.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Firmness {
+    Bound(Hold),
+    /// Nothing binds them; Rolf may buy them. `offered` once the house knows that he has tried.
+    Loose {
+        offered: bool,
+    },
+}
+
+/// What binds this elector, whatever they now say. `None` for those Rolf does not court.
+pub fn bound(w: &World, who: PersonId) -> Option<Hold> {
+    let (_, office) = COURTED.into_iter().find(|(p, _)| *p == who)?;
+    let pledge = wanted_pledge(who)?;
+    let promised = w
+        .promises
+        .values()
+        .any(|p| p.term.pledge() == pledge && p.status != Status::Broken);
+    if promised {
+        Some(Hold::Promise)
+    } else if office_holds(who) && appointed(w, w.player, who, person::EDRIC, office) {
+        Some(Hold::Office)
+    } else {
+        None
+    }
+}
+
+/// Whether the house has heard of Rolf's offer to this elector.
+pub fn courted(w: &World, who: PersonId) -> bool {
+    COURTED
+        .into_iter()
+        .any(|(p, office)| p == who && appointed(w, w.player, who, person::ROLF, office))
+}
+
+/// For someone the house counts as a supporter before the vote: whether they can still be bought. `None` for
+/// anyone else, and for supporters Rolf has nothing to tempt with.
+pub fn firmness(w: &World, who: PersonId) -> Option<Firmness> {
+    if w.council_done || w.player != person::EDRIC || !w.people[&who].alive {
+        return None;
+    }
+    if w.known_stance(w.player, who)?.stance != Stance::Supports {
+        return None;
+    }
+    COURTED.into_iter().find(|(p, _)| *p == who)?;
+    Some(match bound(w, who) {
+        Some(hold) => Firmness::Bound(hold),
+        None => Firmness::Loose {
+            offered: courted(w, who),
+        },
+    })
+}
+
+/// How many counted supporters nothing binds.
+pub fn loose(w: &World) -> usize {
+    ELECTORS
+        .into_iter()
+        .filter(|p| matches!(firmness(w, *p), Some(Firmness::Loose { .. })))
+        .count()
+}
+
+/// What could still be done to hold this elector: (the promise is still open to give, the office is).
+pub fn answers_to_rolf(w: &World, who: PersonId) -> (bool, bool) {
+    let Some((_, office)) = COURTED.into_iter().find(|(p, _)| *p == who) else {
+        return (false, false);
+    };
+    let Some(pledge) = wanted_pledge(who) else {
+        return (false, false);
+    };
+    let promise = !w.promises.values().any(|p| p.term.pledge() == pledge);
+    let given = w.history.iter().any(|e| {
+        matches!(e.kind, EventKind::Appointed { by, office: o, .. } if by == person::EDRIC && o == office)
+    });
+    let chair = office_holds(who) && !given && w.influence >= OFFICE_INFLUENCE;
+    (promise, chair)
+}
+
+/// A courted supporter tells the house of the offer, by a rider where they are not under the same roof, while
+/// there are still hours to answer it.
+fn send_word(w: &mut World, who: PersonId, office: Office, offer: EventId) {
+    let (oath, chair) = answers_to_rolf(w, who);
+    let held = bound(w, who).is_some();
+    let id = w.record_quietly(
+        w.locate(who).place(),
+        EventKind::Approached {
+            who,
+            office,
+            held,
+            oath,
+            chair,
+        },
+        &[who],
+        &[offer],
+        &[who],
+    );
+    let ride = crate::geo::news_minutes(w.locate(who).place(), w.player_spot.place());
+    w.schedule_at(
+        w.now.plus_minutes(ride),
+        Happening::News {
+            event: id,
+            to: w.player,
+        },
+    );
+}
+
+/// The words sent, with a way to answer that the rules allow at the time they are said.
+pub(crate) fn approach_words(who: PersonId, office: Office, held: bool, oath: bool, chair: bool) -> String {
+    let came = match (who, office) {
+        (person::SIR_HUGH, _) => "Rolf came by with the Guild Master's chair.",
+        (person::OREN, _) => "Lord Rolf has offered to make me his chaplain.",
+        (person::MAUD, _) => "Rolf's man came offering me the stewardship of my own barns.",
+        _ => "Lord Rolf has offered me an office.",
+    };
+    if held {
+        return format!("{came} I told him you were before him.");
+    }
+    let (promise, seat) = match who {
+        person::SIR_HUGH => ("Swear to the guild's liberties", "give me that chair yourself"),
+        person::OREN => ("Promise my chapel its roof", "make me your chaplain"),
+        _ => ("Promise Goldacre its reserve", ""),
+    };
+    let settle = match (oath, chair && !seat.is_empty()) {
+        (true, true) => format!("{promise}, or {seat}, and I need not think about it."),
+        (true, false) => format!("{promise}, and I need not think about it."),
+        (false, true) => {
+            let mut s = seat.to_string();
+            s[..1].make_ascii_uppercase();
+            format!("{s}, and I need not think about it.")
+        }
+        (false, false) => "I cannot see what you have left to set against it.".to_string(),
+    };
+    format!("{came} I have not said no. {settle}")
 }
 
 pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), Refusal> {

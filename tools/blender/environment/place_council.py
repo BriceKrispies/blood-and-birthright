@@ -110,7 +110,7 @@ def round_table(P):
     def disc(rad, y, tint):
         pts = [(x + rad * math.cos(2 * math.pi * i / 36), y, z - rad * math.sin(2 * math.pi * i / 36))
                for i in range(36)]
-        mb.mesh("cloth", pts, [(0, i, i + 1) for i in range(1, 35)], normals=[(0, 1, 0)] * 36, tint=tint)
+        mb.mesh("rug", pts, [(0, i, i + 1) for i in range(1, 35)], normals=[(0, 1, 0)] * 36, tint=tint)
 
     disc(3.15, 0.006, (0.75, 0.55, 0.14))
     disc(3.0, 0.011, NAVY)
@@ -139,7 +139,7 @@ def round_table(P):
     for rad, y, tint in ((0.55, 0.014, (0.75, 0.55, 0.14)), (0.48, 0.018, NAVY)):
         pts = [(rad * math.cos(2 * math.pi * i / 24), y, 1.35 - rad * math.sin(2 * math.pi * i / 24))
                for i in range(24)]
-        mb.mesh("cloth", pts, [(0, i, i + 1) for i in range(1, 23)], normals=[(0, 1, 0)] * 24, tint=tint)
+        mb.mesh("rug", pts, [(0, i, i + 1) for i in range(1, 23)], normals=[(0, 1, 0)] * 24, tint=tint)
     E.chandelier(mb, x, 3.5, z, r=1.05, n=12, drop=1.9)
     E.beam(mb, "iron", (x, 5.4, z), (x, EAVE + RISE - 0.35, z), 0.015)
 
