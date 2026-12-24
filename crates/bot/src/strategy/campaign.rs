@@ -65,6 +65,12 @@ fn drive(ctx: &mut Ctx) -> Res<String> {
         ctx.ev.event("screen", json!({"kind": format!("{screen:?}")}))?;
         if screen == Screen::Title {
             if w.chronicle && w.credits {
+                if !w.vote_lost {
+                    return Err("back at the title without ever having read that the vote was lost".into());
+                }
+                if ctx.has_keys() && w.lands_after.is_none() {
+                    return Err("back at the title without having read the Vale lands after the vote".into());
+                }
                 ctx.ev.event("returned_to_title", json!({"method": "ocr"}))?;
                 return Ok(format!(
                     "defeat run complete: vote lost, {} matters answered, heir played, bridge settled, chronicle \
@@ -169,6 +175,11 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, w: &mut Witnessed) -> Res<
         }
         // Her three ways forward are offers, not duties: the strategy goes straight to the winter.
         Screen::Aftermath => {
+            // The line is small and light, so it is matched among all the words read, sure or not.
+            if !w.vote_lost && seen.has("gave it to Rolf") {
+                w.vote_lost = true;
+                ctx.ev.event("vote_lost", json!({"read": text(seen)}))?;
+            }
             ctx.ev.event("aftermath_page", json!({"read": text(seen)}))?;
             press(
                 ctx,
