@@ -58,7 +58,7 @@ pub fn at_spot(w: &World, spot: Spot) -> Vec<PersonId> {
 /// The floor slot of the `n`th person at the player's own spot.
 fn slot(n: usize) -> Vec3 {
     const NEAR: [(f32, f32); 6] = [
-        (0.92, -0.42),
+        (0.84, -0.50),
         (-1.9, -0.7),
         (2.9, -0.3),
         (-3.6, 0.6),
@@ -96,7 +96,10 @@ pub fn standing(w: &World, l: &Layout) -> Vec<Standing> {
                 let first = spot == Spot::Arcade && n == 0;
                 let by_hand = first.then(|| (slot(0), std::f32::consts::PI + OFFERING_TURN));
                 // Without a post there is no room; the People screen still lists them.
-                if let Some((at, yaw)) = by_hand.or_else(|| post(l, spot, n)) {
+                // The herald speaks from his platform, looking toward the arcade.
+                let heard = (who == HERALD && spot == Spot::Market)
+                    .then_some((crate::cast::PLATFORM, std::f32::consts::PI + 0.4));
+                if let Some((at, yaw)) = by_hand.or(heard).or_else(|| post(l, spot, n)) {
                     out.push(Standing { who, spot, at, yaw });
                 }
             }

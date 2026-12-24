@@ -568,12 +568,17 @@ impl Renderer {
         reuse(&mut self.batches, |old| old.instances.is_empty(), batch)
     }
 
-    /// Frees a batch and the model only it uses. Their numbers may then be given out again.
-    pub fn remove(&mut self, batch: usize) {
+    /// Frees a batch but keeps its model for others to come. The number may then be given out again.
+    pub fn release(&mut self, batch: usize) {
         let b = &mut self.batches[batch];
         b.instances.clear();
         (b.bones, b.faces) = (None, vec![]);
-        let model = b.model;
+    }
+
+    /// Frees a batch and the model only it uses.
+    pub fn remove(&mut self, batch: usize) {
+        self.release(batch);
+        let model = self.batches[batch].model;
         if !self
             .batches
             .iter()

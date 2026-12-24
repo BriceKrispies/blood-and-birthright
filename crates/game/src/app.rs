@@ -529,7 +529,7 @@ impl App {
             ui::Device::Keyboard
         };
         let Some(g) = &mut self.graphics else { return };
-        let marks: Vec<Mark> = ui::screens::people::standing(&self.game.world, &self.game.layout)
+        let mut marks: Vec<Mark> = ui::screens::people::standing(&self.game.world, &self.game.layout)
             .into_iter()
             .map(|s| Mark {
                 who: s.who,
@@ -537,6 +537,7 @@ impl App {
                 yaw: s.yaw,
             })
             .collect();
+        marks.extend(cast::watch(self.scene));
         for (_, item, batch) in &self.evidence {
             if let Some(b) = batch {
                 // What the player carries no longer lies there.
