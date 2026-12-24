@@ -485,6 +485,7 @@ impl App {
             self.sky,
         );
         let waiting = self.change_place(dt);
+        self.ui.travelling = waiting.then_some(self.game.world.player_spot);
         let look = self.input.take_look();
         self.game.walker.look(look);
         self.game.tell(&mut self.ui);
