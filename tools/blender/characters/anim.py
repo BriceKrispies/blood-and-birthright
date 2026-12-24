@@ -425,7 +425,8 @@ def gait(a, stride, period, duty, lift, bob, lean, arm, running=False, gown=Fals
             else:
                 a.fingers(p, s, [(19, 25, 14), (22, 29, 16), (25, 32, 18), (28, 35, 20)], thumb=(30, 10, 14))
         a.cloak(p, (20 if running else 5) + (3 if running else 1.5) * np.sin(2 * w), 4.0 if running else 1.8, 2 * w)
-        a.skirts(p, swings["l"] * 9, swings["r"] * 9, 2.0, w * 2)
+        k = 23 if gown else 9      # a long hem is carried by the shins and kept off the shoes
+        a.skirts(p, swings["l"] * k, swings["r"] * k, 2.0, w * 2)
         out.append(p)
     return out
 
@@ -521,11 +522,6 @@ def offer(a, seconds=5.0):
         a.hang(p, "l", (0.02 * g, -0.07 * g, 0.05 * g))
         a.fingers(p, "l", [(14 + 30 * g, 20 + 40 * g, 10 + 20 * g)] * 4, thumb=(6 * g, 12 * g, 16 * g))
         a.cloak(p, 0, 0, 0)
-        for s in "lr":
-            n_ = f"cloak_sleeve_{s}"
-            if n_ in a.sk.head:
-                G, _ = p.globals()
-                p.set_global(n_, G[f"forearm_{s}"].slerp(rig.Quaternion(), 0.65))
         out.append(p)
     return out
 
@@ -712,6 +708,15 @@ def sitting(a, breath, lap=True):
             lap_hand(a, p, s, sign)
         hang_sleeves(a, p)
     return p
+
+def fall_sleeves(a, poses, loop):
+    """The long end of a wide sleeve hangs plumb under the forearm, a little behind its swing."""
+    for i, p in enumerate(poses):
+        before = poses[(i - 3) % (len(poses) - 1) if loop else max(0, i - 3)]
+        for s in "lr":
+            n, arm = f"cloak_sleeve_{s}", f"forearm_{s}"
+            late = before.globals()[0][arm].slerp(rig.Quaternion(), 0.92)
+            p.set_global(n, late)
 
 def hang_sleeves(a, p):
     for s in "lr":

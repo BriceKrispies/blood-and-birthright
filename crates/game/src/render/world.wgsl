@@ -223,12 +223,15 @@ fn person(world: vec3f, gn: vec3f, n: vec3f, along: vec3f, view: vec3f, albedo: 
         return c;
     }
     if is_kind(5.0) {
+        // The upper lid and its lashes shade the ball, wherever the eye turns under them.
+        let lid = mix(1.0, 0.30, smoothstep(-0.05, 0.36, gn.y));
+        var c = albedo * (key / 3.14159 * clamp((raw + 0.25) / 1.25, 0.0, 1.0) * sun + ambient * 0.75 + fill * 1.2) * lid;
+        // One light in a wet eye: the bright part of the sky, on the side the sun is on.
         let wet = reflect(-view, n);
-        // Sun, sky and one steady window over the viewer's shoulder: a live eye always holds a light.
-        let window = normalize(view + vec3f(0.0, 0.55, 0.0) + cross(vec3f(0.0, 1.0, 0.0), view) * -0.45);
-        var c = albedo * (key / 3.14159 * max(raw, 0.0) * sun + ambient * 0.75 + fill * 1.2);
-        c += key * pow(max(dot(wet, l), 0.0), 400.0) * sun * 1.2;
-        c += (frame.sky_color.rgb + key * 0.10) * (smoothstep(0.962, 0.980, dot(wet, window)) * 1.7 + 0.015 * up);
+        let aside = normalize(cross(vec3f(0.0, 1.0, 0.0), view));
+        let window = normalize(view + vec3f(0.0, 0.36, 0.0) + aside * clamp(dot(aside, l) * 2.5, -1.0, 1.0) * 0.34);
+        let shine = frame.sky_color.rgb * 1.6 + key * (0.10 + 0.25 * sun);
+        c += shine * (smoothstep(0.955, 0.985, dot(wet, window)) * 1.5 + 0.02 * clamp(wet.y + 0.2, 0.0, 1.0) * lid);
         return c;
     }
     // Skin. Red light travels farther under it: the edge of a shadow glows and never ends in grey.
@@ -247,7 +250,7 @@ fn person(world: vec3f, gn: vec3f, n: vec3f, along: vec3f, view: vec3f, albedo: 
     let hf = normalize(view + fill_l);
     c += f * key * max(raw, 0.0) * sun * (0.75 * gloss(max(dot(n, h), 0.0), rough) + 0.25 * gloss(max(dot(n, h), 0.0), rough * 0.62)) * 0.40;
     c += f * fill * 3.5 * gloss(max(dot(n, hf), 0.0), rough * 0.9) * orm.r;
-    c += rim * (0.10 + albedo * 0.45);
+    c += rim * (0.06 + albedo * 0.35);
     return c;
 }
 fn lobe(t: vec3f, l: vec3f, v: vec3f, sharp: f32) -> f32 {
@@ -261,7 +264,18 @@ fn gloss(nh: f32, rough: f32) -> f32 {
 }
 
 @fragment fn fs_main(v: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
-    let texel = textureSample(albedo_tex, tex_sampler, v.uv);
+    // The iris lies a little way behind the clear front of the eye, which bulges from the ball.
+    let on_eye = vec2f(v.uv.x * 2.0 - 1.0, 1.0 - v.uv.y * 2.0);
+    var bulge = 0.0;
+    var uv = v.uv;
+    if is_kind(5.0) {
+        bulge = smoothstep(0.62, 0.40, length(on_eye));
+        let gaze = normalize(v.normal);
+        let across = normalize(v.tangent.xyz - gaze * dot(gaze, v.tangent.xyz) + vec3f(1e-5));
+        let to = normalize(frame.eye.xyz - v.world);
+        uv += vec2f(-dot(to, across), dot(to, cross(gaze, across) * v.tangent.w)) * 0.07 * bulge;
+    }
+    let texel = textureSample(albedo_tex, tex_sampler, uv);
     let nm = textureSample(normal_tex, tex_sampler, v.uv).xyz * 2.0 - 1.0;
     let orm = textureSample(orm_tex, tex_sampler, v.uv);
     // Hair, leaves and tracery: the edge covers part of a pixel instead of ending in steps.
@@ -293,7 +307,8 @@ fn gloss(nh: f32, rough: f32) -> f32 {
     let along = cross(gn, tg) * v.tangent.w;
     // The years cut every line of the face a little deeper.
     let cut = select(1.0, 1.0 + v.years * 0.45, is_kind(3.0));
-    let n = normalize(tg * nm.x * cut + along * nm.y * cut + gn * nm.z);
+    let round = on_eye * bulge * 0.5;
+    let n = normalize(tg * (nm.x * cut + round.x) + along * (nm.y * cut + round.y) + gn * nm.z);
     if v.years > 0.0 && is_kind(4.0) {
         // Hair turns grey lock by lock.
         let lock = noise(vec2f(v.uv.x * 70.0 + v.color.r * 90.0, v.uv.y * 0.12));
