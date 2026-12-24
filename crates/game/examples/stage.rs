@@ -128,5 +128,6 @@ fn main() {
         cast.draw(&mut r, &world, &walker, &marks(&world), TAKEN + t);
         println!("{t}: letter at {}", cast.last.w_axis.truncate());
         offscreen::save(&mut r, size, &camera, TAKEN + t, &format!("{}-{n}.png", args[1]));
+        println!("{} triangles in {} draw calls", r.drawn_triangles, r.draw_calls);
     }
 }

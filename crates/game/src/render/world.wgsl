@@ -9,15 +9,24 @@ struct Frame {
     sky_color: vec4f,  // w: fog density
     ground_color: vec4f,
     shadow: vec4f,     // x: texel, y: near range, z: far range, w: snow
+    mirror_view_proj: mat4x4f,
+    water: vec4f,      // x: its height, y: 1 if the mirror was drawn
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var shadow_map: texture_depth_2d_array;
 @group(0) @binding(2) var shadow_sampler: sampler_comparison;
+// Close-range surfaces shared by the whole game: 0 is wear, 1 ripples, the rest grain (red: how light, green and blue: slope).
+@group(0) @binding(3) var layers: texture_2d_array<f32>;
+@group(0) @binding(4) var layer_sampler: sampler;
+@group(0) @binding(5) var mirror_tex: texture_2d<f32>;
+@group(0) @binding(6) var mirror_sampler: sampler;
 
 struct MaterialData {
     base: vec4f,
     emissive: vec4f, // w: cutoff
-    params: vec4f,   // metallic, roughness, kind (1 water, 2 leaves, 3 skin, 4 hair, 5 eyes), cloth
+    params: vec4f,   // metallic, roughness, kind (1 water, 2 leaves, 3 skin, 4 hair, 5 eyes, 6 glass), cloth
+    grain: vec4f,    // layer, repeats, light and dark, slope: see surface.rs
+    wear: vec4f,     // stains, dirt from the ground, moss, runs of rain
 }
 @group(1) @binding(0) var<uniform> mat: MaterialData;
 @group(1) @binding(1) var albedo_tex: texture_2d<f32>;
@@ -51,7 +60,8 @@ struct VOut {
     @location(2) tangent: vec4f,
     @location(3) uv: vec2f,
     @location(4) color: vec4f,
-    @location(5) years: f32, // how far a person has aged since they were painted, 0 to 1
+    @location(5) high: f32, // metres above the ground at its foot
+    @location(6) years: f32, // how far a person has aged since they were painted, 0 to 1
 }
 
 fn place(v: VIn, skin: mat4x4f) -> VOut {
@@ -68,6 +78,8 @@ fn place(v: VIn, skin: mat4x4f) -> VOut {
     o.tangent = vec4f((model * vec4f(v.tangent.xyz, 0.0)).xyz, v.tangent.w);
     o.uv = v.uv;
     o.color = vec4f(v.color.rgb * v.tint.rgb, 1.0);
+    // Where nothing sways, vertex alpha is the height above the ground in steps of 5 cm, from a metre below it.
+    o.high = select(v.color.a * 12.75 - 1.0, 12.0, v.tint.w > 0.0);
     o.years = 0.0;
     return o;
 }
@@ -172,22 +184,82 @@ fn haze(color: vec3f, world: vec3f) -> vec3f {
     return mix(color, tone, amount);
 }
 
-fn water(world: vec3f) -> vec3f {
+/// Sky without its clouds, for whatever is too rough to show them.
+fn dull_sky(d: vec3f) -> vec3f {
+    let sun = max(dot(d, frame.sun_dir.xyz), 0.0);
+    let open = mix(vec3f(0.62, 0.66, 0.72), vec3f(0.24, 0.36, 0.62), sqrt(max(d.y, 0.0))) * hour();
+    // Below the horizon lie roofs and ground, not light.
+    return mix(frame.ground_color.rgb * 0.45, open, smoothstep(-0.25, 0.15, d.y)) + frame.sun_color.rgb * 0.10 * pow(sun, 6.0);
+}
+
+const SHORE: f32 = 8.0; // metres at which the map of the banks ends
+/// `banks`: red is the distance from the nearest wall or bank, green the water piled up before a
+/// pier, blue the nearness of a hull.
+fn water(world: vec3f, banks: vec3f) -> vec3f {
     let t = frame.eye.w;
     let p = world.xz;
-    let e = 0.15;
-    let a = p * vec2f(0.55, 1.1) + vec2f(t * 0.25, t * 0.1);
-    let b = p * vec2f(1.9, 3.1) - vec2f(t * 0.3, -t * 0.22);
-    let h = noise(a) + 0.35 * noise(b);
-    let hx = noise(a + vec2f(e, 0.0)) + 0.35 * noise(b + vec2f(e, 0.0));
-    let hz = noise(a + vec2f(0.0, e)) + 0.35 * noise(b + vec2f(0.0, e));
-    let n = normalize(vec3f(-(hx - h) * 0.55, 1.0, -(hz - h) * 0.55));
-    let v = normalize(frame.eye.xyz - world);
-    let r = reflect(-v, n);
-    let fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-    let deep = vec3f(0.035, 0.075, 0.095);
-    let glint = pow(max(dot(r, frame.sun_dir.xyz), 0.0), 220.0) * 6.0;
-    return mix(deep, sky(normalize(vec3f(r.x, abs(r.y), r.z))), fresnel) + frame.sun_color.rgb * glint * sunlight(world, n);
+    let to = frame.eye.xyz - world;
+    let far = length(to);
+    let v = to / far;
+    // The map is read as a colour, which bends its scale. That suits the shelving bed; foam needs true metres.
+    let shore = banks.r * SHORE;
+    let metres = pow(banks.r, 0.4545) * SHORE;
+    // Wind presses in patches: some reaches lie smooth and dark, others are ruffled.
+    let patches = textureSample(layers, layer_sampler, p * vec2f(0.013, 0.031) + vec2f(t * 0.004, 0.0), 0).rb;
+    let gust = smoothstep(0.30, 0.72, patches.r);
+    let a = textureSample(layers, layer_sampler, p * 0.085 + vec2f(-t * 0.035, t * 0.004), 1).rgb - 0.5;
+    let b = textureSample(layers, layer_sampler, vec2f(p.y, -p.x) * 0.23 + vec2f(t * 0.012, t * 0.075), 1).rgb - 0.5;
+    let c = textureSample(layers, layer_sampler, (p + p.yx * vec2f(0.6, -0.6)) * 0.61 + vec2f(-t * 0.19, t * 0.10), 1).rgb - 0.5;
+    let calm = smoothstep(0.0, 1.6, shore) * 0.6 + 0.4;
+    let slope = (a.gb * 0.34 + vec2f(-b.b, b.g) * 0.30 + c.gb * 0.34) * (0.30 + 0.75 * gust + banks.g * 0.4) * calm;
+    let n = normalize(vec3f(-slope.x, 1.0, -slope.y));
+    let nv = max(dot(n, v), 0.02);
+    // Far waves turn their near faces to the viewer, so the river never becomes a perfect mirror.
+    let fresnel = 0.03 + 0.92 * pow(1.0 - nv, 4.0) / (1.0 + 0.5 * gust);
+
+    // Its own colour: brown over the shelving bank, green, then nearly black in the channel.
+    let depth = 1.0 - exp(-shore * 0.55);
+    let height = a.r + b.r * 0.6 + c.r * 0.3;
+    let body = mix(vec3f(0.070, 0.090, 0.060), vec3f(0.016, 0.046, 0.058), depth) * (1.0 + height * 0.9);
+    let sun = sunlight(world, vec3f(0.0, 1.0, 0.0));
+    let light = frame.sky_color.rgb * 1.2 + frame.sun_color.rgb * 0.06 * sun;
+    var color = body * light * 1.5;
+
+    var r = reflect(-v, n);
+    r.y = abs(r.y);
+    // Ruffled water gathers light from all about, and is never as blue as the zenith.
+    let above = sky(r);
+    var back = mix(above, vec3f(luminance(above)) * vec3f(0.96, 1.0, 1.06), 0.45);
+    if frame.water.y > 0.5 {
+        // The banks as drawn from below, broken by the waves: more up and down than sideways, as real water does.
+        let reach = min(far * 0.22, 5.0);
+        let q = frame.mirror_view_proj * vec4f(world + vec3f(-slope.x, 0.0, -slope.y) * reach, 1.0);
+        let uv = q.xy / q.w * vec2f(0.5, -0.5) + 0.5;
+        let smear = vec2f(0.0, 0.012 * (0.3 + gust));
+        let m = 0.5 * (textureSampleLevel(mirror_tex, mirror_sampler, uv + smear, 0.0) + textureSampleLevel(mirror_tex, mirror_sampler, uv - smear, 0.0));
+        back = back * (1.0 - m.a) + m.rgb / max(1.02 - m.rgb, vec3f(0.02));
+    }
+    color = mix(color, back, fresnel);
+
+    // A moored hull shuts out the sky about itself, and sends out a faint ripple or two.
+    let hull = banks.b * banks.b;
+    color *= 1.0 - 0.60 * hull;
+    color *= 1.0 + 0.10 * banks.b * (1.0 - banks.b) * sin(banks.b * 26.0 + t * 1.3);
+
+    // How many metres of water one pixel covers. What is finer than that is given as its mean, or it would shimmer.
+    let pixel = far * 0.0018 / max(v.y, 0.03);
+    let fine = 1.0 - smoothstep(0.02, 0.14, pixel);
+    // The sun lies on the water in sparks near by and as a broad path far off.
+    let half = max(dot(reflect(-v, n), frame.sun_dir.xyz), 0.0);
+    color += frame.sun_color.rgb * sun * (pow(half, 420.0) * 5.0 * fine + pow(half, 40.0) * 0.10);
+
+    // A thin broken line of foam along walls and piers, stronger where a pier meets the current.
+    let froth = textureSample(layers, layer_sampler, p * 0.20 + slope * 0.12 + vec2f(-t * 0.02, 0.0), 0).b;
+    let broken = mix(0.35, smoothstep(0.40, 0.68, froth), fine);
+    let lap = metres + height * 0.10 + 0.03 * sin(t * 0.9 + p.x * 0.7);
+    let foam = smoothstep(0.65 + banks.g * 0.35, 0.15, lap) * broken * (0.72 + 0.20 * banks.g);
+    let lit = frame.sky_color.rgb * 0.5 + frame.sun_color.rgb * 0.18 * sun;
+    return mix(color, vec3f(0.55, 0.55, 0.51) * lit, foam);
 }
 
 fn luminance(c: vec3f) -> f32 { return dot(c, vec3f(0.2126, 0.7152, 0.0722)); }
@@ -263,6 +335,77 @@ fn gloss(nh: f32, rough: f32) -> f32 {
     return a2 / (3.14159 * d * d);
 }
 
+struct Weathered { albedo: vec3f, normal: vec3f, rough: f32, open: f32 }
+/// Grain at arm's length, and what rain, earth and time have done to a wall, a roof or a floor.
+fn weathered(v: VOut, gn: vec3f, tg: vec3f, along: vec3f, n0: vec3f, albedo0: vec3f) -> Weathered {
+    // Laid by the world along the axis the face looks down.
+    let q = abs(gn);
+    let flat_lying = q.y > 0.68;
+    let side = q.x > q.z;
+    var uv_world = vec2f(select(v.world.x, v.world.z, side), -v.world.y);
+    var u_axis = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), side);
+    var v_axis = vec3f(0.0, 1.0, 0.0);
+    if flat_lying {
+        uv_world = v.world.xz;
+        u_axis = vec3f(1.0, 0.0, 0.0);
+        v_axis = vec3f(0.0, 0.0, -1.0);
+    }
+    var uv = v.uv * mat.grain.y;
+    if mat.grain.y < 0.0 { uv = uv_world * -mat.grain.y; } else { u_axis = tg; v_axis = along; }
+    let g = textureSample(layers, layer_sampler, uv, i32(mat.grain.x + 0.5)).rgb;
+    let w = textureSample(layers, layer_sampler, uv_world * vec2f(0.19, 0.17), 0).rgb;
+
+    let bend = (g.gb * 2.0 - 1.0) * mat.grain.w;
+    var n = normalize(n0 + u_axis * bend.x + v_axis * bend.y);
+    var albedo = albedo0 * (1.0 + (g.r - 0.5) * 2.0 * mat.grain.z);
+    var rough = 1.0 + (0.5 - g.r) * 0.5;
+
+    // Broad stains, warm and cool, so that no two stretches of wall are alike.
+    let stain = (w.r - 0.5) * mat.wear.x;
+    albedo *= 1.0 + stain * 0.55;
+    albedo *= mix(vec3f(1.0), vec3f(1.10, 1.0, 0.86), clamp(-stain * 2.0, -0.6, 0.8));
+    // Rain runs down from sills and eaves.
+    let upright = clamp(1.0 - abs(gn.y) * 1.6, 0.0, 1.0);
+    let run = smoothstep(0.55, 0.85, w.g) * upright * mat.wear.w;
+    albedo *= 1.0 - run * vec3f(0.22, 0.235, 0.25);
+    // Moss where wet lies longest: on ledges, near the ground, in the hollows of the grain.
+    let ledge = smoothstep(0.35, 0.85, gn.y) * 0.5 + smoothstep(1.6, 0.0, v.high) * 0.35;
+    let moss = smoothstep(0.68, 0.92, w.b * 0.7 + ledge * 0.45 - (g.r - 0.5) * 0.7 + stain * 0.2) * mat.wear.z;
+    albedo = mix(albedo, vec3f(0.085, 0.105, 0.030) * (0.6 + g.r), moss * 0.6);
+    // Mud splashed up from the street, and less sky at the foot of a wall.
+    let high = max(v.high, 0.0);
+    let splash = exp(-high * 3.2) * upright * mat.wear.y;
+    albedo = mix(albedo, vec3f(0.105, 0.075, 0.048) * (0.7 + 0.6 * g.r), clamp(splash * (0.45 + 0.9 * (1.0 - w.b)), 0.0, 0.8));
+    let open = 1.0 - 0.55 * exp(-high * 6.0) * upright;
+    // Stone the river reaches is dark, green and shining.
+    let over = v.world.y - frame.water.x;
+    if over < 1.2 {
+        let edge = 0.30 + (w.r - 0.5) * 0.5 + (w.g - 0.5) * 0.35;
+        let wet = smoothstep(edge + 0.10, edge - 0.10, over);
+        albedo = mix(albedo, albedo * vec3f(0.40, 0.42, 0.36), wet);
+        albedo = mix(albedo, vec3f(0.028, 0.040, 0.014), smoothstep(0.26, 0.02, over) * 0.75);
+        rough *= 1.0 - 0.62 * wet;
+    }
+    return Weathered(albedo, n, rough, open);
+}
+
+/// Leaded panes: each lies a little askew and throws back its own piece of sky. After sunset some rooms are lit.
+fn glass(v: VOut, gn: vec3f, n: vec3f, view: vec3f, pane: vec3f, shade: f32) -> vec3f {
+    let day = frame.ground_color.w;
+    let r = reflect(-view, n);
+    let fresnel = 0.09 + 0.85 * pow(1.0 - max(dot(n, view), 0.0), 4.0);
+    let houses = frame.ground_color.rgb * 0.25 + frame.sky_color.rgb * 0.08;
+    // The other side of the street stands in the lower part of the reflection.
+    let seen = mix(houses, sky(normalize(vec3f(r.x, max(r.y, 0.02), r.z))), smoothstep(0.02, 0.22, r.y));
+    var c = pane * (frame.sky_color.rgb * 0.5 + frame.sun_color.rgb * 0.06) * shade + seen * fresnel * mix(0.35, 1.0, shade);
+    let l = frame.sun_dir.xyz;
+    c += frame.sun_color.rgb * pow(max(dot(r, l), 0.0), 180.0) * 2.0 * sunlight(v.world, gn);
+    let room = hash(floor(v.high * 20.0 + vec2f(20.5, 23.5)));
+    let lamp = (1.0 - smoothstep(0.55, 0.98, day)) * step(0.45, room);
+    let candle = 0.92 + 0.08 * sin(frame.eye.w * (2.0 + room * 3.0) + room * 40.0);
+    return c + vec3f(1.0, 0.47, 0.13) * lamp * candle * (0.35 + luminance(pane) * 9.0);
+}
+
 @fragment fn fs_main(v: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     // The iris lies a little way behind the clear front of the eye, which bulges from the ball.
     let on_eye = vec2f(v.uv.x * 2.0 - 1.0, 1.0 - v.uv.y * 2.0);
@@ -290,7 +433,7 @@ fn gloss(nh: f32, rough: f32) -> f32 {
         if cover <= 0.0 { discard; }
     }
     if fallen(v.uv) { discard; }
-    if is_kind(1.0) { return vec4f(finish(haze(water(v.world), v.world)), 1.0); }
+    if is_kind(1.0) { return vec4f(finish(haze(water(v.world, texel.rgb), v.world)), 1.0); }
 
     // Shade painted into the set is sky that does not reach a corner. The sun, with shadows of its own, still does.
     // People carry their colours whole.
@@ -308,7 +451,7 @@ fn gloss(nh: f32, rough: f32) -> f32 {
     // The years cut every line of the face a little deeper.
     let cut = select(1.0, 1.0 + v.years * 0.45, is_kind(3.0));
     let round = on_eye * bulge * 0.5;
-    let n = normalize(tg * (nm.x * cut + round.x) + along * (nm.y * cut + round.y) + gn * nm.z);
+    var n = normalize(tg * (nm.x * cut + round.x) + along * (nm.y * cut + round.y) + gn * nm.z);
     if v.years > 0.0 && is_kind(4.0) {
         // Hair turns grey lock by lock.
         let lock = noise(vec2f(v.uv.x * 70.0 + v.color.r * 90.0, v.uv.y * 0.12));
@@ -317,10 +460,24 @@ fn gloss(nh: f32, rough: f32) -> f32 {
     if is_kind(3.0) || is_kind(4.0) || is_kind(5.0) {
         return vec4f(finish(haze(person(v.world, gn, n, along, view, albedo, orm.rgb, luminance(texel.rgb)), v.world)), cover);
     }
+    var rough_by = 1.0;
+    var near_ground = 1.0;
+    if mat.grain.x >= 0.0 {
+        let s = weathered(v, gn, tg, along, n, albedo);
+        albedo = s.albedo;
+        n = s.normal;
+        rough_by = s.rough;
+        near_ground = s.open;
+    }
+    if is_kind(6.0) {
+        // Panes are painted bluer than the frame about them.
+        let pane = smoothstep(0.0, 0.004, texel.b - texel.r * 1.05);
+        if pane > 0.5 { return vec4f(finish(haze(glass(v, gn, n, view, albedo, shade), v.world)), 1.0); }
+    }
     // Snow lies on what faces the sky. The painted shade under roofs keeps it out of rooms.
     let open_sky = smoothstep(0.62, 0.85, dot(v.color.rgb, vec3f(0.333)));
     let ragged = noise(v.world.xz * 1.7 + v.world.y) * 0.25;
-    let snow = max(frame.shadow.w, 0.0) * v.color.a * open_sky * smoothstep(0.45 + ragged, 0.72 + ragged, n.y);
+    let snow = max(frame.shadow.w, 0.0) * v.color.a * open_sky * smoothstep(0.45 + ragged, 0.72 + ragged, n.y) * smoothstep(0.15, 0.40, gn.y);
     if is_kind(2.0) && frame.shadow.w > 0.0 { albedo = vec3f(0.10, 0.075, 0.06); }
     // The leaves are painted for October. From March to August the same leaf is green, the bright ones youngest.
     if is_kind(2.0) && frame.shadow.w < 0.0 {
@@ -331,7 +488,7 @@ fn gloss(nh: f32, rough: f32) -> f32 {
     let l = frame.sun_dir.xyz;
     let h = normalize(view + l);
     let metal = orm.b * mat.params.x * (1.0 - snow);
-    let rough = clamp(mix(orm.g * mat.params.y, 0.85, snow), 0.08, 1.0);
+    let rough = clamp(mix(orm.g * mat.params.y * rough_by, 0.85, snow), 0.08, 1.0);
     let nl = max(dot(n, l), 0.0);
     let nv = max(dot(n, view), 0.001);
     let nh = max(dot(n, h), 0.0);
@@ -350,7 +507,9 @@ fn gloss(nh: f32, rough: f32) -> f32 {
     // Sky from above, warm stone bounce from below and from the sunny side.
     let sky_part = 0.5 + 0.5 * n.y;
     let bounce = max(dot(n, normalize(vec3f(-l.x, 0.1, -l.z))), 0.0);
-    let ambient = mix(frame.ground_color.rgb, frame.sky_color.rgb, sky_part) + frame.ground_color.rgb * bounce * 0.5;
+    // A wall sees more of the sky than of the street, so its shaded side is cool.
+    let sky_share = select(sky_part, sqrt(sky_part), mat.grain.x >= 0.0);
+    let ambient = mix(frame.ground_color.rgb, frame.sky_color.rgb, sky_share) + frame.ground_color.rgb * bounce * 0.5;
     // Warm light thrown back onto the faces near the player, as a painter would place it: soft, short and without a shadow.
     let to_fill = frame.eye.xyz + frame.sun_dir.xyz * 1.6 - v.world;
     let fill_d = length(to_fill);
@@ -361,8 +520,11 @@ fn gloss(nh: f32, rough: f32) -> f32 {
     let fill = carried * wrap * pow(clamp(1.0 - fill_d / 7.0, 0.0, 1.0), 1.5);
     color += albedo * (1.0 - metal * 0.6) * fill + f0 * fill * pow(max(dot(n, normalize(view + fill_l)), 0.0), 24.0) * (1.0 - rough) * 4.0;
     let grazing = pow(1.0 - nv, 5.0) * select(1.0, 0.15, cutout || mat.params.w > 0.0);
-    let mirror = mix(ambient, sky(reflect(-view, n)), 1.0 - rough);
-    color += (albedo * (1.0 - metal) * ambient + (f0 + (max(vec3f(1.0 - rough), f0) - f0) * grazing) * mirror) * orm.r * mix(0.12, 1.0, shade);
+    // Walls and wood are too dull to show a cloud, and cover most of the picture: they get the cheap sky.
+    var above = vec3f(0.0);
+    if mat.grain.x >= 0.0 { above = dull_sky(reflect(-view, n)); } else { above = sky(reflect(-view, n)); }
+    let mirror = mix(ambient, above, 1.0 - rough);
+    color += (albedo * (1.0 - metal) * ambient + (f0 + (max(vec3f(1.0 - rough), f0) - f0) * grazing) * mirror) * orm.r * mix(0.12, 1.0, shade) * near_ground;
     // Wool and velvet catch light at their edges.
     color += mat.params.w * albedo * pow(1.0 - nv, 3.0) * (ambient * 1.5 + frame.sun_color.rgb * lit * 0.35);
     color += mat.emissive.rgb;
@@ -386,4 +548,23 @@ struct SkyOut { @builtin(position) clip: vec4f, @location(0) ndc: vec2f }
     let far = frame.inv_view_proj * vec4f(v.ndc, 1.0, 1.0);
     let d = normalize(far.xyz / far.w - frame.eye.xyz);
     return vec4f(finish(mix(vec3f(0.55, 0.60, 0.70) * hour(), sky(d), smoothstep(-0.02, 0.10, d.y))), 1.0);
+}
+
+/// The banks as the water throws them back: colour, sun and sky, without grain. Squeezed into 0..1 for the picture.
+@fragment fn fs_mirror(v: VOut) -> @location(0) vec4f {
+    let texel = textureSample(albedo_tex, tex_sampler, v.uv);
+    if texel.a * mat.base.a < mat.emissive.w || v.world.y < frame.water.x || fallen(v.uv) { discard; }
+    let n = normalize(v.normal);
+    var albedo = texel.rgb * mat.base.rgb * v.color.rgb;
+    if is_kind(2.0) && frame.shadow.w < 0.0 { albedo = mix(vec3f(0.018, 0.045, 0.010), vec3f(0.17, 0.26, 0.045), clamp(luminance(albedo) * 2.5, 0.0, 1.0)); }
+    let open_sky = smoothstep(0.62, 0.85, dot(v.color.rgb, vec3f(0.333)));
+    albedo = mix(albedo, vec3f(0.80, 0.84, 0.90), max(frame.shadow.w, 0.0) * open_sky * smoothstep(0.5, 0.75, n.y));
+    let p = frame.sun_view_proj[1] * vec4f(v.world + n * 0.09, 1.0);
+    let uv = p.xy * vec2f(0.5, -0.5) + 0.5;
+    var sun = textureSampleCompareLevel(shadow_map, shadow_sampler, uv, 1, p.z);
+    if any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) { sun = 1.0; }
+    let ambient = mix(frame.ground_color.rgb, frame.sky_color.rgb, 0.5 + 0.5 * n.y);
+    let c = albedo * (frame.sun_color.rgb / 3.14159 * max(dot(n, frame.sun_dir.xyz), 0.0) * sun + ambient) + mat.emissive.rgb;
+    let h = haze(c, v.world);
+    return vec4f(h / (1.0 + h), 1.0);
 }
