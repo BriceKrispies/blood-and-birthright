@@ -1,18 +1,18 @@
 //! The house's business: what waits for an answer, what has been promised, the passing of time, the bridge and
 //! the family.
 use super::super::Layout;
-use super::super::Tap;
 use super::super::draw::Rect;
 use super::super::text::{Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx};
+use super::super::{Tap, UiCommand};
 use super::kit::{self, Opt};
 use bb_sim::ids::{item, person::*};
 use bb_sim::world::charter;
 use bb_sim::world::journal::item_name;
 use bb_sim::world::outlook;
 use bb_sim::world::promises::{Pledge, Promise, Status};
-use bb_sim::world::succession::{CharterOption, Milestone, Phase, unmet};
+use bb_sim::world::succession::{CharterOption, DecisionId, Milestone, Phase, unmet};
 use bb_sim::{Action, Spot, World};
 
 pub const WAITING: usize = 0;
@@ -30,8 +30,17 @@ const SECTIONS: [(&str, &str); 5] = [
 ];
 
 pub fn draw(cx: &mut Cx<'_>) {
-    let body = kit::frame(cx, "Affairs of the house", Some(("Leave", Tap::Home)));
     let section = cx.sel.section.min(FAMILY);
+    let title = "Affairs of the house";
+    let leave = Some(("Leave", Tap::Home));
+    // The waiting list is a page only as large as what it holds; the rest have the whole screen.
+    let body = if section == WAITING {
+        let wide = cx.t(720.0).min(760.0);
+        let tall = waiting_height(cx, wide - 18.0);
+        kit::side(cx, title, leave, wide, tall + 54.0)
+    } else {
+        kit::frame(cx, title, leave)
+    };
     let tw = (body.w() - 4.0 * 4.0) / 5.0;
     for (i, (key, label)) in SECTIONS.iter().enumerate() {
         let r = Rect::new(body.min.x + i as f32 * (tw + 4.0), body.min.y, tw, 48.0);
@@ -65,8 +74,8 @@ fn lead_and(cx: &mut Cx<'_>, r: Rect, lead: &[String], share: f32, opts: Vec<Opt
     kit::options(cx, list, opts, columns);
 }
 
-fn waiting(cx: &mut Cx<'_>, r: Rect) {
-    let w = cx.world;
+/// What the waiting tab has to say: the matter shown, or what lies ahead.
+fn waiting_words(w: &World, pick: usize) -> (Option<DecisionId>, usize, Vec<String>) {
     let open: Vec<_> = w.decisions.iter().filter(|(_, d)| d.answer.is_none()).collect();
     if open.is_empty() {
         let mut lines = vec!["Nothing waits for your answer. Ahead of the house:".to_string()];
@@ -75,59 +84,68 @@ fn waiting(cx: &mut Cx<'_>, r: Rect) {
                 .into_iter()
                 .map(|a| format!("{}. {}", a.title, a.line)),
         );
-        return kit::text(cx, r, &lines, theme::INK);
+        return (None, 0, lines);
     }
-    let pick = cx.sel.pick % open.len();
-    let (&id, d) = open[pick];
-    let lead = vec![
-        format!("{}. {}", d.title, d.prompt),
-        format!("To be settled at {}, by {}.", d.at.name(), d.deadline.date()),
-    ];
+    let (&id, d) = open[pick % open.len()];
+    let asked = match w.speaker(id) {
+        Some(v) => format!("{}: \u{201c}{}\u{201d}", w.people[&v.who].name, v.says),
+        None => d.prompt.clone(),
+    };
+    // Where is on the ride button, or is where the player stands.
+    let lines = vec![format!("{}, by {}.", d.title, d.deadline.date()), asked];
+    (Some(id), open.len(), lines)
+}
+
+/// How tall the waiting tab's contents stand in a page `wide`.
+fn waiting_height(cx: &mut Cx<'_>, wide: f32) -> f32 {
+    let (matter, count, lines) = waiting_words(cx.world, cx.sel.pick);
+    let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Regular, theme::INK);
+    let styled: Vec<_> = lines.into_iter().map(|l| (l, st)).collect();
+    let Some(id) = matter else {
+        return kit::text_height(cx, &styled, wide);
+    };
+    let left = wide * 0.46;
+    let away = cx.world.player_spot != cx.world.decisions[&id].at;
+    let feet = usize::from(away) + usize::from(count > 1);
+    let text = kit::text_height(cx, &styled, left) + feet as f32 * 54.0;
+    let opts = answers(cx, id);
+    text.max(kit::options_height(cx, &opts, wide - left - 10.0))
+}
+
+fn waiting(cx: &mut Cx<'_>, r: Rect) {
+    let w = cx.world;
+    let (matter, count, lead) = waiting_words(w, cx.sel.pick);
+    let Some(id) = matter else {
+        return kit::text(cx, r, &lead, theme::INK);
+    };
+    let d = &w.decisions[&id];
     // The matter on the left and its answers on the right. The ride there and the next matter lie at the
     // foot, under the matter, so that the answers keep the whole height.
     let (left, right) = r.split_left(r.w() * 0.46);
     let right = Rect::new(right.min.x + 10.0, right.min.y, right.w() - 10.0, right.h());
     let away = w.player_spot != d.at;
-    let feet = usize::from(away) + usize::from(open.len() > 1);
+    let feet = usize::from(away) + usize::from(count > 1);
     let mut y = left.max.y - feet as f32 * 54.0;
     let text = Rect::new(left.min.x, left.min.y, left.w(), y - left.min.y);
     kit::text(cx, text, &lead, theme::INK);
-    let mut opts = Vec::new();
-    for (n, c) in d.choices.iter().enumerate() {
-        let action = Action::Decide { id, option: n as u8 };
-        let mut o = kit::act(cx, c.label.clone(), action);
-        o.note = if let Some(why) = c.needs.iter().find_map(|need| unmet(w, need)) {
-            format!("{} {why}", c.cost)
-        } else if away {
-            format!("{} Settle it in person.", c.cost)
-        } else {
-            c.cost.clone()
-        };
-        opts.push(o);
-    }
+    let opts = answers(cx, id);
     kit::options(cx, right, opts, 1);
     if away {
         let go = Action::Travel { to: d.at };
-        let o = kit::act(cx, format!("Ride to {}", d.at.name()), go);
+        let then = vec![Tap::Home, Tap::Arriving(id)];
+        let o = kit::act_then(cx, format!("Ride to {}", d.at.name()), go, then);
         let b = Btn::tap(o.tap).primary();
         let b = if o.enabled { b } else { b.disabled(&o.note) };
-        cx.button(
-            "ride-there",
-            Rect::new(left.min.x, y + 6.0, left.w(), 48.0),
-            &o.label,
-            b,
-        );
+        let at = Rect::new(left.min.x, y + 6.0, left.w(), 48.0);
+        cx.button("ride-there", at, &o.label, b);
         y += 54.0;
     }
-    if open.len() > 1 {
-        let label = format!("Next matter ({} of {})", pick + 1, open.len());
-        let b = Btn::tap(Tap::Pick((pick + 1) % open.len()));
-        cx.button(
-            "next-matter",
-            Rect::new(left.min.x, y + 6.0, left.w(), 48.0),
-            &label,
-            b,
-        );
+    if count > 1 {
+        let pick = cx.sel.pick % count;
+        let label = format!("Next matter ({} of {count})", pick + 1);
+        let b = Btn::tap(Tap::Pick((pick + 1) % count));
+        let at = Rect::new(left.min.x, y + 6.0, left.w(), 48.0);
+        cx.button("next-matter", at, &label, b);
     }
 }
 
@@ -181,6 +199,40 @@ fn promises(cx: &mut Cx<'_>, r: Rect) {
         opts.push(kit::act(cx, label, action));
     }
     lead_and(cx, r, &lead, 0.5, opts, 2);
+}
+
+/// Walks up to whoever puts a matter and hears it.
+pub fn hear(w: &World, id: DecisionId) -> Tap {
+    let who = w.speaker(id).map(|v| v.who);
+    let mut taps: Vec<Tap> = who
+        .map(|who| Tap::Cmd(UiCommand::Approach(who)))
+        .into_iter()
+        .collect();
+    taps.push(Tap::Matter(id, who));
+    Tap::Seq(taps)
+}
+
+/// What a choice says under it: its cost, and why it cannot be taken where it cannot.
+pub fn answers(cx: &Cx<'_>, id: DecisionId) -> Vec<Opt> {
+    let w = cx.world;
+    let d = &w.decisions[&id];
+    let away = w.player_spot != d.at;
+    d.choices
+        .iter()
+        .enumerate()
+        .map(|(n, c)| {
+            let action = Action::Decide { id, option: n as u8 };
+            let mut o = kit::act(cx, c.label.clone(), action);
+            o.note = if let Some(why) = c.needs.iter().find_map(|need| unmet(w, need)) {
+                format!("{} {why}", c.cost)
+            } else if away {
+                format!("{} Settle it in person.", c.cost)
+            } else {
+                c.cost.clone()
+            };
+            o
+        })
+        .collect()
 }
 
 /// The tab that has something in it, to open the page on.

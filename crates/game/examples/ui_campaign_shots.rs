@@ -352,6 +352,19 @@ impl Shooter<'_> {
         if let Some(spot) = at {
             self.to(spot);
             self.shot("22e-matter-card");
+            self.press("interact");
+            self.shot("22f-matter");
+            let (&id, d) = self
+                .game
+                .world
+                .decisions
+                .iter()
+                .find(|(_, d)| d.answer.is_none())
+                .expect("a matter");
+            let option = d.choices.len() as u8 - 1;
+            self.act(Action::Decide { id, option });
+            self.shot("22g-reply");
+            self.press("say-leave");
         }
         self.errand("affairs");
         self.shot("23-decision");
@@ -360,6 +373,7 @@ impl Shooter<'_> {
         self.errand("affairs");
         self.press("aff-time");
         self.shot("24-time");
+        self.press("leave");
         self.act_until_hugh();
         self.shot("24b-years-meanwhile");
         self.press("meanwhile-done");
@@ -476,6 +490,13 @@ impl Shooter<'_> {
                 .collect();
             for (decision, spot, count) in waiting {
                 self.to(spot);
+                self.frame(Vec::new());
+                if self.ui.top() == Screen::Meanwhile {
+                    self.press("meanwhile-done");
+                }
+                self.press("interact");
+                self.shot(&format!("24a-matter-{}", decision.0));
+                self.press("leave");
                 if self.game.world.decisions[&decision].answer.is_none() {
                     self.skip(Action::Decide {
                         id: decision,

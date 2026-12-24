@@ -22,7 +22,7 @@ pub mod widgets;
 mod tests;
 
 use crate::store::{Slot, SlotInfo};
-use bb_sim::world::succession::Milestone;
+use bb_sim::world::succession::{DecisionId, Milestone};
 use bb_sim::{Action, EventId, EventKind, ItemId, PersonId, PlaceId, World};
 use draw::{DrawList, Rect};
 use glam::Vec2;
@@ -327,6 +327,10 @@ pub enum Tap {
     Seq(Vec<Tap>),
     /// Opens the conversation with someone.
     Talk(PersonId),
+    /// Hears a waiting matter, from whoever puts it, if anyone does.
+    Matter(DecisionId, Option<PersonId>),
+    /// Hears a matter on reaching the place where it is settled.
+    Arriving(DecisionId),
     /// Keeps what was said on screen after a reply.
     Answer {
         said: String,
@@ -367,6 +371,10 @@ pub struct Ask {
 /// Selections the screens show.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Selection {
+    /// The matter being heard, when the conversation is about one.
+    pub matter: Option<DecisionId>,
+    /// The matter to hear once the ride there is over.
+    pub arriving: Option<DecisionId>,
     /// What happened over the months just passed.
     pub meanwhile: Vec<String>,
     /// How many new years fell in that time.
@@ -430,6 +438,8 @@ impl Default for Selection {
             letter_later: false,
             meanwhile: Vec::new(),
             meanwhile_years: 0,
+            matter: None,
+            arriving: None,
             seat: None,
             vote_age: None,
             herald: None,
@@ -693,6 +703,7 @@ impl Ui {
         // Commands just issued are applied by the shell after this frame; the next one reads the result.
         if commands.is_empty() {
             self.watch(world, input.dt);
+            self.arrive_at_a_matter(world, &mut commands);
         }
 
         let size = vp.size_dp();
@@ -941,6 +952,22 @@ impl Ui {
         }
     }
 
+    /// The ride to a matter ends in hearing it, once the place is on screen.
+    fn arrive_at_a_matter(&mut self, world: &World, commands: &mut Vec<UiCommand>) {
+        let Some(id) = self.sel.arriving else { return };
+        if self.stack != [Screen::Hud] || self.travelling.is_some() {
+            return;
+        }
+        self.sel.arriving = None;
+        let waits = world
+            .decisions
+            .get(&id)
+            .is_some_and(|d| d.answer.is_none() && d.at == world.player_spot);
+        if waits {
+            self.apply_tap(screens::affairs::hear(world, id), commands);
+        }
+    }
+
     /// A campaign has started or been loaded: go to the street with nothing left over from before.
     pub fn enter_game(&mut self) {
         let saves = std::mem::take(&mut self.sel.saves);
@@ -1150,6 +1177,7 @@ impl Ui {
                     // Opened from elsewhere, a conversation is with whoever holds something out or is near.
                     if s == Screen::Dialogue {
                         self.sel.talk = None;
+                        self.sel.matter = None;
                         self.sel.news.clear();
                     }
                 }
@@ -1199,7 +1227,19 @@ impl Ui {
                     self.apply_tap(t, commands);
                 }
             }
+            Tap::Matter(id, who) => {
+                self.sel.news.clear();
+                self.sel.arriving = None;
+                if self.stack.last() != Some(&Screen::Dialogue) {
+                    self.stack.push(Screen::Dialogue);
+                }
+                self.fresh_screen();
+                self.sel.matter = Some(id);
+                self.sel.talk = who;
+            }
+            Tap::Arriving(id) => self.sel.arriving = Some(id),
             Tap::Talk(who) => {
+                self.sel.matter = None;
                 self.sel.news.clear();
                 self.sel.talk = Some(who);
                 self.sel.person = Some(who);
@@ -1240,6 +1280,7 @@ impl Ui {
                     self.stack.truncate(1);
                 }
                 self.sel.answer = None;
+                self.sel.matter = None;
             }
             Tap::Saves(writing) => {
                 self.sel.saving = writing;
