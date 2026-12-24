@@ -99,7 +99,7 @@ mod tests {
 
     #[test]
     fn nobody_stands_between_the_camera_and_the_speaker() {
-        let mark = |n: u32, x: f32, z: f32, speaking: bool| Mark {
+        let mark = |n: u16, x: f32, z: f32, speaking: bool| Mark {
             who: PersonId(n),
             at: Vec3::new(x, 0.0, z),
             yaw: 0.0,
