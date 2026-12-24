@@ -901,3 +901,42 @@ fn a_loser_s_heir_can_set_any_of_the_seals_and_hears_only_what_happened() {
     assert!(!said(&at_the_booth.testimony(AGNES)).contains("audit I certified"));
     play_the_dispute(w);
 }
+
+#[test]
+fn a_wedding_binds_a_household_and_the_town_hears_who_is_warden() {
+    let mut w = family_campaign(3);
+    let resident = |w: &World, at: bb_sim::PlaceId| {
+        w.people
+            .iter()
+            .find(|(id, p)| {
+                id.0 >= bb_sim::ids::person::FIRST_RESIDENT
+                    && p.alive
+                    && p.home.place() == at
+                    && p.born < 1446
+            })
+            .map(|(id, _)| *id)
+            .unwrap()
+    };
+    let there = resident(&w, bb_sim::ids::place::OAKWOOD);
+    let after = w.vote_at.plus_days(3);
+    go(&mut w, Action::WaitUntil { at: after });
+    assert!(
+        w.knows(there, |k| matches!(k, bb_sim::EventKind::CouncilResult { .. })),
+        "Oakwood never heard who won"
+    );
+    let suitors: Vec<_> = w
+        .people
+        .keys()
+        .copied()
+        .filter(|b| {
+            let a = Action::ArrangeMarriage { a: YSABEL, b: *b };
+            w.check(EDRIC, &a).is_ok()
+        })
+        .collect();
+    assert!(suitors.len() >= 3, "only {} matches", suitors.len());
+    let b = suitors[0];
+    let (standing, house) = (w.influence, w.people[&b].house);
+    let mood = w.households[&house].mood;
+    go(&mut w, Action::ArrangeMarriage { a: YSABEL, b });
+    assert!(w.influence > standing && w.households[&house].mood > mood);
+}

@@ -317,6 +317,15 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
                 Err(Refusal::Requires("Both must be at least sixteen."))
             } else if pb.house == w.people[&person::EDRIC].house {
                 Err(Refusal::Requires("Marry outside the house."))
+            } else if b.0 < person::FIRST_RESIDENT {
+                Err(Refusal::Requires("The great houses do not marry on a vote."))
+            } else if !matches!(
+                pb.trade,
+                Trade::Noble | Trade::Clerk | Trade::Merchant | Trade::Miller | Trade::Mason | Trade::Tenant
+            ) {
+                Err(Refusal::Requires(
+                    "Their household has no table to bring to yours.",
+                ))
             } else if w.treasury < Money::gold(30) {
                 Err(Refusal::Requires("The treasury cannot pay the dowry."))
             } else {
@@ -349,11 +358,17 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
             w.people.get_mut(&b).expect("listed").spouse = Some(a);
             let dowry = Money::gold(30);
             w.post(Account::Treasury, Account::Outside, dowry, "dowry", None);
-            w.record(EventKind::Married { a, b, dowry }, &[a, b], &[], &[actor, a, b])
+            let id = w.record(EventKind::Married { a, b, dowry }, &[a, b], &[], &[actor, a, b]);
+            super::residents::react_wedding(w, b, id);
+            w.influence += WEDDING_INFLUENCE;
+            id
         }
         _ => unreachable!("succession performs only milestones, decisions and marriages"),
     }
 }
+
+/// A wedding is talked of, and the house is asked to more tables.
+const WEDDING_INFLUENCE: i32 = 10;
 
 fn apply_effects(w: &mut World, effects: &[Effect], cause: EventId) {
     for effect in effects {

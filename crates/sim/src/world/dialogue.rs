@@ -413,12 +413,23 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
         }
         Action::Persuade { who, topic } => {
             w.flags.insert(Flag::FamilyAgreed);
-            w.record(
+            let id = w.record(
                 EventKind::Persuaded { who, topic },
                 &[actor, who],
                 &[],
                 &[actor, who],
-            )
+            );
+            // Elinor writes to Goldacre herself, so Maud hears that the house agreed to it.
+            let home = w.people[&person::MAUD].home.place();
+            let ride = crate::geo::news_minutes(w.player_spot.place(), home);
+            w.schedule_at(
+                w.now.plus_minutes(ride),
+                super::schedule::Happening::News {
+                    event: id,
+                    to: person::MAUD,
+                },
+            );
+            id
         }
         Action::SendMessenger { to, topic } => {
             let id = w.record(EventKind::MessengerSent { to, topic }, &[actor], &[], &[actor]);

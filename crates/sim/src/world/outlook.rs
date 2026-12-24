@@ -114,6 +114,14 @@ fn milestone_words(w: &World, m: Milestone) -> (&'static str, String) {
                 w.grain.stock
             ),
         ),
+        Milestone::Winter1462 if w.grain_free() + w.grain.reserve < super::economy::WINTER_NEED => (
+            "Winter is coming",
+            format!(
+                "Goldacre holds {} measures and the winter eats {}. A reserve promised to Maud would cover it.",
+                w.grain.stock,
+                super::economy::WINTER_NEED
+            ),
+        ),
         Milestone::Winter1462 => ("Winter is coming", stores),
         Milestone::Lent1463 => ("The spring sowing", idle),
         Milestone::Years1465 => ("The ferryman grows old", idle),
@@ -199,7 +207,7 @@ pub fn lead(w: &World) -> Option<Aim> {
         return say("You can charge Beran", line, Goto::Things);
     }
     if !held(item::SEALED_ORDER) {
-        let line = "Your mother keeps the archive keys.";
+        let line = "Elinor keeps the archive keys.";
         return say("What did Father order?", line, Goto::Person(ELINOR));
     }
     None
@@ -369,7 +377,7 @@ pub fn aims(w: &World) -> Vec<Aim> {
             out.push(aim(title, line, Some(m.time()), Goto::Time));
         }
         if w.people[&YSABEL].alive && w.people[&YSABEL].spouse.is_none() && w.treasury >= Money::gold(30) {
-            let line = "Ysabel is unmarried. A match brings a house to your side.";
+            let line = "Ysabel is unmarried. A match wins a household, and the talk of its neighbours.";
             out.push(aim("A marriage", line, None, Goto::Family));
         }
     }
@@ -379,8 +387,12 @@ pub fn aims(w: &World) -> Vec<Aim> {
 }
 
 /// What an elector who named Rolf is like to deal with.
-fn about_opponent(who: PersonId) -> &'static str {
+fn about_opponent(who: PersonId, speaker: PersonId) -> &'static str {
     match who {
+        MAUD if speaker == ELINOR => {
+            "Your mother counts what her tenants will eat before she counts her son."
+        }
+        YSABEL => "Ysabel named him. Go to her, Edric, and don't take a speech with you.",
         AGNES => "Agnes gives her voice to accounts, not to names. Bring her one she can check.",
         BERAN => "Beran sells. Either he was not paid, or he was charged.",
         OREN => "Oren goes with whoever remembers his chapel roof.",
@@ -457,7 +469,12 @@ pub fn aftermath(w: &World) -> Option<Aftermath> {
 
     let mut said = vec![match elected {
         Some(Candidate::Edric) => {
-            format!("You carried it, {edric} to {rolf}. Father's chair, and none of it by blood.")
+            let chair = if speaker == YSABEL {
+                "Father's"
+            } else {
+                "Your father's"
+            };
+            format!("You carried it, {edric} to {rolf}. {chair} chair, and none of it by blood.")
         }
         Some(Candidate::Rolf) => format!("They gave it to Rolf, {rolf} to {edric}. Sit a moment."),
         None if !w.council_done => format!(
@@ -480,7 +497,7 @@ pub fn aftermath(w: &World) -> Option<Aftermath> {
         .copied()
         .max_by_key(|p| (weight(*p), u16::MAX - p.0));
     match chief {
-        Some(p) if !won => said.push(about_opponent(p).to_string()),
+        Some(p) if !won => said.push(about_opponent(p, speaker).to_string()),
         Some(_) => {
             let names: Vec<String> = against.iter().map(|p| name(*p)).collect();
             said.push(format!("Not all of them. Against you: {}.", names.join(", ")));
@@ -520,7 +537,19 @@ pub fn aftermath(w: &World) -> Option<Aftermath> {
         if !w.tolls_active {
             ways.push(way("Settle Heron Bridge.".into(), Goto::Bridge));
         }
-        ways.push(way("Look to the stores before winter.".into(), Goto::Time));
+        let short = w.grain_free() + w.grain.reserve < super::economy::WINTER_NEED;
+        let promised = w
+            .promises
+            .values()
+            .any(|p| matches!(p.term, Term::GrainReserve { .. }));
+        if short && !promised && alive(MAUD) {
+            ways.push(way(
+                "Ask Maud what it takes to fill the barns before winter.".into(),
+                Goto::Person(MAUD),
+            ));
+        } else {
+            ways.push(way("Look to the stores before winter.".into(), Goto::Time));
+        }
     } else {
         if let Some(p) = chief.filter(|p| alive(*p)) {
             ways.push(way(format!("Go and hear {}.", name(p)), Goto::Person(p)));
@@ -546,7 +575,7 @@ pub fn aftermath(w: &World) -> Option<Aftermath> {
     ways.truncate(3);
     if elected.is_none() && w.council_done {
         for x in &mut ways {
-            x.text = x.text.replace(" under Rolf", " with no Warden");
+            x.text = x.text.replace(" under Rolf", ", with Rolf keeping the chain");
         }
     }
     Some(Aftermath {

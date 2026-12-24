@@ -342,7 +342,9 @@ impl World {
             ),
             ShipmentDelayed { .. } => "A grain cart was held at the toll.".into(),
             MillerComplained { .. } => "The Crownmarket miller complained of late grain.".into(),
-            Famine { measures } => format!("Goldacre went {measures} measures short and hungry."),
+            Famine { measures } => {
+                format!("The winter wanted {measures} measures more than Goldacre had. People went hungry.")
+            }
             Appointed { by, to, office } => {
                 if *by == crate::ids::person::ROLF {
                     format!(
