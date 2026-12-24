@@ -30,6 +30,20 @@ async function begin(fullscreen) {
   } catch { /* Not every browser allows either. The turn message covers the rest. */ }
 }
 
+/** The program stopped, most often because the phone took the graphics back. Loading again goes on from the save. */
+function stopped() {
+  $("notice").textContent = "The picture was lost. Your story is kept.";
+  $("bar").hidden = true;
+  $("choices").hidden = false;
+  $("full").textContent = "Go on";
+  $("full").onclick = () => location.reload();
+  $("plain").hidden = true;
+  $("cover").hidden = false;
+}
+const fatal = e => { if (e instanceof WebAssembly.RuntimeError) stopped(); };
+addEventListener("error", e => fatal(e.error));
+addEventListener("unhandledrejection", e => fatal(e.reason));
+
 try {
   await init({ module_or_path: program() });
   const installed = matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches;

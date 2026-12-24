@@ -71,6 +71,12 @@ impl Graphics {
             })
             .await
             .map_err(|e| e.to_string())?;
+        // A phone may take the graphics back at any time. The page then offers to go on from the saved moment.
+        device.set_device_lost_callback(|why, message| {
+            if why != wgpu::DeviceLostReason::Destroyed {
+                panic!("the graphics device was lost: {message}");
+            }
+        });
         let size = window.inner_size();
         let limit = device.limits().max_texture_dimension_2d;
         let (w, h) = (size.width.clamp(1, limit), size.height.clamp(1, limit));

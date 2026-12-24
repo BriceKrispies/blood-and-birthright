@@ -440,6 +440,7 @@ def household(P, mb):
         E.beam(mb, "timber", (p[0], 0.0, p[1]), (p[0], 1.96, p[1]), 0.045, caps=True)
     with P.during("spring", "autumn", "later"):
         T.washing(P.mb("linen"), (-9.4, 6.7), (-4.7, 8.3), 1.9, seed=5, posts=False)
+        P.block_line((-9.4, 6.7), (-4.7, 8.3), 0.4, 0.7, 1.2)  # nobody walks, and no camera looks, through a sheet
     for p in ((-9.4, 6.7), (-4.7, 8.3)):
         P.block(p[0], p[1], 0.2, 0.2, 0.0, 1.9)
     mb.lathe("oak", (-8.3, 0.0, 3.3), [(0.42, 0.0), (0.52, 0.42), (0.46, 0.42), (0.40, 0.12)], seg=14, cap=False)
