@@ -3,6 +3,7 @@ pub mod anim;
 pub mod app;
 pub mod asset;
 pub mod audio;
+pub mod birds;
 pub mod cast;
 pub mod dressing;
 pub mod files;
