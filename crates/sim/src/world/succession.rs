@@ -780,7 +780,11 @@ fn warden_winter(w: &mut World) {
             },
             choices: vec![
                 choice(
-                    "Open the reserve, if there is one.",
+                    if w.grain.reserve > 0 {
+                        "Open the reserve."
+                    } else {
+                        "Open the reserve, if there is one."
+                    },
                     "Spends the grain you locked away. There will be none for another bad year.",
                     "In the hard weeks he broke open the reserve and fed the lanes.",
                     vec![Need::Reserve(1)],
