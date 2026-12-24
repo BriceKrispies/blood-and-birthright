@@ -220,7 +220,7 @@ fn signature(s: &Seen) -> String {
 fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, route: &Route, w: &mut Witnessed) -> Res<()> {
     match screen {
         // The words on the gold button are often read without the "Yes,".
-        Screen::Confirm => press(ctx, seen, "confirm", "go on", None),
+        Screen::Confirm => confirm(ctx, seen),
         Screen::News => {
             let read = text(seen);
             if !w.vote_lost && read.contains("Rolf is Warden") {
@@ -361,6 +361,26 @@ fn press(ctx: &mut Ctx, seen: &Seen, why: &str, target: &str, key: Option<&'stat
     settle(ctx, seen, signature)
 }
 
+/// Answers "Let the time pass?". The plate at the top can also say "go on" ("The years go on"), so the button is
+/// sought only level with "No, stay".
+fn confirm(ctx: &mut Ctx, seen: &Seen) -> Res<()> {
+    let stay = seen
+        .find_in("No, stay", Area::ALL)
+        .ok_or("the question has gone")?;
+    let top = (stay.y.saturating_sub(stay.h) * 100 / seen.frame.h).min(99);
+    let beside = Area {
+        x0: (stay.x + stay.w) * 100 / seen.frame.w,
+        y0: top,
+        x1: 100,
+        y1: (top + 10).min(100),
+    };
+    let at = seen
+        .find_in("go on", beside)
+        .ok_or("no button to go on beside 'No, stay'")?;
+    act(ctx, seen, "confirm", "go on", at, Act::Tap)?;
+    settle(ctx, seen, signature)
+}
+
 /// The labels of the choices in the right-hand column: the first line of each block of lines there.
 fn choices(seen: &Seen) -> Vec<Rect> {
     let (width, height) = (seen.frame.w, seen.frame.h);
@@ -446,13 +466,7 @@ fn matter(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
             None => return press(ctx, seen, "leave the matter", "Leave", Some("Escape")),
         },
     };
-    let title = ocr::text_lines(&seen.words)
-        .into_iter()
-        .find(|l| {
-            l.conf > 80.0 && l.rect.y > seen.frame.h * 45 / 100 && l.rect.center().x as u32 > seen.frame.w / 2
-        })
-        .map_or_else(String::new, |l| l.text);
-    ctx.moment(&format!("A decision put to the house: {title}"), 2, &seen.frame)?;
+    ctx.moment("A decision put to the house", 2, &seen.frame)?;
     act(ctx, seen, "answer the matter put here", "a choice", at, Act::Tap)?;
     settle(ctx, seen, signature)?;
     let now = ctx.see()?;

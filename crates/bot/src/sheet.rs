@@ -28,6 +28,14 @@ fn run(cmd: &mut Command) -> Res<()> {
         .ok_or_else(|| format!("ImageMagick failed: {status}").into())
 }
 
+/// Drops a title that came out as a stray mark or a key cap: fewer than six letters after the colon.
+fn tidy(caption: &str) -> String {
+    match caption.split_once(": ") {
+        Some((head, title)) if title.chars().filter(|c| c.is_alphabetic()).count() < 6 => head.into(),
+        _ => caption.into(),
+    }
+}
+
 /// Which moments go on the sheet: near-duplicates fall out first, then the lesser ones, spread over the run.
 fn choose(mut all: Vec<Moment>) -> Vec<Moment> {
     let mut kept: Vec<Moment> = Vec::new();
@@ -62,7 +70,7 @@ pub fn make(dir: &Path) -> Res<PathBuf> {
         let file = dir.join(m["file"].as_str().ok_or("a moment without a file")?);
         let frame = Frame::from_png(&std::fs::read(&file)?, 0)?;
         let date = m["date"].as_str().unwrap_or("");
-        let caption = m["caption"].as_str().unwrap_or("").to_string();
+        let caption = tidy(m["caption"].as_str().unwrap_or(""));
         let caption = if date.is_empty() {
             caption
         } else {
