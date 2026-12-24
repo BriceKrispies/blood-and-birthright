@@ -776,6 +776,10 @@ fn play_the_dispute(mut w: World) {
     assert_told(&w, &news);
     hugh_hears_the_claim(&mut w);
     assert_told(&w, &w.company_claim());
+    // Every beat of the claim can be answered, and in two or three ways.
+    for l in w.company_claim() {
+        assert!((2..=3).contains(&l.retorts.len()), "no answer to: {}", l.text);
+    }
     for (who, object) in [
         (FERRYMAN, Some(item::FERRY_BOOK)),
         (MASON, Some(item::MASON_TALLY)),

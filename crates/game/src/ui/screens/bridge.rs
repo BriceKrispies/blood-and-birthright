@@ -106,37 +106,65 @@ pub fn told(cx: &mut Cx<'_>, told: Told) {
         return seal(cx, lines.len());
     }
     let line = lines.get(step);
-    let next = |key: &str, label: &str, tap: Tap| Opt::new(key, label, "", tap);
-    let opt = if step + 1 < lines.len() {
-        next("tell-next", "Go on", Tap::Step(step + 1))
+    // What follows the last word of this step: the next line, or the end of the scene.
+    let (key, label, onward) = if step + 1 < lines.len() {
+        ("tell-next", "Go on", Tap::Step(step + 1))
     } else {
         match told {
             // What is left of the years, if anything, lies under this and is shown next.
-            Told::News => next("heir-go", "Take up the house", Tap::Pop),
-            Told::Table => next("tell-next", "Read the terms", Tap::Step(lines.len())),
+            Told::News => ("heir-go", "Take up the house", Tap::Pop),
+            Told::Table => ("tell-next", "Read the terms", Tap::Step(lines.len())),
             Told::Answer => {
                 let back = Tap::Tell(Told::Table, w.at_the_table().len());
-                next("tell-done", "Back to the table", back)
+                ("tell-done", "Back to the table", back)
             }
-            Told::LastWords => next("words-done", "See the bridge", Tap::Step(lines.len())),
-            _ => next("tell-done", "Go on", Tap::Home),
+            Told::LastWords => ("words-done", "See the bridge", Tap::Step(lines.len())),
+            _ => ("tell-done", "Go on", Tap::Home),
         }
     };
-    let key = opt.key.clone();
     let phone = cx.layout == Layout::Phone;
     let area = kit::safe(cx).inset(if phone { 5.0 } else { 14.0 });
     let leave = !matches!(told, Told::News | Told::LastWords);
-    let panel = frame(cx, area, &title(w, told), leave, std::slice::from_ref(&opt), 0.4);
+    // A line that can be answered: Hugh says one of its replies, and what comes back is said in turn.
+    let answering = line.filter(|l| !l.retorts.is_empty());
+    let (text, opts) = match (line, answering, cx.sel.answer.clone()) {
+        (Some(line), Some(_), None) => {
+            let replies = line
+                .retorts
+                .iter()
+                .enumerate()
+                .map(|(i, r)| {
+                    let answered = Tap::Answer {
+                        said: r.text.clone(),
+                        answer: r.answer.clone(),
+                    };
+                    Opt::new(format!("say-{i}"), r.text.clone(), "", answered)
+                })
+                .collect();
+            (vec![format!("\u{201c}{}\u{201d}", line.text)], replies)
+        }
+        (Some(_), Some(_), Some((said, answer))) => {
+            let tap = Tap::Seq(vec![Tap::Beat(0), onward]);
+            let said = vec![format!("You: \u{201c}{said}\u{201d}"), format!("\u{201c}{answer}\u{201d}")];
+            (said, vec![Opt::new(key, label, "", tap)])
+        }
+        (Some(line), _, _) => (vec![format!("\u{201c}{}\u{201d}", line.text)], vec![Opt::new(key, label, "", onward)]),
+        (None, _, _) => (Vec::new(), vec![Opt::new(key, label, "", onward)]),
+    };
+    let heading = title(w, told);
+    let panel = frame(cx, area, &heading, leave, &opts, 0.4);
     if let Some(line) = line {
         let person = &w.people[&line.who];
         let tag = (person.name.clone(), kit::role(w, line.who));
-        let text = vec![format!("\u{201c}{}\u{201d}", line.text)];
         let here = w.locate(line.who) == w.player_spot;
         let portrait = (!here).then_some(line.who);
         talk::words(cx, area, panel.0.min.x, portrait, true, tag, &text);
     }
-    kit::options(cx, panel.1, vec![opt], 1);
-    cx.prefer(&key);
+    let first = opts.first().map(|o| o.key.clone());
+    kit::options(cx, panel.1, opts, 1);
+    if let Some(key) = first {
+        cx.prefer(&key);
+    }
 }
 
 /// The panel at the lower right with a heading, and the room left in it for `opts`.
