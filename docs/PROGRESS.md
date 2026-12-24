@@ -74,5 +74,5 @@ here, with the reason). Record facts, never estimates of duration.
 
 ## Critic findings
 
-None yet. Keep each review in `docs/reviews/` with the fields required by section 10 of the brief, and list
+Round one: `docs/reviews/round-1-art.md`; every finding in it is open until its retest is recorded. Keep each review in `docs/reviews/` with the fields required by section 10 of the brief, and list
 unresolved findings here.

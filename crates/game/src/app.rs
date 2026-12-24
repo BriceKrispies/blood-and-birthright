@@ -229,6 +229,12 @@ impl Campaign {
             Some(post) if from.is_some() || spot != Spot::Arcade => Walker::arriving(post.at, post.yaw),
             _ => Walker::opening(),
         };
+        if spot != Spot::Arcade {
+            let turned = people::greeting(&self.world, &self.layout, self.walker.at);
+            if let Some(yaw) = turned {
+                self.walker = Walker::arriving(self.walker.at, yaw);
+            }
+        }
     }
 
     /// Notices when the player has walked to another spot, or out of this place toward the next.

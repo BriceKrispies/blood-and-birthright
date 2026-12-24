@@ -213,6 +213,24 @@ pub fn in_reach(w: &World, l: &Layout, at: Vec3, facing: Vec3) -> Option<PersonI
         .map(|(_, who)| who)
 }
 
+/// Which way to look on arriving: toward the nearest person there, who then stands clear of the player's own back.
+pub fn greeting(w: &World, l: &Layout, at: Vec3) -> Option<f32> {
+    const CLEAR: f32 = 0.26;
+    let flat = |s: &Standing| Vec3::new(s.at.x - at.x, 0.0, s.at.z - at.z);
+    let all = standing(w, l);
+    let here = || all.iter().filter(|s| s.spot == w.player_spot);
+    // A council that has gathered is seen as a whole.
+    if here().filter(|s| s.seated).count() > 2 {
+        return None;
+    }
+    here()
+        .filter(|s| (s.at.y - at.y).abs() < 1.0)
+        .map(flat)
+        .filter(|d| d.length() < 2.0 * HAIL)
+        .min_by(|a, b| a.length().total_cmp(&b.length()))
+        .map(|d| (-d.x).atan2(-d.z) + CLEAR)
+}
+
 /// Where the player steps to in order to face someone at their spot, and which way they then look.
 pub fn beside(w: &World, l: &Layout, who: PersonId) -> Option<(Vec3, f32)> {
     let s = standing(w, l)
@@ -360,8 +378,12 @@ mod tests {
 
     #[test]
     fn whoever_the_town_says_is_somewhere_can_be_spoken_to_on_arrival() {
-        use bb_sim::ids::person::{FERRYMAN, OREN};
-        for (who, spot) in [(FERRYMAN, Spot::FerryLanding), (OREN, Spot::Cathedral)] {
+        use bb_sim::ids::person::{FERRYMAN, OREN, ROLF};
+        for (who, spot) in [
+            (FERRYMAN, Spot::FerryLanding),
+            (OREN, Spot::Cathedral),
+            (ROLF, Spot::CouncilChamber),
+        ] {
             let file = format!(
                 "{}/../../assets/{}",
                 env!("CARGO_MANIFEST_DIR"),
@@ -372,7 +394,8 @@ mod tests {
             w.player_spot = spot;
             assert!(at_spot(&w, spot).contains(&who), "{who:?} is not at {spot:?}");
             let post = scene.layout.arrival(None, spot).unwrap();
-            let player = crate::street::Walker::arriving(post.at, post.yaw);
+            let yaw = greeting(&w, &scene.layout, post.at).expect("someone to greet");
+            let player = crate::street::Walker::arriving(post.at, yaw);
             let faced = in_reach(&w, &scene.layout, player.at, player.ahead());
             assert_eq!(faced, Some(who), "arriving at {spot:?}");
         }

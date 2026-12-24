@@ -306,10 +306,10 @@ fn line(cx: &mut Cx<'_>, r: Rect, s: &str, size: f32, face: Face, color: Color) 
     Rect::new(r.min.x, r.min.y + h + 3.0, r.w(), (r.h() - h - 3.0).max(0.0))
 }
 
-/// One more for either name settles it.
+/// One more for either name settles it. Not said while the next vote is already being spoken.
 fn match_point(events: &[&Event], hidden: Option<EventId>) -> Option<String> {
     let (edric, rolf) = count(events, hidden);
-    if edric >= VOTES_NEEDED || rolf >= VOTES_NEEDED {
+    if hidden.is_some() || edric >= VOTES_NEEDED || rolf >= VOTES_NEEDED {
         return None;
     }
     let near = VOTES_NEEDED - 1;
