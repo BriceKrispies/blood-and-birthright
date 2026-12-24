@@ -1,11 +1,17 @@
-use crate::{ItemId, PersonId, PlaceId, Time};
+//! What happened. Events are append-only: add variants at the end and never change what an old one means.
+use crate::geo::Spot;
+use crate::world::dialogue::Topic;
+use crate::world::electors::{Candidate, Office, Reason};
+use crate::world::promises::{Pledge, PromiseId, Term};
+use crate::world::succession::{CharterOption, DecisionId, Ending, Inheritance, Milestone};
+use crate::world::toll::{Claim, Fact, Link, Response, Subject};
+use crate::{ItemId, Money, PersonId, Time};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct EventId(pub u32);
 
-/// Something that happened. Append variants at the end and never change what an old one means.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum EventKind {
     Funeral {
@@ -35,13 +41,217 @@ pub enum EventKind {
         item: ItemId,
         by: PersonId,
     },
+    Travelled {
+        to: Spot,
+    },
+    Waited {
+        until: Time,
+    },
+    Talked {
+        with: PersonId,
+        topic: Topic,
+    },
+    Persuaded {
+        who: PersonId,
+        topic: Topic,
+    },
+    Obtained {
+        item: ItemId,
+        from: PersonId,
+        by: PersonId,
+        fee: Money,
+    },
+    Inspected {
+        item: ItemId,
+        by: PersonId,
+        fact: Fact,
+    },
+    Compared {
+        a: ItemId,
+        b: ItemId,
+        by: PersonId,
+        link: Option<Link>,
+    },
+    Presented {
+        item: ItemId,
+        by: PersonId,
+        to: PersonId,
+    },
+    Concealed {
+        item: ItemId,
+        by: PersonId,
+    },
+    /// Private: the person has begun to suspect someone. Nothing is said in public.
+    Suspected {
+        subject: Subject,
+    },
+    Accused {
+        by: PersonId,
+        subject: Subject,
+    },
+    ClaimChanged {
+        subject: Subject,
+        claim: Claim,
+    },
+    Responded {
+        by: PersonId,
+        response: Response,
+    },
+    Addressed {
+        by: PersonId,
+        with: Option<ItemId>,
+    },
+    Promised {
+        id: PromiseId,
+        maker: PersonId,
+        to: PersonId,
+        term: Term,
+        due: Time,
+    },
+    PromiseDue {
+        id: PromiseId,
+    },
+    PromiseKept {
+        id: PromiseId,
+    },
+    PromiseBroken {
+        id: PromiseId,
+    },
+    PromiseRevisited {
+        id: PromiseId,
+        by: PersonId,
+    },
+    Endowed {
+        by: PersonId,
+        what: Pledge,
+        gold: Money,
+        measures: i32,
+    },
+    TollsEnacted {
+        by: PersonId,
+        honest: bool,
+    },
+    ShipmentDelayed {
+        after: EventId,
+    },
+    MillerComplained {
+        cause: EventId,
+    },
+    Famine {
+        measures: i32,
+    },
+    Appointed {
+        by: PersonId,
+        to: PersonId,
+        office: Office,
+    },
+    ProxyGiven {
+        by: PersonId,
+        to: PersonId,
+    },
+    VoteCast {
+        by: PersonId,
+        candidate: Candidate,
+        proxy_of: Option<PersonId>,
+        reasons: Vec<Reason>,
+    },
+    Absent {
+        who: PersonId,
+    },
+    CouncilResult {
+        elected: Option<Candidate>,
+        edric: usize,
+        rolf: usize,
+        attempt: u8,
+    },
+    MindChanged {
+        who: PersonId,
+        to: Candidate,
+    },
+    Milestone {
+        which: Milestone,
+    },
+    Census {
+        year: i32,
+        deaths: u16,
+    },
+    Married {
+        a: PersonId,
+        b: PersonId,
+        dowry: Money,
+    },
+    DecisionOpened {
+        id: DecisionId,
+    },
+    DecisionMade {
+        id: DecisionId,
+        option: u8,
+    },
+    DecisionLapsed {
+        id: DecisionId,
+    },
+    Death {
+        of: PersonId,
+    },
+    OfficeLapsed {
+        was: PersonId,
+    },
+    Inherited {
+        from: PersonId,
+        to: PersonId,
+        what: Inheritance,
+    },
+    CharterSettled {
+        by: PersonId,
+        option: CharterOption,
+    },
+    Ended {
+        ending: Ending,
+    },
+}
+
+impl EventKind {
+    /// Public events reach the principals by word of mouth. Private ones stay with the people who were there.
+    pub fn is_public(&self) -> bool {
+        use EventKind::*;
+        matches!(
+            self,
+            Funeral { .. }
+                | Appointed { .. }
+                | ProxyGiven { .. }
+                | VoteCast { .. }
+                | Absent { .. }
+                | CouncilResult { .. }
+                | Accused { .. }
+                | ClaimChanged { .. }
+                | Responded { .. }
+                | Addressed { .. }
+                | PromiseKept { .. }
+                | PromiseBroken { .. }
+                | PromiseRevisited { .. }
+                | Endowed { .. }
+                | TollsEnacted { .. }
+                | ShipmentDelayed { .. }
+                | MillerComplained { .. }
+                | Famine { .. }
+                | Concealed { .. }
+                | Married { .. }
+                | Death { .. }
+                | OfficeLapsed { .. }
+                | Milestone { .. }
+                | Census { .. }
+                | DecisionOpened { .. }
+                | CharterSettled { .. }
+                | Ended { .. }
+        )
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Event {
     pub id: EventId,
     pub at: Time,
-    pub place: PlaceId,
+    pub place: crate::PlaceId,
     pub kind: EventKind,
     pub actors: Vec<PersonId>,
     /// Earlier events that brought this one about.
