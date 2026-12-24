@@ -82,7 +82,8 @@ pub static DEFEAT: Route = Route {
 };
 
 /// Words that only the council's own choices carry.
-pub const SITTING: [&str; 6] = [
+pub const SITTING: [&str; 7] = [
+    "Votes cast",
     "I am ready",
     "counting loaves",
     "tell you all of it",
@@ -90,6 +91,8 @@ pub const SITTING: [&str; 6] = [
     "Call the next name",
     "Rise from the table",
 ];
+/// The way out once the roll is done; its other words are not always read.
+const RISE: &str = "Rise";
 
 #[derive(Default)]
 pub struct Progress {
@@ -373,14 +376,14 @@ fn council(
             answer,
             "nothing more to show",
             "Call the next name",
-            "Rise from the table",
+            RISE,
         ]
         .into_iter()
         .find(|c| seen.has(c)) else {
             return Err("the council offers nothing this route would say".into());
         };
         press(ctx, seen, "speak at the council", say, None)?;
-        if say == "Rise from the table" {
+        if say == RISE {
             if !w.won {
                 return Err("rose from the table without having read that the vote was won".into());
             }
