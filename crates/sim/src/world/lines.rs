@@ -304,7 +304,7 @@ pub(crate) const LINES: &[Line] = &[
     to_edric(
         YSABEL,
         &[After(M::Lent1463)],
-        "Hugh asked me why the bridge matters. I talked for an hour and he fell asleep. You try.",
+        "Young Hugh asked me why the bridge matters. I talked for an hour and he fell asleep. You try.",
         &[act(
             "He'll have to know before we're gone.",
             "“Then leave him the papers where a man would find them.”",
@@ -457,14 +457,14 @@ pub(crate) const LINES: &[Line] = &[
             ),
             act(
                 "If Maud wants grain, can we bear it?",
-                "“If we eat plainly and Hugh's tutor waits till spring. Yes. I'll tell the tenants myself.” The keys go on the table between you. “All of them. The archive too.”",
+                "“If we eat plainly and young Hugh's tutor waits till spring. Yes. I'll tell the tenants myself.” The keys go on the table between you. “All of them. The archive too.”",
                 Action::Persuade {
                     who: ELINOR,
                     topic: T::Grain,
                 },
             ),
             say(
-                "How is Hugh?",
+                "How is young Hugh?",
                 "“He drew a heron with four legs and won't be corrected.”",
             ),
         ],
@@ -514,7 +514,7 @@ pub(crate) const LINES: &[Line] = &[
     to_edric(
         ELINOR,
         &[WARDEN],
-        "The town has you all day. Hugh and I have you for the length of one candle. Sit.",
+        "The town has you all day. Young Hugh and I have you for the length of one candle. Sit.",
         &[act(
             "One candle. I'm not moving.",
             "She tells you about the four-legged heron, at length, and nobody wants anything.",
