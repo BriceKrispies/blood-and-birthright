@@ -394,7 +394,7 @@ def ysabel(b, colour, out, name):
     pearls = scene.obj(f"{name}_pearls", pv, pf, [[(0.5, 0.5)] * len(f) for f in pf], pearl, head_weights(np.array(pv)))
     return [obj, pearls]
 
-def folk(b, colour, out, name, style="short"):
+def folk(b, colour, out, name, style="short", beard=0.0):
     """Lighter hair for townsfolk: a textured cap, a few clumps, and a bun for women."""
     rng = np.random.RandomState(7)
     mat = texture(out, name, colour, seed=6, size=256, strands=90)
@@ -414,6 +414,23 @@ def folk(b, colour, out, name, style="short"):
             ht = lambda t: 0.004 + 0.008 * np.sin(np.pi * (0.15 + 0.7 * t))
             pts, nr = sculpted(sc, root, length * (0.8 + 0.4 * rng.rand()), 4, comb, ht, rng, gravity=0.3, wave=0.2)
             s.clump(pts, nr, 0.040, 0.005, rng, taper=0.7)
+    if beard:
+        mouth, chin = b.L["mouth"], b.L["chin"]
+        ids = np.where(np.array([d in ("head", "jaw") for d in b.dom]))[0]
+        P = b.v[ids]
+        low = (P[:, 2] < mouth[2] - 0.012) & (P[:, 2] > chin[2] - 0.012) & (P[:, 1] < eye[1] + 0.065)
+        cheeks = (np.abs(P[:, 0]) > 0.040) & (P[:, 2] < mouth[2] + 0.018) & (P[:, 2] >= mouth[2] - 0.012) & (P[:, 1] < eye[1] + 0.075) & (P[:, 1] > eye[1] + 0.02)
+        tache = (np.abs(P[:, 0]) < 0.026) & (P[:, 2] > mouth[2] + 0.009) & (P[:, 2] < mouth[2] + 0.016) & (P[:, 1] < mouth[1] + 0.022)
+        for mask, count, ln, w in ((low, 70, beard, 0.017), (cheeks, 30, beard * 0.55, 0.015), (tache, 12, 0.020, 0.008)):
+            pool = P[mask]
+            for root in pool[rng.choice(len(pool), min(count, len(pool)), replace=False)]:
+                _, n, _ = sc.near(root)
+                if mask is tache:
+                    d = norm(np.array([np.sign(root[0] + 1e-4), 0.0, -0.45]))
+                else:
+                    d = norm(np.array([-root[0] * 2.0, -0.15, -1.0]))
+                pts = np.array([root + n * (0.002 + 0.006 * np.sin(np.pi * min(t, 0.8))) + d * ln * t for t in np.linspace(0, 1, 4)])
+                s.clump(pts, np.array([n] * 4), w, 0.003, rng, taper=0.85)
     if style == "bun":
         centre = np.array([0.0, eye[1] + 0.10, eye[2] - 0.02])
         _, n, _ = sc.near(centre + [0, 0.12, -0.04])
