@@ -7,6 +7,7 @@ use super::super::theme;
 use super::super::widgets::{Btn, Cx};
 use super::super::{Ask, Layout, Screen, Tap, UiCommand};
 use bb_sim::ids::person::*;
+use bb_sim::world::Trade;
 use bb_sim::world::electors::OFFICE_INFLUENCE;
 use bb_sim::world::journal::item_name;
 use bb_sim::world::promises::{Status, Term};
@@ -641,6 +642,14 @@ pub fn role(w: &World, who: PersonId) -> String {
         CLERK => "Keeper of the guild register".into(),
         MILLER => "Miller of Crownmarket".into(),
         PIERS => "Master of Holt & Sons".into(),
+        // A child has no trade yet; the years say more.
+        _ if who.0 >= FIRST_RESIDENT && w.people[&who].trade == Trade::Child => {
+            match w.now.date().year - w.people[&who].born {
+                0 => "Under a year old".into(),
+                1 => "1 year old".into(),
+                n => format!("{n} years old"),
+            }
+        }
         _ if who.0 >= FIRST_RESIDENT => format!("{:?}", w.people[&who].trade),
         _ => office(w, who).unwrap_or_else(|| super::super::data::role(who, w.player).into()),
     }

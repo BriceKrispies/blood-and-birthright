@@ -208,6 +208,7 @@ impl<'a> Cx<'a> {
             tap: Tap::None,
             enabled: true,
             reason: None,
+            told: true,
             base,
         });
         rid
@@ -216,6 +217,26 @@ impl<'a> Cx<'a> {
     /// Names the control Enter takes on this screen. The first to be named stands.
     pub fn prefer(&mut self, key: &str) {
         self.preferred.get_or_insert(id(key));
+    }
+
+    fn reason_style(&self) -> TextStyle {
+        TextStyle::new(self.t(theme::MIN_TEXT_DP), Face::Italic, theme::INK_MUTED).align(Align::Center)
+    }
+
+    /// The heights of a greyed button's label and of the reason under it, in a button's words `wide`.
+    fn reason_heights(&mut self, why: &str, wide: f32) -> (f32, f32) {
+        let st = self.reason_style();
+        (
+            self.t(theme::BODY_DP) * 1.2,
+            self.layout(why, &st, Some(wide)).height,
+        )
+    }
+
+    /// How tall a button `w` wide has to be to say why it is greyed, and no lower than `least`.
+    pub fn greyed_height(&mut self, why: Option<&str>, w: f32, least: f32) -> f32 {
+        let Some(why) = why else { return least };
+        let (lh, rh) = self.reason_heights(why, w - 16.0);
+        least.max((lh + rh + 4.0).ceil())
     }
 
     /// Everyone who can be dealt with from where the player stands.
@@ -306,21 +327,25 @@ impl<'a> Cx<'a> {
         } else {
             theme::GOLD_LIGHT
         };
-        // A greyed control says why under its label, where the frame is tall enough to hold both.
-        let inner = draw_r.inset(8.0);
-        // A frame with no words of its own has them written by its caller, the reason among them.
-        match b
-            .reason
-            .filter(|_| !b.enabled && !label.is_empty() && inner.h() >= 52.0)
-        {
+        // A greyed control says why under its label. A frame with no words of its own has them written by its
+        // caller, the reason among them.
+        let mut told = true;
+        match b.reason.filter(|_| !b.enabled && !label.is_empty()) {
             Some(why) => {
-                let (top, foot) = inner.split_top(inner.h() * 0.55);
-                self.prompt(top, b.icon, b.key, label, face, ink, gold);
-                let st = TextStyle::new(self.t(theme::MIN_TEXT_DP), Face::Italic, theme::INK_MUTED)
-                    .align(Align::Center);
-                self.paragraph(foot, why, st);
+                let wide = draw_r.w() - 16.0;
+                let (lh, rh) = self.reason_heights(why, wide);
+                if lh + rh <= draw_r.h() - 2.0 {
+                    let y = draw_r.min.y + (draw_r.h() - lh - rh) * 0.5;
+                    let top = Rect::new(draw_r.min.x + 8.0, y, wide, lh);
+                    self.prompt(top, b.icon, b.key, label, face, ink, gold);
+                    let st = self.reason_style();
+                    self.paragraph(Rect::new(top.min.x, top.max.y, wide, rh), why, st);
+                } else {
+                    told = false;
+                    self.prompt(draw_r.inset(8.0), b.icon, b.key, label, face, ink, gold);
+                }
             }
-            None => self.prompt(inner, b.icon, b.key, label, face, ink, gold),
+            None => self.prompt(draw_r.inset(8.0), b.icon, b.key, label, face, ink, gold),
         }
         self.hits.push(Hit {
             id: hid,
@@ -330,6 +355,7 @@ impl<'a> Cx<'a> {
             tap: b.tap.clone(),
             enabled: b.enabled,
             reason: b.reason.map(|s| s.to_string()),
+            told,
             base: 1.0,
         });
         // Report the tap state to the caller so it can show what changed.
@@ -347,6 +373,7 @@ impl<'a> Cx<'a> {
             tap,
             enabled,
             reason: None,
+            told: true,
             base: 1.0,
         });
     }

@@ -505,6 +505,8 @@ pub struct Hit {
     pub enabled: bool,
     /// Why a disabled control cannot be used. Shown when it is tapped.
     pub reason: Option<String>,
+    /// Whether that reason is also written on the control.
+    pub told: bool,
     /// For a region: the scale its content is laid out at before the view's zoom is applied.
     pub base: f32,
 }

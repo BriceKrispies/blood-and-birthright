@@ -323,7 +323,11 @@ fn known_reason(cx: &Cx<'_>, p: PersonId) -> Option<String> {
 fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     let p = selected(cx);
     let bh = if phone { 48.0 } else { 54.0 };
-    let by = r.max.y - bh * 2.0 - 6.0;
+    // The marriage button grows where it has to say why it is greyed.
+    let wide = r.w() - if phone { 0.0 } else { 16.0 };
+    let marry = no_marriage(cx, p);
+    let under = cx.greyed_height(marry.as_deref(), wide, bh);
+    let by = r.max.y - bh - under - 6.0;
     let role = if cx.world.people[&p].alive {
         format!(
             "{}  \u{2022}  Age {}",
@@ -459,6 +463,26 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     actions(cx, r, p, by, bh, phone);
 }
 
+/// Why no marriage can be arranged for this person, if none can: the house arranges one in each generation.
+fn no_marriage(cx: &Cx<'_>, p: PersonId) -> Option<String> {
+    let me = cx.world.player;
+    let person = &cx.world.people[&p];
+    let (name, alive, spouse) = (&person.name, person.alive, person.spouse);
+    let wed = if me == HUGH_VALE { HUGH_VALE } else { YSABEL };
+    if p != wed {
+        let whom = if wed == me {
+            "your own".to_string()
+        } else {
+            format!("{}'s", cx.world.people[&wed].name)
+        };
+        Some(format!("The house has only {whom} marriage to arrange."))
+    } else if !alive {
+        Some(format!("{name} is dead."))
+    } else {
+        spouse.map(|s| format!("{name} is married to {}.", cx.world.people[&s].name))
+    }
+}
+
 /// What can be done with the person on the card.
 fn actions(cx: &mut Cx<'_>, r: Rect, p: PersonId, by: f32, bh: f32, phone: bool) {
     let x = r.min.x + if phone { 0.0 } else { 8.0 };
@@ -466,7 +490,7 @@ fn actions(cx: &mut Cx<'_>, r: Rect, p: PersonId, by: f32, bh: f32, phone: bool)
     let first = Rect::new(x, by, w, bh);
     let me = cx.world.player;
     let person = &cx.world.people[&p];
-    let (name, alive, spouse) = (person.name.clone(), person.alive, person.spouse);
+    let (name, alive) = (person.name.clone(), person.alive);
     let letter_known = cx.world.knows(
         me,
         |k| matches!(k, EventKind::ItemGiven { item: i, .. } if *i == item::YSABEL_LETTER),
@@ -490,27 +514,15 @@ fn actions(cx: &mut Cx<'_>, r: Rect, p: PersonId, by: f32, bh: f32, phone: bool)
         cx.button("dyn-letter", first, "Seek them out", b);
     }
 
-    // The house arranges one marriage in each generation.
-    let wed = if me == HUGH_VALE { HUGH_VALE } else { YSABEL };
-    let why = if p != wed {
-        let whom = if wed == me {
-            "your own".to_string()
-        } else {
-            format!("{}'s", cx.world.people[&wed].name)
-        };
-        Some(format!("The house has only {whom} marriage to arrange."))
-    } else if !alive {
-        Some(format!("{name} is dead."))
-    } else {
-        spouse.map(|s| format!("{name} is married to {}.", cx.world.people[&s].name))
-    };
+    let why = no_marriage(cx, p);
+    let under = cx.greyed_height(why.as_deref(), w, bh);
     let tap = Tap::Seq(vec![Tap::Push(Screen::Affairs), Tap::Section(affairs::FAMILY)]);
     let b = Btn::tap(tap).icon(Icon::Rings);
     let b = match &why {
         Some(why) => b.disabled(why),
         None => b,
     };
-    let second = Rect::new(x, by + bh + 4.0, w, bh);
+    let second = Rect::new(x, by + bh + 4.0, w, under);
     cx.button("dyn-marry", second, "Arrange a marriage", b);
 }
 
