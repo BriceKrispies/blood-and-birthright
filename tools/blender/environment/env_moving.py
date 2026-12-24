@@ -5,14 +5,26 @@ its hinge; turning it to `closed_rotation_y_deg` shuts it. Sails and wheels turn
 through `position`. A ferry may be drawn anywhere on the straight line from `position` to `end`."""
 import os
 
+import env_ao
 import env_place as E
 from env_common import ASSET_DIR, MB
 
 
-def door(w, h, key="oak"):
-    """A builder for one leaf, `w` wide and `h` high, hinged at the origin."""
+def door(w, spring, rise=0.0, key="oak"):
+    """A builder for one leaf, `w` wide, hinged at the origin: square up to `spring`, then following half of an arch
+    of `rise`, so that two of them shut a doorway of width 2w."""
     def build(mb):
-        E.plank_door(mb, w / 2, 0.0, 0.0, w, h, 0.0, key)
+        top = [p for p in E.arch_points(0.0, 2 * w, spring, spring + rise) if p[0] <= w + 1e-6] if rise else \
+            [(0.0, spring), (w, spring)]
+        if top[-1][0] < w - 1e-3:
+            top.append((w, spring + rise))
+        mb.extrude(key, [[(0.012, 0.0), (w - 0.006, 0.0)] + [(min(max(x, 0.012), w - 0.006), y) for x, y in top[::-1]]],
+                   (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), 0.09)
+        for y in (0.35, spring - 0.25):
+            for side in (-0.052, 0.052):
+                mb.box("iron", (w * 0.38, y, side), w * 0.72, 0.07, 0.012)
+        for side in (-0.06, 0.06):
+            mb.lathe("iron", (w * 0.84, spring * 0.48, side), [(0.0, 0.0), (0.035, 0.02), (0.0, 0.04)], seg=8)
     return build
 
 
@@ -25,6 +37,7 @@ def write(scene, parts):
     for name, builder, pos, deg, extra in parts:
         mb = MB(f"mv_{scene}_{name}")
         builder(mb)
+        env_ao.bake([mb], budget=200)  # shaded by itself alone: it does not stay where it is
         tris = mb.export()  # (a part listed at several dates is written once over)
         entries.append(dict(name=name, file=f"assets/environment/mv_{scene}_{name}.glb",
                             position=[round(v, 3) for v in pos], rotation_y_deg=round(deg, 2), triangles=tris, **extra))

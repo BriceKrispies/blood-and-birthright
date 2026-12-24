@@ -203,9 +203,9 @@ def gatehouse(P, mb):
     for z in (-2.95, 0.15):
         E.lantern(mb, x - 0.6, SQ + 2.7, z)
     # the leaves stand open, away from the town
-    P.moving("lane_gate_north", env_moving.door(1.2, 2.45), (x + 0.42, SQ, -2.62), -12.0,
+    P.moving("lane_gate_north", env_moving.door(1.22, 2.38, 1.2), (x + 0.42, SQ, -2.62), -12.0,
              closed_rotation_y_deg=-90.0, axis=[0, 1, 0])
-    P.moving("lane_gate_south", env_moving.door(1.2, 2.45), (x + 0.42, SQ, -0.18), 12.0,
+    P.moving("lane_gate_south", env_moving.door(1.22, 2.38, 1.2), (x + 0.42, SQ, -0.18), 12.0,
              closed_rotation_y_deg=90.0, axis=[0, 1, 0])
     E.floor(mb, "dirt", x - 0.4, 48.0, -2.7, -0.1, SQ + 0.012, 3.0)
     E.floor(mb, "meadow", x + 0.5, 48.0, -5.6, -2.7, SQ + 0.008, 4.0)

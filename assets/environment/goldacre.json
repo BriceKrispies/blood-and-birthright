@@ -20,8 +20,8 @@
  "assets": {
   "goldacre_1": {
    "file": "assets/environment/goldacre_1.glb",
-   "triangles": 46100,
-   "bytes": 2651112,
+   "triangles": 45288,
+   "bytes": 2586620,
    "instances": 1
   },
   "goldacre_autumn_later_1": {
@@ -7887,11 +7887,62 @@
   }
  ],
  "props": [],
- "moving": [],
+ "moving": [
+  {
+   "name": "mill_sails",
+   "file": "assets/environment/mv_goldacre_mill_sails.glb",
+   "position": [
+    1.0,
+    11.6,
+    -22.8
+   ],
+   "rotation_y_deg": 0.0,
+   "triangles": 828,
+   "axis": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "barn_door_west",
+   "file": "assets/environment/mv_goldacre_barn_door_west.glb",
+   "position": [
+    12.5,
+    0.02,
+    -7.82
+   ],
+   "rotation_y_deg": -131.0,
+   "triangles": 124,
+   "closed_rotation_y_deg": 0.0,
+   "axis": [
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "name": "barn_door_east",
+   "file": "assets/environment/mv_goldacre_barn_door_east.glb",
+   "position": [
+    16.5,
+    0.02,
+    -7.82
+   ],
+   "rotation_y_deg": -49.0,
+   "triangles": 124,
+   "closed_rotation_y_deg": -180.0,
+   "axis": [
+    0,
+    1,
+    0
+   ]
+  }
+ ],
  "budget": {
-  "instanced_triangles": 151220,
+  "instanced_triangles": 151484,
   "limit_triangles": 300000,
-  "total_bytes": 4158608,
+  "total_bytes": 4294580,
   "limit_total_bytes": 8388608
  }
 }

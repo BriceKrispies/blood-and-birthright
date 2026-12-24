@@ -11,6 +11,8 @@ import os
 import subprocess
 import sys
 
+from shots_places import scene_models
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 SIZE = "1672x941"
 
@@ -45,11 +47,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(ROOT, "assets", "environment", "crownmarket.json")) as f:
         doc = json.load(f)
-    models = []
-    for i in doc["instances"]:
-        x, y, z = i["position"]
-        path = os.path.join(ROOT, doc["assets"][i["asset"]]["file"])
-        models.append(f"{path}@{x},{y},{z},{i.get('rotation_y_deg', 0)}")
+    models = scene_models(doc)
     env = dict(os.environ, LP_NUM_THREADS="2", RAYON_NUM_THREADS="2")
     for name in names:
         eye, target = VIEWS[name]
