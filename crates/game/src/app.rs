@@ -15,7 +15,7 @@ use crate::{
     street::{Place, Walker},
     ui::{self, StartKind, Ui, UiCommand, UiInput, Viewport, gpu::UiRenderer, screens::people},
 };
-use bb_sim::{Action, ItemId, PersonId, Spot, World};
+use bb_sim::{Action, ItemId, Spot, World};
 use glam::camera::rh::{proj::directx as proj, view};
 use glam::{Mat4, Vec2, Vec3};
 use std::sync::Arc;
@@ -399,8 +399,6 @@ struct App {
     cast: Cast,
     /// Everyone in the picture before the player left for the next place.
     seen: Vec<Mark>,
-    /// Who the player last talked with, and where they stood, until the player has walked on from there.
-    talked: Option<(PersonId, Vec3)>,
     sound: Soundscape,
     started: Instant,
     last: Instant,
@@ -729,25 +727,9 @@ impl App {
             .is_some_and(|(c, s)| staging::covers(c, s, self.game.walker.at));
         match &talk {
             Some(camera) => {
-                if let Some(who) = marks.iter().find(|m| m.speaking).map(|m| m.who) {
-                    self.talked = Some((who, self.game.walker.at));
-                }
                 staging::make_room(&mut marks, camera);
             }
             None if !sitting && matches!(scene_of, Stage::Street) => {
-                // Whoever has just talked with the player does not stay in the way they walk on.
-                if let Some((who, from)) = self.talked {
-                    if self.game.walker.at.distance(from) > staging::TALK_REACH {
-                        self.talked = None;
-                    } else {
-                        staging::clear_the_way(
-                            &mut marks,
-                            who,
-                            self.game.walker.at,
-                            self.game.walker.ahead(),
-                        );
-                    }
-                }
                 staging::clear_the_lens(&mut marks, self.game.walker.camera().eye, self.game.walker.at);
             }
             None => {}
@@ -1112,7 +1094,6 @@ pub fn run() {
         expected: vec![],
         cast: Cast::default(),
         seen: vec![],
-        talked: None,
         sound: Soundscape::default(),
         started: Instant::now(),
         last: Instant::now(),

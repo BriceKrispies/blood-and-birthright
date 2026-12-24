@@ -93,6 +93,11 @@ fn main() {
     if !layout.spots.contains_key(&world.player_spot) {
         world.player_spot = *layout.spots.keys().next().expect("a spot");
     }
+    // `HOUR=18` lets the day go on to that hour.
+    if let Ok(h) = std::env::var("HOUR") {
+        let on = (h.parse::<i64>().unwrap() * 60 - world.now.0.rem_euclid(24 * 60)).rem_euclid(24 * 60);
+        world.now = world.now.plus_minutes(on);
+    }
     let mut walker = Walker::opening();
     let named = |var: &str| -> Option<Spot> {
         let name = std::env::var(var).ok()?;
@@ -181,6 +186,18 @@ fn main() {
             walker.camera()
         })
     });
+    for m in marks(&world) {
+        if let Some(p) = world.people.get(&m.who) {
+            let age = world.now.date().year - p.born;
+            println!(
+                "{} {} {:?} {age} wears {}",
+                m.who.0,
+                p.name,
+                p.trade,
+                costume(&world, m.who)[0]
+            );
+        }
+    }
     cast.unseen = other.is_some();
     cast.draw(&mut r, &world, &walker, &marks(&world), 0.0);
     for f in std::mem::take(&mut cast.wanted) {

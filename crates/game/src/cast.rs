@@ -67,17 +67,134 @@ const LATER: [(PersonId, &str); 14] = [
     (MILLER, "characters/miller.glb"),
     (PIERS, "characters/piers.glb"),
 ];
+/// Townsfolk beyond the first few, near and far. Each is fetched when somebody who looks so comes into sight.
+const TOWN: [&str; 10] = [
+    "characters/child_boy.glb",
+    "characters/child_boy_lod1.glb",
+    "characters/child_girl.glb",
+    "characters/child_girl_lod1.glb",
+    "characters/townsman_carter.glb",
+    "characters/townsman_carter_lod1.glb",
+    "characters/townsman_youth.glb",
+    "characters/townsman_youth_lod1.glb",
+    "characters/townswoman_goodwife.glb",
+    "characters/townswoman_goodwife_lod1.glb",
+];
 const EDRIC_OLD: &str = "characters/edric_old.glb";
 /// Someone where they stand, with the years gone by since their body was made: 0 not at all, 1 to white hair.
-fn aged(place: Mat4, world: &World, who: PersonId) -> Instance {
+fn aged(place: Mat4, world: &World, who: PersonId, dye: Option<&Vec3>) -> Instance {
     let year = world.now.date().year;
     let mut person = Instance::at(place);
+    let look = Look::of(world, who);
+    person.tint = dye.copied().unwrap_or(look.dye).extend(0.0);
     if let Some(p) = world.people.get(&who) {
         let age = year - p.born;
         let grey = if who == EDRIC && age >= GREY { GREY } else { 36 };
-        person.tint.w = ((year - 1462).min(age - grey) as f32 / 22.0).clamp(0.0, 1.0);
+        person.tint.w = ((year - 1462).min(age - grey) as f32 / 22.0).clamp(0.0, 0.99);
     }
+    // The whole part chooses a colouring of hair and skin.
+    person.tint.w += look.colouring;
     person
+}
+
+/// Children younger than this are kept indoors.
+const ABROAD: i32 = 5;
+
+/// Whether somebody is old enough to stand about by themselves. Infants live in the family's rows and in talk only.
+pub fn abroad(world: &World, who: PersonId) -> bool {
+    who == world.player
+        || world
+            .people
+            .get(&who)
+            .is_none_or(|p| p.trade != Trade::Child || world.now.date().year - p.born >= ABROAD)
+}
+
+/// Dyes of the town, by hue and strength: madder, woad, walnut, weld, moss, grey, plum and rust.
+const DYES: [Vec3; 8] = [
+    Vec3::new(2.70, 0.55, 0.40),
+    Vec3::new(0.42, 1.00, 2.40),
+    Vec3::new(1.45, 0.92, 0.52),
+    Vec3::new(2.30, 1.45, 0.32),
+    Vec3::new(0.80, 1.22, 0.45),
+    Vec3::new(1.12, 1.06, 1.02),
+    Vec3::new(1.45, 0.72, 1.35),
+    Vec3::new(2.60, 1.00, 0.36),
+];
+
+/// What tells one townsperson from another who wears the same body: size, build, the shape of the head, cloth, hair.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Look {
+    /// Across and upward.
+    size: Vec2,
+    head: Vec3,
+    dye: Vec3,
+    /// 0 as painted, 1 dark, 2 red, 3 fair.
+    colouring: f32,
+}
+
+impl Look {
+    const PLAIN: Look = Look {
+        size: Vec2::ONE,
+        head: Vec3::ONE,
+        dye: Vec3::ONE,
+        colouring: 0.0,
+    };
+
+    fn of(world: &World, who: PersonId) -> Look {
+        if who.0 < 100 {
+            return Look::PLAIN;
+        }
+        let person = world.people.get(&who);
+        let trade = person.map_or(Trade::Guard, |p| p.trade);
+        let n = who.0 as usize;
+        // Even steps, so that neighbours in the list are as unlike as they can be.
+        let step = |by: f32| (n as f32 * by).fract() * 2.0 - 1.0;
+        let (tall, wide) = (step(0.618_034), step(0.754_878));
+        let child = person.filter(|p| p.trade == Trade::Child);
+        let size = if let Some(p) = child {
+            // The bodies are 1.30 m, as at eight.
+            let age = (world.now.date().year - p.born).clamp(ABROAD, 14) as f32;
+            let tall = (1.05 + (age - ABROAD as f32) * 0.062) / 1.30 * (1.0 + 0.02 * tall);
+            Vec2::new(tall * (1.0 - 0.012 * (age - 8.0)), tall)
+        } else {
+            Vec2::new(1.0 + 0.055 * wide, 1.0 + 0.04 * tall)
+        };
+        Look {
+            size,
+            head: Vec3::new(1.0 - 0.045 * step(0.569_840), 1.0 + 0.040 * step(0.324_718), 1.0),
+            // The guard is in the city's cloth.
+            dye: if trade == Trade::Guard {
+                Vec3::ONE
+            } else {
+                DYES[(n * 3 + n / 8 * 5) % 8]
+            },
+            colouring: ((n as f32 * 0.445_042).fract() * 4.0).floor(),
+        }
+    }
+}
+
+/// Gives whoever would be another's twin in this company a different dye, and lets them keep it.
+fn unlike(world: &World, company: impl Iterator<Item = PersonId>, worn: &mut HashMap<PersonId, Vec3>) {
+    let mut seen: Vec<(&str, Vec3, f32)> = vec![];
+    for who in company {
+        let look = Look::of(world, who);
+        if look.dye == Vec3::ONE {
+            continue;
+        }
+        let (body, mut dye) = (
+            costume(world, who)[0],
+            worn.get(&who).copied().unwrap_or(look.dye),
+        );
+        let first = DYES.iter().position(|d| *d == dye).unwrap_or(0);
+        for k in 0..DYES.len() {
+            dye = DYES[(first + k) % DYES.len()];
+            if !seen.contains(&(body, dye, look.colouring)) {
+                break;
+            }
+        }
+        seen.push((body, dye, look.colouring));
+        worn.insert(who, dye);
+    }
 }
 
 /// The age from which Edric shows his years, and that at which Hugh is grown.
@@ -86,7 +203,10 @@ const GROWN: i32 = 16;
 
 /// Whether a file is one of the cast's.
 pub fn owns(file: &str) -> bool {
-    FILES.contains(&file) || file == EDRIC_OLD || LATER.iter().any(|(_, f)| *f == file)
+    FILES.contains(&file)
+        || TOWN.contains(&file)
+        || file == EDRIC_OLD
+        || LATER.iter().any(|(_, f)| *f == file)
 }
 
 /// From this distance a person is drawn with fewer triangles, in metres.
@@ -108,13 +228,34 @@ pub fn costume(world: &World, who: PersonId) -> [&'static str; 2] {
         return ["townsman_labourer"; 2];
     };
     let age = world.now.date().year - p.born;
-    let town = match p.pronoun {
-        _ if p.trade == Trade::Guard => "guard",
-        Pronoun::She if age < 35 => "townswoman_young",
-        Pronoun::She => "townswoman_matron",
+    // Nobody else's body will do for a child, not even until theirs has come.
+    if p.trade == Trade::Child && who != HUGH_VALE {
+        return [if p.pronoun == Pronoun::She {
+            "child_girl"
+        } else {
+            "child_boy"
+        }; 2];
+    }
+    let some = who.0 % 5;
+    let town = match (p.pronoun, p.trade) {
+        (_, Trade::Guard) => "guard",
+        (Pronoun::She, _) if age < 35 && some < 3 => "townswoman_young",
+        (Pronoun::She, _) if age < 45 || some < 2 => "townswoman_goodwife",
+        (Pronoun::She, _) => "townswoman_matron",
         // The better sort wear long gowns; so do some of the town.
-        _ if who.0 < 100 || who.0 % 3 == 0 => "townsman_merchant",
+        (_, Trade::Merchant | Trade::Clerk | Trade::Priest) => "townsman_merchant",
+        _ if who.0 < 100 => "townsman_merchant",
+        (_, Trade::Carter | Trade::Ferryman) => "townsman_carter",
+        _ if age < 26 || age < 36 && some < 2 => "townsman_youth",
+        _ if some == 2 => "townsman_merchant",
+        _ if some > 2 => "townsman_carter",
         _ => "townsman_labourer",
+    };
+    // What is there from the start, for as long as the right body is on its way.
+    let plain = match town {
+        "townsman_carter" | "townsman_youth" => "townsman_labourer",
+        "townswoman_goodwife" => "townswoman_matron",
+        other => other,
     };
     let own = match who {
         EDRIC if age >= GREY => "edric_old",
@@ -137,7 +278,8 @@ pub fn costume(world: &World, who: PersonId) -> [&'static str; 2] {
         HERALD => "herald",
         _ => town,
     };
-    [own, town]
+    // Nor will a man's for the young heir.
+    [own, if own == "hugh_child" { own } else { plain }]
 }
 
 /// Seconds into the taking clip when Edric's fingers close on the letter, and when hers let go.
@@ -146,6 +288,8 @@ const RELEASED: f32 = 2.0;
 /// Then he looks at it a while before putting it away.
 const PUT_AWAY: f32 = 6.0;
 
+/// How much further into her fingers the letter goes than the model's own edge, so that they close on paper.
+const WELL_IN: Vec3 = Vec3::new(0.011, 0.0, 0.0);
 /// The middle of the letter's far edge, from where she pinches it.
 const FAR_EDGE: Vec3 = Vec3::new(-0.142, -0.03, 0.0);
 
@@ -165,6 +309,8 @@ pub struct Cast {
     caught: Option<Mat4>,
     /// Where everyone looks, from one picture to the next.
     gazes: HashMap<PersonId, Gaze>,
+    /// The cloth each of the town was last seen in.
+    dyes: HashMap<PersonId, Vec3>,
     /// Who gave a vote last, and when.
     voted: Option<(PersonId, f32)>,
     /// Where his fingers meet the letter.
@@ -236,23 +382,25 @@ impl Cast {
         let mut gazes = std::mem::take(&mut self.gazes);
         let company = company(world, walker, marks);
         let mut seen = vec![];
-        let mut near: Vec<(f32, &Mark)> = marks.iter().map(|m| (m.at.distance(walker.at), m)).collect();
+        let mut near: Vec<(f32, &Mark)> = marks
+            .iter()
+            .filter(|m| abroad(world, m.who))
+            .map(|m| (m.at.distance(walker.at), m))
+            .collect();
         near.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for (away, m) in near.into_iter().take(MOST) {
+        near.truncate(MOST);
+        let mut known: Vec<PersonId> = near.iter().map(|(_, m)| m.who).collect();
+        known.sort();
+        let mut dyes = std::mem::take(&mut self.dyes);
+        unlike(world, known.into_iter(), &mut dyes);
+        for (away, m) in near {
             let Some((batch, model, key)) = self.member(r, world, m.who, away > FAR) else {
                 continue;
             };
             seen.push(key);
-            // No two of the town are quite the same height.
-            let child = world.people.get(&m.who).is_some_and(|p| p.trade == Trade::Child);
-            let size = if child {
-                0.74
-            } else if m.who.0 < 100 {
-                1.0
-            } else {
-                0.96 + 0.011 * (m.who.0 % 8 * 7 % 8) as f32
-            };
-            let place = standing(m.at, m.yaw) * Mat4::from_scale(Vec3::splat(size));
+            let look = Look::of(world, m.who);
+            let place =
+                standing(m.at, m.yaw) * Mat4::from_scale(Vec3::new(look.size.x, look.size.y, look.size.x));
             // Neighbours never breathe in step.
             let own = seconds + m.who.0 as f32 * 1.37;
             let mut pose = Pose::rest(model);
@@ -270,6 +418,9 @@ impl Cast {
             if let (Some(c), true) = (model.clip("sit_raise_hand"), m.seated && m.voting) {
                 let on = ramp(0.0, 0.3, raised) * (1.0 - ramp(c.duration - 0.3, c.duration, raised));
                 pose.blend(c, raised, false, on);
+            }
+            if let (true, Some(head)) = (look.head != Vec3::ONE, node(model, "head")) {
+                pose.0[head].2 *= look.head;
             }
             let mut worry = 0.0;
             // Only on her feet: at the council's table she holds nothing out.
@@ -289,7 +440,7 @@ impl Cast {
                 if (offered || since < RELEASED)
                     && let Some(s) = node(model, "socket_hand_r")
                 {
-                    let held = place * pose.globals(model)[s];
+                    let held = place * pose.globals(model)[s] * Mat4::from_translation(WELL_IN);
                     offered_at = Some(held);
                     sheet = held;
                 }
@@ -304,7 +455,7 @@ impl Cast {
                     .or_default()
                     .follow(&mut pose, model, to, seconds);
             }
-            r.place(batch, &[aged(place, world, m.who)]);
+            r.place(batch, &[aged(place, world, m.who, dyes.get(&m.who))]);
             r.pose(batch, &pose.palette(model));
             let mood = Mood {
                 worry,
@@ -372,7 +523,7 @@ impl Cast {
                 .or_default()
                 .follow(&mut pose, model, to, seconds);
             let shown = if unseen { nowhere() } else { place };
-            r.place(batch, &[aged(shown, world, world.player)]);
+            r.place(batch, &[aged(shown, world, world.player, None)]);
             r.pose(batch, &pose.palette(model));
             let mind = gazes.entry(world.player).or_default();
             face(r, batch, model, seconds, lids, Mood::default(), &mut mind.face);
@@ -391,6 +542,7 @@ impl Cast {
             true
         });
         self.gazes = gazes;
+        self.dyes = dyes;
         self.caught = caught;
         self.last = sheet;
         if let Some(b) = self.letter {
@@ -406,8 +558,13 @@ impl Cast {
         far: bool,
     ) -> Option<(usize, &Model, (PersonId, String))> {
         let costume = costume(world, who);
-        let own = format!("characters/{}.glb", costume[0]);
-        if owns(&own) && !FILES.contains(&own.as_str()) && self.asked.insert(own.clone()) {
+        let own = [if far { "_lod1.glb" } else { ".glb" }, ".glb"]
+            .map(|end| format!("characters/{}{end}", costume[0]))
+            .into_iter()
+            .find(|f| owns(f));
+        if let Some(own) = own.filter(|f| !FILES.contains(&f.as_str()))
+            && self.asked.insert(own.clone())
+        {
             self.wanted.push(own);
         }
         let options = costume.into_iter().flat_map(|name| {
@@ -464,7 +621,7 @@ struct Other {
 fn company(world: &World, walker: &Walker, marks: &[Mark]) -> Vec<Other> {
     let other = |m: &Mark| {
         let child = world.people.get(&m.who).is_some_and(|p| p.trade == Trade::Child);
-        let tall = if child { 1.2 } else { 1.62 };
+        let tall = if child { 1.17 } else { 1.62 } * Look::of(world, m.who).size.y;
         Other {
             who: m.who,
             eyes: m.at + Vec3::Y * if m.seated { 1.22 } else { tall },
@@ -769,6 +926,51 @@ mod tests {
             });
         }
         m
+    }
+
+    #[test]
+    fn no_child_wears_a_grown_body_and_infants_stay_indoors() {
+        let mut w = World::new(7);
+        let year = w.now.date().year;
+        let ids: Vec<PersonId> = w
+            .people
+            .keys()
+            .copied()
+            .filter(|p| w.people[p].trade == Trade::Child)
+            .collect();
+        assert!(ids.len() > 5);
+        for id in ids {
+            assert!(costume(&w, id).iter().all(|c| c.contains("child")), "{id:?}");
+            for age in 0..14 {
+                w.people.get_mut(&id).unwrap().born = year - age;
+                assert_eq!(abroad(&w, id), age >= ABROAD);
+            }
+        }
+    }
+
+    #[test]
+    fn no_two_in_one_place_are_twins() {
+        let mut worn = HashMap::new();
+        for seed in [3, 7, 11, 1462] {
+            let mut w = World::new(seed);
+            for _ in 0..8 {
+                w.now = w.now.plus_minutes(180);
+                let spots: HashSet<_> = w.people.keys().map(|p| w.locate(*p)).collect();
+                for spot in spots {
+                    let crowd = crate::ui::screens::people::at_spot(&w, spot);
+                    unlike(&w, crowd.iter().copied(), &mut worn);
+                    let mut seen = vec![];
+                    for who in crowd.into_iter().filter(|p| worn.contains_key(p)) {
+                        let one = (costume(&w, who)[0], worn[&who], Look::of(&w, who).colouring);
+                        assert!(
+                            one.0 == "guard" || !seen.contains(&one),
+                            "{who:?} has a twin at {spot:?}"
+                        );
+                        seen.push(one);
+                    }
+                }
+            }
+        }
     }
 
     #[test]
