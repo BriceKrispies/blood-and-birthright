@@ -5,6 +5,7 @@ use crate::{
     cast::{self, Cast, Mark},
     files,
     input::{Command, Device, Input},
+    moving::Moving,
     render::{Instance, Light, Quality, Renderer},
     scene::{self, Layout, Scene, Season, Sky},
     soundscape::Soundscape,
@@ -233,9 +234,13 @@ impl Campaign {
     /// Notices when the player has walked to another spot, or out of this place toward the next.
     fn walk_on(&mut self, ui: &mut Ui) {
         let here = self.world.player_spot;
-        let Some(to) = self.layout.walked_to(here, self.walker.at) else {
-            return;
-        };
+        if let Some(to) = self.layout.walked_to(here, self.walker.at) {
+            self.leave_for(ui, to);
+        }
+    }
+
+    fn leave_for(&mut self, ui: &mut Ui, to: Spot) {
+        let here = self.world.player_spot;
         let player = self.world.player;
         match self.world.apply(player, Action::Travel { to }) {
             Ok(_) => {
@@ -350,6 +355,10 @@ struct App {
     scenery: Vec<usize>,
     /// Evidence lying in this scene: its model file, and its batch once loaded.
     evidence: Vec<(String, ItemId, Option<usize>)>,
+    /// Doors, sails and the ferry here, each with its batch once loaded.
+    moving: Vec<(Moving, Option<usize>)>,
+    /// The two states of Goldacre's store in winter: whether this one is the full store, and its batch.
+    stores: Vec<(bool, usize)>,
     /// The next scene, read but not yet shown.
     next: Option<Scene>,
     /// The player came in on foot and has not let go of the stick or keys since.
@@ -419,6 +428,12 @@ impl App {
             if let Some(e) = self.evidence.iter_mut().find(|(f, ..)| f == path) {
                 e.2 = Some(batch);
             }
+            if let Some(m) = self.moving.iter_mut().find(|(m, _)| m.file == path) {
+                m.1 = Some(batch);
+            }
+            if path.contains("_store_") {
+                self.stores.push((path.contains("full"), batch));
+            }
         }
         Ok(())
     }
@@ -449,6 +464,8 @@ impl App {
                     .filter_map(|p| Some((p.file.trim_start_matches("assets/").into(), p.item()?, None)))
                     .collect();
                 self.game.layout = scene.layout;
+                self.moving = scene.moving.into_iter().map(|m| (m, None)).collect();
+                self.stores.clear();
                 self.game.arrive();
                 scene.models.iter().for_each(|(file, _)| self.request(file));
                 self.expected = scene.models;
@@ -524,6 +541,18 @@ impl App {
             return;
         }
         self.game.pass(&self.ui, dt);
+        for (m, _) in &mut self.moving {
+            let ride = m.update(&mut self.place, self.game.walker.at, dt);
+            self.game.walker.at += ride.carried;
+            if ride.crossed {
+                self.game.leave_for(&mut self.ui, Spot::RiverStairs);
+                if scene::file(self.game.world.player_spot) == self.scene {
+                    // Not let across: the place is set out afresh, with the ferry at its mooring.
+                    self.scene = "";
+                }
+                return;
+            }
+        }
         let (mut want, run) = self.input.movement();
         if want == Vec2::ZERO {
             self.through_door = false;
@@ -586,6 +615,14 @@ impl App {
                 let world = &self.game.world;
                 g.renderer.batches[*b].visible = world.holder.get(item) != Some(&world.player);
             }
+        }
+        for (m, batch) in &self.moving {
+            if let Some(b) = batch {
+                g.renderer.place(*b, &[m.instance()]);
+            }
+        }
+        for (full, batch) in &self.stores {
+            g.renderer.batches[*batch].visible = *full == (self.game.world.grain.reserve > 0);
         }
         self.cast.draw(
             &mut g.renderer,
@@ -922,6 +959,8 @@ pub fn run() {
         sky: Sky::Open,
         scenery: vec![],
         evidence: vec![],
+        moving: vec![],
+        stores: vec![],
         next: None,
         veil: 1.0,
         through_door: false,
