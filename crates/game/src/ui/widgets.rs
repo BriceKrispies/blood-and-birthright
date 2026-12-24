@@ -293,7 +293,18 @@ impl<'a> Cx<'a> {
         } else {
             theme::GOLD_LIGHT
         };
-        self.prompt(draw_r.inset(8.0), b.icon, b.key, label, face, ink, gold);
+        // A greyed control says why under its label, where the frame is tall enough to hold both.
+        let inner = draw_r.inset(8.0);
+        match b.reason.filter(|_| !b.enabled && inner.h() >= 52.0) {
+            Some(why) => {
+                let (top, foot) = inner.split_top(inner.h() * 0.55);
+                self.prompt(top, b.icon, b.key, label, face, ink, gold);
+                let st = TextStyle::new(self.t(theme::MIN_TEXT_DP), Face::Italic, theme::INK_MUTED)
+                    .align(Align::Center);
+                self.paragraph(foot, why, st);
+            }
+            None => self.prompt(inner, b.icon, b.key, label, face, ink, gold),
+        }
         self.hits.push(Hit {
             id: hid,
             rect: abs,
