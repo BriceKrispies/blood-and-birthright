@@ -235,10 +235,13 @@ class Actor:
         """How this person stands when doing nothing with their hands."""
         waist = self.sk.head["thigh_l"].z + 0.13
         if self.style == "folded":
-            for s, sign, dy, dz in (("l", 1, -0.030, -0.005), ("r", -1, -0.082, 0.014)):
+            for s, sign, dy, dz in (("l", 1, -0.024, -0.005), ("r", -1, -0.082, 0.014)):
                 w = pose.point("spine1", Vector((sign * 0.100, self.belly + dy, waist + dz)))
                 self.reach(pose, s, w, (-sign, -0.20, -0.30), (-sign * 0.2, 1, 0.05), elbow=(sign * 0.35, 0.15, -0.55))
-                self.fingers(pose, s, [(12, 24, 16), (20, 32, 18), (28, 36, 20), (34, 40, 22)], thumb=(24, 10, 12))
+                if s == "l":    # flat on the belt, so that it is at rest when the other hand leaves it to speak
+                    self.fingers(pose, s, [(3, 12, 8), (5, 14, 9), (7, 16, 10), (10, 19, 12)], thumb=(12, 5, 6))
+                else:
+                    self.fingers(pose, s, [(12, 24, 16), (20, 32, 18), (28, 36, 20), (34, 40, 22)], thumb=(24, 10, 12))
             return
         if self.style == "belt":
             w = pose.point("spine1", Vector((-0.175, self.belly + 0.035, waist - 0.015)))
@@ -453,9 +456,9 @@ def speaking_hand(a, p, s, rest, along0, palm0, curls0, g, beat):
     palm = rig.Quaternion().slerp(q, g) @ Vector(palm0).normalized()
     wrist = Vector(rest).lerp(out, g) + Vector((sign * 0.02, -0.02, 0.05)) * np.sin(np.pi * g)
     a.reach(p, s, wrist, along, palm, elbow=(0, 0.7, -0.5))
-    open_ = [(3, 8, 6), (7, 13, 9), (11, 18, 12), (15, 23, 15)]
+    open_ = [(8, 14, 9), (9, 15, 10), (10, 17, 11), (12, 20, 13)]
     curls = [[c0 * (1 - g) + c1 * g for c0, c1 in zip(x, y)] for x, y in zip(curls0, open_)]
-    a.fingers(p, s, curls, thumb=(27 - 21 * g, 8 - 5 * g, 10 - 5 * g), spread=4.5 * g)
+    a.fingers(p, s, curls, thumb=(27 - 21 * g, 8 - 5 * g, 10 - 5 * g), spread=3.0 * g)
 
 def talk(a, seconds=4.0):
     out = []

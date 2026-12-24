@@ -170,9 +170,9 @@ def man(h, style, hat):
     high = lambda big: (lambda c: min(big, lid) if capped and c[2] > 0.02 else big)
     grown = lambda C: scalp(C, True, h.recede) * S(0.0, 0.006, above(C, True, h.recede))
     shown = (lambda C: grown(C) * (C[:, 2] < 0.075)) if capped else grown
-    if style == "under" or hat in ("coif", "helmet", "mitre"):
+    if style == "under" or hat in ("coif", "helmet"):
         h.shell(0.002 if hat in ("coif", "helmet", "mitre") else 0.005)
-        if hat in ("coif", "helmet", "mitre"):       # only the front shows under the cloth
+        if hat in ("coif", "helmet"):       # only the front shows under the cloth
             h.layer(40, lambda C: grown(C) * (C[:, 1] < 0.045), lambda q, t: np.array([np.sign(q[0]) * 0.8, -0.05, -0.55]), 0.026, 0.010, 0.0035, steps=3, wave=0.12)
             h.baby(40, lambda q, t: np.array([np.sign(q[0]) * 0.8, 0.2, -0.4]))
             return
@@ -194,7 +194,7 @@ def man(h, style, hat):
         h.layer(90, shown, g, ln, 0.024, high(0.006), steps=4, wave=w * 0.5, tone=0.75, flat=True)
         h.layer(int(230 * more), shown, g, ln, 0.0125, high(0.0095), steps=4, wave=w, curl=0.20, flat=True, tip=1.2)
         h.layer(int(80 * more), lambda C: shown(C) * (C[:, 2] > 0.0), g, ln, 0.0100, high(0.0115), steps=4, wave=w * 1.3, curl=0.35, tone=1.06, flat=True, tip=1.25)
-        h.layer(34, lambda C: shown(C) * S(0.016, 0.008, np.abs(C[:, 0])) * (C[:, 1] < 0.10), g, ln, 0.0135, high(0.0085), steps=4, wave=w, curl=0.15, flat=True)
+        h.layer(64, lambda C: shown(C) * S(0.018, 0.010, np.abs(C[:, 0])) * (C[:, 1] < 0.10), g, ln, 0.0150, high(0.0080), steps=4, wave=w, curl=0.15, flat=True)
         h.layer(46, shown, g, ln, 0.011, high(0.015), steps=4, wave=w * 1.8, curl=0.5, kind=WISP + AIRY, flat=True, root=0.8)
     h.baby(60, lambda q, t: np.array([np.sign(q[0]) * 0.55, 0.8, 0.2]) if q[2] > 0.045 else np.array([0, 0.25, -1.0]))
 
@@ -221,16 +221,18 @@ def woman(h, style, hat):
     """Parted in the middle, drawn down over the temples and the tops of the ears to a knot at the nape."""
     capped = hat not in (None, "net")
     knot = h.on([0, 1.0, -0.46], 0.010)
+    plaits = style == "plaits"
+    ties = {s: h.on([s * 0.80, 0.62, -0.52], 0.010) for s in (-1.0, 1.0)}
     def goal(q, t):
         s = 1.0 if q[0] >= 0 else -1.0
-        to = norm(knot - h.eye - q + np.array([0, 0, 0.02]))
+        to = norm((ties[s] if plaits else knot) - h.eye - q + np.array([0, 0, 0.02]))
         front = S(0.075, 0.020, q[1])
         fall = np.array([s * 0.90, 0.62, -0.42])
         around = np.array([s * 0.05, 1.0, -0.28])
         g = fall * front + (1 - front) * (around * 0.6 + to * 0.6)
         return g
     grown = lambda C: scalp(C, False, h.recede) * (C[:, 2] > -0.05)
-    parting = lambda c: min(0.065 if capped else 0.17, 0.045 + float(np.linalg.norm(c - np.array([0, 0.165, -0.045]))) * 0.95)
+    parting = lambda c: min(0.052 if capped else 0.17, 0.045 + float(np.linalg.norm(c - np.array([0, 0.165, -0.045]))) * 0.95)
     lift = 0.006 if capped else 0.011
     h.shell(0.004 if capped else 0.007)
     wave = h.look.get("wave", 0.05)
@@ -243,6 +245,16 @@ def woman(h, style, hat):
     h.baby(70, lambda q, t: np.array([np.sign(q[0]) * 0.8, 0.35, -0.35]), length=0.022)
     if hat is not None:
         return
+    if plaits:                  # a girl's two plaits, from behind the ears to the shoulders
+        for s, tie in ties.items():
+            line = [tie + np.array([s * (0.004 + 0.016 * np.sin(np.pi * t * 0.6)), 0.004 - 0.012 * t, 0.006 - 0.135 * t]) for t in np.linspace(0, 1, 26)]
+            braid(h.K, h, line, h.centre - [0, 0, 0.10], 0.0115, 5)
+            for k in range(9):  # the loose end below the ribbon
+                a = TAU * k / 9
+                out = np.array([np.cos(a), np.sin(a), 0.0])
+                pts = np.array([line[-1] + out * (0.004 + 0.006 * t) + [0, 0, 0.004 - 0.034 * t] for t in np.linspace(0, 1, 4)])
+                h.K.add(pts, np.array([out] * 4), 0.011, h.colour(np.zeros(3), h.rng), h.rng, kind=FULL + SPLIT, bulge=0.001, taper=0.6, root=0.7)
+        return [tie + np.array([s * (0.004 + 0.016 * np.sin(np.pi * 0.6)), -0.008, -0.129]) for s, tie in ties.items()]
     if style in ("bun", "crown", "rolls"):
         for k, rad in enumerate((0.034, 0.017)):
             coil = [knot + np.array([np.cos(a) * rad * 1.15, 0.010 + 0.010 * k, np.sin(a) * rad * 0.85]) for a in np.linspace(0, TAU, 26)]
@@ -309,14 +321,17 @@ def make(b, P, out, name, factors):
     h = Head(b, look, P.get("seed", 11))
     image = cards.sheet(out, name)
     extra = []
-    tie = None
+    tie = ribbons = None
     if style in ("tied",):
         tie = tied(h)
     elif h.male:
         man(h, style, hat)
     else:
-        woman(h, style, hat)
+        ribbons = woman(h, style, hat)
     hair = h.object(f"{name}_hair", image, factors)
+    if ribbons:
+        rings = [p + np.array([np.cos(a) * 0.0105, np.sin(a) * 0.0105, z]) for p in ribbons for z in (-0.004, 0.004) for a in np.linspace(0, TAU, 10)]
+        extra.append(beads(f"{name}_ribbon_velvet", rings, 0.0050, look.get("ribbon", (0.45, 0.06, 0.05)), 0.7))
     if tie is not None:
         ring = [tie + np.array([np.cos(a) * 0.018, 0.004, np.sin(a) * 0.010]) for a in np.linspace(0, TAU, 16)]
         extra.append(beads(f"{name}_ribbon_velvet", ring, 0.0070, (0.05, 0.13, 0.35), 0.7))
@@ -341,13 +356,22 @@ def make(b, P, out, name, factors):
                 hit = surface.ray_cast(Vector(centre + d * 0.3), Vector(-d), 0.3)
                 if hit[0] is not None:
                     row[i] = centre + d * (0.3 - hit[3] + 0.0012)
-        net[1:-1] = (net[:-2] + net[2:] + 2 * net[1:-1]) / 4
+        # drawn even, then let down again until every cord lies on the hair and none runs under it
+        lay = np.linalg.norm(net - centre, axis=2)
+        smooth_ = lay.copy()
+        for _ in range(2):
+            smooth_[1:-1] = (smooth_[:-2] + smooth_[2:] + 2 * smooth_[1:-1]) / 4
+            smooth_[:, :-1] = (np.roll(smooth_[:, :-1], 1, 1) + np.roll(smooth_[:, :-1], -1, 1) + 2 * smooth_[:, :-1]) / 4
+            smooth_[:, -1] = smooth_[:, 0]
+        lay = np.maximum(smooth_, lay)
+        net = centre + norm(net - centre) * lay[..., None]
         for o in finery.pearl_net(name, net, centre, lambda V: scene.rigid("head", len(V))):
             scene.colour(o, 1.0)
             extra.append(o)
     if P.get("fur_locks"):
         fur, hold = P.pop("fur_locks")
-        extra.append(fur.object(f"{name}_fur_hair", image, hold, factors=factors))
+        pale = float(np.clip((np.mean(fur.c) - 0.12) / 0.25, 0, 1))
+        extra.append(fur.object(f"{name}_fur_hair", cards.pelt_sheet(out, name, pale), hold, factors=factors))
     if P.get("beard"):
         cut = beard.CUTS[P["beard"]]
         own = dict(look, **look.get("beard_look", {}))

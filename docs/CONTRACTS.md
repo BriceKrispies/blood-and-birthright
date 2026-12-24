@@ -43,7 +43,12 @@ Root manifests, `docs/PROGRESS.md` and everything else belong to the coordinator
   for phones, 2048 for a hero's face or costume. No Draco or meshopt compression.
 - Characters: at most 35k triangles for a hero, 23k for any other named person, 18k for a townsperson, 4k for a crowd LOD
   named `<name>_lod1`. Files: 3 MB for a hero, 2 MB for the rest. Hair and beards are layers of narrow locks and take the
-  difference; the whole folder stays under 40 MB.
+  difference; the whole folder stays under 45 MB (44.0 MB measured). Townsfolk and children are fetched only when one
+  of them first comes into sight, so they are no part of the opening download.
+  In the townsfolk's costumes the vertex alpha says how much of the dye chosen for that person a piece takes; fur, linen
+  and leather hold 0. An instance's tint is the dye, and its fourth part the colouring of hair and skin with the years.
+- Children have the bodies `child_boy` and `child_girl`, 1.30 m tall, scaled by age. Those younger than `cast::ABROAD`
+  stay indoors: they are named in families and the census but never stand about.
   Four weights per vertex, at most 80 bones.
 - Bones: `root pelvis spine1 spine2 chest neck head jaw eye_l eye_r`, and with `_l`/`_r`: `clavicle upperarm forearm hand
   thigh shin foot toe`, and fingers `thumb1..3 index1..3 middle1..3 ring1..3 little1..3`. Cloth bones: `cloak_*`, `skirt_*`.

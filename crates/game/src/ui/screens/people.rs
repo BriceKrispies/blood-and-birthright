@@ -84,7 +84,7 @@ pub fn at_spot(w: &World, spot: Spot) -> Vec<PersonId> {
     let mut principals = Vec::new();
     let mut others = Vec::new();
     for (&id, p) in &w.people {
-        if !p.alive || id == w.player || w.locate(id) != spot {
+        if !p.alive || id == w.player || w.locate(id) != spot || !crate::cast::abroad(w, id) {
             continue;
         }
         if id.0 < FIRST_RESIDENT || w.held_by_a_matter(id).is_some() {
