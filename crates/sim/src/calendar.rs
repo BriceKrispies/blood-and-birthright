@@ -73,6 +73,15 @@ impl Time {
     pub fn plus_minutes(self, m: i64) -> Self {
         Time(self.0 + m)
     }
+    pub fn plus_days(self, d: i64) -> Self {
+        Time(self.0 + d * Self::DAY)
+    }
+    pub fn hour(self) -> u32 {
+        self.minute_of_day() / 60
+    }
+    pub fn year(self) -> i32 {
+        self.date().year
+    }
 }
 impl std::fmt::Display for Date {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

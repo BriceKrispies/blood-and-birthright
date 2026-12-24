@@ -1,5 +1,5 @@
-use bb_sim::ids::{item::YSABEL_LETTER, person::*, place};
-use bb_sim::{Action, EventKind, Refusal, Stance, Time, World, save};
+use bb_sim::ids::{item::YSABEL_LETTER, person::*};
+use bb_sim::{Action, EventKind, Refusal, Spot, Stance, Time, World, save};
 
 fn take() -> Action {
     Action::TakeOfferedItem {
@@ -52,7 +52,7 @@ fn a_declined_letter_stays_with_ysabel() {
 #[test]
 fn nobody_takes_a_letter_from_another_town() {
     let mut w = World::new(1);
-    w.people.get_mut(&EDRIC).unwrap().place = place::OAKWOOD;
+    w.player_spot = Spot::Village;
     assert_eq!(w.check(EDRIC, &take()), Err(Refusal::NotTogether));
 }
 

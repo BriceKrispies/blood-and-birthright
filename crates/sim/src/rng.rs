@@ -20,6 +20,6 @@ impl Stream {
     /// Uniform in `0..n`.
     pub fn below(&mut self, n: u32) -> u32 {
         assert!(n > 0);
-        ((self.next_u64() >> 32) * n as u64 >> 32) as u32
+        (((self.next_u64() >> 32) * n as u64) >> 32) as u32
     }
 }
