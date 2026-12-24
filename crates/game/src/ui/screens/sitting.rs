@@ -287,11 +287,15 @@ fn strip(
     // Said outright, so the count is not taken for what was pledged.
     let third = (h - 6.0) / 3.0;
     let head = TextStyle::new(small, Face::Regular, theme::IVORY).align(Align::Center);
-    cx.label(Rect::new(x, r.min.y + 3.0, count_w, third), "Votes cast", head);
+    cx.label(
+        Rect::new(x, r.min.y + 3.0, count_w, third),
+        &format!("{VOTES_NEEDED} to elect"),
+        head,
+    );
     for (i, (name, n)) in [("Edric", edric), ("Rolf", rolf)].into_iter().enumerate() {
         let at = Rect::new(x, r.min.y + 3.0 + (i + 1) as f32 * third, count_w, third);
         let so_far = if n < VOTES_NEEDED {
-            format!("{name} {n} of {VOTES_NEEDED}")
+            format!("{name}: {n}")
         } else {
             format!("{name} {n}, elected")
         };
