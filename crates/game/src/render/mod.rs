@@ -260,7 +260,8 @@ struct FrameData {
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct Instance {
     pub transform: Mat4,
-    /// Colour multiplier, and in `w` how far a person has aged since they were painted, 0 to 1.
+    /// Colour multiplier, and in `w` how far a person has aged since they were painted, 0 to 1 (below 0: the vertex
+    /// colours are the thing's own, not shade painted into the set).
     pub tint: Vec4,
 }
 impl Instance {

@@ -127,7 +127,8 @@ fn place(v: VIn, skin: mat4x4f) -> VOut {
     o.normal.y += dot(o.normal.xz, WIND) * moved.w;
     o.tangent = vec4f((model * vec4f(v.tangent.xyz, 0.0)).xyz, v.tangent.w);
     o.uv = v.uv;
-    o.color = vec4f(v.color.rgb * v.tint.rgb, 1.0);
+    // Something set about in code may say with a tint below 0 that its colours are its own, not shade painted into the set.
+    o.color = vec4f(v.color.rgb * v.tint.rgb, select(1.0, 0.0, v.tint.w < 0.0));
     let hung = mat.motion.x > 0.5 && mat.motion.x < 4.5 && abs(mat.motion.x - 3.0) > 0.5;
     o.high = select(give - 1.0, 12.0, hung);
     o.years = 0.0;
@@ -359,7 +360,9 @@ fn person(world: vec3f, gn: vec3f, n: vec3f, along: vec3f, view: vec3f, albedo: 
     let to_fill = frame.eye.xyz + l * 1.6 - world;
     let fill_d = length(to_fill);
     let fill_l = to_fill / fill_d;
-    let fill = key * 0.13 * pow(clamp(1.0 - fill_d / 7.0, 0.0, 1.0), 1.5);
+    // After dark it is the lamp the player carries, a little softer on a face than on a wall.
+    let lamp = mix(vec3f(1.9, 1.15, 0.60), key * 0.13, smoothstep(0.0, 0.75, frame.ground_color.w));
+    let fill = lamp * pow(clamp(1.0 - fill_d / 7.0, 0.0, 1.0), 1.5);
     let back = normalize(vec3f(-l.x, 0.35, -l.z));
     let rim = pow(1.0 - nv, 2.5) * clamp(dot(n, back) * 0.7 + 0.4, 0.0, 1.0) * frame.sky_color.rgb * orm.r;
 

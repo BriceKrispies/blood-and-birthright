@@ -36,7 +36,12 @@ pub fn renderer(size: (u32, u32)) -> Renderer {
         pollster::block_on(instance.request_adapter(&Default::default())).expect("a graphics adapter");
     println!("{:?}", adapter.get_info().name);
     let (device, queue) = pollster::block_on(adapter.request_device(&Default::default())).unwrap();
-    Renderer::new(device, queue, FORMAT, size, Quality::DESKTOP)
+    let quality = match std::env::var("QUALITY").as_deref() {
+        Ok("phone") => Quality::PHONE,
+        Ok("browser") => Quality::BROWSER,
+        _ => Quality::DESKTOP,
+    };
+    Renderer::new(device, queue, FORMAT, size, quality)
 }
 
 pub fn save(r: &mut Renderer, size: (u32, u32), camera: &Camera, seconds: f32, path: &str) {
