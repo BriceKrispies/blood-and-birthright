@@ -177,6 +177,28 @@ def floor(mb, key, x0, x1, z0, z1, y=0.0, step=2.0, **kw):
     mb.mesh(key, verts, tris, normals=[(0, 1, 0)] * len(verts), **kw)
 
 
+def banks(mb, z_near, z_far, water, x0, x1, side=1, key="meadow"):
+    """A natural river bank running from x0 to x1: a wandering slope from the ground at z_near down into the
+    water toward z_far."""
+    n = max(2, int(abs(x1 - x0) / 3.0))
+    top, foot = [], []
+    for i in range(n + 1):
+        x = x0 + (x1 - x0) * i / n
+        away = min(1.0, abs(x - x0) / 9.0)
+        wob = (math.sin(x * 0.19) * 1.4 + math.sin(x * 0.53 + 1.0) * 0.6) * away
+        top.append((x, -0.006, z_near + side * wob))
+        foot.append((x, water - 0.6, z_near + side * (wob + 0.4 + (z_far - 0.4) * away)))
+    for i in range(n):
+        q = [top[i], foot[i], foot[i + 1], top[i + 1]]
+        if cross(sub(q[1], q[0]), sub(q[2], q[0]))[1] < 0:
+            q = q[::-1]
+        mb.face(key, q)
+        flat = [top[i], top[i + 1], (top[i + 1][0], -0.006, z_near - side * 3.2), (top[i][0], -0.006, z_near - side * 3.2)]
+        if cross(sub(flat[1], flat[0]), sub(flat[2], flat[0]))[1] < 0:
+            flat = flat[::-1]
+        mb.face("meadow", flat)
+
+
 def arch_points(s0, s1, spring, apex, n=8):
     """A pointed arch from (s0, spring) over to (s1, spring)."""
     hw = (s1 - s0) / 2

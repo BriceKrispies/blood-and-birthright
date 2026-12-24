@@ -596,6 +596,27 @@ def planks():
     emit("planks", alb, rings * 0.15 + fine * 0.1 - np.maximum(seam, butt) * 0.6, depth=3.0)
 
 
+def meadow():
+    """Autumn turf underfoot: short blades, worn patches and a few fallen leaves."""
+    n = 512
+    blades = noise(n, 191, 1.2, (5.0, 1.0))
+    fine = noise(n, 192, 0.6)
+    patch = noise(n, 193, 2.6)
+    dry = np.clip((noise(n, 194, 2.2) - 0.45) * 2.6, 0, 1)[..., None]
+    alb = np.array([0.27, 0.30, 0.11]) * (1 - dry) + np.array([0.46, 0.37, 0.15]) * dry
+    alb = alb * ((0.7 + 0.6 * blades) * (0.85 + 0.3 * fine) * (0.85 + 0.3 * patch))[..., None]
+    img = _img(alb)
+    d = ImageDraw.Draw(img)
+    rng = rng_for(195)
+    for _ in range(170):
+        x, y = rng.uniform(8, n - 8), rng.uniform(8, n - 8)
+        r, a = rng.uniform(3.5, 7.0), rng.uniform(0, 6.3)
+        col = [(150, 74, 20), (168, 118, 30), (128, 52, 18), (120, 92, 40)][int(rng.integers(4))]
+        d.polygon([(x + r * math.cos(a + k * math.pi / 2) * (1.0 if k % 2 == 0 else 0.5),
+                    y + r * math.sin(a + k * math.pi / 2) * (1.0 if k % 2 == 0 else 0.5)) for k in range(4)], fill=col)
+    emit("meadow", np.asarray(img).astype(float) / 255.0, blades * 0.3 + fine * 0.2, depth=3.0)
+
+
 def oak():
     """Planed oak for furniture: long grain and no joints, so that small parts do not look tiled."""
     n = 512
@@ -706,6 +727,7 @@ def build_all():
     banners()
     foliage()
     planks()
+    meadow()
     oak()
     thatch()
     dirt()
