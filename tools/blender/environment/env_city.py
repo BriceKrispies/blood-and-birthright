@@ -19,8 +19,7 @@ DECK = 4.4
 HOUSES = [
     (-1.9, -21.6, 0.0, 4.6, 4.6, 2, True, "roof"),
     (-7.3, -19.4, 0.12, 5.2, 5.4, 3, True, "roof"),
-    (-13.4, -17.0, 0.3, 5.6, 5.6, 2, False, "slate"),
-    (-19.0, -12.4, 0.75, 5.2, 5.6, 3, True, "roof"),
+    (-14.2, -16.8, 0.3, 4.0, 4.6, 2, False, "slate"),
     (-20.6, -4.6, 1.57, 6.4, 5.4, 2, False, "roof"),
     (-20.4, 3.0, 1.57, 5.6, 5.2, 3, True, "slate"),
     (-14.2, 9.4, 2.9, 6.0, 5.4, 2, True, "roof"),
@@ -381,8 +380,10 @@ def river_and_bridge(mb):
     for x0, x1, z in ((HEADS[0] + 1.0, QUAY_STEP_X - 1.0, QUAY_LEFT + 0.35), (QUAY_STEP_X, 30.0, QUAY_RIGHT + 0.35)):
         x = x0
         while x <= x1:
-            mb.box("stone_old", (x, SQUARE_Y + 0.35, z), 0.26, 0.7, 0.26, bevel=0.05)
-            if x + 2.4 <= x1:
+            stairs = x0 == QUAY_STEP_X and 5.0 < x + 1.2 < 9.6  # the river stairs leave the edge here
+            if not (stairs and x > 5.0):
+                mb.box("stone_old", (x, SQUARE_Y + 0.35, z), 0.26, 0.7, 0.26, bevel=0.05)
+            if x + 2.4 <= x1 and not stairs:
                 pts = [(x + 2.4 * i / 6, SQUARE_Y + 0.6 - 0.22 * math.sin(math.pi * i / 6), z) for i in range(7)]
                 mb.sweep("iron", pts, [(-0.02, -0.02), (0.02, -0.02), (0.02, 0.02), (-0.02, 0.02)], (0, 1, 0))
             x += 2.4

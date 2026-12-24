@@ -1,0 +1,285 @@
+"""Goldacre: reaped fields full of stooks, the tower mill on its rise, the great barn that holds the grain
+reserve with its raised granary, and the tenants' thatched farms round their yard."""
+import math
+import random
+
+from env_common import MB, add, sub, mul, norm
+import env_place as E
+import env_country as R
+
+SKY = "open"
+
+
+def windmill(P, mb):
+    cx, cz = 1.0, -27.0
+    R.hill(mb, cx, cz - 1.5, 12.0, 1.4, seed=3)
+    mb.shade = lambda p, n: 0.74 + 0.26 * min(1.0, max(0.0, p[1] / 6.0)) * (0.93 + 0.07 * math.sin(p[0] * 1.3 + p[1]))
+    mb.lathe("stone", (cx, 0, cz), [(4.3, -0.2), (4.0, 2.0), (3.15, 11.0), (3.35, 11.3)], seg=16, cap=False)
+    mb.shade = None
+    mb.lathe("planks", (cx, 11.3, cz), [(3.5, 0.0), (3.0, 1.4), (1.8, 2.9), (0.0, 3.7)], seg=16, cap=False)
+    mb.lathe("iron", (cx, 15.0, cz), [(0.1, 0.0), (0.02, 0.8)], seg=6, cap=False)
+    # door and windows toward the yard
+    E.plank_door(mb, cx, 0.1, cz + 4.22, 1.3, 2.3)
+    mb.box("oak", (cx, 2.55, cz + 4.12), 1.8, 0.24, 0.4, bevel=0.05)
+    for y in (4.6, 8.0):
+        mb.box("window", (cx + 1.5, y, cz + 3.75 - 0.09 * y + 0.04), 0.55, 0.75, 0.3)
+        mb.box("trim", (cx + 1.5, y - 0.46, cz + 3.85 - 0.09 * y), 0.8, 0.14, 0.4, bevel=0.03)
+    # the sails: four lattices on their whips, set square to each other and turned a little
+    hub = (cx, 11.6, cz + 4.2)
+    E.beam(mb, "oak", (cx, 11.6, cz + 2.4), hub, 0.22, caps=True)
+    mb.lathe("iron", (hub[0], hub[1] - 0.3, hub[2] + 0.12), [(0.0, 0.0), (0.3, 0.3), (0.0, 0.6)], seg=8)
+    for k in range(4):
+        a = math.radians(32 + 90 * k)
+        d = (math.cos(a), math.sin(a), 0.0)
+        s = (-d[1], d[0], 0.0)
+
+        def at(r, w, dz=0.12, d=d, s=s):
+            return (hub[0] + d[0] * r + s[0] * w, hub[1] + d[1] * r + s[1] * w, hub[2] + dz)
+
+        E.beam(mb, "oak", at(0.0, 0.0), at(8.6, 0.0), 0.09, caps=True)
+        for w in (0.75, 1.5):
+            E.beam(mb, "planks", at(1.8, w), at(8.5, w), 0.035, caps=True)
+        r = 1.8
+        while r <= 8.51:
+            E.beam(mb, "planks", at(r, 0.0), at(r, 1.5), 0.035, caps=True)
+            r += 0.74
+        cloth = [at(2.6, 0.08, 0.08), at(7.7, 0.08, 0.08), at(7.7, 1.42, 0.08), at(2.6, 1.42, 0.08)]
+        if k % 2 == 0:
+            mb.face("cloth", cloth, tint=(0.93, 0.88, 0.74))
+    for i in range(3):
+        E.sack(mb, cx - 2.2 - 0.55 * i, 0.0, cz + 5.2 + 0.2 * (i % 2), 0.95)
+    P.block_round(cx, cz, 4.3, 0.0, 4.0)
+    P.block(cx - 2.75, cz + 5.3, 1.8, 0.8, 0.0, 0.8)
+
+
+def barn(P, mb, sacks):
+    """The reserve: a long boarded barn under thatch, its great doors open to the south."""
+    x0, x1, z0, z1 = 8.0, 21.0, -17.0, -8.0
+    H_ = 3.6
+    E.floor(mb, "planks", x0, x1, z0, z1, 0.02, 1.3)
+    door = E.Opening(4.5, 8.5, 0.0, 3.2, frame="oak")
+    E.wall(P, mb, (x0, z1), (x1, z1), H_, 0.3, "planks", [door], face_key="oak")
+    E.wall(P, mb, (x1, z0), (x0, z0), H_, 0.3, "planks",
+           [E.Opening(s, s + 0.5, 1.9, 2.9, frame="oak") for s in (2.5, 10.0)], face_key="oak")
+    for a, b in (((x0, z0), (x0, z1)), ((x1, z1), (x1, z0))):
+        E.wall(P, mb, a, b, H_, 0.3, "planks", [E.Opening(4.2, 4.8, 1.9, 2.9, frame="oak")], face_key="oak")
+    for x in (x0, x0 + 4.3, x0 + 8.7, x1):
+        for z in (z0, z1):
+            mb.box("oak", (x, H_ / 2, z), 0.34, H_, 0.42, bevel=0.05)
+    mb.box("stone_old", ((x0 + x1) / 2, 0.14, z0 - 0.1), x1 - x0 + 0.5, 0.3, 0.3, bevel=0.05)
+    for sg in (-1, 1):  # the leaves thrown open
+        x = (x0 + 6.5) + sg * 2.15
+        E.plank_door(mb, x + sg * 0.55, 0.02, z1 + 0.95, 1.9, 3.1, yaw=math.radians(90 - sg * 55), key="planks")
+        P.block(x + sg * 0.55, z1 + 0.95, 1.2, 1.6, 0.0, 2.0)
+    mb.push(((x0 + x1) / 2, 0, (z0 + z1) / 2), math.pi / 2)
+    E.pitched_roof(mb, z1 - z0, x1 - x0, H_, 4.2, "thatch", over=0.6, gable_key="planks")
+    mb.pop()
+    for x in (x0 + 4.3, x0 + 8.7):
+        mb.box("oak", (x, H_ - 0.1, (z0 + z1) / 2), 0.24, 0.3, z1 - z0, bevel=0.04)
+        E.beam(mb, "oak", (x, H_, (z0 + z1) / 2), (x, H_ + 4.0, (z0 + z1) / 2), 0.1)
+    P.walk(x0, x1, z0, z1 + 0.5, 0.02, "barn")
+    # the reserve itself: bins, heaps of sacks, the steelyard
+    rng = random.Random(6)
+    for cx, cz, n in ((9.5, -15.6, 14), (19.4, -15.4, 16), (19.6, -10.0, 8), (13.2, -16.0, 9)):
+        for i in range(n):
+            col, row = i % 4, i // 4
+            P.put(sacks, (cx - 0.82 + 0.55 * col + 0.14 * (row % 2), 0.02 + 0.46 * (row % 3 > 1),
+                          cz - 0.3 + 0.5 * (row % 2)), rng.uniform(0, 360))
+        P.block(cx, cz, 2.3, 1.3, 0.0, 1.1)
+    for i, x in enumerate((15.6, 17.0)):
+        mb.box("planks", (x, 0.6, -16.2), 1.3, 1.16, 1.1, bevel=0.03)
+        mb.box("oak", (x, 1.21, -16.2), 1.4, 0.08, 1.2, bevel=0.02)
+        P.block(x, -16.2, 1.45, 1.25, 0.0, 1.3)
+    mb.box("oak", (9.0, 1.2, -10.0), 0.18, 2.4, 0.18, bevel=0.03)
+    E.beam(mb, "iron", (8.9, 2.3, -10.0), (10.4, 2.45, -10.0), 0.025, caps=True)
+    for x, drop in ((10.35, 0.9), (9.3, 0.5)):
+        E.beam(mb, "iron", (x, 2.43, -10.0), (x, 2.43 - drop, -10.0), 0.008)
+        mb.lathe("iron", (x, 2.3 - drop, -10.0), [(0.0, 0.0), (0.16, 0.02), (0.18, 0.12)], seg=12, cap=False)
+    P.block(9.0, -10.0, 0.3, 0.3)
+    E.table(mb, 10.4, 0.02, -12.6, 1.3, 0.75)
+    mb.box("paint", (10.35, 0.83, -12.6), 0.34, 0.04, 0.46, tint=(0.86, 0.78, 0.58), bevel=0.008)
+    E.candle(mb, 10.85, 0.8, -12.4, 0.16)
+    P.block(10.4, -12.6, 1.35, 0.8, 0.0, 0.9)
+    E.lantern(mb, 14.5, 2.55, -12.5)
+    E.beam(mb, "iron", (14.5, 3.02, -12.5), (14.5, 3.6, -12.5), 0.01)
+    # the granary on its staddle stones, out of reach of rats
+    gx, gz = 22.5, -1.0
+    for dx in (-1.5, 0.0, 1.5):
+        for dz in (-1.2, 1.2):
+            mb.lathe("stone_old", (gx + dx, 0, gz + dz), [(0.22, 0.0), (0.14, 0.62), (0.42, 0.72), (0.34, 0.9)], seg=10)
+    mb.box("oak", (gx, 1.0, gz), 3.7, 0.2, 3.1, bevel=0.04)
+    mb.box("planks", (gx, 2.1, gz), 3.4, 2.0, 2.8, bevel=0.03)
+    for dx in (-1.7, -0.6, 0.6, 1.7):
+        for dz in (-1.4, 1.4):
+            mb.box("oak", (gx + dx, 2.1, gz + dz), 0.13, 2.0, 0.13)
+    E.plank_door(mb, gx - 1.75, 1.1, gz, 0.85, 1.6, yaw=math.pi / 2)
+    mb.push((gx, 0, gz), math.pi / 2)
+    E.pitched_roof(mb, 2.8, 3.4, 3.1, 1.6, "thatch", over=0.4, gable_key="planks")
+    mb.pop()
+    for i in range(3):
+        mb.box("stone", (gx - 2.3 - 0.36 * i, 0.72 - 0.26 * i, gz), 0.36, 0.14 + 0.01, 0.9, bevel=0.03)
+        mb.box("stone_old", (gx - 2.3 - 0.36 * i, (0.65 - 0.26 * i) / 2, gz), 0.3, 0.65 - 0.26 * i, 0.6, bevel=0.03)
+    P.block(gx - 0.7, gz, 5.3, 3.1, 0.0, 3.0)
+
+
+def farms(P, mb):
+    for i, (x, z, w, d, yaw) in enumerate(((-19.0, -7.0, 4.4, 5.2, 0.55), (-9.0, -11.0, 4.0, 4.6, -0.1),
+                                           (-21.5, 14.0, 4.2, 5.0, 2.2), (-13.0, 19.5, 3.8, 4.4, math.pi + 0.2))):
+        E.cottage(P, mb, x, z, w, d, yaw, roof="thatch", seed=70 + i)
+    # the yard: well, cart, woodstack, pig pen
+    wx, wz = -15.5, 0.0
+    mb.lathe("stone_old", (wx, 0, wz), [(0.85, 0.0), (0.85, 0.75), (0.95, 0.82), (0.95, 0.92), (0.6, 0.92),
+                                        (0.6, 0.1)], seg=14, cap=False)
+    mb.lathe("window", (wx, 0, wz), [(0.6, 0.1), (0.0, 0.1)], seg=14, cap=False)
+    for sg in (-1, 1):
+        mb.box("oak", (wx + sg * 0.8, 1.3, wz), 0.12, 1.6, 0.12, bevel=0.02)
+    E.beam(mb, "oak", (wx - 0.95, 2.05, wz), (wx + 0.95, 2.05, wz), 0.06, caps=True)
+    E.beam(mb, "bark", (wx, 2.05, wz), (wx, 1.35, wz), 0.012)
+    E.barrel(mb, wx, 1.05, wz, 0.17, 0.3)
+    P.block_round(wx, wz, 0.95, 0.0, 1.0)
+    E.cart(mb, -8.5, 0.0, -2.8, 0.9, "sacks")
+    P.block(-8.5, -2.8, 2.2, 2.2, 0.0, 1.2)
+    for a, b in (((-25.5, 4.6), (-21.0, 4.8)), ((-21.0, 4.8), (-20.6, 8.6)), ((-20.6, 8.6), (-25.5, 8.6))):
+        E.fence(P, mb, a, b)
+    mb.box("oak", (-23.0, 0.2, 6.0), 1.4, 0.3, 0.4, bevel=0.04)
+    mb.box("thatch", (-24.3, 0.12, 7.4), 1.6, 0.24, 1.8, bevel=0.1)
+    for x, z in ((-6.4, -7.6), (-6.0, -6.9)):
+        E.barrel(mb, x, 0.0, z)
+        P.block(x, z, 0.7, 0.7, 0.0, 0.9)
+    # the threshing floor with its flails
+    for i in range(24):
+        a, b = 2 * math.pi * i / 24, 2 * math.pi * (i + 1) / 24
+        mb.face("flag", [(-1.5, 0.02, 1.5), (-1.5 + 3.0 * math.cos(b), 0.02, 1.5 + 3.0 * math.sin(b)),
+                         (-1.5 + 3.0 * math.cos(a), 0.02, 1.5 + 3.0 * math.sin(a))], tint=(0.66, 0.58, 0.45))
+    for i in range(70):
+        x, z = -1.5 + mb.rng.gauss(0, 1.0), 1.5 + mb.rng.gauss(0, 0.8)
+        a = mb.rng.uniform(0, 6.3)
+        E.beam(mb, "thatch", (x, 0.04, z), (x + 0.45 * math.cos(a), 0.05, z + 0.45 * math.sin(a)), 0.012)
+    for x, z, a in ((-0.6, 2.4, 0.4), (-2.6, 1.0, 2.0)):
+        E.beam(mb, "oak", (x, 0.05, z), (x + math.cos(a) * 1.3, 0.07, z + math.sin(a) * 1.3), 0.025, caps=True)
+        E.beam(mb, "planks", (x, 0.07, z - 0.1), (x + math.sin(a) * 0.7, 0.07, z - math.cos(a) * 0.7), 0.035, caps=True)
+
+
+def stook_asset(P):
+    """Six sheaves leaned together, each tied at the waist, ears outward at the top."""
+    mb = P.asset("stook")
+    for k in range(6):
+        a = 2 * math.pi * k / 6
+        foot = (0.34 * math.cos(a), 0.0, 0.34 * math.sin(a))
+        waist = (0.14 * math.cos(a), 0.62, 0.14 * math.sin(a))
+        head = (0.07 * math.cos(a + 0.5), 1.0, 0.07 * math.sin(a + 0.5))
+        for p, q, r0, r1 in ((foot, waist, 0.15, 0.07), (waist, head, 0.07, 0.16)):
+            d = norm(sub(q, p))
+            u = norm((-d[2], 0.0, d[0])) if abs(d[0]) + abs(d[2]) > 1e-3 else (1, 0, 0)
+            v = (d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0])
+            ring = [(math.cos(2 * math.pi * i / 6), math.sin(2 * math.pi * i / 6)) for i in range(7)]
+            for i in range(6):
+                quad = [add(p, add(mul(u, ring[i][0] * r0), mul(v, ring[i][1] * r0))),
+                        add(p, add(mul(u, ring[i + 1][0] * r0), mul(v, ring[i + 1][1] * r0))),
+                        add(q, add(mul(u, ring[i + 1][0] * r1), mul(v, ring[i + 1][1] * r1))),
+                        add(q, add(mul(u, ring[i][0] * r1), mul(v, ring[i][1] * r1)))]
+                mb.face("thatch", quad[::-1], uvs=None)
+        tip = (head[0] * 1.5, 1.18, head[2] * 1.5)
+        for i in range(6):
+            p0 = add(head, (0.16 * math.cos(2 * math.pi * i / 6), 0.0, 0.16 * math.sin(2 * math.pi * i / 6)))
+            p1 = add(head, (0.16 * math.cos(2 * math.pi * (i + 1) / 6), 0.0, 0.16 * math.sin(2 * math.pi * (i + 1) / 6)))
+            mb.face("thatch", [p0, tip, p1])
+        mb.sweep("planks", [sub(waist, (0.06, 0, 0)), add(waist, (0.06, 0, 0))],
+                 [(-0.02, -0.075), (0.02, -0.075), (0.02, 0.075), (-0.02, 0.075)], (0, 1, 0))
+    return mb
+
+
+def fields(P, mb):
+    rng = random.Random(15)
+    E.shade_ground(mb, 0.78, 1.0, 0.2)
+    for x0, x1, z0, z1 in ((3.0, 27.0, 6.0, 30.0), (30.0, 80.0, -20.0, 30.0), (-70.0, -30.0, -44.0, -16.0),
+                           (30.0, 76.0, -70.0, -26.0), (-70.0, -30.0, 14.0, 60.0), (3.0, 60.0, 34.0, 76.0)):
+        E.floor(mb, "field", x0, x1, z0, z1, 0.012, 4.0)
+    mb.shade = None
+    stook = stook_asset(P)
+    for i in range(5):
+        for j in range(5):
+            x, z = 6.0 + 4.6 * i + rng.uniform(-0.5, 0.5), 9.0 + 4.4 * j + rng.uniform(-0.5, 0.5)
+            P.put(stook, (x, 0.0, z), rng.uniform(0, 360))
+            if x < 26.0 and z < 27.0:
+                P.block(x, z, 0.7, 0.7, 0.0, 1.0)
+    for _ in range(90):
+        x0, x1, z0, z1 = ((31.0, 74.0, -18.0, 28.0), (-68.0, -32.0, 16.0, 56.0), (32.0, 72.0, -66.0, -30.0))[rng.randrange(3)]
+        P.put(stook, (rng.uniform(x0, x1), 0.0, rng.uniform(z0, z1)), rng.uniform(0, 360))
+    for x, z in ((-28.0, -20.0), (-33.0, -10.0), (29.0, 10.0)):  # ricks
+        mb.lathe("thatch", (x, 0, z), [(2.2, 0.0), (2.5, 1.8), (2.3, 2.3), (0.0, 4.4)], seg=14, cap=False)
+    for a, b in (((3.0, 5.4), (27.0, 5.4)), ((3.0, 8.4), (3.0, 27.0))):
+        E.fence(P, mb, a, b)
+
+
+def land(P, mb):
+    E.shade_ground(mb, 0.74, 1.0, 0.17)
+    E.floor(mb, "meadow", -40.0, 40.0, -40.0, 40.0, 0.0, 3.0)
+    for x0, x1, z0, z1 in ((-150.0, -40.0, -150.0, 150.0), (40.0, 150.0, -150.0, 150.0), (-40.0, 40.0, -150.0, -40.0),
+                           (-40.0, 40.0, 40.0, 150.0)):
+        E.floor(mb, "meadow", x0, x1, z0, z1, -0.004, 14.0)
+    R.road(mb, [(-70.0, 3.0), (-40.0, 4.5), (-18.0, 2.5), (-6.0, 4.0), (-1.5, 1.5)], 3.0)
+    R.road(mb, [(-6.0, 4.0), (-5.0, 14.0), (-6.0, 30.0), (-10.0, 80.0)], 2.8, 0.01)
+    R.road(mb, [(-1.5, 1.5), (6.0, -1.0), (14.5, -5.5), (14.5, -8.0)], 2.6, 0.009)
+    R.road(mb, [(-1.5, 1.5), (0.5, -10.0), (1.0, -22.5)], 2.0, 0.011)
+    mb.shade = None
+    for x, z, r, h, s in ((-95.0, -110.0, 55.0, 17.0, 1), (10.0, -135.0, 70.0, 22.0, 2), (105.0, -90.0, 60.0, 19.0, 4),
+                          (-125.0, 30.0, 55.0, 14.0, 5), (115.0, 60.0, 60.0, 16.0, 6), (0.0, 135.0, 80.0, 15.0, 7)):
+        R.hill(mb, x, z, r, h, tint=(0.95, 0.9, 0.75), seed=s)
+    rng = random.Random(23)
+    for _ in range(170):
+        a, r = rng.uniform(0, 2 * math.pi), rng.uniform(62.0, 120.0)
+        x, z = r * math.cos(a), r * math.sin(a)
+        P.put("grove", (x, -0.4, z), rng.uniform(0, 360))
+    for x, z in ((-29.0, -2.0), (-31.0, 24.0), (-2.0, 30.0), (30.0, -12.0), (26.0, -30.0), (-15.0, -24.0),
+                 (-34.0, -30.0), (31.0, 34.0)):
+        P.put("tree_a", (x, -0.1, z), rng.uniform(0, 360))
+        P.block(x, z, 0.8, 0.8)
+    for x in (-30.0, -24.0, -18.0):  # hedge along the north of the yard
+        E.fence(P, mb, (x, -20.0), (x + 4.5, -20.2))
+
+
+def build(P):
+    mb = P.mb("mill")
+    windmill(P, mb)
+    sacks = P.asset("sack")
+    E.sack(sacks, 0.0, 0.0, 0.0)
+    barn(P, P.mb("barn"), sacks)
+    farms(P, P.mb("farms"))
+    fields(P, P.mb("fields"))
+    mb = P.mb("land")
+    land(P, mb)
+    P.walk(-28.0, 28.0, -23.0, 30.0, 0.0, "land")
+    E.fingerpost(P, mb, -4.0, 6.6, (-90.0, 0.0, 90.0))
+    # the two roads out, each through a field gate
+    for (x, z, yaw) in ((-27.0, 3.6, math.pi / 2), (-6.0, 27.2, 0.0)):
+        mb.push((x, 0, z), yaw)
+        for sg in (-1, 1):
+            mb.box("oak", (sg * 2.0, 1.0, 0), 0.26, 2.0, 0.26, bevel=0.05)
+            mb.lathe("oak", (sg * 2.0, 2.0, 0), [(0.18, 0.0), (0.0, 0.24)], seg=4, smooth=False, phase=math.pi / 4)
+        mb.pop()
+        side = (0.0, 2.0) if yaw else (2.0, 0.0)
+        for sg in (-1, 1):
+            a = (x + sg * side[0], z + sg * side[1])
+            P.block(a[0], a[1], 0.3, 0.3)
+            E.fence(P, mb, a, (x + sg * side[0] * 5.5, z + sg * side[1] * 5.5))
+    for (x, z) in ((-27.0, 1.6), (-4.0, 27.2)):
+        swing = math.radians(20) if x < -20 else math.radians(100)
+        mb.push((x, 0, z), swing)
+        for y in (0.35, 0.65, 0.95):
+            mb.box("planks", (1.45, y, 0), 2.9, 0.09, 0.05)
+        mb.box("oak", (2.9, 0.65, 0), 0.09, 0.8, 0.09)
+        mb.box("planks", (1.45, 0.65, 0), 2.95, 0.07, 0.04, rz=0.2)
+        mb.pop()
+    P.block(-25.6, 1.0, 2.8, 1.1, 0.0, 1.1)
+    P.block(-4.3, 25.8, 0.7, 2.9, 0.0, 1.1)
+    P.exit("Keep", (-25.0, 0.0, 3.4), 1.5)
+    P.exit("Village", (-6.0, 0.0, 25.0), 1.5)
+    F = (-13.0, 3.0)
+    P.spot("Farms", (-9.0, 0.0, 4.6, -16.0, 1.0),
+           [(-12.0, 0.0, 2.0, *F), (-14.2, 0.0, 3.6, *F), (-12.4, 0.0, -3.0, *F), (-16.6, 0.0, 10.4, *F),
+            (-11.4, 0.0, 11.0, *F), (-17.2, 0.0, -1.8, -15.5, 0.0)])
+    G = (14.0, -10.0)
+    P.spot("GrainStores", (12.0, 0.0, -2.0, 14.5, -10.0),
+           [(12.6, 0.02, -10.6, *G), (16.4, 0.02, -10.2, *G), (14.5, 0.02, -13.4, *G), (17.2, 0.02, -12.8, *G),
+            (17.4, 0.0, -4.0, *G), (10.0, 0.0, -5.4, *G)])

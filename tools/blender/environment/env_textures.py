@@ -577,6 +577,132 @@ def foliage():
                                                                       optimize=True)
 
 
+def planks():
+    """Oak boards, mid brown, five to the tile."""
+    n = 512
+    rng = rng_for(131)
+    yy, xx = np.mgrid[0:n, 0:n]
+    g = noise(n, 132, 2.3, (1.0, 14.0))
+    fine = noise(n, 133, 1.0, (1.0, 4.0))
+    bw = n / 5.0
+    col = (xx // bw).astype(int) % 5
+    tone = rng.uniform(0.86, 1.14, 5)[col]
+    seam = np.clip(2.0 - np.minimum(xx % bw, bw - xx % bw), 0, 1)
+    ends = rng.integers(0, n, 5)[col]
+    butt = np.clip(2.0 - np.abs(((yy - ends) % n) - n / 2), 0, 1)
+    rings = 0.5 + 0.5 * np.sin(g * 34.0)
+    alb = np.array([0.47, 0.31, 0.17]) * (tone * (0.91 + 0.14 * rings) * (0.88 + 0.24 * fine))[..., None]
+    alb = alb * (1 - 0.45 * np.maximum(seam, butt))[..., None]
+    emit("planks", alb, rings * 0.15 + fine * 0.1 - np.maximum(seam, butt) * 0.6, depth=3.0)
+
+
+def meadow():
+    """Autumn turf underfoot: short blades, worn patches and a few fallen leaves."""
+    n = 512
+    blades = noise(n, 191, 1.2, (5.0, 1.0))
+    fine = noise(n, 192, 0.6)
+    patch = noise(n, 193, 2.6)
+    dry = np.clip((noise(n, 194, 2.2) - 0.45) * 2.6, 0, 1)[..., None]
+    alb = np.array([0.27, 0.30, 0.11]) * (1 - dry) + np.array([0.46, 0.37, 0.15]) * dry
+    alb = alb * ((0.7 + 0.6 * blades) * (0.85 + 0.3 * fine) * (0.85 + 0.3 * patch))[..., None]
+    img = _img(alb)
+    d = ImageDraw.Draw(img)
+    rng = rng_for(195)
+    for _ in range(170):
+        x, y = rng.uniform(8, n - 8), rng.uniform(8, n - 8)
+        r, a = rng.uniform(3.5, 7.0), rng.uniform(0, 6.3)
+        col = [(150, 74, 20), (168, 118, 30), (128, 52, 18), (120, 92, 40)][int(rng.integers(4))]
+        d.polygon([(x + r * math.cos(a + k * math.pi / 2) * (1.0 if k % 2 == 0 else 0.5),
+                    y + r * math.sin(a + k * math.pi / 2) * (1.0 if k % 2 == 0 else 0.5)) for k in range(4)], fill=col)
+    emit("meadow", np.asarray(img).astype(float) / 255.0, blades * 0.3 + fine * 0.2, depth=3.0)
+
+
+def oak():
+    """Planed oak for furniture: long grain and no joints, so that small parts do not look tiled."""
+    n = 512
+    g = noise(n, 135, 2.5, (12.0, 1.0))
+    fine = noise(n, 136, 1.1, (6.0, 1.0))
+    broad = noise(n, 137, 2.8)
+    rings = 0.5 + 0.5 * np.sin(g * 30.0)
+    alb = np.array([0.46, 0.29, 0.155]) * ((0.95 + 0.08 * rings) * (0.9 + 0.2 * fine) * (0.9 + 0.2 * broad))[..., None]
+    emit("oak", alb, rings * 0.2 + fine * 0.2, depth=2.5)
+
+
+def thatch():
+    n = 512
+    straw = noise(n, 141, 1.6, (1.0, 9.0))
+    clump = noise(n, 142, 2.4)
+    yy, _ = np.mgrid[0:n, 0:n]
+    lap = ((yy + clump * 30) % 128) / 128.0
+    alb = np.array([0.62, 0.47, 0.22]) * (0.55 + 0.75 * straw)[..., None] * (0.82 + 0.3 * clump)[..., None]
+    alb = alb * (1 - 0.3 * np.clip((lap - 0.82) * 6, 0, 1))[..., None]
+    emit("thatch", alb, straw * 0.6 + lap * 0.4, depth=5.0)
+
+
+def dirt():
+    n = 512
+    mott = noise(n, 151, 2.4)
+    fine = noise(n, 152, 0.8)
+    stones = np.clip((noise(n, 153, 1.4) - 0.7) * 7, 0, 1)
+    alb = np.array([0.40, 0.31, 0.20]) * (0.75 + 0.5 * mott)[..., None] * (0.85 + 0.3 * fine)[..., None]
+    alb = alb * (1 - stones[..., None]) + np.array([0.52, 0.47, 0.38]) * stones[..., None]
+    emit("dirt", alb, mott * 0.2 + stones * 0.4 + fine * 0.1, depth=4.0)
+
+
+def field():
+    """Reaped ground: drills of pale stubble over dark earth, eight to the tile."""
+    n = 512
+    yy, xx = np.mgrid[0:n, 0:n]
+    wob = noise(n, 161, 2.5) * 14
+    drill = 0.5 + 0.5 * np.cos((xx + wob) * math.pi * 2 * 8 / n)
+    tuft = noise(n, 162, 0.9, (1.0, 3.0))
+    patch = noise(n, 163, 2.6)
+    straw = np.clip((drill - 0.45) * 2.2 + (tuft - 0.5) * 1.6, 0, 1)[..., None]
+    alb = np.array([0.42, 0.31, 0.16]) * (1 - straw) + np.array([0.66, 0.52, 0.25]) * straw
+    alb = alb * (0.8 + 0.4 * patch)[..., None]
+    emit("field", alb, straw[..., 0] * 0.5 + tuft * 0.2, depth=4.0)
+
+
+def glass():
+    """Small leaded quarries of greenish white glass, lit from outside."""
+    n = 512
+    yy, xx = np.mgrid[0:n, 0:n]
+    u = (xx + yy * 0.5) * 6 / n
+    v = (xx - yy * 0.5) * 6 / n
+    lead = np.clip(1.6 - np.minimum(np.abs(u - np.round(u)), np.abs(v - np.round(v))) * 40, 0, 1)
+    pane = (np.floor(u) * 7 + np.floor(v) * 13).astype(int) % 11
+    tone = rng_for(171).uniform(0.82, 1.08, 11)[pane]
+    alb = np.array([0.80, 0.82, 0.70]) * (tone * (0.9 + 0.2 * noise(n, 172, 2.0)))[..., None]
+    alb = alb * (1 - lead[..., None]) + np.array([0.10, 0.09, 0.08]) * lead[..., None]
+    save(np.clip(alb, 0, 1), "glass_albedo.jpg")
+
+
+def inlay():
+    """The council table seen from above: dark walnut, a ring of gilt oak leaves and the Vale heron."""
+    n = 1024
+    g = noise(n, 181, 2.4, (10.0, 1.0))
+    alb = np.array([0.30, 0.17, 0.09]) * (0.8 + 0.3 * (0.5 + 0.5 * np.sin(g * 30)))[..., None]
+    a = Art(n, n)
+    for r, w in ((47.0, 1.0), (44.0, 0.45), (25.0, 0.5)):
+        for i in range(600):
+            t = 2 * math.pi * i / 600
+            a.disc((50 + r * math.cos(t), 50 + r * math.sin(t)), w)
+    for i in range(36):
+        t = 2 * math.pi * i / 36
+        r = 34.5 + 1.6 * math.sin(i * 2.1)
+        base = (50 + r * math.cos(t), 50 + r * math.sin(t))
+        for sg in (-1, 1):
+            a.leaf(base, t + math.pi / 2 + sg * 0.75, 8.0, 3.8)
+        a.stroke([base, (50 + 34.5 * math.cos(t + 0.17), 50 + 34.5 * math.sin(t + 0.17))], 0.8, 0.8)
+    gold = a.mask((n, n))[..., None]
+    b = Art(n, n, scale=n / 100.0 * 0.34, off=(n * 0.335, n * 0.27))
+    heron(b)
+    bird = b.mask((n, n))[..., None]
+    alb = alb * (1 - gold) + np.array([0.72, 0.52, 0.22]) * gold
+    alb = alb * (1 - bird) + np.array([0.82, 0.72, 0.46]) * bird
+    emit("inlay", alb, (gold + bird)[..., 0] * 0.25, depth=2.0, size=512)
+
+
 def build_all():
     os.makedirs(TEX_DIR, exist_ok=True)
     for f in os.listdir(TEX_DIR):
@@ -600,6 +726,14 @@ def build_all():
     windows()
     banners()
     foliage()
+    planks()
+    meadow()
+    oak()
+    thatch()
+    dirt()
+    field()
+    glass()
+    inlay()
 
 
 if __name__ == "__main__":
