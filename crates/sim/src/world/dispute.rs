@@ -950,6 +950,123 @@ impl World {
         out
     }
 
+    /// What those at the table say once Hugh has named the seal he means to set. Holt answers for his price, the
+    /// house through whoever speaks for it, and one witness who has spoken, each as they are and as the bridge
+    /// now stands. Every line rests on something that happened.
+    pub fn seal_answers(&self, option: CharterOption) -> Vec<Line> {
+        let mut out = Vec::new();
+        let heard = self.last(|k| matches!(k, EventKind::Talked { with, .. } if *with == PIERS));
+        let piers = match option {
+            CharterOption::RenewToHolt => "Renewed, then. The booth goes on as your father left it.",
+            CharterOption::ReturnToCrown => "The Crown's count. Let a clerk read my book, then.",
+            CharterOption::BuyOut => "Then count it out in front of me, and I will go.",
+            CharterOption::SharedLease => {
+                "Half, then. I want the guild's name in the book and mine in the margin."
+            }
+            CharterOption::FreeBridge => {
+                "No toll. Then I will sell my timber and say nothing more about the bridge."
+            }
+        };
+        out.push(line(PIERS, piers, heard));
+        let teller = self.teller();
+        if let Some(who) = teller {
+            let text = match (who, option) {
+                (ELINOR, CharterOption::RenewToHolt) => "Then we keep the quarrel and pay for the quiet.",
+                (ELINOR, CharterOption::ReturnToCrown) => "The Crown will take its time over us. Let it.",
+                (ELINOR, CharterOption::BuyOut) => "We pay for the booth, then. Let it be the last payment.",
+                (ELINOR, CharterOption::SharedLease) => {
+                    "The guild's name goes beside ours. Make sure it reads both."
+                }
+                (ELINOR, CharterOption::FreeBridge) => {
+                    "Free, then. Keep the piers standing, or the town will remember who did not."
+                }
+                (YSABEL, CharterOption::RenewToHolt) => {
+                    "Then the old count goes on, and the book stays shut."
+                }
+                (YSABEL, CharterOption::ReturnToCrown) => "Good. Let the Crown read what I found.",
+                (YSABEL, CharterOption::BuyOut) => {
+                    "You would pay Holt to keep the book shut. Pay him, and I will still count it."
+                }
+                (YSABEL, CharterOption::SharedLease) => {
+                    "The guild will read it honestly, I think. Make them."
+                }
+                (YSABEL, CharterOption::FreeBridge) => "No toll. Then nobody is asked to pay for the past.",
+                (_, CharterOption::RenewToHolt) => "Renewed. Write it down so that it can be read.",
+                (_, CharterOption::ReturnToCrown) => {
+                    "The Crown, then. Write down why, so that it can be read."
+                }
+                (_, CharterOption::BuyOut) => "Bought, then. Write down the price, so that it can be read.",
+                (_, CharterOption::SharedLease) => "Shared, then. Write down who holds which half.",
+                (_, CharterOption::FreeBridge) => "Free, then. Write down who keeps the piers.",
+            };
+            out.push(line(who, text, self.inherited(Inheritance::Debts)));
+        }
+        // The witness who says the most about this seal: Beran when a bargain of Edric's is still in his keeping,
+        // else the first of the others who has spoken and is at the table.
+        let bargain = self
+            .promises
+            .iter()
+            .find(|(_, p)| p.to == BERAN && p.term == Term::RestoreTolls);
+        let beran = bargain.and_then(|(&id, p)| {
+            let (text, from) = match p.status {
+                Status::Made | Status::Due => (
+                    "Everybody has heard of your father's bargain, my lord, and I have not forgotten it. Seal this, and tell me what you mean to do with it.",
+                    self.last(|k| matches!(k, EventKind::Promised { id: i, .. } if *i == id)),
+                ),
+                Status::Kept => (
+                    "The tolls ran, as your father promised. I am not asking for more. I am reminding you of what I was given.",
+                    self.last(|k| matches!(k, EventKind::PromiseKept { id: i } if *i == id)),
+                ),
+                Status::Broken => (
+                    "Your father broke our bargain. Do not make the same one twice.",
+                    self.last(|k| matches!(k, EventKind::PromiseBroken { id: i } if *i == id)),
+                ),
+            };
+            Some((BERAN, text, from))
+        });
+        let at_table = self.table();
+        let witness = match beran {
+            Some(line) if at_table.contains(&BERAN) && teller != Some(BERAN) => Some(line),
+            _ => [FERRYMAN, MASON, CLERK, SIR_HUGH, OREN, AGNES, BERAN]
+                .into_iter()
+                .filter(|p| Some(*p) != teller && at_table.contains(p) && !self.told(*p).is_empty())
+                .map(|p| {
+                    let text = match (p, option) {
+                        (FERRYMAN, CharterOption::FreeBridge) => {
+                            "No toll, then the purses are old news. I'll still swear to them."
+                        }
+                        (FERRYMAN, _) => "I'll swear to the purses. I'll not swear to a lease.",
+                        (MASON, _) => "I built them. Whatever paper you seal, the piers went in.",
+                        (CLERK, _) => "Seal on the register, and I will stand by my margin.",
+                        (SIR_HUGH, _) => "I watched the piers go in. I'll not argue the seal with you.",
+                        (AGNES, _) => "The Crown wants a witness it can hear. Seal it, and I will report it.",
+                        (OREN, _) => "God keeps the other book. Seal nothing you would not show Him.",
+                        _ => "I kept two counts. Seal what you like; I know which one is true.",
+                    };
+                    (p, text, self.told(p))
+                })
+                .next(),
+        };
+        if let Some((who, text, from)) = witness {
+            out.push(line(who, text, from));
+        }
+        out.retain(|l| !l.from.is_empty());
+        out
+    }
+
+    /// What the seal costs in one short line, with what it rests on left to the full terms.
+    pub fn price_line(&self, option: CharterOption) -> String {
+        let c = charter::case(self);
+        let treasury = self.treasury.whole_gold();
+        match option {
+            CharterOption::RenewToHolt => "The old arithmetic stays. Silver goes missing as before.".into(),
+            CharterOption::ReturnToCrown => "The house gives up the bridge to the Crown's count.".into(),
+            CharterOption::BuyOut => format!("{} gold. The chest holds {treasury}.", c.price.whole_gold()),
+            CharterOption::SharedLease => "Half the bridge and all the bookkeeping to the guild.".into(),
+            CharterOption::FreeBridge => format!("150 gold to the piers. The chest holds {treasury}."),
+        }
+    }
+
     /// Who is to be seen at the bridge as the seal leaves it.
     pub fn gathering(&self) -> Vec<PersonId> {
         let Some(ending) = self.ending else {

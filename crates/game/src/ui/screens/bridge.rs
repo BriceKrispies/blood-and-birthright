@@ -21,6 +21,10 @@ pub enum Told {
     /// Holt's answer to terms put to him at the table.
     Answer,
     LastWords,
+    /// What the table says once Hugh has named one seal.
+    Seal(CharterOption),
+    /// The full terms of every seal, read on request.
+    Terms,
 }
 
 /// What the camera should be looking at.
@@ -44,6 +48,8 @@ pub fn lines(w: &World, told: Told) -> Vec<Line> {
         Told::Table => w.at_the_table(),
         Told::Answer => w.answer_to_terms().into_iter().collect(),
         Told::LastWords => w.last_words(),
+        Told::Seal(option) => w.seal_answers(option),
+        Told::Terms => Vec::new(),
     }
 }
 
@@ -69,6 +75,9 @@ impl Ui {
                             Some(Stage::Speaker(who)) => Stage::AtTable(who),
                             _ => Stage::Table,
                         },
+                        Some(Told::Terms) => Stage::Table,
+                        // Once the answers are said, the seal waits at the table.
+                        Some(told @ Told::Seal(_)) => speaker(told).unwrap_or(Stage::Table),
                         Some(told) => speaker(told).unwrap_or(Stage::Street),
                         None => talked(),
                     };
@@ -95,15 +104,25 @@ fn title(w: &World, told: Told) -> String {
         Told::Table => "At the table".into(),
         Told::Answer => "Holt's answer".into(),
         Told::LastWords => "Sealed".into(),
+        Told::Seal(_) => "The seal".into(),
+        Told::Terms => "The full terms".into(),
     }
 }
 
 pub fn told(cx: &mut Cx<'_>, told: Told) {
     let w = cx.world;
+    if told == Told::Terms {
+        return full_terms(cx);
+    }
     let lines = lines(w, told);
     let step = cx.sel.step;
     if told == Told::Table && step >= lines.len() {
         return seal(cx, lines.len());
+    }
+    if let Told::Seal(option) = told
+        && step >= lines.len()
+    {
+        return sealing(cx, option);
     }
     let line = lines.get(step);
     // What follows the last word of this step: the next line, or the end of the scene.
@@ -119,6 +138,7 @@ pub fn told(cx: &mut Cx<'_>, told: Told) {
                 ("tell-done", "Back to the table", back)
             }
             Told::LastWords => ("words-done", "See the bridge", Tap::Step(lines.len())),
+            Told::Seal(_) => ("seal-on", "Go on", Tap::Step(lines.len())),
             _ => ("tell-done", "Go on", Tap::Home),
         }
     };
@@ -145,10 +165,16 @@ pub fn told(cx: &mut Cx<'_>, told: Told) {
         }
         (Some(_), Some(_), Some((said, answer))) => {
             let tap = Tap::Seq(vec![Tap::Beat(0), onward]);
-            let said = vec![format!("You: \u{201c}{said}\u{201d}"), format!("\u{201c}{answer}\u{201d}")];
+            let said = vec![
+                format!("You: \u{201c}{said}\u{201d}"),
+                format!("\u{201c}{answer}\u{201d}"),
+            ];
             (said, vec![Opt::new(key, label, "", tap)])
         }
-        (Some(line), _, _) => (vec![format!("\u{201c}{}\u{201d}", line.text)], vec![Opt::new(key, label, "", onward)]),
+        (Some(line), _, _) => (
+            vec![format!("\u{201c}{}\u{201d}", line.text)],
+            vec![Opt::new(key, label, "", onward)],
+        ),
         (None, _, _) => (Vec::new(), vec![Opt::new(key, label, "", onward)]),
     };
     let heading = title(w, told);
@@ -202,9 +228,29 @@ fn label(o: CharterOption) -> &'static str {
     }
 }
 
-/// The phone's terms, all at once: the five two across, with what stands against all of them said once
-/// above, and the two things to ask Holt side by side in the sixth place.
-fn seal_across(cx: &mut Cx<'_>, mut opts: Vec<Opt>, costs: [String; 5], back: Btn<'_>) {
+/// The five seals as Hugh says them, in the order the table lays them out.
+const SEALS: [CharterOption; 5] = [
+    CharterOption::RenewToHolt,
+    CharterOption::ReturnToCrown,
+    CharterOption::BuyOut,
+    CharterOption::SharedLease,
+    CharterOption::FreeBridge,
+];
+
+/// What Hugh says to set this seal.
+fn sentence(o: CharterOption) -> &'static str {
+    match o {
+        CharterOption::RenewToHolt => "Holt keeps the booth on the old terms.",
+        CharterOption::ReturnToCrown => "The Crown takes the bridge, and its count.",
+        CharterOption::BuyOut => "I will pay Holt to go.",
+        CharterOption::SharedLease => "The guild shares the bridge and the books.",
+        CharterOption::FreeBridge => "The bridge is free of toll, from today.",
+    }
+}
+
+/// The seal as a short exchange: each of the five is something Hugh says, with its price in one line under it.
+/// Saying one brings the table's answers; setting it is a second step, after the answers.
+fn seal_across(cx: &mut Cx<'_>, mut opts: Vec<Opt>, costs: [String; 5], back: Btn<'_>, full: Btn<'_>) {
     const UNASKED: &str = "Ask someone, or bargain, before you bind the house.";
     let mut said = Vec::new();
     if opts.iter().any(|o| o.note.ends_with(UNASKED)) {
@@ -241,14 +287,20 @@ fn seal_across(cx: &mut Cx<'_>, mut opts: Vec<Opt>, costs: [String; 5], back: Bt
     }
     // Each as short as it can be said, for the sixth place to share.
     let mut asks = opts.split_off(5);
-    for (o, short) in asks.iter_mut().zip(["Ask Holt: buy out?", "Ask Holt: share?"]) {
+    for (o, short) in asks
+        .iter_mut()
+        .zip(["Ask Holt what he would take.", "Ask Holt whether he would share."])
+    {
         o.label = short.to_string();
         o.note = String::new();
     }
     // Room is measured for six places, of which the last is the asking.
     let mut all = opts;
     all.push(Opt::new("asks", " ", " ", Tap::None));
-    let also = vec![("tell-back", "Hear again".to_string(), back)];
+    let also = vec![
+        ("tell-back", "Hear again".to_string(), back),
+        ("full-terms", "Full terms".to_string(), full),
+    ];
     let list = kit::across(cx, "The seal", true, &said, &all, also);
     // A seal is never set by a stray key.
     cx.prefer("tell-back");
@@ -275,49 +327,100 @@ fn seal_across(cx: &mut Cx<'_>, mut opts: Vec<Opt>, costs: [String; 5], back: Bt
     }
 }
 
-/// The terms, each with what it rests on and what it costs.
+/// The seals, each to be said across the table. The answers and the setting come after.
 fn seal(cx: &mut Cx<'_>, first: usize) {
     let w = cx.world;
     let mut opts = Vec::new();
-    for o in [
-        CharterOption::RenewToHolt,
-        CharterOption::ReturnToCrown,
-        CharterOption::BuyOut,
-        CharterOption::SharedLease,
-        CharterOption::FreeBridge,
-    ] {
-        let action = Action::SettleCharter { option: o };
-        let mut opt = kit::act_then(cx, format!("Seal: {}", label(o)), action.clone(), vec![Tap::Home]);
-        let (basis, cost) = dispute::terms(w, o);
-        opt.note = format!("{basis} {cost}");
-        if let Err(why) = w.check(w.player, &action) {
-            opt.note = format!("{} {why}", opt.note);
+    for (i, o) in SEALS.into_iter().enumerate() {
+        let mut note = w.price_line(o);
+        if let Err(why) = w.check(w.player, &Action::SettleCharter { option: o }) {
+            note = format!("{note} {why}");
         }
-        opts.push(opt);
+        opts.push(Opt::new(
+            format!("seal-{i}"),
+            sentence(o),
+            note,
+            Tap::Tell(Told::Seal(o), 0),
+        ));
     }
     for o in [CharterOption::BuyOut, CharterOption::SharedLease] {
-        let text = format!("Ask Holt: {}?", label(o));
+        let text = match o {
+            CharterOption::BuyOut => "Ask Holt what he would take.",
+            _ => "Ask Holt whether he would share.",
+        };
         opts.push(kit::act(cx, text, Action::Negotiate { option: o }));
     }
     let phone = cx.layout == Layout::Phone;
     let area = kit::safe(cx).inset(if phone { 5.0 } else { 14.0 });
     // The last word before the terms stays open to be heard again.
     let back = Btn::tap(Tap::Step(first.saturating_sub(1)));
+    let full = Btn::tap(Tap::Tell(Told::Terms, 0));
     if phone {
-        let costs = [
-            CharterOption::RenewToHolt,
-            CharterOption::ReturnToCrown,
-            CharterOption::BuyOut,
-            CharterOption::SharedLease,
-            CharterOption::FreeBridge,
-        ]
-        .map(|o| dispute::terms(w, o).1);
-        return seal_across(cx, opts, costs, back);
+        let costs = SEALS.map(|o| w.price_line(o));
+        return seal_across(cx, opts, costs, back, full);
     }
+    opts.push(Opt::new(
+        "full-terms",
+        "Full terms",
+        "What each seal rests on, and what it costs.",
+        Tap::Tell(Told::Terms, 0),
+    ));
     let (_, body) = frame(cx, area, "The seal", true, &opts, 0.46);
     let at = Rect::new(area.min.x, area.max.y - 48.0, 160.0, 48.0);
     cx.button("tell-back", at, "Hear again", back);
     // A seal is never set by a stray key.
     cx.prefer("tell-back");
     kit::options(cx, body, opts, 1);
+}
+
+/// Once Hugh has heard what the table says of one seal: set it, or go back to the seals.
+fn sealing(cx: &mut Cx<'_>, option: CharterOption) {
+    let w = cx.world;
+    let back = Opt::new(
+        "seal-not",
+        "Not this one",
+        "",
+        Tap::Tell(Told::Table, w.at_the_table().len()),
+    );
+    let set = kit::act_then(
+        cx,
+        "Set your seal to it",
+        Action::SettleCharter { option },
+        vec![Tap::Home],
+    );
+    let opts = vec![back, set];
+    let phone = cx.layout == Layout::Phone;
+    let area = kit::safe(cx).inset(if phone { 5.0 } else { 14.0 });
+    let (_, body) = frame(cx, area, "The seal", true, &opts, 0.4);
+    kit::options(cx, body, opts, 1);
+    cx.prefer("seal-not");
+}
+
+/// The full terms of the five seals: what each rests on, and what it costs.
+fn full_terms(cx: &mut Cx<'_>) {
+    let w = cx.world;
+    let phone = cx.layout == Layout::Phone;
+    let area = kit::safe(cx).inset(if phone { 5.0 } else { 14.0 });
+    let back = Opt::new(
+        "terms-back",
+        "Back to the seal",
+        "",
+        Tap::Tell(Told::Table, w.at_the_table().len()),
+    );
+    let panel = frame(cx, area, "The full terms", true, std::slice::from_ref(&back), 0.6);
+    let paras: Vec<String> = SEALS
+        .into_iter()
+        .map(|o| {
+            let (basis, cost) = dispute::terms(w, o);
+            format!("Seal: {}. {basis} {cost}", label(o))
+        })
+        .collect();
+    let text = Rect::new(
+        panel.1.min.x,
+        panel.1.min.y,
+        panel.1.w(),
+        (panel.1.h() - 60.0).max(40.0),
+    );
+    kit::text(cx, text, &paras, theme::IVORY);
+    kit::options(cx, panel.1, vec![back], 1);
 }

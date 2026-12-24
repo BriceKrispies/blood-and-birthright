@@ -819,6 +819,18 @@ fn play_the_dispute(mut w: World) {
     for p in w.table() {
         assert_eq!(w.locate(p), Spot::Tollhouse, "{p:?} has left the table");
     }
+    // Whichever seal Hugh names, those at the table answer it, and what they say rests on something.
+    for option in [
+        CharterOption::RenewToHolt,
+        CharterOption::ReturnToCrown,
+        CharterOption::BuyOut,
+        CharterOption::SharedLease,
+        CharterOption::FreeBridge,
+    ] {
+        let answers = w.seal_answers(option);
+        assert!(!answers.is_empty(), "{option:?}: nobody answers it");
+        assert_told(&w, &answers);
+    }
     for (option, ending) in [
         (CharterOption::RenewToHolt, None),
         (CharterOption::ReturnToCrown, Some(Ending::LedgerKept)),
