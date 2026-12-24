@@ -2,7 +2,8 @@
 
 `crates/bot/` is one Rust binary, `bb-bot`, that plays through rendered pixels and sends input the way a person does.
 It never depends on `bb-sim` or `bb-game`, and never reads logs, saves, the DOM, JavaScript state or test hooks.
-`crates/bot/fixtures/` holds two throwaway fixtures. They prove the harness. They are not the game.
+The strategies are written by hand by someone who knows the rules; at run time they see only the screen.
+`crates/bot/fixtures/` holds two throwaway fixtures. They now serve only the harness self-test. They are not the game.
 
 ## Status
 
@@ -11,76 +12,81 @@ Three states, kept apart on purpose.
 **Implemented**
 
 - Phone backend: Chromium in a clean profile, emulating a 844x390 landscape touch phone. Input is
-  `Input.dispatchTouchEvent` with several touch ids at once. Every DevTools call goes through an allowlist in
-  `crates/bot/src/backend/cdp.rs`; `Runtime`, `DOM`, `Debugger` and other domains are refused in code. Graphics modes:
-  `--graphics webgpu` (default; Vulkan and ANGLE flags) and `--graphics webgl2`.
-- Desktop backend: its own Xvfb display, openbox, the packaged executable under a clean HOME. Capture is the game's
-  rectangle on that display. Input is XTEST: pointer, keys held and released, relative motion, wheel. Focus is checked
-  through `_NET_ACTIVE_WINDOW`, and the run stops on focus loss. The X connection opens only the bot's own display name.
-- Perception: tesseract OCR (block-wise binarisation, large-shape removal, interior passes for boxed controls),
-  phrase matching with one misread letter for long words, normalised cross-correlation template matching, colour
-  matching, frame-change scores.
-- Human-scale timing: seeded reaction, reading and tap-hold times. Watchdogs for memory (resident size of the
-  process groups it started), time budget and focus. Stuck detection is logged; no general recovery exists yet.
-- Strategy runner. `opening` is a state machine: title, New Game, take the card, Journal, confirm the letter by OCR,
-  back on the street. The four section 9 runs (`investigation`, `bargain`, `family`, `defeat`) are skeletons that
-  report `not_implemented` and exit nonzero.
-- Evidence per run folder: `trace.jsonl` (timestamped observations, decisions, stages), `decisions/*.png`, `video.mp4`
-  (ffmpeg, real time), `run.json` (command, build identifier, seed, settings), `outcome.json`.
+  `Input.dispatchTouchEvent`. Every DevTools call goes through an allowlist in `crates/bot/src/backend/cdp.rs`;
+  `Runtime`, `DOM`, `Debugger` and other domains are refused in code. `--graphics webgpu` (default) or `webgl2`.
+- Desktop backend: its own Xvfb display, openbox, the executable under a clean HOME. Capture is the game's window on
+  that display. Input is XTEST. The run stops on focus loss. `--window WxH` sizes the game's window.
+- Reading: the bot finds lines of letters itself (light or dark, inside or outside drawn boxes), drops frames, reads
+  each line also without a leading icon or key, and gives tesseract one sheet of line crops at a time.
+- Look, act, confirm: every step waits for words, acts, and waits for the screen to answer. A slow frame rate is
+  waited out. An input is repeated only after a long stretch with no change, and at most twice.
+- `opening`: title, New Game, take the letter, break the seal, confirm the letter's words, find it again in the
+  Journal, back on the street.
+- `defeat`: a loop that recognises each screen and does what it calls for. Vale lands read from the map (keyboard
+  backends only), vote let pass, opposition matters answered, years passed, Hugh takes up the house, Piers Holt heard,
+  lease renewed, chronicle and credits, back at the title.
+- Clean-up: each program the bot starts (game, Xvfb, openbox, Chromium, ffmpeg) runs in its own process group under a
+  watchdog that ends it when the bot exits, fails, panics or is killed, including `SIGKILL`.
+- Evidence per run folder: `trace.jsonl`, `decisions/*.png`, `video.mp4`, `run.json`, `outcome.json`.
   `bb-bot grade <folder>` checks the outcome against the trace and files.
-- Self-tests: `bb-bot selftest` (touch, lifecycle, keys, motion, wheel, focus, template and colour matching).
+- Developer tools: `bb-bot explore` (drive a game by hand from a command file) and `bb-bot read <png>`.
 
-**Tested** (commands below, run on the development machine)
+**Tested** (run folders are under `crates/bot/bot-runs/`, which is not committed; software rendering, seed 1)
 
-- `cargo fmt --check`, `clippy -D warnings`, `cargo test` (12 unit tests: TSV parsing, phrase matching, edit distance,
-  PNG round trip, template and colour search, change score, CDP allowlist).
-- Phone opening against the web fixture: SUCCESS, WebGPU mode and WebGL2 mode. The letter text was confirmed by OCR
-  and the return to the street was confirmed by OCR.
-- Phone opening against the web fixture with the card suppressed (`?nocard=1`): FAILED with a reason, nonzero exit.
-- Desktop negative (native fixture with `--nocard`): FAILED with a reason, nonzero exit.
-- Selftest on the phone fixture: PASS. Selftest on the desktop fixture: PASS.
+| Run | Backend | Outcome | Run folder |
+| --- | --- | --- | --- |
+| `opening` | desktop, 1280x720 | SUCCESS, grade pass; letter words read in full | `1798104804-opening-desktop` |
+| `opening` | phone 844x390, touch, WebGL2 | SUCCESS, grade pass; letter words read in full | `1798107017-opening-phone` |
+| `defeat` | desktop, 960x540, keys and pointer | SUCCESS, grade pass; vote lost, 5 holdings before and after, 8 matters answered, chronicle, credits, title | `1798105015-defeat-desktop` |
 
-**Unverified**
+  The web build's run records no application checksum (`app-fnv1a none`): the bot sees only its address. Runs on the
+  phone backend take no checksum of the served files.
 
-- Desktop opening against the native fixture: **not passing**. The title, New Game, taking the card and focus work.
-  The Journal button is drawn but tesseract does not read "Journal" from it, so the run stops with a reason after 25 s.
-  The harness needs a better answer for word-in-box text before this run is reported as complete.
-- Scenario runs other than `opening`: not implemented.
-- Recovery from stuck states, interrupted travel, background tests during gameplay, touch layouts at 16:9, 20:9, 4:3
-  and notches, the real game build, and performance. None is measured.
-- Video rate: the bot's loop is limited by OCR, so the video holds fewer frames per second than the screen changes
-  (the run folder shows the frame count).
+- `cargo clippy -p bb-bot --all-targets -- -D warnings` clean; `cargo test -p bb-bot`: 16 passed.
+- Clean-up: a desktop run and a phone run (both of the real game) were killed with `SIGKILL`; 15 s later none of the
+  programs either had started was still running, including Chromium's crash handlers.
+
+**Unverified or not done**
+
+- `investigation`, `bargain` and `family` have no strategy yet: each reports `not_implemented` and exits nonzero.
+  Investigation also asks for a walk to Heron Bridge without fast travel, which the bot cannot do: it has no steering,
+  and no walk has been tried.
+- No real graphics hardware, real phone, WebGPU run of the real game, second world seed, or second desktop size for
+  a whole run. No performance figure is claimed.
+- From section 9's suite: save, quit, relaunch and load; journal filters; map pan and zoom; minimap navigation;
+  audience and promise actions; missing vote, refused letter, failed accusation, broken promise, marriage,
+  interrupted travel, saving around the inheritance, recovery after a missed interaction.
+- Defeat on the phone backend has not been run.
+- Recovery from being stuck is limited to repeating an unanswered input.
+- The video holds fewer frames than the screen showed, because the bot captures as fast as it can read.
 
 ## Commands
 
-All commands run from the repository root. Build output goes to `/tmp/target-bot` (`CARGO_TARGET_DIR`), with `-j2`,
-and every command has a `timeout`. Runs go to `crates/bot/bot-runs/`, which is git-ignored.
+Run from the repository root. Every run needs the machine largely to itself: run one game at a time.
 
 | What | Command |
 | --- | --- |
-| Build | `scripts/bot/build.sh` |
+| Build the bot | `scripts/bot/build.sh` |
 | Format, lint, unit tests | `scripts/bot/check.sh` |
-| Opening, phone, WebGPU | `scripts/bot/opening-phone.sh` |
-| Opening, phone, WebGL2 | `scripts/bot/opening-phone.sh --graphics webgl2` |
-| Opening, desktop (not passing yet) | `scripts/bot/opening-desktop.sh` |
-| Honest-failure checks | `scripts/bot/negative.sh` |
-| Harness self-tests | `scripts/bot/selftest.sh` |
+| Opening, real desktop game | `scripts/bot/real.sh desktop opening` |
+| Opening, real web build, touch | `scripts/bot/real.sh phone opening` |
+| Defeat, real desktop game | `scripts/bot/real.sh desktop defeat --window 960x540` |
+| Harness self-tests (fixtures) | `scripts/bot/selftest.sh` |
 | Offline grade of a run | `scripts/bot/grade.sh crates/bot/bot-runs/<run folder>` |
-| Whole suite | `scripts/bot/suite.sh` |
 
-Reproducing a run: each run folder's `run.json` holds the exact command line and seed. Re-run it with the same
-arguments, for example `/tmp/target-bot/debug/bb-bot run --scenario opening --backend phone --seed 1`.
+Build output goes to `CARGO_TARGET_DIR` (default `/tmp/target-bot`, with `-game` and `-web` beside it). Each run
+folder's `run.json` holds the exact command line, build identifier and seed.
 
 ## Dependencies
 
 Rust: `image` (PNG only), `base64`, `tungstenite` (no TLS), `serde_json`, `x11rb` (XTEST). `fontdue` is used only by
 the native fixture. System programs: `chromium` at `/opt/pw-browsers/chromium`, `Xvfb`, `openbox`, `tesseract`,
-`ffmpeg`, `timeout`, `kill`. `scripts/setup.sh` installs the apt packages.
+`ffmpeg`, `timeout`, `kill`, `bash`, `python3` (to serve the web build). `scripts/setup.sh` installs the apt packages.
 
 ## Limits
 
 - Chromium is started with `--no-sandbox` only when the bot runs as root. Use an unprivileged user where possible.
-- Memory cap: the bot sums the resident size of the process groups it started and stops the run above the cap
-  (`--mem-mb`, default 3072). This is a watchdog, not a kernel limit.
+- Memory cap: the bot sums the resident size of the game or browser and display processes it started and stops the run above the cap
+  (`--mem-mb`, default 4096). This is a watchdog, not a kernel limit.
 - The bot's own tesseract calls run with `OMP_THREAD_LIMIT=1` and a 30 s timeout.
 - `BB_OCR_KEEP=1` keeps the binarised images that tesseract reads, under `crates/bot/bot-runs/.scratch/`, for debugging.
