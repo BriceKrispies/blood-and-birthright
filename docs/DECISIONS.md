@@ -20,6 +20,9 @@ Newest last. Each entry gives the decision, the reason, and who made it.
 - **Default phone numbers.** 48 dp targets, 16 sp body text, 60 fps with a 30 fps battery setting.
 - **`docs/PROGRESS.md` is the status record**, because a cloud session has only this repository.
 
+- **Characters start from the CC0 MakeHuman body.** A first attempt to model people from nothing in scripts gave
+  mannequins. The base brings real anatomy, hands, expressions and skin weights; clothes, hair and likeness are ours.
+
 ## Open
 
 - **Licence.** None is chosen, so default copyright applies to the code and art.

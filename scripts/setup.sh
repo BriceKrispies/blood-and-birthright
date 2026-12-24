@@ -15,3 +15,4 @@ wasm-bindgen --version 2>/dev/null | grep -q "$WASM_BINDGEN" || cargo install wa
 [ -x "$BLENDER_ENV/bin/python" ] || uv venv --python 3.13 "$BLENDER_ENV"
 uv pip install -q --python "$BLENDER_ENV/bin/python" bpy==5.3.1 numpy pillow
 "$BLENDER_ENV/bin/python" -c 'import bpy; print("Blender", bpy.app.version_string)'
+"$(dirname "$0")/fetch-human-base.sh"
