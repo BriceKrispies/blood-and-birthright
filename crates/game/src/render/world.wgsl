@@ -278,7 +278,9 @@ fn person(world: vec3f, gn: vec3f, n: vec3f, along: vec3f, view: vec3f, albedo: 
     let to_fill = frame.eye.xyz + l * 1.6 - world;
     let fill_d = length(to_fill);
     let fill_l = to_fill / fill_d;
-    let fill = key * 0.13 * pow(clamp(1.0 - fill_d / 7.0, 0.0, 1.0), 1.5);
+    // After dark it is the lamp the player carries, a little softer on a face than on a wall.
+    let lamp = mix(vec3f(1.9, 1.15, 0.60), key * 0.13, smoothstep(0.0, 0.75, frame.ground_color.w));
+    let fill = lamp * pow(clamp(1.0 - fill_d / 7.0, 0.0, 1.0), 1.5);
     let back = normalize(vec3f(-l.x, 0.35, -l.z));
     let rim = pow(1.0 - nv, 2.5) * clamp(dot(n, back) * 0.7 + 0.4, 0.0, 1.0) * frame.sky_color.rgb * orm.r;
 
