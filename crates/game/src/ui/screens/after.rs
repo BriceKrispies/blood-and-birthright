@@ -3,7 +3,7 @@ use super::super::draw::Rect;
 use super::super::text::{Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::Cx;
-use super::super::{Layout, Screen, Tap};
+use super::super::{Layout, Screen, Tap, UiCommand};
 use super::kit::{self, Opt};
 use bb_sim::world::outlook::{Goto, aftermath};
 
@@ -23,6 +23,17 @@ pub fn open(cx: &Cx<'_>, goto: Goto) -> Vec<Tap> {
         Goto::Bridge => page(BRIDGE),
         Goto::Family => page(FAMILY),
         Goto::Person(who) => vec![Tap::Talk(who)],
+        Goto::Things => vec![Tap::Push(Screen::Satchel)],
+        Goto::Letter => {
+            let action = bb_sim::Action::ReadItem {
+                item: bb_sim::ids::item::YSABEL_LETTER,
+            };
+            let actor = cx.world.player;
+            vec![
+                Tap::Push(Screen::Letter),
+                Tap::Cmd(UiCommand::Act { actor, action }),
+            ]
+        }
     }
 }
 

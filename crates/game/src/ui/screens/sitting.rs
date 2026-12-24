@@ -195,7 +195,26 @@ fn strip(
 ) -> f32 {
     let area = kit::safe(cx).inset(4.0);
     let small = cx.t(theme::MIN_TEXT_DP);
-    let h = (small * 1.3 + 33.0).max(theme::MIN_TARGET_DP + 4.0);
+    let face = if cx.layout == Layout::Phone { 17.0 } else { 23.0 };
+    // Whoever also speaks for someone absent has that written under the name.
+    // From the seats while the table sits, and from the votes once it has risen.
+    let proxies: Vec<(PersonId, PersonId)> = seats
+        .iter()
+        .filter_map(|(who, s)| match s {
+            Some(Seat::ByProxy(by)) => Some((*by, *who)),
+            _ => None,
+        })
+        .chain(events.iter().filter_map(|e| match &e.kind {
+            EventKind::VoteCast {
+                by,
+                proxy_of: Some(absent),
+                ..
+            } => Some((*by, *absent)),
+            _ => None,
+        }))
+        .collect();
+    let under_names = if proxies.is_empty() { 1.3 } else { 2.5 };
+    let h = (small * under_names + face * 2.0 + 14.0).max(theme::MIN_TARGET_DP + 4.0);
     let r = Rect::new(area.min.x, area.min.y, area.w(), h);
     cx.list.rect(r, theme::PANEL_LO.alpha(0.88));
     ornament::gold_frame(cx.list, r, 6.0, theme::GOLD);
@@ -221,26 +240,41 @@ fn strip(
         }
         let m = mark(cx, *who, *seat, events, hidden);
         let voted = matches!(m, Mark::VotedEdric | Mark::VotedRolf);
-        let (size, strength) = match (voted, calling) {
-            (true, _) => (12.5, 1.0),
-            (false, true) => (8.0, 0.55),
-            (false, false) => (10.0, 1.0),
+        let quiet = calling && !voted;
+        let c = Vec2::new(at.center().x, at.min.y + face + 4.0);
+        cx.portrait(*who, c, face);
+        if quiet {
+            cx.list.circle(c, face + 1.0, theme::PANEL_LO.alpha(0.6));
+        }
+        // The mark is set on the portrait like a seal, larger once the name has been given.
+        let (size, strength) = match (voted, quiet) {
+            (true, _) => (11.0, 1.0),
+            (false, true) => (7.0, 0.6),
+            (false, false) => (8.5, 1.0),
         };
-        seal(cx, Vec2::new(at.center().x, at.min.y + 15.0), size, m, strength);
+        seal(cx, c + Vec2::new(face * 0.8, face * 0.6), size, m, strength);
         let full = common::short_name(cx, *who);
-        let (face, ink) = match (voted, calling) {
+        let (weight, ink) = match (voted, calling) {
             (true, _) => (Face::Bold, theme::GOLD_LIGHT),
             (false, true) => (Face::Regular, theme::INK_MUTED.alpha(0.7)),
             (false, false) => (Face::Medium, theme::IVORY),
         };
-        let st = TextStyle::new(small, face, ink).align(Align::Center);
+        let st = TextStyle::new(small, weight, ink).align(Align::Center);
         let name = if cx.text.measure(&full, &st, None).x <= at.w() - 4.0 {
             full.as_str()
         } else {
             full.split_whitespace().nth(1).unwrap_or(&full)
         };
-        let room = Rect::new(at.min.x + 1.0, at.min.y + 28.0, at.w() - 2.0, at.h() - 29.0);
+        let under = face * 2.0 + 7.0;
+        let room = Rect::new(at.min.x + 1.0, at.min.y + under, at.w() - 2.0, small * 1.3);
         cx.label(room, name, st);
+        if let Some((_, absent)) = proxies.iter().find(|p| p.0 == *who) {
+            let full = common::short_name(cx, *absent);
+            let given = full.split_whitespace().nth(1).unwrap_or(&full);
+            let second = Rect::new(room.min.x, room.max.y - 1.0, room.w(), small * 1.2);
+            let st = TextStyle::new(small, Face::Italic, theme::IVORY).align(Align::Center);
+            cx.label(second, &format!("for {given}"), st);
+        }
         let key = format!("seat-{}", who.0);
         let shown = (cx.sel.seat != Some(*who)).then_some(*who);
         cx.hot(&key, at);
@@ -248,9 +282,12 @@ fn strip(
     }
     let st = TextStyle::new(small, Face::Medium, theme::GOLD_LIGHT).align(Align::Center);
     let x = r.max.x - count_w - 2.0;
-    let half = (h - 6.0) * 0.5;
+    // Said outright, so the count is not taken for what was pledged.
+    let third = (h - 6.0) / 3.0;
+    let head = TextStyle::new(small, Face::Regular, theme::IVORY).align(Align::Center);
+    cx.label(Rect::new(x, r.min.y + 3.0, count_w, third), "Votes cast", head);
     for (i, (name, n)) in [("Edric", edric), ("Rolf", rolf)].into_iter().enumerate() {
-        let at = Rect::new(x, r.min.y + 3.0 + i as f32 * half, count_w, half);
+        let at = Rect::new(x, r.min.y + 3.0 + (i + 1) as f32 * third, count_w, third);
         let so_far = if n < VOTES_NEEDED {
             format!("{name} {n} of {VOTES_NEEDED}")
         } else {

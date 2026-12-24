@@ -8,34 +8,54 @@
 <link rel="icon" href="icon.svg">
 <style>
   @font-face { font-family: Alegreya; src: url(assets/fonts/Alegreya_400Regular.ttf); }
+  @font-face { font-family: Alegreya; font-weight: 500; src: url(assets/fonts/Alegreya_500Medium.ttf); }
   html, body { margin: 0; height: 100%; background: #0e1a23; overflow: hidden; overscroll-behavior: none; }
-  body { color: #f3dcbf; font: 20px/1.4 Alegreya, Georgia, serif; }
+  body { color: #f3dcbf; font: 19px/1.35 Alegreya, Georgia, serif; }
   #game { position: fixed; inset: 0; width: 100vw; height: 100dvh; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   /* The game reads these insets to keep controls clear of notches and gesture bars. */
   #safe { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-  .cover { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0e1a23; text-align: center; padding: 24px; }
+  /* The first thing seen: the town, and the house's card at the side of it, clear of the faces. */
+  .cover { position: fixed; inset: 0; display: flex; align-items: center; justify-content: flex-end; background: #0e1a23 url(title.jpg) center / cover no-repeat; text-align: center; padding: max(12px, env(safe-area-inset-top)) max(3vw, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(3vw, env(safe-area-inset-left)); }
   .cover[hidden] { display: none; }
-  .cover img { height: min(32vh, 130px); }
-  h1 { margin: 0; font-size: 34px; font-weight: normal; color: #e8c978; }
+  /* The game's frame: dark blue, a gold rule inside a gold edge and a stud at each corner. */
+  .card { position: relative; box-sizing: border-box; width: min(320px, 100%); display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 22px; background: linear-gradient(#17293aF2, #0e1a23F2); border: 2px solid #c9a24d; outline: 1px solid #c9a24d99; outline-offset: -7px; box-shadow: 0 8px 28px #0009; }
+  .card::before, .card::after, .card i.stud::before, .card i.stud::after { content: ""; position: absolute; width: 9px; height: 9px; background: #e8c978; transform: rotate(45deg); }
+  .card::before { left: -5px; top: -5px; }
+  .card::after { right: -5px; top: -5px; }
+  .card i.stud::before { left: -5px; bottom: -5px; }
+  .card i.stud::after { right: -5px; bottom: -5px; }
+  .arms { height: min(24vh, 116px); }
+  /* The game's title plate: gold, pointed at both ends. */
+  h1 { margin: 0; align-self: stretch; padding: 6px 22px 8px; font-size: 27px; font-weight: 500; line-height: 1.15; color: #221a10; background: linear-gradient(#ecd08a, #c9a24d); clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%); }
   #notice { margin: 0; font-style: italic; }
-  #bar { width: min(320px, 60vw); height: 3px; background: #2a3a46; }
+  #notice:empty { display: none; }
+  #bar { width: 100%; height: 4px; background: #2a3a46; border: 1px solid #c9a24d66; }
+  #bar[hidden] { display: none; }
   #bar i { display: block; height: 100%; width: 0; background: #c9a24d; }
-  button { min-height: 52px; min-width: 260px; font: inherit; color: #221a10; background: #ead6a8; border: 2px solid #c9a24d; border-radius: 4px; }
-  button + button { color: #f3dcbf; background: #16242f; }
-  #choices { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
+  button { min-height: 52px; width: 100%; font: inherit; font-weight: 500; color: #221a10; background: linear-gradient(#ecd08a, #c9a24d); border: 2px solid #e8c978; outline: 1px solid #221a1066; outline-offset: -5px; border-radius: 3px; cursor: pointer; }
+  button + button { color: #f3dcbf; background: linear-gradient(#1d3142, #13222d); border-color: #c9a24d; outline-color: #c9a24d66; }
+  button:focus-visible { box-shadow: 0 0 0 3px #fff3d1; }
+  #choices { display: flex; flex-direction: column; gap: 10px; align-self: stretch; }
   #choices[hidden] { display: none; }
-  #turn { display: none; }
+  #turn { display: none; justify-content: center; }
   @media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
 </style>
 <canvas id="game" tabindex="0"></canvas>
 <div id="safe"></div>
 <div id="cover" class="cover">
-  <img src="icon.svg" alt="">
-  <h1>Blood &amp; Birthright</h1>
-  <p id="notice" role="status">Loading</p>
-  <div id="bar"><i></i></div>
-  <div id="choices" hidden><button id="full">Play full screen</button><button id="plain">Play in this tab</button></div>
+  <div class="card"><i class="stud"></i>
+    <svg class="arms" viewBox="104 76 304 368" role="img" aria-label="The heron arms of House Vale">
+      <path d="M112 84h288v176c0 92-66 142-144 176-78-34-144-84-144-176z" fill="#1d3557" stroke="#c9a24d" stroke-width="14" stroke-linejoin="round"/>
+      <path d="M368 158l-86-20c-26-8-50 8-48 34 2 24 24 36 22 58-2 24-62 34-66 84-1 14 6 20 16 14 12-8 22-10 36-8l6 58-22 10h52l-18-12-2-58 8-2 14 62-10 8h42l-18-12-14-64c24-16 34-46 22-76-10-26-34-40-34-58 0-14 12-18 26-14z" fill="#ead6a8"/>
+      <path d="M240 142c-20-14-44-14-62-2 22-4 40 0 54 14z" fill="#ead6a8"/>
+      <circle cx="264" cy="152" r="5" fill="#0e1a23"/>
+    </svg>
+    <h1>Blood &amp; Birthright</h1>
+    <p id="notice" role="status">Loading</p>
+    <div id="bar"><i></i></div>
+    <div id="choices" hidden><button id="full">Play full screen</button><button id="plain">Play in this tab</button></div>
+  </div>
 </div>
-<div id="turn" class="cover"><p>Turn your phone on its side to play.</p></div>
+<div id="turn" class="cover"><div class="card"><i class="stud"></i><p>Turn your phone on its side to play.</p></div></div>
 <script type="module" src="start.js"></script>
 </html>

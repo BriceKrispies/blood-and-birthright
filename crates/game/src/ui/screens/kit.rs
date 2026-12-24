@@ -71,13 +71,16 @@ pub fn frame(cx: &mut Cx<'_>, title: &str, leave: Option<(&str, Tap)>) -> Rect {
             Screen::Sitting
                 | Screen::News
                 | Screen::Heir
+                | Screen::Meanwhile
                 | Screen::Ending
                 | Screen::Credits
                 | Screen::Saves
                 | Screen::Confirm
         )
     );
-    if !cx.sel.news.is_empty() && !tells {
+    // A phone has no height for old news over the house's business: the Journal keeps it.
+    let crowded = phone && cx.stack.last() == Some(&Screen::Affairs);
+    if !cx.sel.news.is_empty() && !tells && !crowded {
         let h = if phone { 48.0 } else { 52.0 };
         news(cx, Rect::new(body.min.x, body.max.y - h, body.w(), h));
         body = Rect::new(body.min.x, body.min.y, body.w(), body.h() - h - 6.0);
@@ -107,12 +110,13 @@ pub fn news(cx: &mut Cx<'_>, r: Rect) {
     if alpha <= 0.0 {
         return;
     }
-    cx.list.rect(r, theme::PANEL_LO.alpha(0.9 * alpha));
+    // Solid while it is up, and the whole plate goes together.
+    cx.list.rect(r, theme::PANEL_LO.alpha(alpha));
     ornament::gold_frame(cx.list, r, 7.0, theme::GOLD.alpha(alpha));
     let more = cx.sel.news.len() - 1;
     let tail = if more > 0 { 44.0 } else { 0.0 };
     let room = Rect::new(r.min.x + 12.0, r.min.y + 2.0, r.w() - 24.0 - tail, r.h() - 4.0);
-    let mut st = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Italic, theme::IVORY.alpha(alpha))
+    let mut st = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Medium, theme::IVORY.alpha(alpha))
         .align(Align::Center);
     // Two lines if need be; smaller only when even that will not do.
     while cx.layout(&line, &st, Some(room.w())).height > room.h() && st.size > 14.0 {
@@ -615,7 +619,12 @@ pub fn tap(w: &World, action: &Action, then: Vec<Tap>) -> Tap {
             lines.push("This binds the house. It is the last thing you will decide.".into());
             "Set your seal to it?"
         }
-        Action::AdvanceTo { .. } => {
+        Action::AdvanceTo { to } => {
+            lines.push(format!(
+                "It will be {}, {}.",
+                milestone_name(*to),
+                to.time().date()
+            ));
             lines.extend(pending(w));
             "Let the time pass?"
         }

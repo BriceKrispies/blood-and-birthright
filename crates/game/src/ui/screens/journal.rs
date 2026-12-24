@@ -567,12 +567,15 @@ fn list_leaf(cx: &mut Cx<'_>, leaf: Rect, all: &[Row<'_>], shown_id: Option<Even
     ];
     // The fourth opens the household book, where the dated entries are.
     let fw = inner.w() / 4.0;
-    let fh = if phone { 48.0 } else { 40.0 };
+    let fh = 48.0;
     for (i, (label, f, key)) in filters.into_iter().enumerate() {
         let r = Rect::new(inner.min.x + fw * i as f32, inner.min.y, fw - 6.0, fh);
         let on = cx.sel.filter == f;
         if on {
-            ornament::pointed_plaque(cx.list, r.inset(2.0), theme::PLAQUE_HI, theme::GOLD_LIGHT);
+            // Open, as tabs are everywhere: raised and underlined, not the gold of a deed.
+            cx.list.rect(r.inset(2.0), theme::PANEL_HI);
+            let bar = Rect::new(r.min.x + 8.0, r.max.y - 5.0, r.w() - 16.0, 4.0);
+            cx.list.rect(bar, theme::GOLD_LIGHT);
         } else if i > 0 {
             cx.list.stroke(
                 &[
@@ -586,7 +589,7 @@ fn list_leaf(cx: &mut Cx<'_>, leaf: Rect, all: &[Row<'_>], shown_id: Option<Even
         }
         let key_s = format!("jf-{key}");
         cx.hot(&key_s, r);
-        let ink = if on { theme::INK_DARK } else { theme::IVORY };
+        let ink = if on { theme::GOLD_LIGHT } else { theme::IVORY };
         let size = cx.t(if phone { 15.0 } else { 18.0 });
         let st = TextStyle::new(size, Face::Italic, ink).align(Align::Center);
         let st = cx.fit(label, st, r.w() - 8.0);

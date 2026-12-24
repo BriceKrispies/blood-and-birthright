@@ -10,9 +10,10 @@ use super::kit::{self, Opt};
 use bb_sim::ids::{item, person::*};
 use bb_sim::world::charter;
 use bb_sim::world::journal::item_name;
-use bb_sim::world::promises::{Pledge, Status};
+use bb_sim::world::outlook;
+use bb_sim::world::promises::{Pledge, Promise, Status};
 use bb_sim::world::succession::{CharterOption, Milestone, Phase, unmet};
-use bb_sim::{Action, Spot};
+use bb_sim::{Action, Spot, World};
 
 pub const WAITING: usize = 0;
 pub const PROMISES: usize = 1;
@@ -34,7 +35,7 @@ pub fn draw(cx: &mut Cx<'_>) {
     let tw = (body.w() - 4.0 * 4.0) / 5.0;
     for (i, (key, label)) in SECTIONS.iter().enumerate() {
         let r = Rect::new(body.min.x + i as f32 * (tw + 4.0), body.min.y, tw, 48.0);
-        cx.button(key, r, label, Btn::tap(Tap::Section(i)).primary_if(i == section));
+        cx.button(key, r, label, Btn::tap(Tap::Section(i)).tab(i == section));
     }
     let r = Rect::new(body.min.x, body.min.y + 54.0, body.w(), body.h() - 54.0);
     match section {
@@ -68,41 +69,36 @@ fn waiting(cx: &mut Cx<'_>, r: Rect) {
     let w = cx.world;
     let open: Vec<_> = w.decisions.iter().filter(|(_, d)| d.answer.is_none()).collect();
     if open.is_empty() {
-        let line = "Nothing waits for your answer.".to_string();
-        return kit::text(cx, r, &[line], theme::INK);
+        let mut lines = vec!["Nothing waits for your answer. Ahead of the house:".to_string()];
+        lines.extend(
+            outlook::aims(w)
+                .into_iter()
+                .map(|a| format!("{}. {}", a.title, a.line)),
+        );
+        return kit::text(cx, r, &lines, theme::INK);
     }
     let pick = cx.sel.pick % open.len();
     let (&id, d) = open[pick];
     let lead = vec![
-        format!("{} ({} of {}). {}", d.title, pick + 1, open.len(), d.prompt),
+        format!("{}. {}", d.title, d.prompt),
         format!("To be settled at {}, by {}.", d.at.name(), d.deadline.date()),
     ];
-    let mut way = Vec::new();
-    if w.player_spot != d.at {
-        let go = Action::Travel { to: d.at };
-        let mut o = kit::act(cx, "Go there", go).primary();
-        o.note = String::new();
-        way.push(o);
-    }
-    if open.len() > 1 {
-        way.push(Opt::new(
-            "next-matter",
-            "Next matter",
-            "",
-            Tap::Pick((pick + 1) % open.len()),
-        ));
-    }
-    // The matter on the left; on the right the way there first, then the answers.
+    // The matter on the left and its answers on the right. The ride there and the next matter lie at the
+    // foot, under the matter, so that the answers keep the whole height.
     let (left, right) = r.split_left(r.w() * 0.46);
     let right = Rect::new(right.min.x + 10.0, right.min.y, right.w() - 10.0, right.h());
-    kit::text(cx, left, &lead, theme::INK);
-    let mut opts = way;
+    let away = w.player_spot != d.at;
+    let feet = usize::from(away) + usize::from(open.len() > 1);
+    let mut y = left.max.y - feet as f32 * 54.0;
+    let text = Rect::new(left.min.x, left.min.y, left.w(), y - left.min.y);
+    kit::text(cx, text, &lead, theme::INK);
+    let mut opts = Vec::new();
     for (n, c) in d.choices.iter().enumerate() {
         let action = Action::Decide { id, option: n as u8 };
         let mut o = kit::act(cx, c.label.clone(), action);
         o.note = if let Some(why) = c.needs.iter().find_map(|need| unmet(w, need)) {
             format!("{} {why}", c.cost)
-        } else if w.player_spot != d.at {
+        } else if away {
             format!("{} Settle it in person.", c.cost)
         } else {
             c.cost.clone()
@@ -110,6 +106,29 @@ fn waiting(cx: &mut Cx<'_>, r: Rect) {
         opts.push(o);
     }
     kit::options(cx, right, opts, 1);
+    if away {
+        let go = Action::Travel { to: d.at };
+        let o = kit::act(cx, format!("Ride to {}", d.at.name()), go);
+        let b = Btn::tap(o.tap).primary();
+        let b = if o.enabled { b } else { b.disabled(&o.note) };
+        cx.button(
+            "ride-there",
+            Rect::new(left.min.x, y + 6.0, left.w(), 48.0),
+            &o.label,
+            b,
+        );
+        y += 54.0;
+    }
+    if open.len() > 1 {
+        let label = format!("Next matter ({} of {})", pick + 1, open.len());
+        let b = Btn::tap(Tap::Pick((pick + 1) % open.len()));
+        cx.button(
+            "next-matter",
+            Rect::new(left.min.x, y + 6.0, left.w(), 48.0),
+            &label,
+            b,
+        );
+    }
 }
 
 fn promises(cx: &mut Cx<'_>, r: Rect) {
@@ -164,25 +183,81 @@ fn promises(cx: &mut Cx<'_>, r: Rect) {
     lead_and(cx, r, &lead, 0.5, opts, 2);
 }
 
+/// The tab that has something in it, to open the page on.
+pub fn first_full(w: &World) -> usize {
+    let owed = |p: &Promise| matches!(p.status, Status::Made | Status::Due);
+    if w.decisions.values().any(|d| d.answer.is_none()) {
+        WAITING
+    } else if w.promises.values().any(owed) {
+        PROMISES
+    } else if w.phase() == Phase::Heir {
+        BRIDGE
+    } else {
+        TIME
+    }
+}
+
+/// The next stretch of time the house may let pass, as a choice. `None` once there is no more.
+pub fn pass_time(cx: &Cx<'_>, then: Vec<Tap>) -> Option<(Milestone, Opt)> {
+    let w = cx.world;
+    if w.phase() == Phase::Heir {
+        return None;
+    }
+    let m = Milestone::ALL.into_iter().find(|m| m.time() > w.now)?;
+    let action = Action::AdvanceTo { to: m };
+    let label = format!("Let time pass to: {}", kit::milestone_name(m));
+    let mut o = kit::act_then(cx, label, action, then).primary();
+    if o.enabled {
+        o.note = format!("Until {}. You will be asked to confirm.", m.time().date());
+    }
+    Some((m, o))
+}
+
+/// What falls due before `m` comes round.
+fn before(w: &World, m: Milestone) -> Vec<String> {
+    let mut out = Vec::new();
+    for p in w.promises.values() {
+        let owed = matches!(p.status, Status::Made | Status::Due);
+        if owed && p.term.due() <= m.time() {
+            let name = &w.people[&p.to].name;
+            let due = p.term.due().date();
+            out.push(format!("To {name}: {}, by {due}.", kit::term_words(p.term)));
+        }
+    }
+    for d in w.decisions.values().filter(|d| d.answer.is_none()) {
+        out.push(format!("{}, to be answered by {}.", d.title, d.deadline.date()));
+    }
+    if m == Milestone::Winter1462 && w.warden == Some(ROLF) {
+        out.push("Rolf's collectors come for his levy.".to_string());
+    }
+    if out.is_empty() {
+        out.push("Nothing you have promised falls due before then.".to_string());
+    }
+    out.push(format!(
+        "Goldacre holds {} measures, {} of them locked away. The treasury has {} gold.",
+        w.grain.stock,
+        w.grain.reserve,
+        w.treasury.whole_gold()
+    ));
+    out
+}
+
 fn time(cx: &mut Cx<'_>, r: Rect) {
     let w = cx.world;
-    let mut lead = vec![format!("Today is {}.", w.now.date())];
-    lead.extend(kit::pending(w));
-    let mut opts = Vec::new();
-    if let Some(m) = Milestone::ALL.into_iter().find(|m| m.time() > w.now)
-        && w.phase() != Phase::Heir
-    {
-        let action = Action::AdvanceTo { to: m };
-        let label = format!("Let time pass to: {}", kit::milestone_name(m));
-        let mut o = kit::act(cx, label, action).primary();
-        if o.enabled {
-            o.note = format!("Until {}. You will be asked to confirm.", m.time().date());
-        }
-        opts.push(o);
-    } else {
-        lead.push("There is no more time to let pass: the bridge is yours to settle.".to_string());
-    }
-    lead_and(cx, r, &lead, 0.6, opts, 1);
+    let today = format!("Today is {}.", w.now.date());
+    let Some((m, opt)) = pass_time(cx, Vec::new()) else {
+        let line = "There is no more time to let pass: the bridge is yours to settle.".to_string();
+        let mut lead = vec![today, line];
+        lead.extend(kit::pending(w));
+        return kit::text(cx, r, &lead, theme::INK);
+    };
+    // The way on at the top, what it will run past under it.
+    let tall = kit::options_height(cx, std::slice::from_ref(&opt), r.w()).max(48.0);
+    kit::options(cx, Rect::new(r.min.x, r.min.y, r.w(), tall), vec![opt], 1);
+    let mut lead = vec![format!("{today} Before {}:", kit::milestone_name(m))];
+    lead.extend(before(w, m));
+    let below = Rect::new(r.min.x, r.min.y + tall + 8.0, r.w(), r.h() - tall - 8.0);
+    kit::text(cx, below, &lead, theme::INK);
 }
 
 fn charter_label(o: CharterOption) -> &'static str {

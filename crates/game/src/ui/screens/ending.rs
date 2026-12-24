@@ -22,7 +22,8 @@ fn aside(cx: &mut Cx<'_>, title: &str, paras: &[String], key: &str, label: &str)
         theme::INK,
     );
     let r = Rect::new(body.min.x, body.max.y - 52.0, body.w(), 52.0);
-    cx.button(key, r, label, Btn::tap(Tap::Home).primary());
+    // Whatever lies under this page, the house's passing above all, is shown next.
+    cx.button(key, r, label, Btn::tap(Tap::Pop).primary());
     kit::prefer_reading(cx, key);
 }
 
@@ -42,6 +43,17 @@ pub fn news(cx: &mut Cx<'_>) {
     paras.insert(0, "A rider from town, muddy to the knees.".to_string());
     let label = "Send the rider to be fed";
     aside(cx, "News from the council", &paras, "news-done", label);
+}
+
+/// The months that passed, on one short page before the new season's street.
+pub fn meanwhile(cx: &mut Cx<'_>) {
+    let w = cx.world;
+    let month = bb_sim::calendar::MONTHS[(w.now.date().month - 1) as usize];
+    let mut paras = vec![format!("It is {}.", w.now.date())];
+    paras.extend(cx.sel.meanwhile.iter().cloned());
+    let title = "The weeks between";
+    let label = format!("Go out into {month}");
+    aside(cx, title, &paras, "meanwhile-done", &label);
 }
 
 pub fn heir(cx: &mut Cx<'_>) {

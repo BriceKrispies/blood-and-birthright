@@ -57,6 +57,8 @@ pub struct Btn<'r> {
     pub tap: Tap,
     pub icon: Option<Icon>,
     pub primary: bool,
+    /// One of a row of tabs, and whether it is the one open. A tab is not a deed and does not look like one.
+    pub tab: Option<bool>,
     /// The bound key, shown as a key cap when a keyboard or mouse is in use.
     pub key: Option<&'r str>,
 }
@@ -69,6 +71,7 @@ impl<'r> Btn<'r> {
             tap,
             icon: None,
             primary: false,
+            tab: None,
             key: None,
         }
     }
@@ -82,6 +85,10 @@ impl<'r> Btn<'r> {
     }
     pub fn primary_if(mut self, on: bool) -> Self {
         self.primary = on;
+        self
+    }
+    pub fn tab(mut self, open: bool) -> Self {
+        self.tab = Some(open);
         self
     }
     pub fn icon(mut self, icon: Icon) -> Self {
@@ -218,7 +225,8 @@ impl<'a> Cx<'a> {
         let hovered = self.hover == Some(hid);
         let pressed = self.pressed == Some(hid) && b.enabled;
         let shift = if pressed { 1.0 } else { 0.0 };
-        let draw_r = Rect::new(r.min.x, r.min.y + shift, r.w(), r.h()).inset(1.0);
+        // The frame is drawn on the edge of what is touched, so what is seen is as large as the target.
+        let draw_r = Rect::new(r.min.x, r.min.y + shift, r.w(), r.h());
 
         let (fill_top, fill_bot, rim, ink) = if !b.enabled {
             (
@@ -234,12 +242,26 @@ impl<'a> Cx<'a> {
                 theme::GOLD_LIGHT,
                 theme::INK_DARK,
             )
+        } else if b.tab == Some(true) {
+            (
+                theme::PANEL_HI.mix(theme::GOLD, 0.1),
+                theme::PANEL_HI,
+                theme::GOLD_LIGHT,
+                theme::INK,
+            )
         } else if hovered || pressed {
             (
                 theme::PANEL_HI.mix(theme::GOLD, 0.16),
                 theme::PANEL,
                 theme::GOLD_LIGHT,
                 theme::INK,
+            )
+        } else if b.tab == Some(false) {
+            (
+                theme::PANEL_LO,
+                theme::PANEL_LO,
+                theme::GOLD_DARK.alpha(0.7),
+                theme::INK_MUTED,
             )
         } else {
             (theme::PANEL_HI, theme::PANEL_LO, theme::GOLD, theme::INK)
@@ -252,6 +274,11 @@ impl<'a> Cx<'a> {
         self.list
             .rect_gradient(draw_r.inset(2.0), fill_top, fill_top, fill_bot, fill_bot);
         ornament::gold_frame(self.list, draw_r, 7.0, rim);
+        // The open tab is underlined.
+        if b.tab == Some(true) {
+            let bar = Rect::new(draw_r.min.x + 10.0, draw_r.max.y - 7.0, draw_r.w() - 20.0, 4.0);
+            self.list.rect(bar, theme::GOLD_LIGHT);
+        }
         if focused {
             let ring = super::draw::round_rect_points(draw_r.inset(-3.0), 6.0, self.list.px_per_dp);
             self.list.stroke(&ring, 2.0, theme::FOCUS, true);
@@ -261,6 +288,8 @@ impl<'a> Cx<'a> {
             theme::DISABLED_INK
         } else if b.primary {
             theme::INK_DARK
+        } else if b.tab == Some(false) {
+            theme::INK_MUTED
         } else {
             theme::GOLD_LIGHT
         };
@@ -451,6 +480,13 @@ impl<'a> Cx<'a> {
         let face = crate::cast::costume(self.world, who)[0];
         portrait::portrait(self.list, c, r, self.likenesses, face, sitter);
         self.inked.push(Rect::new(c.x - r, c.y - r, r * 2.0, r * 2.0));
+    }
+
+    /// Whether there is a painted likeness of this person, not only a drawing.
+    pub fn has_likeness(&self, who: PersonId, r: f32) -> bool {
+        let face = crate::cast::costume(self.world, who)[0];
+        let across = r * 2.0 * self.list.px_per_dp;
+        self.likenesses.is_some_and(|l| l.find(face, across).is_some())
     }
 
     /// The heading strip of a panel, centred.

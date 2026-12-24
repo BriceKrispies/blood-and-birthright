@@ -1,0 +1,367 @@
+//! The Defeat run of section 9, played by looking at each screen and doing what that screen calls for: take the
+//! letter, let the vote pass without Edric, answer what an opposition winter puts to him, let the years go by, settle
+//! the bridge as Hugh, read the chronicle and the credits, and return to the title.
+//!
+//! The strategy is the author's own, written with knowledge of the rules. What it does at any moment depends only on
+//! the words on the screen and on what it has already seen itself do.
+
+use super::pilot::{Act, Area, Seen, act, settle, wait_for};
+use super::{Ctx, Outcome, Scenario, opening};
+use crate::Res;
+use crate::frame::Rect;
+use crate::perceive::ocr;
+use serde_json::json;
+
+/// More screens than any route needs: beyond this the run is going round in circles.
+const MOST_ACTIONS: u32 = 120;
+
+pub struct Defeat;
+
+impl Scenario for Defeat {
+    fn name(&self) -> &'static str {
+        "defeat"
+    }
+
+    fn run(&self, ctx: &mut Ctx) -> Outcome {
+        match drive(ctx) {
+            Ok(reason) => Outcome::success(reason),
+            Err(e) => Outcome::failed(e.to_string()),
+        }
+    }
+}
+
+/// What the run has witnessed, so far.
+#[derive(Default)]
+struct Witnessed {
+    vote_lost: bool,
+    heir: bool,
+    chronicle: bool,
+    credits: bool,
+    /// Matters answered during the opposition winter.
+    answered: u32,
+    /// Which choice to try next when the last one changed nothing.
+    choice: usize,
+    spoke_with_holt: bool,
+    settle_tries: usize,
+    /// The number of holdings the Estates map gave before the vote and after it was lost.
+    lands_before: Option<u32>,
+    lands_after: Option<u32>,
+}
+
+fn drive(ctx: &mut Ctx) -> Res<String> {
+    opening::new_game(ctx)?;
+    opening::take_the_letter(ctx)?;
+    let mut w = Witnessed::default();
+    let mut last = String::new();
+    let mut same = 0;
+    for _ in 0..MOST_ACTIONS {
+        let (seen, screen) = wait_for(ctx, "a screen the strategy knows", classify)?;
+        let signature = signature(&seen);
+        same = if signature == last { same + 1 } else { 0 };
+        last = signature;
+        if same >= 4 {
+            return Err(format!("the same screen came back four times at {screen:?}").into());
+        }
+        ctx.ev.event("screen", json!({"kind": format!("{screen:?}")}))?;
+        if screen == Screen::Title {
+            if w.chronicle && w.credits {
+                ctx.ev.event("returned_to_title", json!({"method": "ocr"}))?;
+                return Ok(format!(
+                    "defeat run complete: vote lost, {} matters answered, heir played, bridge settled, chronicle \
+                     and credits read, back at the title",
+                    w.answered
+                ));
+            }
+            return Err("the title screen came back before the story ended".into());
+        }
+        handle(ctx, &seen, screen, &mut w)?;
+    }
+    Err(format!("{MOST_ACTIONS} actions did not reach the end").into())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Screen {
+    Title,
+    Confirm,
+    News,
+    Heir,
+    Ending,
+    Credits,
+    Affairs,
+    Errands,
+    Speaking,
+    Journal,
+    Estates,
+    Street,
+}
+
+fn classify(s: &Seen) -> Option<Screen> {
+    Some(if s.has("No, stay") {
+        Screen::Confirm
+    } else if s.has("Send the rider") {
+        Screen::News
+    } else if s.has("Take up the house") {
+        Screen::Heir
+    } else if s.has("Return to title") {
+        Screen::Ending
+    } else if s.has("Alegreya") || s.has("MakeHuman") {
+        Screen::Credits
+    } else if s.has("Affairs of the house") {
+        Screen::Affairs
+    } else if s.has("holdings") && s.has("Monthly income") {
+        Screen::Estates
+    } else if s.has("All entries") {
+        Screen::Journal
+    } else if s.has("Speaking") && s.has("Leave") {
+        Screen::Speaking
+    } else if s.has("Errands") && s.has("Travel") && s.has("Affairs") {
+        Screen::Errands
+    } else if s.has("New Game") {
+        Screen::Title
+    } else if s.has("Menu") {
+        Screen::Street
+    } else {
+        return None;
+    })
+}
+
+/// The kind of screen and the sure words on it, to tell whether anything has changed. The street is only "the
+/// street": its picture moves all the time, and a key that opens something there must not be pressed again while
+/// the game is still answering. A picture in between two screens gives nothing.
+fn signature(s: &Seen) -> String {
+    let Some(screen) = classify(s) else {
+        return String::new();
+    };
+    // Both lie over the moving street, so their words alone cannot say that anything happened.
+    if matches!(screen, Screen::Street | Screen::Errands) {
+        return format!("{screen:?} screen, the street behind it");
+    }
+    let mut words: Vec<String> = s
+        .words
+        .iter()
+        .filter(|w| w.conf > 85.0 && w.text.chars().filter(|c| c.is_alphanumeric()).count() >= 4)
+        .map(|w| w.text.to_lowercase())
+        .collect();
+    words.sort();
+    words.dedup();
+    format!("{screen:?} screen: {}", words.join(" "))
+}
+
+fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, w: &mut Witnessed) -> Res<()> {
+    match screen {
+        // The words on the gold button are often read without the "Yes,".
+        Screen::Confirm => press(ctx, seen, "confirm", "go on", None),
+        Screen::News => {
+            let read = text(seen);
+            if !w.vote_lost && read.contains("Rolf is Warden") {
+                w.vote_lost = true;
+                ctx.ev.event("vote_lost", json!({"read": read}))?;
+            }
+            press(ctx, seen, "send the rider away", "Send the rider", None)
+        }
+        Screen::Heir => {
+            w.heir = true;
+            ctx.ev.event("heir_page", json!({"read": text(seen)}))?;
+            press(ctx, seen, "take up the house", "Take up the house", None)
+        }
+        Screen::Ending => {
+            if !w.heir {
+                return Err("an ending appeared before Hugh took up the house".into());
+            }
+            if !w.chronicle {
+                w.chronicle = true;
+                ctx.ev.event("chronicle", json!({"read": text(seen)}))?;
+                ctx.log_decision("read the chronicle", &seen.frame, json!({}))?;
+                ctx.human.reading(14);
+            }
+            ctx.ev.event("chronicle_page", json!({"read": text(seen)}))?;
+            if w.credits {
+                press(ctx, seen, "return to the title", "Return to title", None)
+            } else {
+                press(ctx, seen, "open the credits", "Credits", None)
+            }
+        }
+        Screen::Credits => {
+            w.credits = true;
+            ctx.ev.event("credits_shown", json!({"read": text(seen)}))?;
+            press(ctx, seen, "close the credits", "Close", None)
+        }
+        Screen::Errands => press(ctx, seen, "open the affairs of the house", "Affairs", None),
+        // The map of the Vale lands is read before the vote and again once it is lost.
+        Screen::Street
+            if ctx.has_keys() && (w.lands_before.is_none() || (w.vote_lost && w.lands_after.is_none())) =>
+        {
+            press(ctx, seen, "look at the Vale lands", "Estates", Some("m"))
+        }
+        // Everything else goes through the Errands.
+        Screen::Street => press(ctx, seen, "open the errands", "Errands", Some("q")),
+        Screen::Estates => estates(ctx, seen, w),
+        Screen::Speaking => speaking(ctx, seen, w),
+        // Opened by a touch that arrived late, on the news at the foot of a page: put it away again.
+        Screen::Journal => press(ctx, seen, "close the Journal", "Close", Some("j")),
+        Screen::Affairs => affairs(ctx, seen, w),
+        Screen::Title => Ok(()),
+    }
+}
+
+fn text(seen: &Seen) -> String {
+    ocr::text_lines(&seen.words)
+        .into_iter()
+        .filter(|l| l.conf > 50.0)
+        .map(|l| l.text)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn press(ctx: &mut Ctx, seen: &Seen, why: &str, target: &str, key: Option<&'static str>) -> Res<()> {
+    // A key acts wherever the words are, so a label the screen breaks apart does not stop a keyboard.
+    let at = match seen.find_in(target, Area::ALL) {
+        Some(r) => r,
+        None if key.is_some() && ctx.has_keys() => Rect::new(0, 0, 1, 1),
+        None => return Err(format!("'{target}' is not on the screen to {why}").into()),
+    };
+    let how = key.map_or(Act::Tap, Act::Key);
+    act(ctx, seen, why, target, at, how)?;
+    settle(ctx, seen, signature)
+}
+
+/// The labels of the choices in the right-hand column: the first line of each block of lines there.
+fn choices(seen: &Seen) -> Vec<Rect> {
+    let (width, height) = (seen.frame.w, seen.frame.h);
+    let mut lines: Vec<_> = ocr::text_lines(&seen.words)
+        .into_iter()
+        .filter(|l| {
+            let c = l.rect.center();
+            l.conf > 30.0
+                && c.x as u32 * 100 > width * 47
+                && c.x as u32 * 100 < width * 92
+                && c.y as u32 * 100 > height * 21
+                && c.y as u32 * 100 < height * 87
+                && l.text.chars().filter(|c| c.is_alphabetic()).count() >= 4
+        })
+        .collect();
+    lines.sort_by_key(|l| l.rect.y);
+    let mut out: Vec<Rect> = Vec::new();
+    let mut bottom = 0;
+    for l in lines {
+        let fresh = out.is_empty() || l.rect.y > bottom + height / 40;
+        bottom = bottom.max(l.rect.y + l.rect.h);
+        let lower = l.text.to_lowercase();
+        if fresh && !lower.contains("go there") && !lower.contains("next matter") {
+            out.push(l.rect);
+        }
+    }
+    out
+}
+
+/// The number written before "holdings" on the Estates map.
+fn holdings(seen: &Seen) -> Option<u32> {
+    ocr::text_lines(&seen.words).iter().find_map(|l| {
+        let before = l
+            .text
+            .split("holding")
+            .next()
+            .filter(|b| b.len() < l.text.len())?;
+        before.split_whitespace().last()?.parse().ok()
+    })
+}
+
+fn estates(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
+    let count = holdings(seen).ok_or("the number of holdings could not be read on the Estates map")?;
+    ctx.log_decision("read the Vale lands", &seen.frame, json!({"holdings": count}))?;
+    if !w.vote_lost {
+        w.lands_before = Some(count);
+        ctx.ev.event("lands_before_vote", json!({"holdings": count}))?;
+    } else {
+        let before = w.lands_before.ok_or("the lands were not read before the vote")?;
+        if count < before {
+            return Err(
+                format!("losing the vote took lands away: {before} holdings before, {count} after").into(),
+            );
+        }
+        w.lands_after = Some(count);
+        ctx.ev.event(
+            "lands_kept_after_defeat",
+            json!({"holdings": count, "before": before}),
+        )?;
+    }
+    press(ctx, seen, "put the map away", "Estates", Some("m"))
+}
+
+fn affairs(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
+    if seen.has("To be settled at") {
+        if seen.has("Go there") {
+            return press(ctx, seen, "go where the matter is", "Go there", None);
+        }
+        let offered = choices(seen);
+        let Some(&at) = offered.get(w.choice) else {
+            return Err(format!(
+                "none of the {} choices for this matter could be taken",
+                offered.len()
+            )
+            .into());
+        };
+        let before = signature(seen);
+        act(ctx, seen, "answer the matter", "a choice", at, Act::Tap)?;
+        settle(ctx, seen, signature)?;
+        let now = ctx.see()?;
+        if signature(&now) == before {
+            w.choice += 1;
+        } else {
+            w.choice = 0;
+            w.answered += 1;
+            ctx.ev.event("matter_answered", json!({"read": text(&now)}))?;
+        }
+        return Ok(());
+    }
+    if seen.has("Nothing waits") {
+        let tab = if w.heir { "Bridge" } else { "Time" };
+        return press(ctx, seen, "turn to the next section", tab, None);
+    }
+    if seen.has("Today is") {
+        if seen.has("Let time pass") {
+            if seen.has("Waiting for your answer") {
+                return press(ctx, seen, "see what waits", "Waiting", None);
+            }
+            return press(ctx, seen, "let time pass", "Let time pass", None);
+        }
+        return press(ctx, seen, "turn to the bridge", "Bridge", None);
+    }
+    if seen.has("Treasury") && seen.has("Tolls") {
+        if !w.heir {
+            return press(ctx, seen, "turn to the time", "Time", None);
+        }
+        if seen.has("Go to the tollhouse") {
+            return press(ctx, seen, "go to the tollhouse", "Go to the tollhouse", None);
+        }
+        // The page says so itself while the claim is unheard.
+        if seen.has("Hear the company") || seen.has("Hear him out") {
+            w.spoke_with_holt = false;
+        }
+        if !w.spoke_with_holt && seen.has("Speak with Piers Holt") {
+            return press(ctx, seen, "hear Piers Holt", "Speak with Piers Holt", None);
+        }
+        w.settle_tries += 1;
+        if w.settle_tries > 2 {
+            return Err("the company's lease could not be sealed".into());
+        }
+        return press(ctx, seen, "settle the bridge", "renew the company", None);
+    }
+    // Any other section (promises, family): the time comes next.
+    press(ctx, seen, "turn to the time", "Time", None)
+}
+
+fn speaking(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
+    if !w.spoke_with_holt && seen.has("claim in full") {
+        w.spoke_with_holt = true;
+        press(ctx, seen, "hear the company's claim", "claim in full", None)?;
+        ctx.ev.event("heard_holt", json!({}))?;
+        return Ok(());
+    }
+    press(ctx, seen, "leave the talk", "Leave", None)?;
+    let now = ctx.see()?;
+    if classify(&now) == Some(Screen::Street) {
+        press(ctx, &now, "open the errands", "Errands", Some("q"))?;
+    }
+    Ok(())
+}

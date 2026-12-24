@@ -7,9 +7,10 @@ use super::dialogue::Flag;
 use super::electors::{Candidate, ELECTORS};
 use super::promises::{Promise, Status, Term};
 use super::succession::{Milestone, Phase};
-use super::toll::{Claim, Subject};
+use super::toll::{Claim, Link, Subject};
+use crate::ids::item;
 use crate::ids::person::*;
-use crate::{Event, EventId, EventKind, Money, PersonId, Time};
+use crate::{Event, EventId, EventKind, ItemId, Money, PersonId, Time};
 
 /// Where a thing is dealt with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,6 +26,10 @@ pub enum Goto {
     Family,
     /// Someone to be spoken with, wherever they are.
     Person(PersonId),
+    /// The letter in hand, still sealed.
+    Letter,
+    /// The things carried, where they are read, set side by side and shown.
+    Things,
 }
 
 /// One thing at stake.
@@ -146,6 +151,109 @@ fn heir_aims(w: &World, out: &mut Vec<Aim>) {
     out.push(aim("Settle the bridge", line, None, Goto::Bridge));
 }
 
+/// Before the vote: the open question, and what the evidence calls for next. `None` before the letter has been
+/// taken, and once there is nothing further to find.
+pub fn lead(w: &World) -> Option<Aim> {
+    let me = w.player;
+    if w.phase() != Phase::Campaign || me != EDRIC {
+        return None;
+    }
+    let held = |i: ItemId| w.holder.get(&i) == Some(&me);
+    let read = w.knows(me, |k| matches!(k, EventKind::LetterRead { .. }));
+    let say = |title: &str, line: &str, goto: Goto| Some(aim(title, line, None, goto));
+    if !read {
+        return held(item::YSABEL_LETTER).then(|| {
+            let line = "Break the seal.";
+            aim("Ysabel's letter is unread", line, None, Goto::Letter)
+        });
+    }
+    let seen = |i: ItemId| w.toll.inspected.contains(&i);
+    let set = |l: Link| w.toll.compared.contains(&l);
+    if item::EVIDENCE.into_iter().any(|i| held(i) && !seen(i)) {
+        let line = "Read it among your things.";
+        return say("Read what you carry", line, Goto::Things);
+    }
+    if !held(item::FERRY_BOOK) {
+        let line = "The letter points to his second count.";
+        return say("The ferryman holds the other book", line, Goto::Person(FERRYMAN));
+    }
+    if !held(item::GUILD_REGISTER) {
+        let line = "The guild clerk keeps the register of firms.";
+        return say("Who are H. & S.?", line, Goto::Person(CLERK));
+    }
+    if !set(Link::BeranDiverted) {
+        let line = "Set the book beside the register.";
+        return say("Lay the book by the register", line, Goto::Things);
+    }
+    if !held(item::MASON_TALLY) {
+        let line = "The mason cut the stone for the piers.";
+        return say("Was the stone ever carried?", line, Goto::Person(MASON));
+    }
+    if !set(Link::WorkNeverDone) {
+        let line = "Set the tally beside the register.";
+        return say("Lay the tally by the register", line, Goto::Things);
+    }
+    if w.claim(Subject::Beran) < Claim::Accused {
+        let line = "You can make it good now.";
+        return say("You can charge Beran", line, Goto::Things);
+    }
+    if !held(item::SEALED_ORDER) {
+        let line = "Your mother keeps the archive keys.";
+        return say("What did Father order?", line, Goto::Person(ELINOR));
+    }
+    None
+}
+
+/// What happened while the months passed, from what was recorded: the events from the `from`th on, and what
+/// the stores and the treasury held when the wait began.
+pub fn meanwhile(w: &World, from: usize, grain: i32, treasury: Money) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for e in w.history.iter().skip(from) {
+        use EventKind::*;
+        let told = matches!(
+            e.kind,
+            TownMood { .. }
+                | Famine { .. }
+                | Census { .. }
+                | Death { .. }
+                | Married { .. }
+                | PromiseDue { .. }
+                | PromiseKept { .. }
+                | PromiseBroken { .. }
+                | DecisionLapsed { .. }
+                | DecisionOpened { .. }
+                | Appointed { .. }
+                | OfficeLapsed { .. }
+        );
+        if told {
+            let line = w.describe(e);
+            if !out.contains(&line) {
+                out.push(line);
+            }
+        }
+    }
+    let eaten = grain - w.grain.stock;
+    if eaten > 0 {
+        out.push(format!(
+            "{eaten} measures were eaten out of Goldacre's stores; {} are left.",
+            w.grain.stock
+        ));
+    }
+    let gold = w.treasury.whole_gold() - treasury.whole_gold();
+    if gold != 0 {
+        let way = if gold > 0 { "took in" } else { "paid out" };
+        out.push(format!(
+            "The treasury {way} {} gold, and holds {}.",
+            gold.abs(),
+            w.treasury.whole_gold()
+        ));
+    }
+    if out.is_empty() {
+        out.push("The weeks went quietly.".to_string());
+    }
+    out
+}
+
 /// Everything at stake now, the most pressing first. Empty only once the story is over.
 pub fn aims(w: &World) -> Vec<Aim> {
     let mut out = Vec::new();
@@ -163,6 +271,7 @@ pub fn aims(w: &World) -> Vec<Aim> {
                 ("The Succession Vote", "Four of the seven seats carry it.")
             };
             out.push(aim(title, line, Some(w.vote_at), Goto::Chamber));
+            out.extend(lead(w));
         }
         Phase::Warden | Phase::Opposition | Phase::Vacant => {}
     }

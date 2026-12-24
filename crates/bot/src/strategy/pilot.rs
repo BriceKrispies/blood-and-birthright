@@ -11,6 +11,7 @@ use crate::backend::Input;
 use crate::frame::{Frame, Rect};
 use crate::perceive::ocr::{self, Word};
 use serde_json::json;
+use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
 /// How long a step may wait for what it expects.
@@ -18,6 +19,8 @@ pub const PATIENCE: Duration = Duration::from_secs(480);
 /// An input is only repeated after this long with the target still unchanged, and never before [`RETRY_LOOKS`].
 const RETRY_AFTER: Duration = Duration::from_secs(45);
 const RETRY_LOOKS: u32 = 4;
+/// How long [`settle`] waits for a change before it hands the decision back.
+const SETTLE_AFTER: Duration = Duration::from_secs(90);
 const RETRIES: u32 = 2;
 const POLL: Duration = Duration::from_millis(400);
 
@@ -186,6 +189,55 @@ fn send(ctx: &mut Ctx, act: Act, at: Rect) -> Res<()> {
     }
 }
 
+/// Reads, then acts on a place already found: the decision is logged with its picture.
+pub fn act(ctx: &mut Ctx, seen: &Seen, why: &str, target: &str, at: Rect, how: Act) -> Res<()> {
+    ctx.ev.event("stage", json!({"name": why}))?;
+    ctx.human.reaction();
+    ctx.human.reading(seen.words.len().min(14));
+    ctx.log_decision(
+        why,
+        &seen.frame,
+        json!({"target": target, "at": [at.x, at.y, at.w, at.h]}),
+    )?;
+    send(ctx, how, at)
+}
+
+/// Whether two signatures differ by more than the odd word read differently: fewer than five words in six shared.
+fn differs(a: &str, b: &str) -> bool {
+    let (a, b): (BTreeSet<&str>, BTreeSet<&str>) = (a.split(' ').collect(), b.split(' ').collect());
+    let shared = a.intersection(&b).count();
+    shared * 6 < a.union(&b).count() * 5
+}
+
+/// Waits until the screen says something else than `before` did, as `signature` sees it. An unchanged screen is not
+/// an error here: the caller decides what to try next.
+pub fn settle(ctx: &mut Ctx, before: &Seen, signature: fn(&Seen) -> String) -> Res<()> {
+    let was = signature(before);
+    let sent = Instant::now();
+    let mut looks = 0;
+    loop {
+        std::thread::sleep(POLL);
+        let seen = ctx.see()?;
+        looks += 1;
+        // A picture with hardly a word on it is one in between, such as the dark between two places.
+        let now = signature(&seen);
+        if differs(&was, &now) && now.len() > 12 {
+            ctx.ev.event(
+                "confirmed",
+                json!({"after_ms": sent.elapsed().as_millis() as u64}),
+            )?;
+            return Ok(());
+        }
+        if looks >= RETRY_LOOKS && sent.elapsed() > SETTLE_AFTER {
+            ctx.ev.event(
+                "unchanged",
+                json!({"after_ms": sent.elapsed().as_millis() as u64}),
+            )?;
+            return Ok(());
+        }
+    }
+}
+
 /// Carries out one step and returns the screen that confirmed it.
 pub fn step(ctx: &mut Ctx, s: &Step) -> Res<Seen> {
     ctx.ev.event("stage", json!({"name": s.name}))?;
@@ -246,5 +298,21 @@ pub fn step(ctx: &mut Ctx, s: &Step) -> Res<Seen> {
             )
             .into());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::differs;
+
+    #[test]
+    fn one_word_read_differently_is_not_a_change() {
+        let page = "affairs screen: waiting promises time bridge family nothing waits your answer today";
+        assert!(!differs(page, page));
+        assert!(!differs(page, &page.replace("today", "toaay")));
+        assert!(differs(
+            page,
+            "affairs screen: waiting promises time bridge family today october milestone winter"
+        ));
     }
 }
