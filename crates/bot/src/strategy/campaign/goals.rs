@@ -144,8 +144,8 @@ fn column(seen: &Seen) -> u32 {
     if seen.has("Speaking") { 47 } else { 0 }
 }
 
-/// The choice whose label and note together hold every one of `words`: its label's place.
-fn choice(seen: &Seen, words: &[&str]) -> Option<Rect> {
+/// The choice whose label and note together hold every one of `words`: its label's place, and all it says.
+fn choice(seen: &Seen, words: &[&str]) -> Option<(Rect, String)> {
     let (width, height) = (seen.frame.w, seen.frame.h);
     let mut lines: Vec<_> = ocr::text_lines(&seen.words)
         .into_iter()
@@ -166,7 +166,15 @@ fn choice(seen: &Seen, words: &[&str]) -> Option<Rect> {
     blocks
         .into_iter()
         .find(|(_, _, all)| words.iter().all(|w| all.contains(w)))
-        .map(|(label, _, _)| label)
+        .map(|(label, _, all)| (label, all))
+}
+
+/// Whether a choice now says something else than it did, more than a word or two read differently: taken, its note
+/// says why it cannot be taken again.
+fn says_otherwise(before: &str, now: &str) -> bool {
+    let a: Vec<&str> = before.split_whitespace().collect();
+    let kept = now.split_whitespace().filter(|w| a.contains(w)).count();
+    kept * 3 < a.len() * 2
 }
 
 /// Takes the one step toward the current goal that this screen allows. `false` leaves the screen to the ordinary
@@ -224,12 +232,13 @@ fn say(ctx: &mut Ctx, seen: &Seen, screen: Screen, who: &str, words: &[&str], w:
         }
         Screen::Speaking if seen.has("is not here") => press(ctx, seen, "go to them", "Go to", None),
         Screen::Speaking => {
-            if let Some(at) = choice(seen, words) {
+            if let Some((at, said)) = choice(seen, words) {
                 let before = signature(seen);
                 act(ctx, seen, "say what the goal needs", words[0], at, Act::Tap)?;
                 settle(ctx, seen, signature)?;
                 let now = ctx.see()?;
-                if signature(&now) != before && choice(&now, words).is_none() {
+                let taken = choice(&now, words).is_none_or(|(_, now)| says_otherwise(&said, &now));
+                if signature(&now) != before && taken {
                     let goal = format!("say '{}' to {who}", words.join(" "));
                     met(ctx, &goal, &now, w)?;
                     let after = ctx.see()?;
@@ -446,4 +455,19 @@ fn reopen(ctx: &mut Ctx, seen: &Seen, screen: Screen, w: &mut Witnessed) -> Res<
         "on the old arrangement",
         None,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::says_otherwise;
+
+    #[test]
+    fn a_taken_choice_says_otherwise_and_a_misread_word_does_not() {
+        let offer = "make them guild master costs 15 influence and 4 gold a month from crownmarket";
+        assert!(!says_otherwise(offer, &offer.replace("month", "rnonth")));
+        assert!(says_otherwise(
+            offer,
+            "make them guild master that office has already been given."
+        ));
+    }
 }
