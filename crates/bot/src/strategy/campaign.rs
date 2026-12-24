@@ -444,9 +444,11 @@ fn affairs(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
         ctx.ev.event("bridge_figures", json!({"read": text(seen)}))?;
     }
     // A matter waiting shows its title and the day it falls due, or the ride to where it is settled.
-    let other_page = ["Nothing waits", "Today is", "Treasury", "Goldacre stores"]
-        .iter()
-        .any(|t| seen.has(t));
+    let bridge = seen.has("Treasury") && seen.has("Tolls");
+    let other_page = bridge
+        || ["Nothing waits", "Today is", "Goldacre stores"]
+            .iter()
+            .any(|t| seen.has(t));
     if !other_page && (seen.has("Ride to") || seen.has("Next matter") || text(seen).contains(", by ")) {
         if seen.has("Ride to") {
             return press(ctx, seen, "ride to where the matter is", "Ride to", None);
