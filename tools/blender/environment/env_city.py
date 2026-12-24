@@ -88,7 +88,7 @@ def pitched_roof(mb, width, depth, eave, rise, roof, over=0.38, gable_key="plast
     ang = math.atan2(ridge - y_edge, half)
     dz = depth + 2 * over
     for sg in (-1, 1):
-        mb.box(roof, (sg * half / 2, (ridge + y_edge) / 2 + 0.05, 0), slope, 0.11, dz, rz=-sg * ang, bevel=0.02)
+        mb.box(roof, (sg * half / 2, (ridge + y_edge) / 2 + 0.05, 0), slope, 0.11, dz, rz=-sg * ang)
         for z in (-dz / 2 + 0.05, dz / 2 - 0.05):
             mb.box("timber", (sg * half / 2, (ridge + y_edge) / 2 - 0.04, z), slope, 0.17, 0.07, rz=-sg * ang)
     mb.box("roof", (0, ridge + 0.11, 0), 0.22, 0.16, dz + 0.04, bevel=0.05)
@@ -103,7 +103,11 @@ def pitched_roof(mb, width, depth, eave, rise, roof, over=0.38, gable_key="plast
                    0.05, rz=-sg * math.atan2(rise * 0.45, width * 0.3))
 
 
+CHIMNEYS = []  # where each pot smokes from, for the market
+
+
 def chimney(mb, x, z, y0, h):
+    CHIMNEYS.append(mb._xf((x, y0 + h + 0.55, z)))
     mb.box("stone_old", (x, y0 + h * 0.3, z), 0.55, h * 0.6, 0.55, bevel=0.02)
     mb.box("stone_old", (x, y0 + h * 0.8, z), 0.54, h * 0.4, 0.54, bevel=0.02, tint=(0.66, 0.62, 0.58))
     mb.box("stone", (x, y0 + h + 0.06, z), 0.7, 0.14, 0.7, bevel=0.03, tint=(0.46, 0.42, 0.39))

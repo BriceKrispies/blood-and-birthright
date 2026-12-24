@@ -47,11 +47,13 @@ SPECS = {
     "trim_in": _pbr("trim", 1.6, 0.8, glow=(0.030, 0.019, 0.009)),
     "floor": _pbr("paving", 2.4, 0.85, glow=(0.022, 0.014, 0.007)),
     "cobble": _pbr("cobble", 2.0, 0.75),
-    "castle": _pbr("castle", 8.0, 0.9),
+    "castle": dict(albedo="castle_albedo.jpg", tile=8.0, roughness=0.9),
     "rock": _pbr("rock", 14.0, 0.92),
     # painted woodland on the far hills: named as foliage, so that the renderer greens it from March
-    "canopy_hill": _pbr("grass", 9.0, 0.95),
+    "canopy_hill": dict(albedo="grass_albedo.jpg", tile=9.0, roughness=0.95),
     "signs": dict(albedo="signs_albedo.jpg", roughness=0.7, tile=1.0),
+    "puddle": _flat((0.17, 0.155, 0.135, 1.0), 0.1, metallic=1.0),
+    "smoke": dict(albedo="smoke_alpha.png", alpha=True, double_sided=True, roughness=1.0, tile=1.0),
     "litter": dict(albedo="litter_alpha.png", alpha=True, roughness=0.95, tile=1.0),
     "tuft": dict(albedo="tuft_alpha.png", alpha=True, double_sided=True, roughness=0.9, tile=1.0),
     "plaster": _pbr("plaster", 2.0, 0.92),
@@ -534,7 +536,7 @@ def write_glb(path, name, parts):
     made = {}
     for key, p in chunks:
         spec = SPECS[key]
-        pbr = {"metallicFactor": 0.0, "roughnessFactor": spec.get("roughness", 1.0),
+        pbr = {"metallicFactor": spec.get("metallic", 0.0), "roughnessFactor": spec.get("roughness", 1.0),
                "baseColorFactor": list(spec.get("color", (1.0, 1.0, 1.0, 1.0)))}
         m = {"name": key, "pbrMetallicRoughness": pbr}
         if "albedo" in spec:

@@ -130,8 +130,8 @@ def litter(P, regions, count, seed, y=0.0, size=1.8, avoid=()):
     """Drifts of fallen leaves, in autumn only."""
     with P.during("autumn"):
         mb = P.mb("litter")
-    for x, z, rng in scatter(regions, count, seed, avoid):
-        h = size * rng.uniform(0.4, 0.65)
+    for x, z, rng in scatter(regions, count * 3 // 2, seed, avoid):
+        h = size * rng.uniform(0.3, 0.75)
         a = rng.uniform(0, 2 * math.pi)
         c, s = math.cos(a) * h, math.sin(a) * h
         lift = y + 0.016 + rng.uniform(0, 0.006)

@@ -60,7 +60,7 @@ def emit(name, albedo, height, rough=None, ao=None, depth=6.0, size=None):
     k = depth * h.shape[1] / 512.0
     nx, ny, nz = -gx * k, gy * k, np.ones_like(h)
     ln = np.sqrt(nx * nx + ny * ny + nz * nz)
-    save(np.stack([nx / ln, ny / ln, nz / ln], -1) * 0.5 + 0.5, name + "_normal.jpg", size=size)
+    save(np.stack([nx / ln, ny / ln, nz / ln], -1) * 0.5 + 0.5, name + "_normal.jpg", size=size, quality=72)
     save(np.clip(albedo, 0, 1), name + "_albedo.jpg", size=size)
 
 
@@ -631,10 +631,10 @@ def litter():
     img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     rng = rng_for(195)
-    for _ in range(150):
-        a, rr = rng.uniform(0, 2 * math.pi), rng.uniform(0, 1) ** 0.7
+    for _ in range(70):
+        a, rr = rng.uniform(0, 2 * math.pi), rng.uniform(0, 1) ** 1.05
         x, y = n / 2 + rr * n * 0.45 * math.cos(a), n / 2 + rr * n * 0.45 * math.sin(a)
-        _leaf(d, x, y, rng.uniform(13.0, 22.0), rng.uniform(-3.1, 3.1),
+        _leaf(d, x, y, rng.uniform(10.0, 17.0), rng.uniform(-3.1, 3.1),
               LEAF_COLOURS[int(rng.integers(4))], rng.uniform(0.7, 1.0))
     img = img.resize((256, 256), Image.LANCZOS)
     _bleed(img, (0.55, 0.25, 0.07)).save(os.path.join(TEX_DIR, "litter_alpha.png"), optimize=True)
@@ -715,6 +715,24 @@ def signs():
         d.ellipse([o[0] + cx - 44, o[1] + 96, o[0] + cx + 44, o[1] + 184], fill=(245, 240, 222))
     img = img.resize((512, 512), Image.LANCZOS)
     img.save(os.path.join(TEX_DIR, "signs_albedo.jpg"), quality=86, optimize=True)
+
+
+def smoke():
+    """A wisp: a ragged column, thin and dense at the foot, broad and full of holes above."""
+    n = 512
+    yy, xx = np.mgrid[0:n, 0:n] / (n - 1.0)
+    up = 1.0 - yy
+    wander = (noise(n, 197, 2.6) - 0.5) * 0.35
+    half = 0.08 + 0.34 * up
+    core = 1.0 - np.abs(xx - 0.5 - wander - 0.08 * np.sin(up * 7.0)) / half
+    puff = noise(n, 198, 2.0)
+    wisp = noise(n, 199, 1.1)
+    alpha = np.clip((core * 0.75 + (puff - 0.5) * 1.3 + (wisp - 0.5) * 0.9 - 0.12 - 0.42 * up) * 7.0, 0, 1)
+    alpha[:4] = 0.0
+    shade = 0.80 + 0.2 * puff
+    alb = np.stack([shade * 0.95, shade * 0.95, shade], -1)
+    img = _img(np.concatenate([alb, alpha[..., None]], -1))
+    img.resize((128, 256), Image.LANCZOS).save(os.path.join(TEX_DIR, "smoke_alpha.png"), optimize=True)
 
 
 def oak():
@@ -847,6 +865,7 @@ def build_all():
     litter()
     tufts()
     signs()
+    smoke()
     oak()
     thatch()
     dirt()
