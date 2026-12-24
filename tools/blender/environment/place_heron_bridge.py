@@ -6,7 +6,9 @@ import random
 
 from env_common import MB, add, sub, mul, norm, cross
 import env_place as E
+import env_city as C
 import env_winter as W
+import env_later as L
 import env_hill as H
 import env_country as R
 
@@ -18,6 +20,7 @@ BAYS = 6
 PIER = 1.6
 NEW_PIER = 2      # counted from the near bank
 LANDING = -3.6
+MOSSY_PIER = (0.66, 0.67, 0.55)
 NAVY_FLAG = (0.07, 0.13, 0.36)
 
 
@@ -25,7 +28,13 @@ def stone_wet(mb, k=1.0):
     mb.shade = lambda p, n: k * (0.5 + 0.5 * min(1.0, max(0.0, (p[1] - WATER) / 1.6))) * (0.82 if n[1] < -0.3 else 1.0)
 
 
-def arches(mb):
+def arches(P, mb):
+    """The bridge's piers and arch rings. The repaired ones are built twice: fresh and shored while Edric lives,
+    weathered and grown with creeper in Hugh's time."""
+    with P.during("autumn", "winter"):
+        fresh_work = P.mb("pier_new")
+    with P.during("later"):
+        old_work = P.mb("pier_old")
     pitch = (SPAN0 - SPAN1) / BAYS
     r = (pitch - PIER) / 2
     spring = -0.55 - r
@@ -44,54 +53,69 @@ def arches(mb):
                 t = math.pi * (k + 0.5) / 17
                 fresh = repaired and ((i == NEW_PIER - 1 and k > 7) or (i == NEW_PIER and k < 9))
                 tint = (1.0, 1.0, 0.96) if fresh else ((0.80, 0.77, 0.70) if k % 2 else (0.64, 0.62, 0.57))
-                mb.box("trim", (x, spring + (r + 0.23) * math.sin(t), SPAN0 - xm + (r + 0.23) * math.cos(t)), 0.2,
-                       math.pi * (r + 0.3) / 17 - 0.035, 0.46, rx=-t, tint=tint)
+                for to, colour in (((fresh_work, tint), (old_work, L.MOSSY)) if fresh else ((mb, tint),)):
+                    to.box("trim", (x, spring + (r + 0.23) * math.sin(t), SPAN0 - xm + (r + 0.23) * math.cos(t)), 0.2,
+                           math.pi * (r + 0.3) / 17 - 0.035, 0.46, rx=-t, tint=colour)
     for i in range(1, BAYS):
         z = SPAN0 - pitch * i
         new = i == NEW_PIER
-        key, tint = ("trim", (1.0, 0.99, 0.94)) if new else ("stone_old", (0.92, 0.9, 0.86))
-        stone_wet(mb)
-        for face in (-1, 1):
+        works = (((fresh_work, "trim", (1.0, 0.99, 0.94)), (old_work, "trim", MOSSY_PIER)) if new
+                 else ((mb, "stone_old", (0.92, 0.9, 0.86)),))
+        for (to, key, tint), face in ((w, f) for w in works for f in (-1, 1)):
+            stone_wet(to)
             xf, tip = face * (HALF + 0.12), face * (HALF + 1.9)
             bot, top = -5.6, -1.7
             a, b, c = (xf, bot, z - PIER / 2), (xf, bot, z + PIER / 2), (tip, bot, z)
             a2, b2, c2 = (xf, top, z - PIER / 2), (xf, top, z + PIER / 2), (tip, top, z)
             for q in ([a, a2, c2, c], [c, c2, b2, b]):
-                mb.face(key, q if face > 0 else q[::-1], tint=tint)
+                to.face(key, q if face > 0 else q[::-1], tint=tint)
             cap = (xf, top + 1.0, z)
             for tri in ([a2, cap, c2], [c2, cap, b2]):
-                mb.face("trim", tri if face > 0 else tri[::-1], tint=tint)
-            mb.box(key, (face * (HALF + 0.3), -0.75, z), 0.4, 1.7, 0.75, bevel=0.06, tint=tint)
+                to.face("trim", tri if face > 0 else tri[::-1], tint=tint)
+            to.box(key, (face * (HALF + 0.3), -0.75, z), 0.4, 1.7, 0.75, bevel=0.06, tint=tint)
         if new:
-            # fresh blocks, iron cramps and the timber shoring still standing round the pier
+            # fresh blocks, iron cramps and the timber shoring still standing round the pier; all of it but the
+            # shoring stays, and greys
+            for to, shades in ((fresh_work, ((1.0, 1.0, 0.96), (0.9, 0.88, 0.82))),
+                               (old_work, (L.MOSSY, (0.56, 0.57, 0.48)))):
+                stone_wet(to)
+                for face in (-1, 1):
+                    for k in range(5):
+                        y = -4.0 + 0.5 * k
+                        for j in (-1, 1):
+                            to.box("trim", (face * (HALF + 0.23), y, z + j * 0.4 + 0.15 * (k % 2)), 0.2, 0.44, 0.72,
+                                   bevel=0.04, tint=shades[0 if (k + j) % 2 else 1])
+                        to.box("iron", (face * (HALF + 0.34), y + 0.25, z + 0.15 * (k % 2)), 0.02, 0.05, 0.3)
+                to.shade = None
             for face in (-1, 1):
-                for k in range(5):
-                    y = -4.0 + 0.5 * k
-                    for j in (-1, 1):
-                        mb.box("trim", (face * (HALF + 0.23), y, z + j * 0.4 + 0.15 * (k % 2)), 0.2, 0.44, 0.72,
-                               bevel=0.04, tint=(1.0, 1.0, 0.96) if (k + j) % 2 else (0.9, 0.88, 0.82))
-                    mb.box("iron", (face * (HALF + 0.34), y + 0.25, z + 0.15 * (k % 2)), 0.02, 0.05, 0.3)
-            mb.shade = None
+                L.ivy(old_work, [(face * (HALF + 0.4), -4.6, z - 0.6), (face * (HALF + 0.36), -2.6, z + 0.2),
+                                 (face * (HALF + 0.34), -0.6, z - 0.3), (face * (HALF + 0.3), 0.6, z + 0.5)],
+                      (face, 0.2, 0.0), 0.3)
+            to = fresh_work
             x = HALF + 2.3
             for dz in (-1.25, 1.25):
-                E.beam(mb, "planks", (x, -5.4, z + dz), (x, 0.9, z + dz), 0.1, caps=True)
-                E.beam(mb, "planks", (x, -3.9, z + dz), (HALF + 0.3, -0.6, z + dz * 0.6), 0.09)
+                E.beam(to, "planks", (x, -5.4, z + dz), (x, 0.9, z + dz), 0.1, caps=True)
+                E.beam(to, "planks", (x, -3.9, z + dz), (HALF + 0.3, -0.6, z + dz * 0.6), 0.09)
                 for y in (-2.6, -0.4):
-                    E.beam(mb, "planks", (x, y, z + dz), (HALF + 0.1, y, z + dz), 0.08)
+                    E.beam(to, "planks", (x, y, z + dz), (HALF + 0.1, y, z + dz), 0.08)
             for y in (-2.6, -0.4):
-                E.beam(mb, "planks", (x, y, z - 1.25), (x, y, z + 1.25), 0.08)
-            E.beam(mb, "planks", (x, -2.6, z - 1.25), (x, -0.4, z + 1.25), 0.06)
-            mb.box("planks", (x - 0.45, -2.48, z), 0.8, 0.08, 2.6, bevel=0.015)
+                E.beam(to, "planks", (x, y, z - 1.25), (x, y, z + 1.25), 0.08)
+            E.beam(to, "planks", (x, -2.6, z - 1.25), (x, -0.4, z + 1.25), 0.06)
+            to.box("planks", (x - 0.45, -2.48, z), 0.8, 0.08, 2.6, bevel=0.015)
             for k in range(3):
-                mb.box("trim", (x - 0.45, -2.26, z - 0.7 + 0.55 * k), 0.5, 0.34, 0.45, ry=0.2 * k, bevel=0.04,
+                to.box("trim", (x - 0.45, -2.26, z - 0.7 + 0.55 * k), 0.5, 0.34, 0.45, ry=0.2 * k, bevel=0.04,
                        tint=(1.0, 0.98, 0.92))
-            E.barrel(mb, x - 0.4, -2.44, z + 0.95, 0.2, 0.45)
+            E.barrel(to, x - 0.4, -2.44, z + 0.95, 0.2, 0.45)
     mb.shade = None
 
 
 def deck(P, mb):
     E.floor(mb, "cobble", -HALF, HALF, SPAN1, SPAN0, 0.005, 1.6, tint=(1.0, 0.96, 0.9))
     pitch = (SPAN0 - SPAN1) / BAYS
+    with P.during("autumn", "winter"):
+        pale = P.mb("parapet_new")
+    with P.during("later"):
+        grey = P.mb("parapet_old")
     for face in (-1, 1):
         x = face * HALF
         mb.box("trim", (face * (HALF + 0.22), -0.08, (SPAN0 + SPAN1) / 2), 0.24, 0.22, SPAN0 - SPAN1, bevel=0.04)
@@ -99,9 +123,11 @@ def deck(P, mb):
         k = 0
         while z > SPAN1 + 0.1:
             z1 = max(SPAN1, z - 2.2)
-            tint = (1.0, 0.98, 0.93) if (NEW_PIER - 0.7) * pitch < -z < (NEW_PIER + 0.7) * pitch else None
-            mb.box("stone", (x, 0.46, (z + z1) / 2), 0.34, 0.94, z - z1 - 0.02, bevel=0.03, tint=tint)
-            mb.box("trim", (x, 0.99, (z + z1) / 2), 0.48, 0.14, z - z1 - 0.02, bevel=0.045, tint=tint)
+            works = (((pale, (1.0, 0.98, 0.93)), (grey, L.MOSSY)) if (NEW_PIER - 0.7) * pitch < -z < (NEW_PIER + 0.7) * pitch
+                     else ((mb, None),))
+            for to, tint in works:
+                to.box("stone", (x, 0.46, (z + z1) / 2), 0.34, 0.94, z - z1 - 0.02, bevel=0.03, tint=tint)
+                to.box("trim", (x, 0.99, (z + z1) / 2), 0.48, 0.14, z - z1 - 0.02, bevel=0.045, tint=tint)
             z = z1
             k += 1
         for i in range(BAYS + 1):
@@ -372,7 +398,7 @@ def cottages(P, mb):
         mb.face("cloth", [(x, 1.02 + 0.1 * (i % 2), 11.83), (x + 0.52, 1.0, 11.78), (x + 0.5, 1.74, 11.8),
                           (x, 1.74, 11.8)], tint=tint)
     P.block(-13.1, 11.8, 3.2, 0.3)
-    W.cart(P, mb, -7.4, 0.0, 5.2, 1.9)
+    W.cart(P, mb, -7.4, 0.0, 5.2, 1.9, later="timber")
     P.block(-7.4, 5.2, 2.6, 1.7, 0.0, 1.2)
     # woodpile and chopping block
     for i in range(15):
@@ -406,10 +432,10 @@ def distance(P, mb):
         mb.box("castle", (cx + (x0 + x1) / 2, 15.0, cz + 9.5), x1 - x0, 9.0, 1.4)
     rng = random.Random(12)
     for i in range(11):
-        P.put("tree_a", (-44.0 + 8.2 * i + rng.uniform(-2, 2), -0.1, rng.uniform(24.0, 34.0)), rng.uniform(0, 360))
+        L.grown(P, "tree_a", (-44.0 + 8.2 * i + rng.uniform(-2, 2), -0.1, rng.uniform(24.0, 34.0)), rng.uniform(0, 360))
     for x, z in ((-28.0, 4.0), (-30.0, 15.0), (-6.5, 22.0), (8.0, 19.0), (22.0, 3.0), (27.0, 11.0), (-9.0, -50.0),
                  (9.0, -49.0), (-31.0, -48.0), (30.0, -50.0), (-7.0, -62.0), (8.0, -68.0)):
-        P.put("tree_a", (x, -0.1, z), rng.uniform(0, 360))
+        L.grown(P, "tree_a", (x, -0.1, z), rng.uniform(0, 360))
         if 0.0 < z < 20.0:
             P.block(x, z, 0.8, 0.8)
     for _ in range(150):
@@ -436,10 +462,34 @@ def winter(P):
         W.shuttered(mb, lambda at: at[1] < 2.4 and abs(at[0]) < 28.0 and -5.0 < at[2] < 24.0)
 
 
+def later(P):
+    """Hugh's years: an inn by the landing, a boatwright where nets dried, timber on the carts, saplings in the
+    garden, creeper on the old stone."""
+    with P.during("later"):
+        mb = P.mb("later_things")
+        mb.push((13.2, 0.0, 12.8), math.pi)
+        C.house(mb, 5.4, 4.4, 2, False, "slate", random.Random(91))
+        mb.pop()
+        P.block(13.2, 12.8, 6.2, 5.4, 0.0, 4.0)
+        E.beam(mb, "iron", (10.9, 2.75, 10.4), (10.9, 2.75, 9.3), 0.03, caps=True)
+        mb.box("planks", (10.9, 2.3, 9.45), 0.05, 0.7, 0.62, bevel=0.015)
+        E.lantern(mb, 14.6, 2.3, 10.35)
+        L.trestle_boat(P, mb, 6.6, 11.8, math.radians(34))
+        for x in (-3.75, 3.75):
+            E.banner_pole(P, mb, "banner_heron", x, 0.0, 1.3, 4.4)
+        for i, (x, z) in enumerate(((-21.0, 12.4), (-19.6, 13.6), (-20.6, 15.0))):
+            P.put("tree_a", (x, -0.05, z), 77.0 * i, scale=0.34 + 0.03 * i)
+        L.ivy(mb, [(-7.55, 0.1, 1.4), (-7.55, 1.4, 2.2), (-7.55, 2.5, 3.6), (-7.55, 2.6, 4.4)], (-1, 0, 0))
+        L.ivy(mb, [(-7.3, 0.1, 4.72), (-6.6, 1.6, 4.72), (-4.4, 2.6, 4.72)], (0, 0, 1))
+        for sg in (-1, 1):
+            L.ivy(mb, [(sg * 3.3, 0.1, SPAN1 - 0.1), (sg * 3.6, 2.0, SPAN1 - 0.1), (sg * 2.9, 4.2, SPAN1 - 0.1)],
+                  (0, 0, 1), 0.34, 90)
+
+
 def build(P):
     P.budget = 40000
     mb = P.mb("bridge")
-    arches(mb)
+    arches(P, mb)
     deck(P, mb)
     gate(P, mb)
     mb = P.mb("bank")
@@ -451,6 +501,7 @@ def build(P):
     cottages(P, mb)
     distance(P, P.mb("far"))
     winter(P)
+    later(P)
     P.exit("RiverStairs", (0.0, 0.0, SPAN1 - 3.0), 1.5)
     T = (-3.9, 2.75)
     P.spot("Tollhouse", (1.0, 0.0, 6.4, -4.0, 2.0),

@@ -58,10 +58,10 @@ class Place:
         """Add a scene-file entry, once for each date it belongs to."""
         entries.extend([dict(entry, when=w) for w in self.when] if self.when else [entry])
 
-    def put(self, mb_or_name, pos, deg=0.0):
+    def put(self, mb_or_name, pos, deg=0.0, scale=1.0):
         name = mb_or_name if isinstance(mb_or_name, str) else mb_or_name.name
         if self.when:
-            self.seasonal_instances.append((name, pos, deg, self.when))
+            self.seasonal_instances.append((name, pos, deg, self.when, scale))
             return
         (self.shared if name in ("tree_a", "grove") else self.instances).append((name, pos, deg))
 
@@ -129,7 +129,7 @@ def write(place):
     env_ao.bake(place.static, placed=placed, near=near, budget=place.budget)
     for n, asset in place.assets.items():
         env_ao.roof_over(asset, [(pos, deg) for m, pos, deg in place.instances if m == n]
-                       + [(pos, deg) for m, pos, deg, _ in place.seasonal_instances if m == n], place.static)
+                       + [(pos, deg) for m, pos, deg, _, _ in place.seasonal_instances if m == n], place.static)
     prefix = place.name
     for f in os.listdir(C.ASSET_DIR):
         if f.startswith(prefix + "_") and f.endswith(".glb"):

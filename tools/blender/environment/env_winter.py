@@ -91,16 +91,24 @@ def shuttered(mb, keep=lambda at: True):
     shutters(mb, C.WINDOWS, keep)
 
 
-def cart(P, mb, x, y, z, yaw, load="sacks", seed=0):
+def cart(P, mb, x, y, z, yaw, load="sacks", seed=0, later="sacks"):
     """A cart laden in the open months and roped under a cloth in winter. yaw in radians, as E.cart."""
     E.cart(mb, x, y, z, yaw)
     if load == "sacks":
-        with P.during("autumn", "later"):
+        with P.during("autumn", *(("later",) if later == "sacks" else ())):
             goods = P.mb("loads")
             goods.push((x, y, z), yaw)
             for dx, dz, s in ((-0.25, -0.55, 1.0), (0.25, -0.35, 0.9), (-0.2, 0.15, 0.95), (0.24, 0.45, 1.0),
                               (0.0, -0.1, 0.85)):
                 E.sack(goods, dx, 0.78 + (0.2 if dx == 0.0 else 0.0), dz, s)
             goods.pop()
+    if later == "timber":  # the trade has changed: sawn boards where the grain rode
+        with P.during("later"):
+            boards = P.mb("later_loads")
+            boards.push((x, y, z), yaw)
+            for i in range(8):
+                boards.box("planks", (-0.33 + 0.22 * (i % 4), 0.84 + 0.1 * (i // 4), 0.1 * (i % 3) - 0.1), 0.19, 0.08,
+                           2.2, bevel=0.01)
+            boards.pop()
     with P.during("winter"):
         cover(P.mb("winter_loads"), x, y + 1.3, z, math.degrees(yaw), 1.1, 1.8, 0.5, seed=seed)

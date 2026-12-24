@@ -3,6 +3,7 @@ import os
 
 import env_ao
 import env_common as C
+from env_place import glb_triangles
 
 SEASONS = ("autumn", "winter", "later")
 
@@ -18,9 +19,14 @@ def pack(place, base, placed=(), near=None):
         triangles.update(written)
         for name in sorted(written):
             inst += [{"asset": name, "position": [0.0, 0.0, 0.0], "rotation_y_deg": 0.0, "when": w} for w in whens]
-    for name, pos, deg, whens in place.seasonal_instances:
-        inst += [{"asset": name, "position": [round(v, 3) for v in pos], "rotation_y_deg": round(deg, 2), "when": w}
-                 for w in whens]
+    for name, pos, deg, whens, scale in place.seasonal_instances:
+        if name in ("tree_a", "grove") and name not in triangles and os.path.exists(os.path.join(C.ASSET_DIR, name + ".glb")):
+            triangles[name] = glb_triangles(os.path.join(C.ASSET_DIR, name + ".glb"))
+        for w in whens:
+            entry = {"asset": name, "position": [round(v, 3) for v in pos], "rotation_y_deg": round(deg, 2), "when": w}
+            if scale != 1.0:
+                entry["scale"] = [scale] * 3
+            inst.append(entry)
     return triangles, inst
 
 
