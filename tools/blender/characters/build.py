@@ -18,7 +18,7 @@ def slim(objs, budget):
     total = scene.tris(objs)
     if total <= budget:
         return
-    big = [o for o in objs if scene.tris([o]) > 500]
+    big = [o for o in objs if scene.tris([o]) > 500 and "_net_" not in o.name]
     spare = budget - (total - scene.tris(big))
     ratio = spare / scene.tris(big)
     for o in big:
