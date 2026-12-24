@@ -324,17 +324,19 @@ fn about(cx: &mut Cx<'_>, top: f32, who: PersonId, events: &[&Event], hidden: Op
         format!("{}. {}", kit::role(w, who), profile(who).aim),
         format!("At the table: {}.", mark(cx, who, seat, events, hidden).words()),
     ];
-    // The latest thing they let be known, with its reason.
-    paras.extend(
-        w.known_to(w.player)
-            .filter(|e| Some(e.id) != hidden)
-            .filter(|e| match &e.kind {
-                EventKind::MindChanged { who: p, .. } | EventKind::LeaningLearned { who: p, .. } => *p == who,
-                _ => vote_of(e).is_some_and(|(p, _)| p == who),
-            })
-            .last()
-            .map(|e| w.describe(e)),
-    );
+    // The latest thing they let be known, with its reason. A vote comes first: it is what was asked for.
+    let latest = w
+        .known_to(w.player)
+        .filter(|e| Some(e.id) != hidden)
+        .filter(|e| match &e.kind {
+            EventKind::MindChanged { who: p, .. } | EventKind::LeaningLearned { who: p, .. } => *p == who,
+            _ => vote_of(e).is_some_and(|(p, _)| p == who),
+        })
+        .last();
+    if let Some(e) = latest {
+        let at = if vote_of(e).is_some() { 0 } else { paras.len() };
+        paras.insert(at, w.describe(e));
+    }
     let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Regular, theme::INK);
     let styled: Vec<_> = paras.iter().map(|p| (p.clone(), st)).collect();
     let (wide, _) = panel_room(cx, top);
@@ -539,14 +541,48 @@ fn result(cx: &mut Cx<'_>, events: &[&Event], hidden: Option<EventId>) {
     }
     let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Regular, theme::INK);
     let styled: Vec<_> = paras.iter().map(|p| (p.clone(), st)).collect();
-    let (wide, _) = panel_room(cx, foot);
+    let (wide, most) = panel_room(cx, foot);
     let need = kit::text_height(cx, &styled, wide - 2.0 * PAD);
     let tall = cx.t(30.0) * 1.3 + 3.0 + need + 6.0 + 52.0;
+    let rise = Btn::tap(Tap::Home).primary();
+    // Where the reasons will not stand on one page, each vote has a line, and its reason when pressed.
+    if tall + 2.0 * PAD > most {
+        let votes: Vec<(PersonId, Candidate)> = events.iter().filter_map(|e| vote_of(e)).collect();
+        let rows = (votes.len() + 2) / 2;
+        let head = cx.t(24.0) * 1.3 + 3.0;
+        let mut r = panel(cx, foot, head + rows as f32 * 52.0 - 4.0);
+        r = line(cx, r, large, 24.0, Face::Bold, theme::GOLD_LIGHT);
+        let cell = |i: usize| {
+            let w = (r.w() - 6.0) * 0.5;
+            let at = Vec2::new(
+                r.min.x + (i % 2) as f32 * (w + 6.0),
+                r.min.y + (i / 2) as f32 * 52.0,
+            );
+            Rect::new(at.x, at.y, w, 48.0)
+        };
+        for (i, (who, c)) in votes.iter().enumerate() {
+            let name = common::short_name(cx, *who);
+            let for_whom = match c {
+                Candidate::Edric => "Edric",
+                Candidate::Rolf => "Rolf",
+            };
+            let b = Btn::tap(Tap::Seat(Some(*who)));
+            cx.button(
+                &format!("vote-{}", who.0),
+                cell(i),
+                &format!("{name}: {for_whom}"),
+                b,
+            );
+        }
+        cx.button("rise", cell(votes.len()), "Rise", rise);
+        cx.prefer("rise");
+        return;
+    }
     let mut r = panel(cx, foot, tall);
     r = line(cx, r, large, 30.0, Face::Bold, theme::GOLD_LIGHT);
     let words = Rect::new(r.min.x, r.min.y, r.w(), r.h() - 52.0 - 6.0);
     kit::text(cx, words, &paras, theme::INK);
     let b = Rect::new(r.min.x, r.max.y - 52.0, r.w(), 52.0);
-    cx.button("rise", b, "Rise from the table", Btn::tap(Tap::Home).primary());
+    cx.button("rise", b, "Rise from the table", rise);
     kit::prefer_reading(cx, "rise");
 }

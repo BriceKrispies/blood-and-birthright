@@ -540,7 +540,7 @@ struct Watch {
 const SPOT_SECONDS: f32 = 3.0;
 
 /// How long the news stays on screen, in seconds.
-const NEWS_SECONDS: f32 = 9.0;
+const NEWS_SECONDS: f32 = 6.0;
 
 impl Default for Ui {
     fn default() -> Self {
@@ -798,6 +798,8 @@ impl Ui {
         if let Some(left) = w.spot.filter(|s| *s != world.player_spot) {
             self.sel.spot_age = Some(0.0);
             self.sel.came_from = Some(left);
+            // Notices belong to the place they came in.
+            self.sel.news.clear();
         }
         // The herald is heard in the streets of Crownmarket and no further.
         use bb_sim::Spot::{CouncilChamber, Guildhall};
@@ -972,6 +974,8 @@ impl Ui {
                 .iter()
                 .find(|h| h.enabled && h.kind == HitKind::Button)
                 .map(|h| h.id),
+            // In a conversation Enter would rather do nothing than take what was not read.
+            Screen::Dialogue => named.filter(|c| usable(*c)),
             _ => named
                 .filter(|c| usable(*c))
                 .or_else(|| Some(id("leave")).filter(|c| usable(*c))),
@@ -1111,6 +1115,7 @@ impl Ui {
                     // Opened from elsewhere, a conversation is with whoever holds something out or is near.
                     if s == Screen::Dialogue {
                         self.sel.talk = None;
+                        self.sel.news.clear();
                     }
                 }
             }
@@ -1160,6 +1165,7 @@ impl Ui {
                 }
             }
             Tap::Talk(who) => {
+                self.sel.news.clear();
                 self.sel.talk = Some(who);
                 self.sel.person = Some(who);
                 if self.stack.last() != Some(&Screen::Dialogue) {
@@ -1168,6 +1174,7 @@ impl Ui {
                 self.fresh_screen();
             }
             Tap::Answer { said, answer } => {
+                self.sel.news.clear();
                 self.sel.answer = Some((said, answer));
                 self.sel.page = 0;
             }

@@ -688,3 +688,22 @@ fn a_whole_sitting_is_heard_with_enter_alone_and_the_call_does_not_move() {
     assert_eq!(calls.len(), 7);
     assert!(calls.iter().all(|r| *r == calls[0]), "{calls:?}");
 }
+
+#[test]
+fn enter_in_a_conversation_never_takes_a_thing_unread() {
+    let mut world = World::new(1);
+    let to = bb_sim::Spot::FerryLanding;
+    world.apply(world.player, bb_sim::Action::Travel { to }).unwrap();
+    let mut ui = Ui::new();
+    ui.enter_game();
+    ui.sel.talk = Some(bb_sim::ids::person::FERRYMAN);
+    for _ in 0..2 {
+        ui.stack = vec![Screen::Hud, Screen::Dialogue];
+        keys(&mut ui, &world, vec![]);
+    }
+    for command in keys(&mut ui, &world, vec![Nav::Confirm]) {
+        if let UiCommand::Act { action, .. } = command {
+            assert!(matches!(action, bb_sim::Action::Talk { .. }), "{action:?}");
+        }
+    }
+}
