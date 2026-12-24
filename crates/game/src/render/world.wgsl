@@ -132,7 +132,10 @@ fn finish(color: vec3f) -> vec3f {
     let x = color * frame.sun_color.w;
     let m = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3f(0.0), vec3f(1.0));
     let l = dot(m, vec3f(0.2126, 0.7152, 0.0722));
-    return m * mix(vec3f(0.93, 0.98, 1.08), vec3f(1.04, 1.0, 0.95), smoothstep(0.0, 0.6, l));
+    // A little more weight in the darks and richer colour, as in the references.
+    let rich = max(mix(vec3f(l), m, 1.16), vec3f(0.0));
+    let deep = mix(rich, rich * rich * (3.0 - 2.0 * rich), 0.35);
+    return deep * mix(vec3f(0.93, 0.98, 1.08), vec3f(1.05, 1.0, 0.93), smoothstep(0.0, 0.6, l));
 }
 
 fn haze(color: vec3f, world: vec3f) -> vec3f {

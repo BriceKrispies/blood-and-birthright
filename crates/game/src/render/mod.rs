@@ -58,8 +58,8 @@ impl Light {
         Light {
             sun: Vec3::new(-0.62, 0.50, 0.42).normalize(),
             sun_color: Vec3::new(1.0, 0.75, 0.46) * 8.0,
-            sky: Vec3::new(0.38, 0.45, 0.60) * 1.45,
-            ground: Vec3::new(0.44, 0.33, 0.22) * 1.35,
+            sky: Vec3::new(0.36, 0.44, 0.60) * 1.2,
+            ground: Vec3::new(0.44, 0.32, 0.20) * 1.0,
             haze: 0.0042,
             exposure: 0.72,
         }
