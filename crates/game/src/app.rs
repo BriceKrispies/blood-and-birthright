@@ -632,7 +632,12 @@ impl App {
             let aspect = g.config.width as f32 / g.config.height.max(1) as f32;
             staging::shot(&marks, house, speaking, table, aspect)
         } else {
-            self.game.walker.camera()
+            let aspect = g.config.width as f32 / g.config.height.max(1) as f32;
+            marks
+                .iter()
+                .find(|m| m.speaking && !self.waiting)
+                .and_then(|m| staging::talk(*m, aspect, |at, dir, far| self.place.clear(at, dir, far)))
+                .unwrap_or_else(|| self.game.walker.camera())
         };
         g.renderer.render(&view, &camera, &light, seconds);
         let size = (g.config.width, g.config.height);

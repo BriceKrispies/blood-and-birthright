@@ -1,5 +1,5 @@
-//! Where the camera stands while the council sits: across the table from whoever has the floor. The words are on the
-//! right of the picture, so the speaker is kept on the left.
+//! Where the camera stands when words matter: across the table from whoever has the floor, or at the player's side
+//! in a conversation. The words are on the right of the picture, so the speaker is kept on the left.
 use crate::{cast::Mark, render::Camera};
 use bb_sim::{EventKind, PersonId, World, ids::person::HERALD, world::council};
 use glam::Vec3;
@@ -42,13 +42,31 @@ pub fn shot(marks: &[Mark], player: Mark, speaker: Option<PersonId>, table: Vec3
         }
         None => (table + Vec3::new(0.9, 2.3, 7.2), table + Vec3::Y * 0.9),
     };
+    aside(eye, face, FOV, aspect, 0.2)
+}
+
+/// A look past the player at the person they talk with. `clear` tells how far a line runs before it meets a wall;
+/// without room for the camera there is no such look.
+pub fn talk(m: Mark, aspect: f32, clear: impl Fn(Vec3, Vec3, f32) -> f32) -> Option<Camera> {
+    let front = Vec3::new(-m.yaw.sin(), 0.0, -m.yaw.cos());
+    let side = Vec3::new(front.z, 0.0, -front.x);
+    let face = m.at + Vec3::Y * if m.seated { 1.18 } else { 1.52 };
+    let out = front * 1.75 + side * 1.1 + Vec3::Y * 0.06;
+    let far = out.length();
+    let free = clear(face, out / far, far + 0.2) - 0.2;
+    // The words also fill the foot of the picture.
+    (free > 1.3).then(|| aside(face + out / far * free.min(far), face, FOV, aspect, 0.4))
+}
+
+/// Looks at a face so that it stands left of the middle of the picture and `above` it, as a share of half its height.
+fn aside(eye: Vec3, face: Vec3, fov: f32, aspect: f32, above: f32) -> Camera {
     let ahead = face - eye;
     let right = ahead.cross(Vec3::Y).normalize_or(Vec3::X);
-    let fov_y = FOV.to_radians();
+    let fov_y = fov.to_radians();
     let half = (fov_y * 0.5).tan();
     let away = ahead.length();
-    // Aiming to the right of the face, and a little under it, leaves it left of the middle and above it.
-    let target = face + right * away * half * aspect * ASIDE - Vec3::Y * away * half * 0.2;
+    // Aiming to the right of the face, and a little under it.
+    let target = face + right * away * half * aspect * ASIDE - Vec3::Y * away * half * above;
     Camera { eye, target, fov_y }
 }
 
