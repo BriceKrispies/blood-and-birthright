@@ -340,6 +340,19 @@ impl Shooter<'_> {
         self.skip(Action::AdvanceTo {
             to: Milestone::Winter1462,
         });
+        self.shot("22d-meanwhile");
+        self.press("meanwhile-done");
+        let at = self
+            .game
+            .world
+            .decisions
+            .values()
+            .find(|d| d.answer.is_none())
+            .map(|d| d.at);
+        if let Some(spot) = at {
+            self.to(spot);
+            self.shot("22e-matter-card");
+        }
         self.errand("affairs");
         self.shot("23-decision");
         self.press("leave");
@@ -348,6 +361,8 @@ impl Shooter<'_> {
         self.press("aff-time");
         self.shot("24-time");
         self.act_until_hugh();
+        self.shot("24b-years-meanwhile");
+        self.press("meanwhile-done");
         self.shot("25-heir");
         self.press("heir-go");
         self.shot("26-street-hugh");

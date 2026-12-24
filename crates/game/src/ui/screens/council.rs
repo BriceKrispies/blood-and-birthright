@@ -112,7 +112,7 @@ fn header(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
     let [s, u, o, unknown] = tally(cx);
     let secured = match cx.world.warden {
         Some(w) => format!("{} is Warden", common::short_name(cx, w)),
-        None => format!("{s} of {VOTES_NEEDED} votes secured"),
+        None => format!("{s} pledged, {VOTES_NEEDED} needed"),
     };
     let sh = sub.size * 1.3;
     let line = if heir(cx) {

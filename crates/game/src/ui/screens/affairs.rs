@@ -80,35 +80,25 @@ fn waiting(cx: &mut Cx<'_>, r: Rect) {
     let pick = cx.sel.pick % open.len();
     let (&id, d) = open[pick];
     let lead = vec![
-        format!("{} ({} of {}). {}", d.title, pick + 1, open.len(), d.prompt),
+        format!("{}. {}", d.title, d.prompt),
         format!("To be settled at {}, by {}.", d.at.name(), d.deadline.date()),
     ];
-    let mut way = Vec::new();
-    if w.player_spot != d.at {
-        let go = Action::Travel { to: d.at };
-        let mut o = kit::act(cx, "Go there", go).primary();
-        o.note = String::new();
-        way.push(o);
-    }
-    if open.len() > 1 {
-        way.push(Opt::new(
-            "next-matter",
-            "Next matter",
-            "",
-            Tap::Pick((pick + 1) % open.len()),
-        ));
-    }
-    // The matter on the left; on the right the way there first, then the answers.
+    // The matter on the left and its answers on the right. The ride there and the next matter lie at the
+    // foot, under the matter, so that the answers keep the whole height.
     let (left, right) = r.split_left(r.w() * 0.46);
     let right = Rect::new(right.min.x + 10.0, right.min.y, right.w() - 10.0, right.h());
-    kit::text(cx, left, &lead, theme::INK);
-    let mut opts = way;
+    let away = w.player_spot != d.at;
+    let feet = usize::from(away) + usize::from(open.len() > 1);
+    let mut y = left.max.y - feet as f32 * 54.0;
+    let text = Rect::new(left.min.x, left.min.y, left.w(), y - left.min.y);
+    kit::text(cx, text, &lead, theme::INK);
+    let mut opts = Vec::new();
     for (n, c) in d.choices.iter().enumerate() {
         let action = Action::Decide { id, option: n as u8 };
         let mut o = kit::act(cx, c.label.clone(), action);
         o.note = if let Some(why) = c.needs.iter().find_map(|need| unmet(w, need)) {
             format!("{} {why}", c.cost)
-        } else if w.player_spot != d.at {
+        } else if away {
             format!("{} Settle it in person.", c.cost)
         } else {
             c.cost.clone()
@@ -116,6 +106,29 @@ fn waiting(cx: &mut Cx<'_>, r: Rect) {
         opts.push(o);
     }
     kit::options(cx, right, opts, 1);
+    if away {
+        let go = Action::Travel { to: d.at };
+        let o = kit::act(cx, format!("Ride to {}", d.at.name()), go);
+        let b = Btn::tap(o.tap).primary();
+        let b = if o.enabled { b } else { b.disabled(&o.note) };
+        cx.button(
+            "ride-there",
+            Rect::new(left.min.x, y + 6.0, left.w(), 48.0),
+            &o.label,
+            b,
+        );
+        y += 54.0;
+    }
+    if open.len() > 1 {
+        let label = format!("Next matter ({} of {})", pick + 1, open.len());
+        let b = Btn::tap(Tap::Pick((pick + 1) % open.len()));
+        cx.button(
+            "next-matter",
+            Rect::new(left.min.x, y + 6.0, left.w(), 48.0),
+            &label,
+            b,
+        );
+    }
 }
 
 fn promises(cx: &mut Cx<'_>, r: Rect) {

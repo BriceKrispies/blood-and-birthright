@@ -22,6 +22,7 @@ pub mod widgets;
 mod tests;
 
 use crate::store::{Slot, SlotInfo};
+use bb_sim::world::succession::Milestone;
 use bb_sim::{Action, EventId, EventKind, ItemId, PersonId, PlaceId, World};
 use draw::{DrawList, Rect};
 use glam::Vec2;
@@ -266,6 +267,8 @@ pub enum Screen {
     Receipts,
     /// The word had after a sitting.
     Aftermath,
+    /// What happened while the months passed.
+    Meanwhile,
 }
 
 impl Screen {
@@ -364,6 +367,8 @@ pub struct Ask {
 /// Selections the screens show.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Selection {
+    /// What happened over the months just passed.
+    pub meanwhile: Vec<String>,
     pub person: Option<PersonId>,
     pub place: Option<PlaceId>,
     pub entry: Option<EventId>,
@@ -421,6 +426,7 @@ impl Default for Selection {
             saves: Vec::new(),
             saving: false,
             letter_later: false,
+            meanwhile: Vec::new(),
             seat: None,
             vote_age: None,
             herald: None,
@@ -528,6 +534,8 @@ struct Watch {
     votes: usize,
     player: Option<PersonId>,
     treasury: i64,
+    /// Goldacre's stores, to tell what was eaten over a long wait.
+    grain: i32,
     influence: i32,
     age: f32,
     spot: Option<bb_sim::Spot>,
@@ -826,6 +834,7 @@ impl Ui {
         }
         self.sel.news_alpha = ((NEWS_SECONDS - w.age) / 0.6).clamp(0.0, 1.0);
         let player = world.player;
+        let seen = w.events.len();
         w.events.resize(world.history.len(), false);
         let mut fresh_news = Vec::new();
         let mut rider = None;
@@ -859,6 +868,18 @@ impl Ui {
                 fresh_news.push(format!("You {way} {} influence.", influence.abs()));
             }
         }
+        // Months let pass are shown, not only dated.
+        let passed = !w.fresh
+            && world.history.iter().skip(seen).any(|e| {
+                let EventKind::Waited { until } = e.kind else {
+                    return false;
+                };
+                Milestone::ALL.iter().any(|m| m.time() == until)
+            });
+        if passed {
+            let treasury = bb_sim::Money::gold(w.treasury);
+            self.sel.meanwhile = bb_sim::world::outlook::meanwhile(world, seen, w.grain, treasury);
+        }
         let inherited = !w.fresh && w.player.is_some_and(|p| p != player);
         if w.fresh {
             self.sel.news.clear();
@@ -866,6 +887,7 @@ impl Ui {
         w.fresh = false;
         w.player = Some(player);
         w.treasury = world.treasury.whole_gold();
+        w.grain = world.grain.stock;
         w.influence = world.influence;
         if !fresh_news.is_empty() {
             w.age = 0.0;
@@ -883,6 +905,12 @@ impl Ui {
             self.sel.talk = None;
             self.sel.news.clear();
             self.stack = vec![Screen::Hud, Screen::Heir];
+        }
+        if passed {
+            self.sel.news.clear();
+            self.sel.leaf = 0;
+            self.stack.retain(|s| matches!(s, Screen::Hud | Screen::Heir));
+            self.stack.push(Screen::Meanwhile);
         }
         let shows = |s: &[Screen]| self.stack.iter().any(|x| s.contains(x));
         if world.ending.is_some() {

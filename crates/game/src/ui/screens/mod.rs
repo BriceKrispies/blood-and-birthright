@@ -69,6 +69,7 @@ pub fn draw(cx: &mut Cx<'_>) {
         Screen::Affairs => over(cx, affairs::draw),
         Screen::News => over(cx, ending::news),
         Screen::Heir => over(cx, ending::heir),
+        Screen::Meanwhile => over(cx, ending::meanwhile),
         Screen::Ending => ending::ending(cx),
         Screen::Credits if from_title => ending::credits(cx),
         Screen::Credits => over(cx, ending::credits),

@@ -264,6 +264,7 @@ impl Player {
                 Screen::Journal => self.press("journal-close"),
                 Screen::Overview | Screen::Dynasty | Screen::Council | Screen::Estates => self.press("back"),
                 Screen::Heir => self.press("heir-go"),
+                Screen::Meanwhile => self.press("meanwhile-done"),
                 Screen::Sitting => self.press("rise"),
                 _ => self.press("leave"),
             }
@@ -373,8 +374,10 @@ impl Player {
                     .is_ok()
                 })
                 .expect("the last choice is always open");
-            self.errand("affairs");
-            self.press("aff-waiting");
+            // Riding there is enough: the street puts the matter.
+            self.home();
+            self.press("interact");
+            assert_eq!(self.ui.top(), Screen::Affairs, "the matter opens at once");
             self.does(Action::Decide { id: decision, option });
         }
     }
@@ -386,6 +389,8 @@ impl Player {
                 self.errand("affairs");
                 self.press("aff-time");
                 self.does(Action::AdvanceTo { to: m });
+                assert_eq!(self.ui.top(), Screen::Meanwhile, "the months are shown passing");
+                self.press("meanwhile-done");
             }
             if self.game.world.player == EDRIC {
                 self.decide_all(prefer);
@@ -510,6 +515,8 @@ fn by_touch_the_toll_is_proved_the_vote_won_and_the_bridge_returned() {
         "the answer offers the seal"
     );
     p.home();
+    // Kept for later, it stays on her card until it is read.
+    p.press("card-second");
     p.press("interact");
     assert_eq!(
         p.ui.top(),

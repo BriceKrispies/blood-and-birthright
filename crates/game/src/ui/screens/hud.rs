@@ -119,6 +119,7 @@ pub fn draw(cx: &mut Cx<'_>) {
             | Screen::Confirm
             | Screen::News
             | Screen::Heir
+            | Screen::Meanwhile
             | Screen::Aftermath
     );
     if let Some(card) = card.filter(|_| !aside) {
@@ -607,7 +608,7 @@ fn tracker_rect(cx: &mut Cx<'_>, safe: Rect, phone: bool) -> Rect {
         });
         (w, (tall + 14.0).max(52.0))
     } else {
-        let w = cx.t(300.0);
+        let w = cx.t(310.0);
         let more = lead(cx.world).map_or(0.0, |a| {
             let st = lead_style(cx);
             cx.layout(&a.title, &st, Some(w - 24.0)).height + 6.0
@@ -726,9 +727,9 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
     let when = if d == cx.world.now.date() {
         "noon today".to_string()
     } else {
-        format!("noon {} {month}", d.day)
+        format!("{} {month}", d.day)
     };
-    let line = format!("{}, by {when}", standing_words(cx));
+    let line = format!("{} by {when}", standing_words(cx));
     let title_size = cx.t(18.0);
     let line_size = cx.t(16.0);
     let r = tracker_rect(cx, safe, phone);

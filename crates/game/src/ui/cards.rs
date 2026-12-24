@@ -1,6 +1,6 @@
 //! The street's one card: who or what is before the player, and what can be done about it. The card draws it
 //! and the interact keys carry it out, so both always agree.
-use super::screens::{kit, people, satchel};
+use super::screens::{affairs, kit, people, satchel};
 use super::{Screen, Tap, UiCommand, widgets::Icon};
 use bb_sim::ids::{item, person::YSABEL};
 use bb_sim::world::council::CouncilMove;
@@ -133,6 +133,37 @@ pub fn card(w: &World, reach: Option<PersonId>, near: Option<ItemId>, letter_lat
         return Some(person(YSABEL, sub.into(), acts));
     }
     let who = reach.filter(|_| w.session.is_none());
+    // A matter that can be settled where the player stands is put to them there.
+    let waiting = w
+        .decisions
+        .values()
+        .filter(|d| d.answer.is_none())
+        .enumerate()
+        .find(|(_, d)| d.at == w.player_spot);
+    if let Some((n, d)) = waiting.filter(|_| w.session.is_none()) {
+        // Whoever the question itself names puts it.
+        let named = w
+            .people
+            .iter()
+            .find(|(id, p)| **id != me && p.alive && d.prompt.contains(&p.name))
+            .map(|(id, _)| *id);
+        let open = Tap::Seq(vec![
+            Tap::Push(Screen::Affairs),
+            Tap::Section(affairs::WAITING),
+            Tap::Pick(n),
+        ]);
+        let mut acts = vec![act("interact", "Hear it", Some(Icon::Book), open)];
+        if let Some(who) = who {
+            acts.push(act("card-second", "Speak", None, people::speak(who)));
+        }
+        return Some(Card {
+            who: named,
+            title: d.title.clone(),
+            sub: "It waits for your answer.".into(),
+            opinion: false,
+            acts,
+        });
+    }
     if let Some((object, (first, sub))) = near.and_then(|o| Some((o, look(w, o)?))) {
         let mut acts = vec![first];
         if let Some(who) = who {

@@ -204,6 +204,56 @@ pub fn lead(w: &World) -> Option<Aim> {
     None
 }
 
+/// What happened while the months passed, from what was recorded: the events from the `from`th on, and what
+/// the stores and the treasury held when the wait began.
+pub fn meanwhile(w: &World, from: usize, grain: i32, treasury: Money) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for e in w.history.iter().skip(from) {
+        use EventKind::*;
+        let told = matches!(
+            e.kind,
+            TownMood { .. }
+                | Famine { .. }
+                | Census { .. }
+                | Death { .. }
+                | Married { .. }
+                | PromiseDue { .. }
+                | PromiseKept { .. }
+                | PromiseBroken { .. }
+                | DecisionLapsed { .. }
+                | DecisionOpened { .. }
+                | Appointed { .. }
+                | OfficeLapsed { .. }
+        );
+        if told {
+            let line = w.describe(e);
+            if !out.contains(&line) {
+                out.push(line);
+            }
+        }
+    }
+    let eaten = grain - w.grain.stock;
+    if eaten > 0 {
+        out.push(format!(
+            "{eaten} measures were eaten out of Goldacre's stores; {} are left.",
+            w.grain.stock
+        ));
+    }
+    let gold = w.treasury.whole_gold() - treasury.whole_gold();
+    if gold != 0 {
+        let way = if gold > 0 { "took in" } else { "paid out" };
+        out.push(format!(
+            "The treasury {way} {} gold, and holds {}.",
+            gold.abs(),
+            w.treasury.whole_gold()
+        ));
+    }
+    if out.is_empty() {
+        out.push("The weeks went quietly.".to_string());
+    }
+    out
+}
+
 /// Everything at stake now, the most pressing first. Empty only once the story is over.
 pub fn aims(w: &World) -> Vec<Aim> {
     let mut out = Vec::new();

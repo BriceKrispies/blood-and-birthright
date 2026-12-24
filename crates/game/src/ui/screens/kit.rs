@@ -71,13 +71,16 @@ pub fn frame(cx: &mut Cx<'_>, title: &str, leave: Option<(&str, Tap)>) -> Rect {
             Screen::Sitting
                 | Screen::News
                 | Screen::Heir
+                | Screen::Meanwhile
                 | Screen::Ending
                 | Screen::Credits
                 | Screen::Saves
                 | Screen::Confirm
         )
     );
-    if !cx.sel.news.is_empty() && !tells {
+    // A phone has no height for old news over the house's business: the Journal keeps it.
+    let crowded = phone && cx.stack.last() == Some(&Screen::Affairs);
+    if !cx.sel.news.is_empty() && !tells && !crowded {
         let h = if phone { 48.0 } else { 52.0 };
         news(cx, Rect::new(body.min.x, body.max.y - h, body.w(), h));
         body = Rect::new(body.min.x, body.min.y, body.w(), body.h() - h - 6.0);
