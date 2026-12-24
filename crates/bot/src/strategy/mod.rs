@@ -2,13 +2,14 @@
 //! them, and enforces the watchdogs: memory, focus and the run's own deadline.
 
 pub mod opening;
+pub mod pilot;
 pub mod runs;
 
 use crate::backend::{Backend, Focus};
 use crate::control::Human;
 use crate::evidence::Evidence;
-use crate::frame::{Frame, Rect};
-use crate::perceive::{change_score, ocr, ocr::Word};
+use crate::frame::Frame;
+use crate::perceive::{ocr, ocr::Word};
 use crate::{Res, proc};
 use serde_json::json;
 use std::path::PathBuf;
@@ -65,9 +66,8 @@ pub struct Ctx<'a> {
     pub scratch: PathBuf,
     pub deadline: Instant,
     pub mem_limit_kb: u64,
-    /// Time of the last frame that differed visibly from the one before it.
-    pub last_change: Instant,
-    last_frame: Option<Frame>,
+    /// The words of the last picture read, so that an unchanged picture is not read twice.
+    last_words: Option<(Vec<u8>, Vec<Word>)>,
     pub frames: u64,
 }
 
@@ -87,8 +87,7 @@ impl<'a> Ctx<'a> {
             scratch,
             deadline: Instant::now() + budget,
             mem_limit_kb: mem_mb * 1024,
-            last_change: Instant::now(),
-            last_frame: None,
+            last_words: None,
             frames: 0,
         }
     }
@@ -111,31 +110,36 @@ impl<'a> Ctx<'a> {
         }
         let frame = self.backend.capture()?;
         self.frames += 1;
-        match &self.last_frame {
-            Some(prev) => {
-                if change_score(prev, &frame) > 0.5 {
-                    self.last_change = Instant::now();
-                }
-            }
-            None => self.last_change = Instant::now(),
-        }
         self.ev.frame(&frame)?;
-        self.last_frame = Some(frame.clone());
         Ok(frame)
     }
 
-    /// Reads text in a region, logging what was read so the decision can be checked later.
-    pub fn read(&mut self, frame: &Frame, roi: Option<Rect>) -> Res<Vec<Word>> {
-        let words = ocr::read(frame, roi, &self.scratch)?;
-        let text: Vec<String> = words.iter().take(60).map(|w| w.text.clone()).collect();
+    /// Looks: captures a picture and reads the words on it.
+    pub fn see(&mut self) -> Res<pilot::Seen> {
+        let frame = self.observe()?;
+        if let Some((rgb, words)) = &self.last_words
+            && *rgb == frame.rgb
+        {
+            return Ok(pilot::Seen {
+                words: words.clone(),
+                frame,
+            });
+        }
+        let words = ocr::read(&frame, None, &self.scratch)?;
+        let text: Vec<String> = ocr::text_lines(&words)
+            .into_iter()
+            .filter(|l| l.conf > 60.0)
+            .map(|l| l.text)
+            .collect();
         self.ev
-            .event("observe_text", json!({"words": text.len(), "text": text}))?;
-        Ok(words)
+            .event("observe_text", json!({"frame_ms": frame.t_ms, "lines": text}))?;
+        self.last_words = Some((frame.rgb.clone(), words.clone()));
+        Ok(pilot::Seen { frame, words })
     }
 
-    /// Seconds since the picture last changed visibly.
-    pub fn stuck_for(&self) -> Duration {
-        self.last_change.elapsed()
+    /// Whether this backend has a keyboard.
+    pub fn has_keys(&self) -> bool {
+        self.backend.kind() == "desktop-x11"
     }
 
     pub fn log_decision(&mut self, what: &str, frame: &Frame, data: serde_json::Value) -> Res<()> {

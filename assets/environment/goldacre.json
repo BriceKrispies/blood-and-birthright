@@ -20,21 +20,45 @@
  "assets": {
   "goldacre_1": {
    "file": "assets/environment/goldacre_1.glb",
-   "triangles": 47070,
-   "bytes": 2697724,
+   "triangles": 46100,
+   "bytes": 2651112,
    "instances": 1
+  },
+  "goldacre_autumn_later_1": {
+   "file": "assets/environment/goldacre_autumn_later_1.glb",
+   "triangles": 970,
+   "bytes": 60308,
+   "instances": 2
   },
   "goldacre_sack": {
    "file": "assets/environment/goldacre_sack.glb",
    "triangles": 194,
    "bytes": 23604,
-   "instances": 47
+   "instances": 94
   },
   "goldacre_stook": {
    "file": "assets/environment/goldacre_stook.glb",
    "triangles": 552,
    "bytes": 134608,
-   "instances": 115
+   "instances": 230
+  },
+  "goldacre_store_empty": {
+   "file": "assets/environment/goldacre_store_empty.glb",
+   "triangles": 584,
+   "bytes": 159620,
+   "instances": 1
+  },
+  "goldacre_store_full": {
+   "file": "assets/environment/goldacre_store_full.glb",
+   "triangles": 13276,
+   "bytes": 736044,
+   "instances": 1
+  },
+  "goldacre_winter_1": {
+   "file": "assets/environment/goldacre_winter_1.glb",
+   "triangles": 6831,
+   "bytes": 381452,
+   "instances": 1
   },
   "grove": {
    "file": "assets/environment/grove.glb",
@@ -58,1464 +82,6 @@
     0.0
    ],
    "rotation_y_deg": 0.0
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    8.68,
-    0.02,
-    -15.9
-   ],
-   "rotation_y_deg": 285.6
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    9.23,
-    0.02,
-    -15.9
-   ],
-   "rotation_y_deg": 295.9
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    9.78,
-    0.02,
-    -15.9
-   ],
-   "rotation_y_deg": 174.61
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    10.33,
-    0.02,
-    -15.9
-   ],
-   "rotation_y_deg": 94.18
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    8.82,
-    0.02,
-    -15.4
-   ],
-   "rotation_y_deg": 0.16
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    9.37,
-    0.02,
-    -15.4
-   ],
-   "rotation_y_deg": 238.61
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    9.92,
-    0.02,
-    -15.4
-   ],
-   "rotation_y_deg": 169.29
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    10.47,
-    0.02,
-    -15.4
-   ],
-   "rotation_y_deg": 273.5
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    8.68,
-    0.48,
-    -15.9
-   ],
-   "rotation_y_deg": 134.34
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    9.23,
-    0.48,
-    -15.9
-   ],
-   "rotation_y_deg": 277.25
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    9.78,
-    0.48,
-    -15.9
-   ],
-   "rotation_y_deg": 98.17
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    10.33,
-    0.48,
-    -15.9
-   ],
-   "rotation_y_deg": 288.69
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    8.82,
-    0.02,
-    -15.4
-   ],
-   "rotation_y_deg": 262.74
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    9.37,
-    0.02,
-    -15.4
-   ],
-   "rotation_y_deg": 149.04
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    18.58,
-    0.02,
-    -15.7
-   ],
-   "rotation_y_deg": 193.79
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    19.13,
-    0.02,
-    -15.7
-   ],
-   "rotation_y_deg": 245.54
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    19.68,
-    0.02,
-    -15.7
-   ],
-   "rotation_y_deg": 69.47
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    20.23,
-    0.02,
-    -15.7
-   ],
-   "rotation_y_deg": 199.3
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    18.72,
-    0.02,
-    -15.2
-   ],
-   "rotation_y_deg": 289.84
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    19.27,
-    0.02,
-    -15.2
-   ],
-   "rotation_y_deg": 95.59
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    19.82,
-    0.02,
-    -15.2
-   ],
-   "rotation_y_deg": 289.21
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    20.37,
-    0.02,
-    -15.2
-   ],
-   "rotation_y_deg": 246.85
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    18.58,
-    0.48,
-    -15.7
-   ],
-   "rotation_y_deg": 303.94
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    19.13,
-    0.48,
-    -15.7
-   ],
-   "rotation_y_deg": 120.81
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    19.68,
-    0.48,
-    -15.7
-   ],
-   "rotation_y_deg": 33.53
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    20.23,
-    0.48,
-    -15.7
-   ],
-   "rotation_y_deg": 288.1
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    18.72,
-    0.02,
-    -15.2
-   ],
-   "rotation_y_deg": 289.72
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    19.27,
-    0.02,
-    -15.2
-   ],
-   "rotation_y_deg": 160.28
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    19.82,
-    0.02,
-    -15.2
-   ],
-   "rotation_y_deg": 33.76
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    20.37,
-    0.02,
-    -15.2
-   ],
-   "rotation_y_deg": 70.98
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    18.78,
-    0.02,
-    -10.3
-   ],
-   "rotation_y_deg": 228.57
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    19.33,
-    0.02,
-    -10.3
-   ],
-   "rotation_y_deg": 104.83
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    19.88,
-    0.02,
-    -10.3
-   ],
-   "rotation_y_deg": 342.49
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    20.43,
-    0.02,
-    -10.3
-   ],
-   "rotation_y_deg": 211.89
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    18.92,
-    0.02,
-    -9.8
-   ],
-   "rotation_y_deg": 72.31
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    19.47,
-    0.02,
-    -9.8
-   ],
-   "rotation_y_deg": 235.95
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    20.02,
-    0.02,
-    -9.8
-   ],
-   "rotation_y_deg": 129.74
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    20.57,
-    0.02,
-    -9.8
-   ],
-   "rotation_y_deg": 335.79
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    12.38,
-    0.02,
-    -16.3
-   ],
-   "rotation_y_deg": 327.42
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    12.93,
-    0.02,
-    -16.3
-   ],
-   "rotation_y_deg": 185.27
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    13.48,
-    0.02,
-    -16.3
-   ],
-   "rotation_y_deg": 232.05
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    14.03,
-    0.02,
-    -16.3
-   ],
-   "rotation_y_deg": 251.25
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    12.52,
-    0.02,
-    -15.8
-   ],
-   "rotation_y_deg": 289.98
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    13.07,
-    0.02,
-    -15.8
-   ],
-   "rotation_y_deg": 351.5
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    13.62,
-    0.02,
-    -15.8
-   ],
-   "rotation_y_deg": 10.23
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    14.17,
-    0.02,
-    -15.8
-   ],
-   "rotation_y_deg": 130.1
-  },
-  {
-   "asset": "goldacre_sack",
-   "position": [
-    12.38,
-    0.48,
-    -16.3
-   ],
-   "rotation_y_deg": 216.63
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    6.465,
-    0.0,
-    8.512
-   ],
-   "rotation_y_deg": 264.96
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    5.658,
-    0.0,
-    13.886
-   ],
-   "rotation_y_deg": 6.08
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    6.379,
-    0.0,
-    17.981
-   ],
-   "rotation_y_deg": 308.64
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    6.5,
-    0.0,
-    21.94
-   ],
-   "rotation_y_deg": 121.71
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    6.208,
-    0.0,
-    26.381
-   ],
-   "rotation_y_deg": 94.79
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    10.329,
-    0.0,
-    9.358
-   ],
-   "rotation_y_deg": 314.83
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    10.898,
-    0.0,
-    13.123
-   ],
-   "rotation_y_deg": 332.94
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    10.611,
-    0.0,
-    17.531
-   ],
-   "rotation_y_deg": 163.99
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    10.52,
-    0.0,
-    21.779
-   ],
-   "rotation_y_deg": 203.29
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    10.46,
-    0.0,
-    26.67
-   ],
-   "rotation_y_deg": 334.88
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    15.346,
-    0.0,
-    8.905
-   ],
-   "rotation_y_deg": 310.89
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    15.695,
-    0.0,
-    13.39
-   ],
-   "rotation_y_deg": 340.21
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    14.719,
-    0.0,
-    17.44
-   ],
-   "rotation_y_deg": 61.99
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    15.638,
-    0.0,
-    22.39
-   ],
-   "rotation_y_deg": 258.87
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    14.987,
-    0.0,
-    26.595
-   ],
-   "rotation_y_deg": 319.34
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    19.4,
-    0.0,
-    8.616
-   ],
-   "rotation_y_deg": 17.07
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    19.769,
-    0.0,
-    13.74
-   ],
-   "rotation_y_deg": 199.8
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    19.701,
-    0.0,
-    17.802
-   ],
-   "rotation_y_deg": 64.52
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    20.248,
-    0.0,
-    22.054
-   ],
-   "rotation_y_deg": 84.69
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    19.611,
-    0.0,
-    26.925
-   ],
-   "rotation_y_deg": 114.58
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    24.805,
-    0.0,
-    8.836
-   ],
-   "rotation_y_deg": 158.96
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    23.974,
-    0.0,
-    13.807
-   ],
-   "rotation_y_deg": 286.61
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    24.374,
-    0.0,
-    17.415
-   ],
-   "rotation_y_deg": 177.29
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    24.276,
-    0.0,
-    22.54
-   ],
-   "rotation_y_deg": 334.07
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    24.641,
-    0.0,
-    26.387
-   ],
-   "rotation_y_deg": 14.9
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    71.613,
-    0.0,
-    -10.715
-   ],
-   "rotation_y_deg": 179.97
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -36.59,
-    0.0,
-    35.938
-   ],
-   "rotation_y_deg": 180.11
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -37.625,
-    0.0,
-    38.783
-   ],
-   "rotation_y_deg": 166.42
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    49.965,
-    0.0,
-    -40.047
-   ],
-   "rotation_y_deg": 244.17
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    32.357,
-    0.0,
-    -54.008
-   ],
-   "rotation_y_deg": 233.46
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -52.39,
-    0.0,
-    18.239
-   ],
-   "rotation_y_deg": 336.63
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -46.564,
-    0.0,
-    28.47
-   ],
-   "rotation_y_deg": 295.83
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -35.834,
-    0.0,
-    51.703
-   ],
-   "rotation_y_deg": 5.41
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    68.585,
-    0.0,
-    -43.808
-   ],
-   "rotation_y_deg": 327.15
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    37.187,
-    0.0,
-    -6.526
-   ],
-   "rotation_y_deg": 355.05
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -56.304,
-    0.0,
-    25.753
-   ],
-   "rotation_y_deg": 211.28
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -56.527,
-    0.0,
-    40.194
-   ],
-   "rotation_y_deg": 252.75
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -34.679,
-    0.0,
-    50.211
-   ],
-   "rotation_y_deg": 230.91
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    61.154,
-    0.0,
-    -62.102
-   ],
-   "rotation_y_deg": 300.64
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    47.965,
-    0.0,
-    -34.516
-   ],
-   "rotation_y_deg": 308.73
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -64.465,
-    0.0,
-    29.744
-   ],
-   "rotation_y_deg": 265.58
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    56.699,
-    0.0,
-    -45.41
-   ],
-   "rotation_y_deg": 43.75
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    32.183,
-    0.0,
-    -37.814
-   ],
-   "rotation_y_deg": 55.97
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    50.477,
-    0.0,
-    -60.247
-   ],
-   "rotation_y_deg": 70.55
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    54.001,
-    0.0,
-    -38.949
-   ],
-   "rotation_y_deg": 132.76
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    73.147,
-    0.0,
-    11.74
-   ],
-   "rotation_y_deg": 226.33
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    60.94,
-    0.0,
-    -44.862
-   ],
-   "rotation_y_deg": 298.98
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    63.14,
-    0.0,
-    -53.805
-   ],
-   "rotation_y_deg": 311.55
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    58.488,
-    0.0,
-    -51.318
-   ],
-   "rotation_y_deg": 98.07
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    63.674,
-    0.0,
-    -1.572
-   ],
-   "rotation_y_deg": 67.22
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -35.016,
-    0.0,
-    43.888
-   ],
-   "rotation_y_deg": 282.21
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    33.889,
-    0.0,
-    -6.412
-   ],
-   "rotation_y_deg": 268.19
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    65.151,
-    0.0,
-    15.188
-   ],
-   "rotation_y_deg": 192.71
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    44.851,
-    0.0,
-    10.232
-   ],
-   "rotation_y_deg": 316.26
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -52.952,
-    0.0,
-    32.796
-   ],
-   "rotation_y_deg": 315.8
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -40.995,
-    0.0,
-    21.866
-   ],
-   "rotation_y_deg": 62.4
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -34.897,
-    0.0,
-    34.71
-   ],
-   "rotation_y_deg": 61.59
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    49.192,
-    0.0,
-    24.542
-   ],
-   "rotation_y_deg": 351.52
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    59.599,
-    0.0,
-    26.965
-   ],
-   "rotation_y_deg": 162.69
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -35.633,
-    0.0,
-    22.763
-   ],
-   "rotation_y_deg": 240.84
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    57.316,
-    0.0,
-    3.138
-   ],
-   "rotation_y_deg": 10.98
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -36.081,
-    0.0,
-    39.864
-   ],
-   "rotation_y_deg": 94.28
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -38.993,
-    0.0,
-    32.208
-   ],
-   "rotation_y_deg": 228.72
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    38.141,
-    0.0,
-    25.861
-   ],
-   "rotation_y_deg": 162.04
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -56.106,
-    0.0,
-    44.393
-   ],
-   "rotation_y_deg": 168.64
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    40.185,
-    0.0,
-    -7.878
-   ],
-   "rotation_y_deg": 273.8
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    47.972,
-    0.0,
-    -62.082
-   ],
-   "rotation_y_deg": 143.63
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -56.358,
-    0.0,
-    50.517
-   ],
-   "rotation_y_deg": 161.92
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    71.146,
-    0.0,
-    -5.534
-   ],
-   "rotation_y_deg": 149.06
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -36.134,
-    0.0,
-    43.533
-   ],
-   "rotation_y_deg": 97.17
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    42.404,
-    0.0,
-    -55.545
-   ],
-   "rotation_y_deg": 161.71
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    41.618,
-    0.0,
-    -60.623
-   ],
-   "rotation_y_deg": 342.16
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    59.17,
-    0.0,
-    18.448
-   ],
-   "rotation_y_deg": 142.21
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -60.05,
-    0.0,
-    27.47
-   ],
-   "rotation_y_deg": 146.71
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    50.79,
-    0.0,
-    -43.404
-   ],
-   "rotation_y_deg": 144.97
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -40.147,
-    0.0,
-    28.863
-   ],
-   "rotation_y_deg": 137.17
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -54.385,
-    0.0,
-    42.588
-   ],
-   "rotation_y_deg": 34.72
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    52.342,
-    0.0,
-    26.125
-   ],
-   "rotation_y_deg": 264.73
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    58.276,
-    0.0,
-    -63.381
-   ],
-   "rotation_y_deg": 248.92
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    44.25,
-    0.0,
-    -58.251
-   ],
-   "rotation_y_deg": 179.14
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -37.29,
-    0.0,
-    49.533
-   ],
-   "rotation_y_deg": 303.04
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -34.289,
-    0.0,
-    22.434
-   ],
-   "rotation_y_deg": 187.01
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    40.589,
-    0.0,
-    -32.504
-   ],
-   "rotation_y_deg": 306.3
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    62.865,
-    0.0,
-    -37.608
-   ],
-   "rotation_y_deg": 256.39
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    36.51,
-    0.0,
-    -44.476
-   ],
-   "rotation_y_deg": 94.11
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    40.56,
-    0.0,
-    -1.741
-   ],
-   "rotation_y_deg": 141.73
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    43.85,
-    0.0,
-    -43.04
-   ],
-   "rotation_y_deg": 327.39
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -55.003,
-    0.0,
-    42.239
-   ],
-   "rotation_y_deg": 335.27
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -40.982,
-    0.0,
-    52.833
-   ],
-   "rotation_y_deg": 171.08
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    65.632,
-    0.0,
-    -43.103
-   ],
-   "rotation_y_deg": 150.22
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    59.884,
-    0.0,
-    -10.286
-   ],
-   "rotation_y_deg": 49.49
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    57.869,
-    0.0,
-    -15.961
-   ],
-   "rotation_y_deg": 140.0
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    53.431,
-    0.0,
-    -50.36
-   ],
-   "rotation_y_deg": 55.23
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    45.752,
-    0.0,
-    -36.466
-   ],
-   "rotation_y_deg": 32.71
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    33.331,
-    0.0,
-    6.049
-   ],
-   "rotation_y_deg": 93.95
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    70.688,
-    0.0,
-    -64.264
-   ],
-   "rotation_y_deg": 180.42
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    31.321,
-    0.0,
-    2.275
-   ],
-   "rotation_y_deg": 342.15
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    60.675,
-    0.0,
-    13.336
-   ],
-   "rotation_y_deg": 182.46
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -32.252,
-    0.0,
-    47.729
-   ],
-   "rotation_y_deg": 78.85
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    70.721,
-    0.0,
-    -32.734
-   ],
-   "rotation_y_deg": 305.25
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    64.224,
-    0.0,
-    -64.28
-   ],
-   "rotation_y_deg": 276.6
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    39.339,
-    0.0,
-    -32.501
-   ],
-   "rotation_y_deg": 308.69
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -33.552,
-    0.0,
-    28.631
-   ],
-   "rotation_y_deg": 274.38
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    36.339,
-    0.0,
-    -56.217
-   ],
-   "rotation_y_deg": 55.82
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    41.488,
-    0.0,
-    2.422
-   ],
-   "rotation_y_deg": 270.81
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -57.869,
-    0.0,
-    18.901
-   ],
-   "rotation_y_deg": 188.81
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    59.752,
-    0.0,
-    16.034
-   ],
-   "rotation_y_deg": 263.37
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    45.945,
-    0.0,
-    -59.571
-   ],
-   "rotation_y_deg": 70.73
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    35.398,
-    0.0,
-    -1.077
-   ],
-   "rotation_y_deg": 67.4
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    68.871,
-    0.0,
-    -4.426
-   ],
-   "rotation_y_deg": 341.93
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    51.275,
-    0.0,
-    -40.958
-   ],
-   "rotation_y_deg": 48.93
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    68.075,
-    0.0,
-    -38.782
-   ],
-   "rotation_y_deg": 13.7
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    -52.656,
-    0.0,
-    35.25
-   ],
-   "rotation_y_deg": 218.22
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    66.115,
-    0.0,
-    -52.822
-   ],
-   "rotation_y_deg": 201.81
-  },
-  {
-   "asset": "goldacre_stook",
-   "position": [
-    57.703,
-    0.0,
-    -63.989
-   ],
-   "rotation_y_deg": 174.66
   },
   {
    "asset": "grove",
@@ -3118,6 +1684,3296 @@
     34.0
    ],
    "rotation_y_deg": 15.77
+  },
+  {
+   "asset": "goldacre_autumn_later_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_autumn_later_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_winter_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    8.68,
+    0.02,
+    -15.9
+   ],
+   "rotation_y_deg": 285.6,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    8.68,
+    0.02,
+    -15.9
+   ],
+   "rotation_y_deg": 285.6,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.23,
+    0.02,
+    -15.9
+   ],
+   "rotation_y_deg": 295.9,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.23,
+    0.02,
+    -15.9
+   ],
+   "rotation_y_deg": 295.9,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.78,
+    0.02,
+    -15.9
+   ],
+   "rotation_y_deg": 174.61,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.78,
+    0.02,
+    -15.9
+   ],
+   "rotation_y_deg": 174.61,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    10.33,
+    0.02,
+    -15.9
+   ],
+   "rotation_y_deg": 94.18,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    10.33,
+    0.02,
+    -15.9
+   ],
+   "rotation_y_deg": 94.18,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    8.82,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 0.16,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    8.82,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 0.16,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.37,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 238.61,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.37,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 238.61,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.92,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 169.29,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.92,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 169.29,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    10.47,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 273.5,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    10.47,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 273.5,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    8.68,
+    0.48,
+    -15.9
+   ],
+   "rotation_y_deg": 134.34,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    8.68,
+    0.48,
+    -15.9
+   ],
+   "rotation_y_deg": 134.34,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.23,
+    0.48,
+    -15.9
+   ],
+   "rotation_y_deg": 277.25,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.23,
+    0.48,
+    -15.9
+   ],
+   "rotation_y_deg": 277.25,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.78,
+    0.48,
+    -15.9
+   ],
+   "rotation_y_deg": 98.17,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.78,
+    0.48,
+    -15.9
+   ],
+   "rotation_y_deg": 98.17,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    10.33,
+    0.48,
+    -15.9
+   ],
+   "rotation_y_deg": 288.69,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    10.33,
+    0.48,
+    -15.9
+   ],
+   "rotation_y_deg": 288.69,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    8.82,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 262.74,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    8.82,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 262.74,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.37,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 149.04,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    9.37,
+    0.02,
+    -15.4
+   ],
+   "rotation_y_deg": 149.04,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.58,
+    0.02,
+    -15.7
+   ],
+   "rotation_y_deg": 193.79,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.58,
+    0.02,
+    -15.7
+   ],
+   "rotation_y_deg": 193.79,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.13,
+    0.02,
+    -15.7
+   ],
+   "rotation_y_deg": 245.54,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.13,
+    0.02,
+    -15.7
+   ],
+   "rotation_y_deg": 245.54,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.68,
+    0.02,
+    -15.7
+   ],
+   "rotation_y_deg": 69.47,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.68,
+    0.02,
+    -15.7
+   ],
+   "rotation_y_deg": 69.47,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.23,
+    0.02,
+    -15.7
+   ],
+   "rotation_y_deg": 199.3,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.23,
+    0.02,
+    -15.7
+   ],
+   "rotation_y_deg": 199.3,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.72,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 289.84,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.72,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 289.84,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.27,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 95.59,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.27,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 95.59,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.82,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 289.21,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.82,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 289.21,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.37,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 246.85,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.37,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 246.85,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.58,
+    0.48,
+    -15.7
+   ],
+   "rotation_y_deg": 303.94,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.58,
+    0.48,
+    -15.7
+   ],
+   "rotation_y_deg": 303.94,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.13,
+    0.48,
+    -15.7
+   ],
+   "rotation_y_deg": 120.81,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.13,
+    0.48,
+    -15.7
+   ],
+   "rotation_y_deg": 120.81,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.68,
+    0.48,
+    -15.7
+   ],
+   "rotation_y_deg": 33.53,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.68,
+    0.48,
+    -15.7
+   ],
+   "rotation_y_deg": 33.53,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.23,
+    0.48,
+    -15.7
+   ],
+   "rotation_y_deg": 288.1,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.23,
+    0.48,
+    -15.7
+   ],
+   "rotation_y_deg": 288.1,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.72,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 289.72,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.72,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 289.72,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.27,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 160.28,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.27,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 160.28,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.82,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 33.76,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.82,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 33.76,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.37,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 70.98,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.37,
+    0.02,
+    -15.2
+   ],
+   "rotation_y_deg": 70.98,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.78,
+    0.02,
+    -10.3
+   ],
+   "rotation_y_deg": 228.57,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.78,
+    0.02,
+    -10.3
+   ],
+   "rotation_y_deg": 228.57,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.33,
+    0.02,
+    -10.3
+   ],
+   "rotation_y_deg": 104.83,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.33,
+    0.02,
+    -10.3
+   ],
+   "rotation_y_deg": 104.83,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.88,
+    0.02,
+    -10.3
+   ],
+   "rotation_y_deg": 342.49,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.88,
+    0.02,
+    -10.3
+   ],
+   "rotation_y_deg": 342.49,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.43,
+    0.02,
+    -10.3
+   ],
+   "rotation_y_deg": 211.89,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.43,
+    0.02,
+    -10.3
+   ],
+   "rotation_y_deg": 211.89,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.92,
+    0.02,
+    -9.8
+   ],
+   "rotation_y_deg": 72.31,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    18.92,
+    0.02,
+    -9.8
+   ],
+   "rotation_y_deg": 72.31,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.47,
+    0.02,
+    -9.8
+   ],
+   "rotation_y_deg": 235.95,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    19.47,
+    0.02,
+    -9.8
+   ],
+   "rotation_y_deg": 235.95,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.02,
+    0.02,
+    -9.8
+   ],
+   "rotation_y_deg": 129.74,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.02,
+    0.02,
+    -9.8
+   ],
+   "rotation_y_deg": 129.74,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.57,
+    0.02,
+    -9.8
+   ],
+   "rotation_y_deg": 335.79,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    20.57,
+    0.02,
+    -9.8
+   ],
+   "rotation_y_deg": 335.79,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    12.38,
+    0.02,
+    -16.3
+   ],
+   "rotation_y_deg": 327.42,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    12.38,
+    0.02,
+    -16.3
+   ],
+   "rotation_y_deg": 327.42,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    12.93,
+    0.02,
+    -16.3
+   ],
+   "rotation_y_deg": 185.27,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    12.93,
+    0.02,
+    -16.3
+   ],
+   "rotation_y_deg": 185.27,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    13.48,
+    0.02,
+    -16.3
+   ],
+   "rotation_y_deg": 232.05,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    13.48,
+    0.02,
+    -16.3
+   ],
+   "rotation_y_deg": 232.05,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    14.03,
+    0.02,
+    -16.3
+   ],
+   "rotation_y_deg": 251.25,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    14.03,
+    0.02,
+    -16.3
+   ],
+   "rotation_y_deg": 251.25,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    12.52,
+    0.02,
+    -15.8
+   ],
+   "rotation_y_deg": 289.98,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    12.52,
+    0.02,
+    -15.8
+   ],
+   "rotation_y_deg": 289.98,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    13.07,
+    0.02,
+    -15.8
+   ],
+   "rotation_y_deg": 351.5,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    13.07,
+    0.02,
+    -15.8
+   ],
+   "rotation_y_deg": 351.5,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    13.62,
+    0.02,
+    -15.8
+   ],
+   "rotation_y_deg": 10.23,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    13.62,
+    0.02,
+    -15.8
+   ],
+   "rotation_y_deg": 10.23,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    14.17,
+    0.02,
+    -15.8
+   ],
+   "rotation_y_deg": 130.1,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    14.17,
+    0.02,
+    -15.8
+   ],
+   "rotation_y_deg": 130.1,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    12.38,
+    0.48,
+    -16.3
+   ],
+   "rotation_y_deg": 216.63,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_sack",
+   "position": [
+    12.38,
+    0.48,
+    -16.3
+   ],
+   "rotation_y_deg": 216.63,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    6.465,
+    0.0,
+    8.512
+   ],
+   "rotation_y_deg": 264.96,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    6.465,
+    0.0,
+    8.512
+   ],
+   "rotation_y_deg": 264.96,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    5.658,
+    0.0,
+    13.886
+   ],
+   "rotation_y_deg": 6.08,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    5.658,
+    0.0,
+    13.886
+   ],
+   "rotation_y_deg": 6.08,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    6.379,
+    0.0,
+    17.981
+   ],
+   "rotation_y_deg": 308.64,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    6.379,
+    0.0,
+    17.981
+   ],
+   "rotation_y_deg": 308.64,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    6.5,
+    0.0,
+    21.94
+   ],
+   "rotation_y_deg": 121.71,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    6.5,
+    0.0,
+    21.94
+   ],
+   "rotation_y_deg": 121.71,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    6.208,
+    0.0,
+    26.381
+   ],
+   "rotation_y_deg": 94.79,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    6.208,
+    0.0,
+    26.381
+   ],
+   "rotation_y_deg": 94.79,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    10.329,
+    0.0,
+    9.358
+   ],
+   "rotation_y_deg": 314.83,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    10.329,
+    0.0,
+    9.358
+   ],
+   "rotation_y_deg": 314.83,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    10.898,
+    0.0,
+    13.123
+   ],
+   "rotation_y_deg": 332.94,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    10.898,
+    0.0,
+    13.123
+   ],
+   "rotation_y_deg": 332.94,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    10.611,
+    0.0,
+    17.531
+   ],
+   "rotation_y_deg": 163.99,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    10.611,
+    0.0,
+    17.531
+   ],
+   "rotation_y_deg": 163.99,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    10.52,
+    0.0,
+    21.779
+   ],
+   "rotation_y_deg": 203.29,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    10.52,
+    0.0,
+    21.779
+   ],
+   "rotation_y_deg": 203.29,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    10.46,
+    0.0,
+    26.67
+   ],
+   "rotation_y_deg": 334.88,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    10.46,
+    0.0,
+    26.67
+   ],
+   "rotation_y_deg": 334.88,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    15.346,
+    0.0,
+    8.905
+   ],
+   "rotation_y_deg": 310.89,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    15.346,
+    0.0,
+    8.905
+   ],
+   "rotation_y_deg": 310.89,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    15.695,
+    0.0,
+    13.39
+   ],
+   "rotation_y_deg": 340.21,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    15.695,
+    0.0,
+    13.39
+   ],
+   "rotation_y_deg": 340.21,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    14.719,
+    0.0,
+    17.44
+   ],
+   "rotation_y_deg": 61.99,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    14.719,
+    0.0,
+    17.44
+   ],
+   "rotation_y_deg": 61.99,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    15.638,
+    0.0,
+    22.39
+   ],
+   "rotation_y_deg": 258.87,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    15.638,
+    0.0,
+    22.39
+   ],
+   "rotation_y_deg": 258.87,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    14.987,
+    0.0,
+    26.595
+   ],
+   "rotation_y_deg": 319.34,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    14.987,
+    0.0,
+    26.595
+   ],
+   "rotation_y_deg": 319.34,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    19.4,
+    0.0,
+    8.616
+   ],
+   "rotation_y_deg": 17.07,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    19.4,
+    0.0,
+    8.616
+   ],
+   "rotation_y_deg": 17.07,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    19.769,
+    0.0,
+    13.74
+   ],
+   "rotation_y_deg": 199.8,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    19.769,
+    0.0,
+    13.74
+   ],
+   "rotation_y_deg": 199.8,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    19.701,
+    0.0,
+    17.802
+   ],
+   "rotation_y_deg": 64.52,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    19.701,
+    0.0,
+    17.802
+   ],
+   "rotation_y_deg": 64.52,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    20.248,
+    0.0,
+    22.054
+   ],
+   "rotation_y_deg": 84.69,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    20.248,
+    0.0,
+    22.054
+   ],
+   "rotation_y_deg": 84.69,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    19.611,
+    0.0,
+    26.925
+   ],
+   "rotation_y_deg": 114.58,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    19.611,
+    0.0,
+    26.925
+   ],
+   "rotation_y_deg": 114.58,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    24.805,
+    0.0,
+    8.836
+   ],
+   "rotation_y_deg": 158.96,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    24.805,
+    0.0,
+    8.836
+   ],
+   "rotation_y_deg": 158.96,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    23.974,
+    0.0,
+    13.807
+   ],
+   "rotation_y_deg": 286.61,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    23.974,
+    0.0,
+    13.807
+   ],
+   "rotation_y_deg": 286.61,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    24.374,
+    0.0,
+    17.415
+   ],
+   "rotation_y_deg": 177.29,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    24.374,
+    0.0,
+    17.415
+   ],
+   "rotation_y_deg": 177.29,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    24.276,
+    0.0,
+    22.54
+   ],
+   "rotation_y_deg": 334.07,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    24.276,
+    0.0,
+    22.54
+   ],
+   "rotation_y_deg": 334.07,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    24.641,
+    0.0,
+    26.387
+   ],
+   "rotation_y_deg": 14.9,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    24.641,
+    0.0,
+    26.387
+   ],
+   "rotation_y_deg": 14.9,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    71.613,
+    0.0,
+    -10.715
+   ],
+   "rotation_y_deg": 179.97,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    71.613,
+    0.0,
+    -10.715
+   ],
+   "rotation_y_deg": 179.97,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -36.59,
+    0.0,
+    35.938
+   ],
+   "rotation_y_deg": 180.11,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -36.59,
+    0.0,
+    35.938
+   ],
+   "rotation_y_deg": 180.11,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -37.625,
+    0.0,
+    38.783
+   ],
+   "rotation_y_deg": 166.42,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -37.625,
+    0.0,
+    38.783
+   ],
+   "rotation_y_deg": 166.42,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    49.965,
+    0.0,
+    -40.047
+   ],
+   "rotation_y_deg": 244.17,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    49.965,
+    0.0,
+    -40.047
+   ],
+   "rotation_y_deg": 244.17,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    32.357,
+    0.0,
+    -54.008
+   ],
+   "rotation_y_deg": 233.46,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    32.357,
+    0.0,
+    -54.008
+   ],
+   "rotation_y_deg": 233.46,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -52.39,
+    0.0,
+    18.239
+   ],
+   "rotation_y_deg": 336.63,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -52.39,
+    0.0,
+    18.239
+   ],
+   "rotation_y_deg": 336.63,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -46.564,
+    0.0,
+    28.47
+   ],
+   "rotation_y_deg": 295.83,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -46.564,
+    0.0,
+    28.47
+   ],
+   "rotation_y_deg": 295.83,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -35.834,
+    0.0,
+    51.703
+   ],
+   "rotation_y_deg": 5.41,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -35.834,
+    0.0,
+    51.703
+   ],
+   "rotation_y_deg": 5.41,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    68.585,
+    0.0,
+    -43.808
+   ],
+   "rotation_y_deg": 327.15,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    68.585,
+    0.0,
+    -43.808
+   ],
+   "rotation_y_deg": 327.15,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    37.187,
+    0.0,
+    -6.526
+   ],
+   "rotation_y_deg": 355.05,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    37.187,
+    0.0,
+    -6.526
+   ],
+   "rotation_y_deg": 355.05,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -56.304,
+    0.0,
+    25.753
+   ],
+   "rotation_y_deg": 211.28,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -56.304,
+    0.0,
+    25.753
+   ],
+   "rotation_y_deg": 211.28,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -56.527,
+    0.0,
+    40.194
+   ],
+   "rotation_y_deg": 252.75,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -56.527,
+    0.0,
+    40.194
+   ],
+   "rotation_y_deg": 252.75,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -34.679,
+    0.0,
+    50.211
+   ],
+   "rotation_y_deg": 230.91,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -34.679,
+    0.0,
+    50.211
+   ],
+   "rotation_y_deg": 230.91,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    61.154,
+    0.0,
+    -62.102
+   ],
+   "rotation_y_deg": 300.64,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    61.154,
+    0.0,
+    -62.102
+   ],
+   "rotation_y_deg": 300.64,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    47.965,
+    0.0,
+    -34.516
+   ],
+   "rotation_y_deg": 308.73,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    47.965,
+    0.0,
+    -34.516
+   ],
+   "rotation_y_deg": 308.73,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -64.465,
+    0.0,
+    29.744
+   ],
+   "rotation_y_deg": 265.58,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -64.465,
+    0.0,
+    29.744
+   ],
+   "rotation_y_deg": 265.58,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    56.699,
+    0.0,
+    -45.41
+   ],
+   "rotation_y_deg": 43.75,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    56.699,
+    0.0,
+    -45.41
+   ],
+   "rotation_y_deg": 43.75,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    32.183,
+    0.0,
+    -37.814
+   ],
+   "rotation_y_deg": 55.97,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    32.183,
+    0.0,
+    -37.814
+   ],
+   "rotation_y_deg": 55.97,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    50.477,
+    0.0,
+    -60.247
+   ],
+   "rotation_y_deg": 70.55,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    50.477,
+    0.0,
+    -60.247
+   ],
+   "rotation_y_deg": 70.55,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    54.001,
+    0.0,
+    -38.949
+   ],
+   "rotation_y_deg": 132.76,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    54.001,
+    0.0,
+    -38.949
+   ],
+   "rotation_y_deg": 132.76,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    73.147,
+    0.0,
+    11.74
+   ],
+   "rotation_y_deg": 226.33,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    73.147,
+    0.0,
+    11.74
+   ],
+   "rotation_y_deg": 226.33,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    60.94,
+    0.0,
+    -44.862
+   ],
+   "rotation_y_deg": 298.98,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    60.94,
+    0.0,
+    -44.862
+   ],
+   "rotation_y_deg": 298.98,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    63.14,
+    0.0,
+    -53.805
+   ],
+   "rotation_y_deg": 311.55,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    63.14,
+    0.0,
+    -53.805
+   ],
+   "rotation_y_deg": 311.55,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    58.488,
+    0.0,
+    -51.318
+   ],
+   "rotation_y_deg": 98.07,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    58.488,
+    0.0,
+    -51.318
+   ],
+   "rotation_y_deg": 98.07,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    63.674,
+    0.0,
+    -1.572
+   ],
+   "rotation_y_deg": 67.22,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    63.674,
+    0.0,
+    -1.572
+   ],
+   "rotation_y_deg": 67.22,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -35.016,
+    0.0,
+    43.888
+   ],
+   "rotation_y_deg": 282.21,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -35.016,
+    0.0,
+    43.888
+   ],
+   "rotation_y_deg": 282.21,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    33.889,
+    0.0,
+    -6.412
+   ],
+   "rotation_y_deg": 268.19,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    33.889,
+    0.0,
+    -6.412
+   ],
+   "rotation_y_deg": 268.19,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    65.151,
+    0.0,
+    15.188
+   ],
+   "rotation_y_deg": 192.71,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    65.151,
+    0.0,
+    15.188
+   ],
+   "rotation_y_deg": 192.71,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    44.851,
+    0.0,
+    10.232
+   ],
+   "rotation_y_deg": 316.26,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    44.851,
+    0.0,
+    10.232
+   ],
+   "rotation_y_deg": 316.26,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -52.952,
+    0.0,
+    32.796
+   ],
+   "rotation_y_deg": 315.8,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -52.952,
+    0.0,
+    32.796
+   ],
+   "rotation_y_deg": 315.8,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -40.995,
+    0.0,
+    21.866
+   ],
+   "rotation_y_deg": 62.4,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -40.995,
+    0.0,
+    21.866
+   ],
+   "rotation_y_deg": 62.4,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -34.897,
+    0.0,
+    34.71
+   ],
+   "rotation_y_deg": 61.59,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -34.897,
+    0.0,
+    34.71
+   ],
+   "rotation_y_deg": 61.59,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    49.192,
+    0.0,
+    24.542
+   ],
+   "rotation_y_deg": 351.52,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    49.192,
+    0.0,
+    24.542
+   ],
+   "rotation_y_deg": 351.52,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    59.599,
+    0.0,
+    26.965
+   ],
+   "rotation_y_deg": 162.69,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    59.599,
+    0.0,
+    26.965
+   ],
+   "rotation_y_deg": 162.69,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -35.633,
+    0.0,
+    22.763
+   ],
+   "rotation_y_deg": 240.84,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -35.633,
+    0.0,
+    22.763
+   ],
+   "rotation_y_deg": 240.84,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    57.316,
+    0.0,
+    3.138
+   ],
+   "rotation_y_deg": 10.98,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    57.316,
+    0.0,
+    3.138
+   ],
+   "rotation_y_deg": 10.98,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -36.081,
+    0.0,
+    39.864
+   ],
+   "rotation_y_deg": 94.28,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -36.081,
+    0.0,
+    39.864
+   ],
+   "rotation_y_deg": 94.28,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -38.993,
+    0.0,
+    32.208
+   ],
+   "rotation_y_deg": 228.72,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -38.993,
+    0.0,
+    32.208
+   ],
+   "rotation_y_deg": 228.72,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    38.141,
+    0.0,
+    25.861
+   ],
+   "rotation_y_deg": 162.04,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    38.141,
+    0.0,
+    25.861
+   ],
+   "rotation_y_deg": 162.04,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -56.106,
+    0.0,
+    44.393
+   ],
+   "rotation_y_deg": 168.64,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -56.106,
+    0.0,
+    44.393
+   ],
+   "rotation_y_deg": 168.64,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    40.185,
+    0.0,
+    -7.878
+   ],
+   "rotation_y_deg": 273.8,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    40.185,
+    0.0,
+    -7.878
+   ],
+   "rotation_y_deg": 273.8,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    47.972,
+    0.0,
+    -62.082
+   ],
+   "rotation_y_deg": 143.63,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    47.972,
+    0.0,
+    -62.082
+   ],
+   "rotation_y_deg": 143.63,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -56.358,
+    0.0,
+    50.517
+   ],
+   "rotation_y_deg": 161.92,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -56.358,
+    0.0,
+    50.517
+   ],
+   "rotation_y_deg": 161.92,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    71.146,
+    0.0,
+    -5.534
+   ],
+   "rotation_y_deg": 149.06,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    71.146,
+    0.0,
+    -5.534
+   ],
+   "rotation_y_deg": 149.06,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -36.134,
+    0.0,
+    43.533
+   ],
+   "rotation_y_deg": 97.17,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -36.134,
+    0.0,
+    43.533
+   ],
+   "rotation_y_deg": 97.17,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    42.404,
+    0.0,
+    -55.545
+   ],
+   "rotation_y_deg": 161.71,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    42.404,
+    0.0,
+    -55.545
+   ],
+   "rotation_y_deg": 161.71,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    41.618,
+    0.0,
+    -60.623
+   ],
+   "rotation_y_deg": 342.16,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    41.618,
+    0.0,
+    -60.623
+   ],
+   "rotation_y_deg": 342.16,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    59.17,
+    0.0,
+    18.448
+   ],
+   "rotation_y_deg": 142.21,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    59.17,
+    0.0,
+    18.448
+   ],
+   "rotation_y_deg": 142.21,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -60.05,
+    0.0,
+    27.47
+   ],
+   "rotation_y_deg": 146.71,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -60.05,
+    0.0,
+    27.47
+   ],
+   "rotation_y_deg": 146.71,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    50.79,
+    0.0,
+    -43.404
+   ],
+   "rotation_y_deg": 144.97,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    50.79,
+    0.0,
+    -43.404
+   ],
+   "rotation_y_deg": 144.97,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -40.147,
+    0.0,
+    28.863
+   ],
+   "rotation_y_deg": 137.17,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -40.147,
+    0.0,
+    28.863
+   ],
+   "rotation_y_deg": 137.17,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -54.385,
+    0.0,
+    42.588
+   ],
+   "rotation_y_deg": 34.72,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -54.385,
+    0.0,
+    42.588
+   ],
+   "rotation_y_deg": 34.72,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    52.342,
+    0.0,
+    26.125
+   ],
+   "rotation_y_deg": 264.73,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    52.342,
+    0.0,
+    26.125
+   ],
+   "rotation_y_deg": 264.73,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    58.276,
+    0.0,
+    -63.381
+   ],
+   "rotation_y_deg": 248.92,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    58.276,
+    0.0,
+    -63.381
+   ],
+   "rotation_y_deg": 248.92,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    44.25,
+    0.0,
+    -58.251
+   ],
+   "rotation_y_deg": 179.14,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    44.25,
+    0.0,
+    -58.251
+   ],
+   "rotation_y_deg": 179.14,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -37.29,
+    0.0,
+    49.533
+   ],
+   "rotation_y_deg": 303.04,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -37.29,
+    0.0,
+    49.533
+   ],
+   "rotation_y_deg": 303.04,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -34.289,
+    0.0,
+    22.434
+   ],
+   "rotation_y_deg": 187.01,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -34.289,
+    0.0,
+    22.434
+   ],
+   "rotation_y_deg": 187.01,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    40.589,
+    0.0,
+    -32.504
+   ],
+   "rotation_y_deg": 306.3,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    40.589,
+    0.0,
+    -32.504
+   ],
+   "rotation_y_deg": 306.3,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    62.865,
+    0.0,
+    -37.608
+   ],
+   "rotation_y_deg": 256.39,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    62.865,
+    0.0,
+    -37.608
+   ],
+   "rotation_y_deg": 256.39,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    36.51,
+    0.0,
+    -44.476
+   ],
+   "rotation_y_deg": 94.11,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    36.51,
+    0.0,
+    -44.476
+   ],
+   "rotation_y_deg": 94.11,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    40.56,
+    0.0,
+    -1.741
+   ],
+   "rotation_y_deg": 141.73,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    40.56,
+    0.0,
+    -1.741
+   ],
+   "rotation_y_deg": 141.73,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    43.85,
+    0.0,
+    -43.04
+   ],
+   "rotation_y_deg": 327.39,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    43.85,
+    0.0,
+    -43.04
+   ],
+   "rotation_y_deg": 327.39,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -55.003,
+    0.0,
+    42.239
+   ],
+   "rotation_y_deg": 335.27,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -55.003,
+    0.0,
+    42.239
+   ],
+   "rotation_y_deg": 335.27,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -40.982,
+    0.0,
+    52.833
+   ],
+   "rotation_y_deg": 171.08,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -40.982,
+    0.0,
+    52.833
+   ],
+   "rotation_y_deg": 171.08,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    65.632,
+    0.0,
+    -43.103
+   ],
+   "rotation_y_deg": 150.22,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    65.632,
+    0.0,
+    -43.103
+   ],
+   "rotation_y_deg": 150.22,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    59.884,
+    0.0,
+    -10.286
+   ],
+   "rotation_y_deg": 49.49,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    59.884,
+    0.0,
+    -10.286
+   ],
+   "rotation_y_deg": 49.49,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    57.869,
+    0.0,
+    -15.961
+   ],
+   "rotation_y_deg": 140.0,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    57.869,
+    0.0,
+    -15.961
+   ],
+   "rotation_y_deg": 140.0,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    53.431,
+    0.0,
+    -50.36
+   ],
+   "rotation_y_deg": 55.23,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    53.431,
+    0.0,
+    -50.36
+   ],
+   "rotation_y_deg": 55.23,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    45.752,
+    0.0,
+    -36.466
+   ],
+   "rotation_y_deg": 32.71,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    45.752,
+    0.0,
+    -36.466
+   ],
+   "rotation_y_deg": 32.71,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    33.331,
+    0.0,
+    6.049
+   ],
+   "rotation_y_deg": 93.95,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    33.331,
+    0.0,
+    6.049
+   ],
+   "rotation_y_deg": 93.95,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    70.688,
+    0.0,
+    -64.264
+   ],
+   "rotation_y_deg": 180.42,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    70.688,
+    0.0,
+    -64.264
+   ],
+   "rotation_y_deg": 180.42,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    31.321,
+    0.0,
+    2.275
+   ],
+   "rotation_y_deg": 342.15,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    31.321,
+    0.0,
+    2.275
+   ],
+   "rotation_y_deg": 342.15,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    60.675,
+    0.0,
+    13.336
+   ],
+   "rotation_y_deg": 182.46,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    60.675,
+    0.0,
+    13.336
+   ],
+   "rotation_y_deg": 182.46,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -32.252,
+    0.0,
+    47.729
+   ],
+   "rotation_y_deg": 78.85,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -32.252,
+    0.0,
+    47.729
+   ],
+   "rotation_y_deg": 78.85,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    70.721,
+    0.0,
+    -32.734
+   ],
+   "rotation_y_deg": 305.25,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    70.721,
+    0.0,
+    -32.734
+   ],
+   "rotation_y_deg": 305.25,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    64.224,
+    0.0,
+    -64.28
+   ],
+   "rotation_y_deg": 276.6,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    64.224,
+    0.0,
+    -64.28
+   ],
+   "rotation_y_deg": 276.6,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    39.339,
+    0.0,
+    -32.501
+   ],
+   "rotation_y_deg": 308.69,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    39.339,
+    0.0,
+    -32.501
+   ],
+   "rotation_y_deg": 308.69,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -33.552,
+    0.0,
+    28.631
+   ],
+   "rotation_y_deg": 274.38,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -33.552,
+    0.0,
+    28.631
+   ],
+   "rotation_y_deg": 274.38,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    36.339,
+    0.0,
+    -56.217
+   ],
+   "rotation_y_deg": 55.82,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    36.339,
+    0.0,
+    -56.217
+   ],
+   "rotation_y_deg": 55.82,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    41.488,
+    0.0,
+    2.422
+   ],
+   "rotation_y_deg": 270.81,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    41.488,
+    0.0,
+    2.422
+   ],
+   "rotation_y_deg": 270.81,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -57.869,
+    0.0,
+    18.901
+   ],
+   "rotation_y_deg": 188.81,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -57.869,
+    0.0,
+    18.901
+   ],
+   "rotation_y_deg": 188.81,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    59.752,
+    0.0,
+    16.034
+   ],
+   "rotation_y_deg": 263.37,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    59.752,
+    0.0,
+    16.034
+   ],
+   "rotation_y_deg": 263.37,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    45.945,
+    0.0,
+    -59.571
+   ],
+   "rotation_y_deg": 70.73,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    45.945,
+    0.0,
+    -59.571
+   ],
+   "rotation_y_deg": 70.73,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    35.398,
+    0.0,
+    -1.077
+   ],
+   "rotation_y_deg": 67.4,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    35.398,
+    0.0,
+    -1.077
+   ],
+   "rotation_y_deg": 67.4,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    68.871,
+    0.0,
+    -4.426
+   ],
+   "rotation_y_deg": 341.93,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    68.871,
+    0.0,
+    -4.426
+   ],
+   "rotation_y_deg": 341.93,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    51.275,
+    0.0,
+    -40.958
+   ],
+   "rotation_y_deg": 48.93,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    51.275,
+    0.0,
+    -40.958
+   ],
+   "rotation_y_deg": 48.93,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    68.075,
+    0.0,
+    -38.782
+   ],
+   "rotation_y_deg": 13.7,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    68.075,
+    0.0,
+    -38.782
+   ],
+   "rotation_y_deg": 13.7,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -52.656,
+    0.0,
+    35.25
+   ],
+   "rotation_y_deg": 218.22,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    -52.656,
+    0.0,
+    35.25
+   ],
+   "rotation_y_deg": 218.22,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    66.115,
+    0.0,
+    -52.822
+   ],
+   "rotation_y_deg": 201.81,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    66.115,
+    0.0,
+    -52.822
+   ],
+   "rotation_y_deg": 201.81,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    57.703,
+    0.0,
+    -63.989
+   ],
+   "rotation_y_deg": 174.66,
+   "when": "autumn"
+  },
+  {
+   "asset": "goldacre_stook",
+   "position": [
+    57.703,
+    0.0,
+    -63.989
+   ],
+   "rotation_y_deg": 174.66,
+   "when": "later"
+  },
+  {
+   "asset": "goldacre_store_full",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "asset": "goldacre_store_empty",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "winter"
   }
  ],
  "collision_boxes": [
@@ -3990,7 +5846,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    6.465,
+    0.5,
+    8.512
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4003,7 +5874,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    5.658,
+    0.5,
+    13.886
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4016,7 +5902,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    6.379,
+    0.5,
+    17.981
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4029,7 +5930,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    6.5,
+    0.5,
+    21.94
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4042,7 +5958,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    6.208,
+    0.5,
+    26.381
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4055,7 +5986,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    10.329,
+    0.5,
+    9.358
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4068,7 +6014,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    10.898,
+    0.5,
+    13.123
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4081,7 +6042,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    10.611,
+    0.5,
+    17.531
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4094,7 +6070,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    10.52,
+    0.5,
+    21.779
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4107,7 +6098,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    10.46,
+    0.5,
+    26.67
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4120,7 +6126,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    15.346,
+    0.5,
+    8.905
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4133,7 +6154,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    15.695,
+    0.5,
+    13.39
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4146,7 +6182,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    14.719,
+    0.5,
+    17.44
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4159,7 +6210,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    15.638,
+    0.5,
+    22.39
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4172,7 +6238,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    14.987,
+    0.5,
+    26.595
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4185,7 +6266,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    19.4,
+    0.5,
+    8.616
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4198,7 +6294,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    19.769,
+    0.5,
+    13.74
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4211,7 +6322,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    19.701,
+    0.5,
+    17.802
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4224,7 +6350,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    20.248,
+    0.5,
+    22.054
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4237,7 +6378,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    19.611,
+    0.5,
+    26.925
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4250,7 +6406,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    24.805,
+    0.5,
+    8.836
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4263,7 +6434,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    23.974,
+    0.5,
+    13.807
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4276,7 +6462,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    24.374,
+    0.5,
+    17.415
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4289,7 +6490,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    24.276,
+    0.5,
+    22.54
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -4302,7 +6518,22 @@
     1.0,
     0.7
    ],
-   "yaw_deg": 0.0
+   "yaw_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "center": [
+    24.641,
+    0.5,
+    26.387
+   ],
+   "size": [
+    0.7,
+    1.0,
+    0.7
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   },
   {
    "center": [
@@ -5177,6 +7408,174 @@
   },
   {
    "center": [
+    -9.5,
+    0.5,
+    6.6
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -9.5,
+    0.5,
+    6.6
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -9.5,
+    0.5,
+    6.6
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    13.6,
+    0.5,
+    -5.4
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    13.6,
+    0.5,
+    -5.4
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    13.6,
+    0.5,
+    -5.4
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -18.6,
+    0.5,
+    -1.6
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -18.6,
+    0.5,
+    -1.6
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -18.6,
+    0.5,
+    -1.6
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -20.4,
+    0.4,
+    -2.8
+   ],
+   "size": [
+    2.199,
+    0.8,
+    1.743
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -10.0,
+    0.4,
+    -7.6
+   ],
+   "size": [
+    2.0,
+    0.8,
+    0.65
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -18.4,
+    0.4,
+    16.4
+   ],
+   "size": [
+    1.701,
+    0.8,
+    2.0
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
     -4.0,
     1.0,
     6.6
@@ -5492,7 +7891,7 @@
  "budget": {
   "instanced_triangles": 151220,
   "limit_triangles": 300000,
-  "total_bytes": 3086316,
+  "total_bytes": 4158608,
   "limit_total_bytes": 8388608
  }
 }

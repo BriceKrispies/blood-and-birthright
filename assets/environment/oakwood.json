@@ -36,6 +36,12 @@
    "bytes": 219372,
    "instances": 1
   },
+  "oakwood_winter_1": {
+   "file": "assets/environment/oakwood_winter_1.glb",
+   "triangles": 7044,
+   "bytes": 400800,
+   "instances": 1
+  },
   "tree_a": {
    "file": "assets/environment/tree_a.glb",
    "triangles": 884,
@@ -3175,6 +3181,16 @@
     33.704
    ],
    "rotation_y_deg": 252.86
+  },
+  {
+   "asset": "oakwood_winter_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "winter"
   }
  ],
  "collision_boxes": [
@@ -4857,6 +4873,174 @@
   },
   {
    "center": [
+    -7.6,
+    0.5,
+    -1.2
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -7.6,
+    0.5,
+    -1.2
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -7.6,
+    0.5,
+    -1.2
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    17.6,
+    0.5,
+    3.0
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    17.6,
+    0.5,
+    3.0
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    17.6,
+    0.5,
+    3.0
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    3.6,
+    0.5,
+    -15.8
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    3.6,
+    0.5,
+    -15.8
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    3.6,
+    0.5,
+    -15.8
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -10.4,
+    0.4,
+    -8.8
+   ],
+   "size": [
+    0.65,
+    0.8,
+    2.0
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -10.2,
+    0.4,
+    9.4
+   ],
+   "size": [
+    1.295,
+    0.8,
+    2.102
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    7.6,
+    0.4,
+    15.4
+   ],
+   "size": [
+    1.655,
+    0.8,
+    1.797
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
     2.2,
     1.0,
     14.0
@@ -5845,9 +6029,9 @@
  ],
  "moving": [],
  "budget": {
-  "instanced_triangles": 149578,
+  "instanced_triangles": 156622,
   "limit_triangles": 300000,
-  "total_bytes": 3809720,
+  "total_bytes": 4210520,
   "limit_total_bytes": 8388608
  }
 }

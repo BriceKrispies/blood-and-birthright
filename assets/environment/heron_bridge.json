@@ -26,14 +26,26 @@
   },
   "heron_bridge_1": {
    "file": "assets/environment/heron_bridge_1.glb",
-   "triangles": 70795,
-   "bytes": 3357696,
+   "triangles": 70993,
+   "bytes": 3381832,
    "instances": 1
   },
   "heron_bridge_2": {
    "file": "assets/environment/heron_bridge_2.glb",
-   "triangles": 16344,
-   "bytes": 1373040,
+   "triangles": 15176,
+   "bytes": 1303140,
+   "instances": 1
+  },
+  "heron_bridge_autumn_later_1": {
+   "file": "assets/environment/heron_bridge_autumn_later_1.glb",
+   "triangles": 970,
+   "bytes": 60312,
+   "instances": 2
+  },
+  "heron_bridge_winter_1": {
+   "file": "assets/environment/heron_bridge_winter_1.glb",
+   "triangles": 7013,
+   "bytes": 365504,
    "instances": 1
   },
   "tree_a": {
@@ -2122,6 +2134,36 @@
     5.117
    ],
    "rotation_y_deg": 30.63
+  },
+  {
+   "asset": "heron_bridge_autumn_later_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "asset": "heron_bridge_autumn_later_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "later"
+  },
+  {
+   "asset": "heron_bridge_winter_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "winter"
   }
  ],
  "collision_boxes": [
@@ -3515,6 +3557,174 @@
     0.8
    ],
    "yaw_deg": 0.0
+  },
+  {
+   "center": [
+    -4.0,
+    0.5,
+    6.2
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -4.0,
+    0.5,
+    6.2
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -4.0,
+    0.5,
+    6.2
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    8.8,
+    0.5,
+    6.4
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    8.8,
+    0.5,
+    6.4
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    8.8,
+    0.5,
+    6.4
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -9.0,
+    0.5,
+    6.0
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -9.0,
+    0.5,
+    6.0
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -9.0,
+    0.5,
+    6.0
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -12.0,
+    0.4,
+    6.4
+   ],
+   "size": [
+    1.8,
+    0.8,
+    0.65
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    16.6,
+    0.4,
+    7.4
+   ],
+   "size": [
+    0.65,
+    0.8,
+    2.0
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -23.2,
+    0.4,
+    7.4
+   ],
+   "size": [
+    0.65,
+    0.8,
+    2.0
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
   }
  ],
  "walkable_areas": [
@@ -4035,9 +4245,9 @@
  ],
  "moving": [],
  "budget": {
-  "instanced_triangles": 137590,
+  "instanced_triangles": 143633,
   "limit_triangles": 300000,
-  "total_bytes": 4978784,
+  "total_bytes": 5298524,
   "limit_total_bytes": 8388608
  }
 }

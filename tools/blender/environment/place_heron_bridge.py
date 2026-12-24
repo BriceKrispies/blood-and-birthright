@@ -6,6 +6,7 @@ import random
 
 from env_common import MB, add, sub, mul, norm, cross
 import env_place as E
+import env_winter as W
 import env_hill as H
 import env_country as R
 
@@ -371,7 +372,7 @@ def cottages(P, mb):
         mb.face("cloth", [(x, 1.02 + 0.1 * (i % 2), 11.83), (x + 0.52, 1.0, 11.78), (x + 0.5, 1.74, 11.8),
                           (x, 1.74, 11.8)], tint=tint)
     P.block(-13.1, 11.8, 3.2, 0.3)
-    E.cart(mb, -7.4, 0.0, 5.2, 1.9, "sacks")
+    W.cart(P, mb, -7.4, 0.0, 5.2, 1.9)
     P.block(-7.4, 5.2, 2.6, 1.7, 0.0, 1.2)
     # woodpile and chopping block
     for i in range(15):
@@ -424,6 +425,17 @@ def distance(P, mb):
             P.put("grove", (side * rng.uniform(34.0, 85.0), -0.3, rng.uniform(5.0, 34.0)), rng.uniform(0, 360))
 
 
+def winter(P):
+    with P.during("winter"):
+        mb = P.mb("winter_things")
+        for i, (x, z) in enumerate(((-4.0, 6.2), (8.8, 6.4), (-9.0, 6.0))):
+            W.brazier(P, mb, x, z, 0.0, i)
+        W.woodpile(P, mb, -12.0, 6.4, 0.0, 0.0, 1.6)
+        W.woodpile(P, mb, 16.6, 7.4, 90.0, 0.0, 1.8)
+        W.woodpile(P, mb, -23.2, 7.4, 90.0, 0.0, 1.8)
+        W.shuttered(mb, lambda at: at[1] < 2.4 and abs(at[0]) < 28.0 and -5.0 < at[2] < 24.0)
+
+
 def build(P):
     P.budget = 40000
     mb = P.mb("bridge")
@@ -438,6 +450,7 @@ def build(P):
     landing(P, mb)
     cottages(P, mb)
     distance(P, P.mb("far"))
+    winter(P)
     P.exit("RiverStairs", (0.0, 0.0, SPAN1 - 3.0), 1.5)
     T = (-3.9, 2.75)
     P.spot("Tollhouse", (1.0, 0.0, 6.4, -4.0, 2.0),

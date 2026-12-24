@@ -4,6 +4,7 @@ import math
 
 from env_common import add, sub
 import env_place as E
+import env_winter as W
 
 SKY = "indoors"
 X0, X1, Z0, Z1 = -6.0, 6.0, -9.0, 9.0
@@ -198,7 +199,16 @@ def furnishings(P):
             P.block(sg * 3.6, z, 2.9, 0.45, 0.0, 0.9)
 
 
+def winter(P):
+    with P.during("winter"):
+        mb = P.mb("winter_things")
+        for i, (x, z) in enumerate(((-4.9, 5.2), (4.7, 5.6))):
+            W.brazier(P, mb, x, z, 0.0, i)
+        W.woodpile(P, mb, 5.55, 2.0, 90.0, 0.0, 1.0)
+
+
 def build(P):
+    winter(P)
     P.budget = 30000
     shell(P)
     high_seat(P)

@@ -6,6 +6,8 @@ import os, sys, json, struct
 import numpy as np
 import bpy
 from mathutils import Vector
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import glbpose
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
 ASSETS = f"{ROOT}/assets/characters"
@@ -72,6 +74,11 @@ def verify(name):
         check({"sit_idle", "sit_talk", "sit_raise_hand", "talk"} <= set(names), f"{name}: the council's clips")
     if not lod and (base.startswith("town") or base == "guard"):
         check({"sit_idle", "talk"} <= set(names), f"{name}: sits and speaks")
+    # read from the file itself: the exporter has dropped unchanging poses before, leaving people standing
+    for clip in names:
+        if clip.startswith("sit_"):
+            faults = glbpose.seated_faults(path, clip)
+            check(not faults, f"{name}: {clip} seated in the file {faults[:3]}")
     if not lod:
         check("talk" in names, f"{name}: can speak")
     for clip, info in TABLE[name].items():

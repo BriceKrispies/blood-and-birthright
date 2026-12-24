@@ -19,6 +19,30 @@
  },
  "square_level_y": -1.2,
  "assets": {
+  "crownmarket_autumn_1": {
+   "file": "assets/environment/crownmarket_autumn_1.glb",
+   "triangles": 34807,
+   "bytes": 1096576,
+   "instances": 1
+  },
+  "crownmarket_autumn_later_1": {
+   "file": "assets/environment/crownmarket_autumn_later_1.glb",
+   "triangles": 20,
+   "bytes": 15896,
+   "instances": 2
+  },
+  "crownmarket_later_1": {
+   "file": "assets/environment/crownmarket_later_1.glb",
+   "triangles": 7308,
+   "bytes": 290788,
+   "instances": 1
+  },
+  "crownmarket_winter_1": {
+   "file": "assets/environment/crownmarket_winter_1.glb",
+   "triangles": 8841,
+   "bytes": 503488,
+   "instances": 1
+  },
   "grove": {
    "file": "assets/environment/grove.glb",
    "triangles": 144,
@@ -27,26 +51,26 @@
   },
   "set_1": {
    "file": "assets/environment/set_1.glb",
-   "triangles": 66419,
-   "bytes": 3526768,
+   "triangles": 67366,
+   "bytes": 3512568,
    "instances": 1
   },
   "set_2": {
    "file": "assets/environment/set_2.glb",
-   "triangles": 49810,
-   "bytes": 3724304,
+   "triangles": 50212,
+   "bytes": 3490080,
    "instances": 1
   },
   "set_3": {
    "file": "assets/environment/set_3.glb",
-   "triangles": 73173,
-   "bytes": 3188124,
+   "triangles": 54940,
+   "bytes": 3452972,
    "instances": 1
   },
   "set_4": {
    "file": "assets/environment/set_4.glb",
-   "triangles": 26489,
-   "bytes": 2246704,
+   "triangles": 5535,
+   "bytes": 826468,
    "instances": 1
   },
   "tree_a": {
@@ -3791,6 +3815,56 @@
     -103.339
    ],
    "rotation_y_deg": 188.83
+  },
+  {
+   "asset": "crownmarket_autumn_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "asset": "crownmarket_autumn_later_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "asset": "crownmarket_autumn_later_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "later"
+  },
+  {
+   "asset": "crownmarket_later_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "later"
+  },
+  {
+   "asset": "crownmarket_winter_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "winter"
   }
  ],
  "sky": "open",
@@ -6134,6 +6208,216 @@
     0.2
    ],
    "yaw_deg": 0.0
+  },
+  {
+   "center": [
+    -3.6,
+    -0.7,
+    -9.4
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -3.6,
+    -0.7,
+    -9.4
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -3.6,
+    -0.7,
+    -9.4
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    3.6,
+    -0.7,
+    -19.0
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    3.6,
+    -0.7,
+    -19.0
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    3.6,
+    -0.7,
+    -19.0
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -10.0,
+    -0.7,
+    -5.6
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -10.0,
+    -0.7,
+    -5.6
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -10.0,
+    -0.7,
+    -5.6
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    9.2,
+    -0.7,
+    1.9
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    9.2,
+    -0.7,
+    1.9
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    9.2,
+    -0.7,
+    1.9
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -16.4,
+    -0.8,
+    -18.6
+   ],
+   "size": [
+    2.103,
+    0.8,
+    1.206
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    12.6,
+    -0.8,
+    2.7
+   ],
+   "size": [
+    1.5,
+    0.8,
+    0.65
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    17.2,
+    -0.8,
+    2.9
+   ],
+   "size": [
+    0.65,
+    0.8,
+    1.8
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
   }
  ],
  "walkable_areas": [
@@ -8127,9 +8411,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 289899,
+  "instanced_triangles": 287072,
   "limit_triangles": 450000,
-  "total_bytes": 12946200,
+  "total_bytes": 12718188,
   "limit_total_bytes": 26214400
  }
 }
