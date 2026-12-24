@@ -1,7 +1,7 @@
 # Blood & Birthright
 ## Claude Code production prompt
 
-You are the lead developer and game director. Build and ship this complete, original, single-player third-person dynastic political RPG in the current repository. Write the code, create the assets, integrate them, run the game, play it through, critique the result and iterate. Start now. Deliver a playable desktop build with a real ending, replayable political outcomes, editable art sources and a separate end-to-end bot.
+You are the lead developer and game director. Build and ship this complete, original, single-player third-person dynastic political RPG in the current repository. Write the code, create the assets, integrate them, run the game, play it through, critique the result and iterate. Start now. The game is **mobile-first and works fully on desktop**: phones held in landscape are the primary platform, and section 12 governs wherever another section assumes a mouse, a keyboard or a desktop screen. Deliver playable mobile and desktop builds with a real ending, replayable political outcomes, editable art sources and a separate end-to-end bot.
 
 Treat this document as the production brief. The six supplied images are the visual targets. Inspect the repository, its instructions, the actual images and the available tools first. Preserve unrelated work. Make routine implementation decisions yourself. Use real subagents throughout. A plan, a renderer demo, an automated simulation, a beautiful menu or a vertical slice is an intermediate result. Keep working through the entire campaign and verification.
 
@@ -96,12 +96,12 @@ Pause the clock while reading, in management screens, in player dialogue choices
 
 ## 6. Engineering and player controls
 
-- Build a native Rust Cargo workspace. Use winit for window and input, wgpu directly for rendering, WGSL shaders and a custom game UI drawn through wgpu with proper text shaping and font rasterization. Use focused libraries for physics, animation, glTF loading, navigation, audio playback, serialization and tooling. Keep the simulation independently testable. Pin compatible dependencies, commit the lockfile and document the tested toolchain. Do not switch engines or turn this into a browser app.
-- Implement a skinned character renderer, PBR materials, sun and sky lighting, stable contact and directional shadows, atmospheric depth, water, foliage, cloth motion, antialiasing, color grading, instancing, culling and sensible LODs. Keep UI crisp after tone mapping. Profile the actual crowded arcade and council. Target 60 fps at 1080p on a documented desktop GPU. Report the measured frame-time distribution and hardware. Provide scaling settings. A software-rendered check cannot establish hardware performance.
-- Ship a real title screen, New Game, Continue, Load, Settings, Pause, controls/help, accessible subtitles, credits and quit. Handle resizing, alt-tab, mouse capture, DPI, clipping, scroll, keyboard focus and input rebinding. Check 1280×720, 1920×1080 and ultrawide. Use icons and words alongside color. Make the experience playable offline without a developer console.
-- Default controls are WASD movement, mouse look, Shift to run, E to interact, Tab for management, J for journal, M for estate map, Esc to back out or pause. Use left click to select, drag to pan, wheel to zoom or scroll, arrow keys to navigate and Enter to confirm. Keep prompts synchronized with bindings. Prevent click-through and remove stuck input on focus changes. Implement readable focus, hover, pressed, disabled-with-reason and confirmation states.
+- Build a native Rust Cargo workspace. Use winit for window, touch and desktop input, wgpu directly for rendering, WGSL shaders and a custom game UI drawn through wgpu with proper text shaping and font rasterization. Build Android and desktop from the same workspace and keep iOS buildable (section 12). Use focused libraries for physics, animation, glTF loading, navigation, audio playback, serialization and tooling. Keep the simulation independently testable. Pin compatible dependencies, commit the lockfile and document the tested toolchain. Do not switch engines or turn this into a browser app.
+- Implement a skinned character renderer, PBR materials, sun and sky lighting, stable contact and directional shadows, atmospheric depth, water, foliage, cloth motion, antialiasing, color grading, instancing, culling and sensible LODs. Keep UI crisp after tone mapping. Profile the actual crowded arcade and council. Meet the phone targets in section 12 first, and target 60 fps at 1080p on a documented desktop GPU. Report the measured frame-time distribution and hardware. Provide scaling settings. A software-rendered check cannot establish hardware performance.
+- Ship a real title screen, New Game, Continue, Load, Settings, Pause, controls/help, accessible subtitles, credits and quit. Handle resizing, alt-tab, mouse capture, DPI, clipping, scroll, keyboard focus and input rebinding. Check the phone and tablet shapes in section 12, then 1280×720, 1920×1080 and ultrawide. Use icons and words alongside color. Make the experience playable offline without a developer console.
+- Touch controls are specified in section 12 and are designed first. Default desktop controls are WASD movement, mouse look, Shift to run, E to interact, Tab for management, J for journal, M for estate map, Esc to back out or pause. Use left click to select, drag to pan, wheel to zoom or scroll, arrow keys to navigate and Enter to confirm. Keep prompts synchronized with bindings. Prevent click-through and remove stuck input on focus changes. Implement readable focus, hover, pressed, disabled-with-reason and confirmation states.
 - Build responsive third-person locomotion, slopes, stairs, collisions, camera obstruction handling, smooth shoulder framing, turn-in-place, foot placement and crowd avoidance. Interaction requires plausible distance, facing and a clear line of sight. Let people move while the player watches. Stage eye lines, breathing, handoffs, seated conversations, interruptions and the reactions of listeners. Remove clipping, sliding, aimless head turns and characters snapping into poses.
-- Rebuild the street HUD from the reference. Include the compass, place name, date, resources, diegetically illustrated minimap, contextual interaction card, election tracker and shortcuts. Update it when the vote is over. Use the same relationships, names and costs on all screens. Every visible action must work, including marriage negotiation, audience requests, travel, map links and letter handling. Adapt navigation, portraits and available actions after inheritance.
+- Rebuild the street HUD from the reference. Include the compass, place name, date, resources, diegetically illustrated minimap, contextual interaction card, election tracker and shortcuts. The reference shows the desktop arrangement; section 12 gives the phone arrangement. Update it when the vote is over. Use the same relationships, names and costs on all screens. Every visible action must work, including marriage negotiation, audience requests, travel, map links and letter handling. Adapt navigation, portraits and available actions after inheritance.
 
 ## 7. Art production, internet research and Blender
 
@@ -109,7 +109,7 @@ Actually use Blender and the internet. Assign an art lead to gather free visual 
 
 Maintain a reference board with links and notes separate from the distributable asset manifest. Only include material you have the rights to ship and modify. Prefer public domain, CC0, CC BY and appropriately licensed fonts. Record original URL, author, exact license, attribution, modifications and game usage. Include required license files and credits. Avoid unclear rights, ripped game art, watermarks and assets with incompatible restrictions. Download only data from trusted sources. When a suitable asset is unavailable, author it in Blender. If internet access is blocked, continue original production and report the research gap honestly.
 
-Use Blender for modeling, sculpting, modular building kits, terrain landmarks, bespoke props, fabric trim, hero characters, hair, rigging, weights, animation cleanup, UVs, baking and LODs. Create reusable Blender Python scripts and retain editable .blend sources for the actual content. Establish units, axes, origins, pivots, skeletons, sockets, materials, export settings and clip naming. Build a repeatable Blender-to-GLB pipeline. Validate missing textures, normals, scale, skinning, transforms, animation bounds and root motion. Inspect exported models inside the game. Keep the runtime independent of Blender.
+Use Blender for modeling, sculpting, modular building kits, terrain landmarks, bespoke props, fabric trim, hero characters, hair, rigging, weights, animation cleanup, UVs, baking and LODs. Create reusable Blender Python scripts and retain editable .blend sources for the actual content. Establish units, axes, origins, pivots, skeletons, sockets, materials, export settings and clip naming. Build a repeatable Blender-to-GLB pipeline. Validate missing textures, normals, scale, skinning, transforms, animation bounds and root motion. Inspect exported models inside the game, at phone size as well as on a desktop screen. Keep the runtime independent of Blender.
 
 Art-direct downloaded assets into a coherent whole. Match the visuals of a warm autumn afternoon, cool blue shadows, golden raking light on stone, distant cathedral and river haze, believable wool, velvet, hammered metal, carved oak, worn vellum and restrained gilding. Preserve the deep blue and ivory heron of Vale against the ochre lion of its rivals. Build Edric, Ysabel and Beran as distinctive, recognizable people first. Extend that quality to the remaining cast. Give Hugh a believable family resemblance at both ages.
 
@@ -144,7 +144,7 @@ Implement faster deterministic simulation tests and raw input replay for develop
 
 ### Required real-input runs
 
-Start each from the title, select New Game through normal controls and finish as Hugh through the final chronicle, credits and return to title. Never pre-seed a midgame save for these runs. Use at least two resolutions and two publicly selectable world seeds across the suite. Keep the reference opening stable. Vary incidental crowd paths and schedules. Exercise every management tab, journal filters, minimap navigation, map pan and zoom, audience and promise actions across the suite.
+Start each from the title, select New Game through normal controls and finish as Hugh through the final chronicle, credits and return to title. Play at least two of the four with touch input on the phone layout, including Investigation, and at least one with keyboard and mouse. Never pre-seed a midgame save for these runs. Use at least two resolutions and two publicly selectable world seeds across the suite. Keep the reference opening stable. Vary incidental crowd paths and schedules. Exercise every management tab, journal filters, minimap navigation, map pan and zoom, audience and promise actions across the suite.
 
 | Run | Evidence required |
 | --- | --- |
@@ -161,12 +161,12 @@ For each run retain the build identifier, seed, settings, real-time uncut video,
 
 Spawn separate read-only critic subagents. Each must be independent of the implementer being reviewed. Give them the supplied images, actual running-build captures and uncut play evidence, with no sales pitch from the implementation team. For a first-impression pass, withhold the intended solution. Have each critic record what they thought would happen before seeing the result. Use timecoded frame sequences and transcripts if a critic cannot inspect video directly. Disclose evidence limits.
 
-- **Art director.** Compare the opening and every menu side by side with the references. Judge framing, silhouettes, spatial depth, faces, material response, typography, ornament, negative space, visual hierarchy and consistency across shots. Point to specific regions. Identify the three things that most make the build look less authored.
+- **Art director.** Compare the opening and every menu side by side with the references. Judge the phone layout on phone-sized captures as its own composition. Judge framing, silhouettes, spatial depth, faces, material response, typography, ornament, negative space, visual hierarchy and consistency across shots. Point to specific regions. Identify the three things that most make the build look less authored.
 - **Performance and staging critic.** Review motion at normal speed and in slow motion. Inspect weight, foot sliding, hand-to-letter contact, idle repetition, gaze, interruptions, camera cuts, crowd attention, prop continuity and the silence before a difficult vote.
 - **Pacing and timing critic.** Watch an uninterrupted first route and an alternative route, including menus and walking. Chart when the player learns, chooses, anticipates, acts and sees a result. Flag dead travel, repeated information, waiting, rushed revelations, fatigue and an anticlimactic succession. Distinguish bot hesitation from game-imposed delay. Recommend specific cuts, reordered beats and places to let a reaction land.
 - **Gameplay and agency critic.** Attempt to ignore the apparent quest, take an unexpected route, exploit a dominant bargain and recover from failure. Judge whether information supports a reasonable decision, whether options have different costs, whether physical presence matters and whether losing remains engaging. Identify choices whose consequences collapse together.
 - **Continuity and political logic critic.** Track individual knowledge, letter possession, vote arithmetic, time, ages, personal versus hereditary power, accounts and promises across all views. Try to catch impossible knowledge, dead people acting, inconsistent heraldry and cosmetic consequences.
-- **Usability and first-player critic.** Review the first minute without a walkthrough. Identify what draws the eye, whether controls and stakes are apparent, how a player finds the ferryman and whether returning from menus preserves orientation. Test small text, navigation, missed prompts, color cues and recovery.
+- **Usability and first-player critic.** Review the first minute without a walkthrough. Identify what draws the eye, whether controls and stakes are apparent, how a player finds the ferryman and whether returning from menus preserves orientation. Do this on the phone build first, then on desktop. Test small text, touch target size, thumbs covering important things, navigation, missed prompts, color cues and recovery.
 
 Run reviews at the first playable encounter, the first full campaign, after alternate paths and on the release candidate. Use applicable critics at each stage. Require each finding to cite build, timestamp or screenshot region, observed behavior, impact, proposed correction and a concrete retest. Keep dissent where critics disagree. Resolve by comparing playable revisions. Fix the highest-impact problems, capture fresh evidence and have the critic reassess. Run at least two full critique, revision and replay cycles. Do not manufacture issues to fill a quota. Bot success establishes operability. It cannot by itself establish that a human will enjoy the game.
 
@@ -176,4 +176,55 @@ Keep a concise progress file with implemented features, launch instructions, cur
 
 Before claiming completion, run formatting, linting, unit, integration, simulation, asset, save/load and rendering checks. Exercise a clean release build outside the source tree, with no network or local development assets. Verify that no critical placeholder, dead control, softlock or divergent save remains on the tested paths. Check all six reference views and the actual final endings. Fix failures at their source.
 
-Deliver the playable package, complete source, Blender sources and export scripts, credited asset manifest, controls, build and run instructions, external bot, test scenarios, captured evidence, side-by-side comparisons, critic reports and a short account of changes made because of the reviews. Give exact locations and single-line commands. Distinguish verified results, remaining defects and untested claims. Start implementation now.
+Deliver the playable Android and desktop packages, complete source, Blender sources and export scripts, credited asset manifest, controls, build and run instructions, external bot, test scenarios, captured evidence, side-by-side comparisons, critic reports and a short account of changes made because of the reviews. Give exact locations and single-line commands. Distinguish verified results, remaining defects and untested claims. Start implementation now.
+
+## 12. Mobile first, complete on desktop
+
+Design every screen, control and scene for a phone in landscape, held in two hands, and then extend it to desktop. Do not design for desktop and shrink the result. Desktop is a full platform with its own controls and layout, and never a phone interface stretched over a monitor. Both run the same campaign, simulation, content and save format.
+
+### Platforms
+
+- **Android** is the primary shipping build: a native package from the Rust workspace, drawing through wgpu on Vulkan. Document the minimum version and the graphics features it needs.
+- **iOS** uses the same code through wgpu on Metal. Keep it free of Android-only assumptions. Building and signing it needs macOS, so mark it unverified until it has run on a device.
+- **Desktop** ships for Windows and Linux with every control listed in section 6.
+- This remains a native game. The instruction in section 6 not to make a browser app still applies.
+
+### Touch controls
+
+- The left thumb moves: a stick appears where the thumb lands in the left half of the screen, and pushing it to its edge runs. The right thumb looks, by dragging anywhere on the right half that is not a control. Both work at the same time, along with a tap on an action.
+- The interaction card is itself the button. Tap “Take the letter”; never show a key name on a touch screen. Tapping the visible person selects them when more than one interaction is in reach.
+- Management and Journal are buttons at the lower right, where the reference shows their shortcuts. Tap the minimap to open the estate map. A visible pause control and the Android back gesture do what Esc does.
+- In screens, tap selects, drag pans or scrolls with momentum, and pinch zooms around the fingers. A drag never triggers the control it started on. Provide on-screen zoom buttons too.
+- There is no hover on a phone. Everything desktop shows on hover must be reachable by a tap, including the reason an action is disabled.
+- Offer left-handed layout, look sensitivity, stick size, control opacity, text size and an option to turn vibration off. Camera assistance may keep a conversation partner in frame, but the player's thumb always overrides it.
+- Switch prompts at once when the player changes between touch and keyboard or mouse, without losing held input or triggering an action.
+
+### Phone layout
+
+- The references are 16:9 desktop compositions. At phone size their body text and buttons become too small to read or press, so scaling them down fails this brief. Keep their materials, hierarchy, faces, heraldry and ornament, and reflow the content.
+- Make every touch target at least 48 dp on its shorter side, with space between neighbours. Keep body text at least 16 sp at the default setting and support larger sizes without clipping.
+- Lay out for phones from 16:9 to 21:9 and for 4:3 tablets. Keep controls and text clear of notches, rounded corners and system gesture edges. Let the world and the ornament run to the screen edge.
+- On the street, move the minimap to the upper left beneath the portrait and resources, because the left thumb covers its place in the reference. Collapse the election tracker to its seven shields and expand it on tap. Keep faces, the letter and the interaction card out of the areas the thumbs cover.
+- In management, let the selected person or holding open as a panel over the tree, table or map when both do not fit. Keep the primary actions in reach of the right thumb. In the Journal, show the entry list and the page as separate leaves that turn when the screen is too narrow for a readable spread.
+- Lock to landscape. Support both landscape directions.
+
+### Playing on a phone
+
+- Phone play is interrupted. Save when the app goes to the background, and return to the same moment, paused, even if the system closed the app. Handle calls, lock screen, rotation, loss of the graphics surface and loss of audio focus without losing progress or leaving a stick held.
+- On return after a long break, show a short reminder of the date, the next appointment and open promises, drawn only from what the character knows.
+- Never require typing. Name saves automatically and allow renaming where a keyboard is available.
+- Keep all cues readable with the sound off. Use light vibration only to support a visible event, such as a seal breaking.
+
+### Performance and size
+
+- Target 60 fps on a documented current mid-range phone, with a 30 fps battery setting, in the crowded arcade and the council. Measure frame-time distribution, memory, battery drain and performance after sustained play, when a phone slows down from heat.
+- Treat phones as the content budget: tile-friendly render passes, limited overdraw in foliage and cloth, compressed textures in a format phones support, aggressive LODs, fewer simultaneous animated people with the same persistent population. Raise detail for desktop from the same sources.
+- Use dynamic resolution for the world only. Draw UI and text at native resolution.
+- Keep the opening recognizable at the phone quality setting. Lighting, faces, the handoff and the skyline are what the setting must protect. Report download and installed size.
+
+### Proof
+
+- Give the external bot a touch mode that sends real touch events, including simultaneous stick, look and tap, to a device, an emulator or a touch screen in the isolated session. All rules in section 9 apply: it sees pixels and nothing else. Label which of those three was used.
+- Run touch checks at 16:9, 20:9 and 4:3, with a simulated notch, and test backgrounding in the arcade, in dialogue, during the vote and around inheritance.
+- Capture the opening and all five interfaces in the phone layout, view them at real phone size, and have the art and usability critics judge them separately from the desktop comparisons.
+- An emulator or software renderer can establish that controls and layout work. It cannot establish phone performance, heat, battery or how the controls feel in the hand. Mark those unverified until measured on hardware.
