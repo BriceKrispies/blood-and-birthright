@@ -29,6 +29,14 @@ Three states, kept apart on purpose.
   watchdog that ends it when the bot exits, fails, panics or is killed, including `SIGKILL`.
 - Evidence per run folder: `trace.jsonl`, `decisions/*.png`, `video.mp4`, `run.json`, `outcome.json`.
   `bb-bot grade <folder>` checks the outcome against the trace and files.
+- `bargain`, the full playthrough: letter, the electors spoken with, the council sat and the vote won, the tolls
+  reopened, the Warden's matters, Edric's death, Hugh taking up the house, Holt heard, the lease sealed, chronicle,
+  credits, title. Keyboard and mouse. It walks some of the way on foot: it turns the view with the mouse until the
+  name card shows the person, then holds W; if that fails it goes back to the menus.
+- Key moments: while playing, the bot keeps a full frame, the date last read and a short caption at each turn of the
+  story, and writes `key-moments.jpg` (up to 20 frames, 4 across) into the run folder, also when the run fails.
+  `bb-bot sheet <run folder>` makes it again from a kept run. It needs ImageMagick (`convert`, `montage`).
+- `--display :N` plays on a display that is already running, in place of a hidden one.
 - Developer tools: `bb-bot explore` (drive a game by hand from a command file) and `bb-bot read <png>`.
 
 **Tested** (run folders are under `crates/bot/bot-runs/`, which is not committed; software rendering, seed 1)
@@ -68,6 +76,9 @@ Run from the repository root. Every run needs the machine largely to itself: run
 | --- | --- |
 | Build the bot | `scripts/bot/build.sh` |
 | Format, lint, unit tests | `scripts/bot/check.sh` |
+| **Full playthrough, New Game to chronicle and title** | `scripts/bot/real.sh desktop bargain` |
+| The same, watched on your own screen | `scripts/bot/real.sh desktop bargain --watch` |
+| Contact sheet from a kept run | `bb-bot sheet crates/bot/bot-runs/<run folder>` |
 | Opening, real desktop game | `scripts/bot/real.sh desktop opening` |
 | Opening, real web build, touch | `scripts/bot/real.sh phone opening` |
 | Defeat, real desktop game | `scripts/bot/real.sh desktop defeat --window 960x540` |
@@ -77,11 +88,18 @@ Run from the repository root. Every run needs the machine largely to itself: run
 Build output goes to `CARGO_TARGET_DIR` (default `/tmp/target-bot`, with `-game` and `-web` beside it). Each run
 folder's `run.json` holds the exact command line, build identifier and seed.
 
+## Watching a run
+
+`--watch` needs an X11 session with `DISPLAY` set (under Wayland, XTEST reaches only XWayland windows). The game
+opens on your screen and **the bot takes over your mouse and keyboard** until the run ends. To stop it, click on any
+other window (the run ends when the game loses the focus) or press Ctrl-C in the terminal. Leave the machine alone
+otherwise: your own input goes to the game too.
+
 ## Dependencies
 
 Rust: `image` (PNG only), `base64`, `tungstenite` (no TLS), `serde_json`, `x11rb` (XTEST). `fontdue` is used only by
 the native fixture. System programs: `chromium` at `/opt/pw-browsers/chromium`, `Xvfb`, `openbox`, `tesseract`,
-`ffmpeg`, `timeout`, `kill`, `bash`, `python3` (to serve the web build). `scripts/setup.sh` installs the apt packages.
+`ffmpeg`, ImageMagick (contact sheet), `timeout`, `kill`, `bash`, `python3` (to serve the web build). `scripts/setup.sh` installs the apt packages.
 
 ## Limits
 

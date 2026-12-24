@@ -108,10 +108,14 @@ pub fn grade(dir: &Path) -> Res<(bool, Value)> {
             .iter()
             .filter(|e| e["kind"] == "walked" && e["data"]["strides"].as_u64() > Some(0))
             .count();
+        let reached = events
+            .iter()
+            .filter(|e| e["kind"] == "walked" && e["data"]["reached"] == true)
+            .count();
         check(
             "went_on_foot",
-            strides >= 2,
-            format!("{strides} stretches walked with keys and mouse"),
+            strides >= 2 && reached >= 1,
+            format!("{strides} stretches walked with keys and mouse, {reached} ending at the person"),
         );
         check(
             "contact_sheet",
