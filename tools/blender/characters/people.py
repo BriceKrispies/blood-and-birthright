@@ -21,7 +21,11 @@ EDRIC = {
 YSABEL = {
     "outfit": "ysabel", "hair": "ysabel", "gown": True,
     "clips": [("ysabel_offer", "offer", dict(loop=True))],
-    "body": dict(male=0.0, age=28, height=1.69, muscle=0.45, weight=0.42, ideal=0.9, details={
+    # the game turns "brow_worry" up while she holds the letter out: for her it is the whole worried face
+    "body": dict(male=0.0, age=28, height=1.69, muscle=0.45, weight=0.42, ideal=0.9, mix={"brow_worry": {
+        "eyebrows-left-inner-up": 3.6, "eyebrows-right-inner-up": 3.6, "eyebrows-left-down": 0.8, "eyebrows-right-down": 0.8,
+        "eye-left-opened-up": 0.8, "eye-right-opened-up": 0.8, "mouth-compression": 0.5, "mouth-depression": 0.85,
+        "mouth-part-later": 0.35}}, details={
         "head/head-oval": 0.5, "head/head-fat-decr": 0.15, "chin/chin-width-decr": 0.2, "chin/chin-height-decr": 0.1,
         "cheek/*-cheek-bones-incr": 0.3, "nose/nose-width1-decr": 0.3, "nose/nose-width2-decr": 0.3, "nose/nose-scale-horiz-decr": 0.15,
         "nose/nose-point-down": 0.15, "eyes/*-eye-scale-incr": 0.35, "eyes/*-eye-height2-incr": 0.1,

@@ -491,7 +491,9 @@ def offer(a, seconds=5.0):
         p.turn("head", X, 5 * g)
         p.turn("head", Y, -4 * g)
         for s in ("l", "r"):
-            p.turn(f"eye_{s}", Z, (14 - 20 * flick) * g)
+            # the eyes dart there ahead of the head, hold, and come back
+            dart = ss(0.42, 0.45, u) * (1 - ss(0.62, 0.66, u)) + ss(0.72, 0.74, u) * (1 - ss(0.78, 0.80, u))
+            p.turn(f"eye_{s}", Z, (14 - 30 * dart) * g)
         a.hang(p, "r")
         a.relaxed(p, "r")
         rest = p.point("hand_r", a.sk.head["hand_r"])
