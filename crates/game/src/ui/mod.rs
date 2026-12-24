@@ -1393,6 +1393,7 @@ impl Ui {
                 self.sel.answer = None;
                 self.sel.matter = None;
                 self.sel.scene = None;
+                self.notice = None;
             }
             Tap::Saves(writing) => {
                 self.sel.saving = writing;
@@ -1412,6 +1413,8 @@ impl Ui {
     fn fresh_screen(&mut self) {
         let s = &mut self.sel;
         (s.page, s.leaf, s.section, s.pick, s.beat, s.answer) = (0, 0, 0, 0, 0, None);
+        // A line said on the last screen does not follow the player onto the next.
+        self.notice = None;
     }
 
     fn region_rect(&self, key: u64) -> Option<Rect> {
