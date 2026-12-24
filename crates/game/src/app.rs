@@ -1,11 +1,13 @@
 //! Window, graphics device and frame loop, the same for desktop and the browser.
 use crate::{
     asset::Model,
+    audio::Audio,
     cast::{self, Cast, Mark},
     files,
     input::{Command, Device, Input},
     render::{Instance, Light, Quality, Renderer},
     scene::Scene,
+    soundscape::Soundscape,
     store::Store,
     street::{Place, Walker},
     ui::{self, StartKind, Ui, UiCommand, UiInput, Viewport, gpu::UiRenderer, screens::people},
@@ -27,6 +29,7 @@ enum Arrived {
     Graphics(Box<Graphics>),
     File(String, Result<Vec<u8>, String>),
     Failed(String),
+    Sound(Box<Audio>),
     /// The page was hidden or is being left.
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     Hidden,
@@ -262,6 +265,7 @@ struct App {
     /// Where to put models that are still on their way.
     expected: Vec<(String, Vec<Instance>)>,
     cast: Cast,
+    sound: Soundscape,
     started: Instant,
     last: Instant,
     focused: bool,
@@ -328,6 +332,13 @@ impl App {
     }
 
     fn update(&mut self, dt: f32) {
+        self.sound.update(
+            &self.game.world,
+            &self.game.walker,
+            self.ui.top(),
+            &self.ui.settings,
+            self.focused,
+        );
         let look = self.input.take_look();
         self.game.walker.look(look);
         self.game.tell(&mut self.ui);
@@ -523,6 +534,10 @@ impl ApplicationHandler<Arrived> for App {
                 }
                 cast::FILES.iter().for_each(|f| self.request(f));
                 self.request(SCENE);
+                let proxy = self.proxy.clone();
+                spawn(async move {
+                    let _ = proxy.send_event(Arrived::Sound(Box::new(Audio::new().await)));
+                });
             }
             Arrived::File(path, data) => {
                 if let Err(e) = data.and_then(|d| self.file(&path, d)) {
@@ -530,8 +545,10 @@ impl ApplicationHandler<Arrived> for App {
                 }
             }
             Arrived::Failed(e) => report(&e),
+            Arrived::Sound(a) => self.sound.arrived(*a),
             Arrived::Hidden => {
                 self.input.release_all();
+                self.sound.suspend();
                 self.game.suspend();
             }
         }
@@ -558,11 +575,13 @@ impl ApplicationHandler<Arrived> for App {
                 if !on {
                     self.input.release_all();
                     self.grab(false);
+                    self.sound.suspend();
                     self.game.suspend();
                 }
             }
             WindowEvent::Occluded(true) => {
                 self.input.release_all();
+                self.sound.suspend();
                 self.game.suspend();
             }
             WindowEvent::Touch(t) => {
@@ -660,6 +679,7 @@ pub fn run() {
         place: opening_ground(),
         expected: vec![],
         cast: Cast::default(),
+        sound: Soundscape::default(),
         started: Instant::now(),
         last: Instant::now(),
         focused: true,
