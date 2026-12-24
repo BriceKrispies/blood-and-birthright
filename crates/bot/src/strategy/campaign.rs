@@ -161,7 +161,7 @@ fn classify(s: &Seen) -> Option<Screen> {
         Screen::Wait
     } else if s.has("Elsewhere") && !s.has("Go elsewhere") {
         Screen::People
-    } else if s.has("Oakwood") && s.has("Goldacre") && s.has("Vale Keep") && s.has("Leave") {
+    } else if s.has("Oakwood") && s.has("Goldacre") && s.has("Vale Keep") && s.has("Esc") {
         Screen::Travel
     } else if s.has("Leave")
         && ["Speaking", "Other matters", "Reply", "is not here"]
@@ -289,7 +289,9 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, route: &Route, w: &mut Wit
         Screen::Journal => press(ctx, seen, "close the Journal", "Close", Some("j")),
         Screen::Affairs => affairs(ctx, seen, w),
         // Pages a goal opened and is done with.
-        Screen::People | Screen::Travel | Screen::Wait => press(ctx, seen, "leave the page", "Leave", None),
+        Screen::People | Screen::Travel | Screen::Wait => {
+            press(ctx, seen, "leave the page", "Leave", Some("Escape"))
+        }
         Screen::Sitting => Err("the council is sitting and no goal of this route attends it".into()),
         Screen::Title => Ok(()),
     }

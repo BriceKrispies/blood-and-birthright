@@ -220,7 +220,7 @@ fn errand(ctx: &mut Ctx, seen: &Seen, screen: Screen, row: &str) -> Res<()> {
     match screen {
         Screen::Street => press(ctx, seen, "open the errands", "Errands", Some("q")),
         Screen::Errands => press(ctx, seen, "choose an errand", row, None),
-        _ => press(ctx, seen, "leave the page", "Leave", None),
+        _ => press(ctx, seen, "leave the page", "Leave", Some("Escape")),
     }
 }
 
@@ -396,7 +396,7 @@ fn council(
         Screen::Travel => {
             if choice_anywhere(seen, "council chamber", "You are here") {
                 p.at_chamber = true;
-                press(ctx, seen, "leave the travel page", "Leave", None)
+                press(ctx, seen, "leave the travel page", "Leave", Some("Escape"))
             } else {
                 press(
                     ctx,
