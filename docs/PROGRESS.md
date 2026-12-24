@@ -64,7 +64,7 @@ here, with the reason). Record facts, never estimates of duration.
 | 11 | Packages, clean-install check, handoff | not started | |
 | 12 | Mobile Chrome build (WebAssembly) | in progress | starts and draws in emulated phone Chromium on WebGPU and WebGL2; never run on a real phone |
 | 12 | Touch controls and phone layouts | in progress | simultaneous move and look checked with emulated touch; interface not yet touched in the browser |
-| 12 | Interruption and return | not started | |
+| 12 | Interruption and return | in progress | offline reopening after one load, full screen and landscape checked in emulated phone Chromium; saving on page hide not built |
 | 12 | Phone performance, heat, battery | not started | needs a real phone |
 
 ## Critic findings
