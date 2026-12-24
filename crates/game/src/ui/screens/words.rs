@@ -1,6 +1,6 @@
 //! News as a person would tell it: one plain sentence to the player for each change worth knowing.
 use bb_sim::ids::item;
-use bb_sim::world::journal::{item_from, item_name};
+use bb_sim::world::journal::{callings_within, item_from, item_name};
 use bb_sim::world::succession::{DecisionId, Effect};
 use bb_sim::{Event, EventKind, ItemId, World};
 
@@ -48,6 +48,7 @@ pub fn news_line(w: &World, e: &Event) -> Option<String> {
         }
         _ => w.describe(e),
     })
+    .map(callings_within)
 }
 
 /// Who thinks differently of the house, and what the house takes in differently, after a matter.
@@ -82,10 +83,16 @@ pub fn changed_by(w: &World, id: DecisionId, option: u8) -> Vec<String> {
         }
     }
     let mut out = Vec::new();
-    for (names, how) in [(better, "better"), (worse, "worse")] {
+    for (mut names, how) in [(better, "better"), (worse, "worse")] {
         if !names.is_empty() {
             let verb = if names.len() > 1 { "think" } else { "thinks" };
-            out.push(format!("{} {verb} {how} of you.", names.join(" and ")));
+            let last = names.pop().unwrap_or_default();
+            let who = if names.is_empty() {
+                last
+            } else {
+                format!("{} and {last}", names.join(", "))
+            };
+            out.push(callings_within(format!("{who} {verb} {how} of you.")));
         }
     }
     out.extend(rest);

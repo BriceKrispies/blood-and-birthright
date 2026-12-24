@@ -397,7 +397,7 @@ pub(crate) const LINES: &[Line] = &[
             ),
             act(
                 "If Maud wants grain, can we bear it?",
-                "“If we eat plainly and Hugh's tutor waits till spring. Yes. I'll tell the tenants myself.”",
+                "“If we eat plainly and Hugh's tutor waits till spring. Yes. I'll tell the tenants myself.” The keys go on the table between you. “All of them. The archive too.”",
                 Action::Persuade {
                     who: ELINOR,
                     topic: T::Grain,

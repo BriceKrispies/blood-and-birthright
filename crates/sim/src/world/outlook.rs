@@ -441,7 +441,7 @@ pub fn aftermath(w: &World) -> Option<Aftermath> {
         })
         .collect();
     let won = elected == Some(Candidate::Edric);
-    let lost = elected == Some(Candidate::Rolf);
+    let lost = elected == Some(Candidate::Rolf) || (elected.is_none() && w.council_done);
     let against: Vec<PersonId> = ELECTORS
         .into_iter()
         .filter(|p| *p != ROLF)
@@ -464,7 +464,9 @@ pub fn aftermath(w: &World) -> Option<Aftermath> {
             "Nobody has four. They sit again on {}, and it is not lost.",
             w.vote_at.date()
         ),
-        None => "They cannot choose, and they are done trying. The chair stays empty.".to_string(),
+        None => {
+            "They cannot choose, and they are done trying. Rolf keeps the chain until they can.".to_string()
+        }
     }];
     // The opponent with the most weighty reason.
     let weight = |p: PersonId| {

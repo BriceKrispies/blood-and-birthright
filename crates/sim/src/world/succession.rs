@@ -474,6 +474,16 @@ fn folk(w: &World, trade: Trade, role: &str, says: &str, replies: [&str; 3]) -> 
         .collect()
 }
 
+/// The ferryman's grandson: the youngest grown man who drives a cart.
+fn grandson(w: &World, says: &str, replies: [&str; 3]) -> Option<Voice> {
+    let year = w.now.year();
+    w.residents()
+        .filter(|(_, p)| p.alive && p.trade == Trade::Carter && p.pronoun == super::Pronoun::He)
+        .filter(|(_, p)| (18..=35).contains(&(year - p.born)))
+        .max_by_key(|(_, p)| p.born)
+        .map(|(&who, _)| voice(who, "The ferryman's grandson", says, replies))
+}
+
 impl World {
     /// Who puts a matter: the first of its speakers who lives, is not the head of the house and is not already
     /// putting an earlier one. `None` leaves the place to speak for itself.
@@ -1048,10 +1058,8 @@ pub(crate) fn milestone(w: &mut World, m: Milestone) {
                             "The boy'll see to me. He'll not see to what I know.",
                         ],
                     )];
-                    by.extend(folk(
+                    by.extend(grandson(
                         w,
-                        Trade::Carter,
-                        "The ferryman's grandson",
                         "Grandfather is past the pole. He still has things in his head nobody else has.",
                         [
                             "He'll sit warm. I'm obliged to you.",

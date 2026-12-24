@@ -227,7 +227,7 @@ impl World {
         }
         out.push(line(
             who,
-            "Piers Holt says the bridge toll is his until his carriage is paid. He is at the tollhouse, waiting to say it to your face.",
+            "Piers Holt says the bridge toll is his until his carriage is paid. His men have stood at the barrier since the funeral. He is at the tollhouse, waiting to say it to your face.",
             self.inherited(Inheritance::Rights),
         ));
         out.retain(|l| !l.from.is_empty());
@@ -731,6 +731,12 @@ impl World {
         if let Some((Some(1), e)) = self.settled(GROWTH) {
             note("The contract Edric signed raised Holt's price.", vec![e]);
         }
+        if let Some((Some(0), e)) = self.settled(CREDITOR) {
+            note(
+                "The receipt Edric took from Holt raised his price: it owned that they had carried.",
+                vec![e],
+            );
+        }
         for (&id, p) in &self.promises {
             if p.term == Term::RestoreTolls && p.status == Status::Broken {
                 note(
@@ -889,15 +895,15 @@ pub fn terms(w: &World, option: CharterOption) -> (String, String) {
         ),
         CharterOption::BuyOut => (
             format!("{price}."),
-            format!("{} gold of the {treasury} in the chest.", c.price.whole_gold()),
+            format!("{} gold. The chest holds {treasury}.", c.price.whole_gold()),
         ),
         CharterOption::SharedLease => (
             "Needs the guild beside you and Holt's assent.".into(),
             "Half the bridge and all the bookkeeping to the guild.".into(),
         ),
         CharterOption::FreeBridge => (
-            "Needs the company's register or the audit.".into(),
-            format!("150 gold to the piers of the {treasury} in the chest, and no toll after."),
+            "Needs the guild's register, with Holt's entry, or the audit.".into(),
+            format!("150 gold to the piers, and no toll after. The chest holds {treasury}."),
         ),
     }
 }

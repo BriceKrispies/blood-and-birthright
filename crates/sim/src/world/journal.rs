@@ -76,13 +76,28 @@ fn within(name: &str) -> String {
     }
 }
 
-/// "a", "a and b", "a, b and c".
+/// People known by their calling are named "The ferryman", which keeps its capital only where a sentence starts.
+pub fn callings_within(mut text: String) -> String {
+    for calling in ["The ferryman", "The mason", "The herald"] {
+        let mut from = 0;
+        while let Some(at) = text[from..].find(calling).map(|i| i + from) {
+            let before = text[..at].trim_end();
+            if !before.is_empty() && !before.ends_with(['.', '!', '?', ':', '“', '"', '”']) {
+                text.replace_range(at..at + 1, "t");
+            }
+            from = at + calling.len();
+        }
+    }
+    text
+}
+
 fn capital(s: String) -> String {
     let mut c = s.chars();
     c.next()
         .map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
 }
 
+/// "a", "a and b", "a, b and c".
 fn listed(parts: &[&str]) -> String {
     match parts {
         [] => String::new(),
@@ -208,6 +223,10 @@ impl World {
 
     /// One line for the Journal, with the people and places named.
     pub fn describe(&self, e: &Event) -> String {
+        callings_within(self.plainly(e))
+    }
+
+    fn plainly(&self, e: &Event) -> String {
         use EventKind::*;
         let player = self.name(self.player).to_string();
         let who_acted = |who: &PersonId| self.name(*who).to_string();
@@ -368,13 +387,21 @@ impl World {
                 )
             }
             CouncilResult {
-                elected, edric, rolf, ..
+                elected,
+                edric,
+                rolf,
+                attempt,
             } => match elected {
                 Some(c) => format!(
                     "The council gave {} to Edric and {} to Rolf. {} is Warden.",
                     votes(*edric),
                     votes(*rolf),
                     candidate_text(*c)
+                ),
+                None if *attempt >= super::council::MAX_ATTEMPTS => format!(
+                    "The council gave {} to Edric and {} to Rolf. Neither has four, and it will not sit again: Rolf keeps the chain in trust.",
+                    votes(*edric),
+                    votes(*rolf)
                 ),
                 None => format!(
                     "The council gave {} to Edric and {} to Rolf. Neither has four; it adjourns a week.",
@@ -484,5 +511,31 @@ impl World {
             });
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::callings_within;
+
+    #[test]
+    fn a_calling_keeps_its_capital_only_at_the_start() {
+        for (from, to) in [
+            ("The ferryman gave up his book.", "The ferryman gave up his book."),
+            (
+                "Lady Agnes and The ferryman think better of you.",
+                "Lady Agnes and the ferryman think better of you.",
+            ),
+            (
+                "Done. The mason told what he saw.",
+                "Done. The mason told what he saw.",
+            ),
+            (
+                "Showed it to The mason, not to The herald.",
+                "Showed it to the mason, not to the herald.",
+            ),
+        ] {
+            assert_eq!(callings_within(from.into()), to);
+        }
     }
 }

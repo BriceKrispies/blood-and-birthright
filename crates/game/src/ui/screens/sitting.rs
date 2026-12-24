@@ -630,6 +630,7 @@ fn result(cx: &mut Cx<'_>, events: &[&Event], hidden: Option<EventId>) {
     let large = match decided {
         Some((_, Some(Candidate::Edric), ..)) => "Edric is Warden",
         Some((_, Some(Candidate::Rolf), ..)) => "Rolf is Warden",
+        Some((_, None, ..)) if w.council_done => "Rolf keeps the chain",
         Some((_, None, ..)) => "Nobody is Warden yet",
         None => "Word has not reached you",
     };
