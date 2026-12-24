@@ -32,7 +32,9 @@ Root manifests, `docs/PROGRESS.md` and everything else belong to the coordinator
   roof stay at 0.6 or less and open ground at 0.9 or more. Leaf materials have `leaf`, `leaves` or `canopy` in their name.
 - PBR metallic-roughness. Embedded textures are power-of-two JPEG, or PNG when alpha is needed, at most 1024 per side
   for phones, 2048 for a hero's face or costume. No Draco or meshopt compression.
-- Characters: at most 35k triangles for a hero, 12k for a townsperson, 4k for a crowd LOD named `<name>_lod1`.
+- Characters: at most 35k triangles for a hero, 23k for any other named person, 18k for a townsperson, 4k for a crowd LOD
+  named `<name>_lod1`. Files: 3 MB for a hero, 2 MB for the rest. Hair and beards are layers of narrow locks and take the
+  difference; the whole folder stays under 40 MB.
   Four weights per vertex, at most 80 bones.
 - Bones: `root pelvis spine1 spine2 chest neck head jaw eye_l eye_r`, and with `_l`/`_r`: `clavicle upperarm forearm hand
   thigh shin foot toe`, and fingers `thumb1..3 index1..3 middle1..3 ring1..3 little1..3`. Cloth bones: `cloak_*`, `skirt_*`.

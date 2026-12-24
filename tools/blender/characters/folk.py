@@ -168,7 +168,7 @@ def outfit(b, out, P):
     cinch(low, th)
     c = fit.axis(sh - 0.10)
     els = np.linspace(0.25, 1.02, 4)
-    top = cloth.body_loft(fit.shoulders, [c] * len(els), th, thick + 0.001, up=els, passes=4)
+    top = cloth.body_loft(fit.shoulders, [c] * len(els), th, thick + 0.001, up=els, passes=2)
     collar = []
     nb = b.bvh(lambda x: x in ("neck", "head", "jaw"))
     for z, extra in ((neck + 0.004, 0.012), (neck + 0.022, 0.008)):
@@ -208,11 +208,11 @@ def outfit(b, out, P):
         sho, elb, wri = (b.bones[f"{n}_{s}"][0] for n in ("upperarm", "forearm", "hand"))
         inward = np.array([-0.045 if s == "l" else 0.045, 0, -0.01])
         path = np.concatenate([cloth.along([sho + inward * 0.8, sho, elb], 7), cloth.along([elb, elb + (wri - elb) * 0.97], 6)[1:]])
-        radii = np.interp(np.linspace(0, 1, len(path)), [0, 0.12, 0.3, 0.55, 0.9, 1.0], [0.040, 0.062, 0.055, 0.047, 0.034, 0.032])
+        radii = np.interp(np.linspace(0, 1, len(path)), [0, 0.12, 0.3, 0.55, 0.9, 1.0], [0.040, 0.052, 0.053, 0.046, 0.034, 0.032])
         if spec.get("stuff") and not spec.get("plate"):     # cut as the great cut theirs, not a plain tube
             u_ = np.linspace(0, 1, len(path))
             if P["body"]["male"]:        # a full upper sleeve gathered in above the elbow
-                radii = radii * np.interp(u_, [0, 0.12, 0.30, 0.48, 0.55, 1.0], [1.05, 1.34, 1.42, 1.0, 0.96, 1.0])
+                radii = radii * np.interp(u_, [0, 0.12, 0.30, 0.48, 0.55, 1.0], [1.0, 1.04, 1.34, 1.02, 0.96, 1.0])
             else:           # close above, opening wide at the wrist
                 radii = radii * np.interp(u_, [0, 0.3, 0.55, 0.72, 0.9, 1.0], [1.08, 0.94, 0.96, 1.25, 1.85, 2.05])
         sleeve = cloth.tube(fit.arms[s], path, radii, 12, thick * 0.6)
@@ -317,11 +317,13 @@ def outfit(b, out, P):
     if spec.get("fur"):
         rows = []
         rng = np.random.RandomState(5)
-        for j, out_ in ((1, 0.014), (2, 0.032), (3, 0.040), (4, 0.030), (5, 0.012)):
+        for j, out_ in ((1, 0.010), (2, 0.020), (3, 0.026), (4, 0.022), (5, 0.010)):
             ring = shoulders_at[j]
             centre = np.stack([np.zeros(nt + 1), np.full(nt + 1, fit.axis(sh)[1]), ring[:, 2] - 0.03], -1)
             row = ring + cloth.norm(ring - centre) * (out_ + rng.rand(nt + 1)[:, None] * 0.008)
             row[:, 2] += (rng.rand(nt + 1) - 0.5) * (0.022 if j == 5 else 0.006)
+            if spec.get("lapels"):      # a shawl collar: it dips to the breast, where the facings begin
+                row[:, 2] -= {4: 0.030, 5: 0.075}.get(j, 0.0) * np.clip(np.cos(th), 0, 1) ** 3
             row[-1] = row[0]
             rows.append(row)
         A.add("fur_collar", np.array(rows), (896, 752, 128, 96), finery.fur(spec["fur"]), fit.torso_weights)
@@ -332,7 +334,7 @@ def outfit(b, out, P):
         if spec.get("lapels"):      # the pelt turned back down the front of the gown
             grid = np.concatenate([garment[4:], skirt[1:, :1].repeat(nt + 1, 1)]) if False else None
             for k_, side_ in enumerate((-1, 1)):
-                zs = np.linspace(sh - 0.10, hip - 0.04, 10)
+                zs = np.linspace(sh - 0.075, hip - 0.04, 10)
                 band = []
                 for z in zs:
                     inner = 0.14 if z > waist else 0.12
@@ -347,6 +349,7 @@ def outfit(b, out, P):
                         row.append(fit.axis(z) + cloth.direction(th_) * r)
                     band.append(row[::side_])
                 band = np.array(band)
+                cover.append(cloth.grid_mesh(band))
                 lap_w = lambda V: _blend(fit, V, hip) if not robe else skirt_weights(V, waist, hip)
                 A.add(f"lapel_{k_}", band, (896 + k_ * 64, 704 - 320, 64, 320), finery.fur(spec["fur"]), lap_w) if False else \
                     A.add(f"lapel_{k_}", band, (320 - 64 * (k_ + 1) + 704, 0, 64, 384), finery.fur(spec["fur"]), lap_w)
@@ -421,7 +424,7 @@ def outfit(b, out, P):
             A.add("plume", F.sweep(path, 0.004 + 0.030 * np.sin(np.pi * np.linspace(0.08, 0.96, 12)) ** 0.8, 8, 0.28, ref=(1, 0, 0)),
                   (896, 752, 128, 48), wool((0.80, 0.74, 0.64)), rigid)
     elif hat == "mitre":
-        centre = np.array([0.0, eye[1] + 0.088, eye[2] + 0.075])
+        centre = np.array([0.0, eye[1] + 0.088, eye[2] + 0.066])
         th_ = np.linspace(0, TAU, 25)
         rows = []
         for k in np.linspace(1, 0, 7):
@@ -434,10 +437,10 @@ def outfit(b, out, P):
                 row.append(centre + np.array([np.sin(t) * w, -np.cos(t) * d_ * 1.12, z]))
             rows.append(row)
         A.add("mitre", np.array(rows), rect, mitre_paint(centre[2]), rigid)
-        shell, _ = head_shell(b, edge(0.55, -0.35, -0.45), 0.007)
+        shell, _ = head_shell(b, edge(0.55, -0.35, -0.45), 0.010)
         A.add("skullcap", shell, (896, 704, 128, 48), wool((0.78, 0.74, 0.64)), rigid)
     elif hat == "net":
-        shell, centre = head_shell(b, edge(0.80, 0.02, -0.30), 0.020)
+        shell, centre = head_shell(b, edge(0.80, 0.02, -0.30), 0.017)
         jewels += finery.pearl_net(name, shell, centre, rigid)
     elif hat == "veil":
         shell, centre = head_shell(b, edge(0.68, -0.20, -0.35), 0.017)

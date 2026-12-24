@@ -21,7 +21,17 @@ EXPRESSIONS = {
 }
 
 # What the face does at rest.
-REST = {"eye-left-closure": 0.035, "eye-right-closure": 0.035, "mouth-compression": 0.6, "mouth-parling": -0.5}
+REST = {"eye-left-closure": 0.10, "eye-right-closure": 0.10, "mouth-compression": 0.6, "mouth-parling": -0.5}
+
+_canon = None
+def canon():
+    """Every base vertex on one reference head, measured from between its eyes. Zones of the face are drawn there once
+    and carried to other heads vertex by vertex."""
+    global _canon
+    if _canon is None:
+        r = Body(male=1.0, age=35, height=1.8, muscle=0.55, weight=0.5, ideal=0.5)
+        _canon = r.v - r.L["eyes"]
+    return _canon
 
 class Body:
     def __init__(self, male, age, height, muscle=0.5, weight=0.5, ideal=0.5, details=None, expressions=None, mix=None):
@@ -55,7 +65,7 @@ class Body:
             for unit, w in units.items():
                 i, off = mh.target(_X + unit)
                 d[i] += off * w * self.scale
-            gain = (expressions or {}).get(key, 0.93 if key == "blink" else 1.0)
+            gain = (expressions or {}).get(key, 0.87 if key == "blink" else 1.0)
             self.keys[key] = d * gain
         self.normals = self._normals()
         self._landmarks()
@@ -137,6 +147,8 @@ class Body:
         ii = np.array([i for i, _ in fm])
         lm = mask("lips", BASE.uv[[t for _, t in fm]])
         L["mouth"] = self.v[ii[lm > 0.5]].mean(0)
+        self.lips = np.zeros(len(v))
+        self.lips[ii] = np.maximum(self.lips[ii], lm)
         L["mouth"][1] = self.v[ii[lm > 0.5]][:, 1].min()
         L["mouth"][0] = 0.0
         chin = (np.abs(P[:, 0]) < 0.004) & (P[:, 2] < L["mouth"][2] - 0.022) & (P[:, 2] > L["mouth"][2] - 0.065) & (P[:, 1] < eye[1] + 0.05)

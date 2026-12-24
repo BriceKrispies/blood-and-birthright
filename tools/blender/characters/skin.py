@@ -5,7 +5,7 @@ from PIL import Image
 from mathutils import Vector
 import bpy
 import mh, paint, scene
-from body import BASE, is_hand
+from body import BASE, canon, is_hand
 
 _masks = {}
 def mask(name, uv):
@@ -79,7 +79,7 @@ def visible_skin(body, keep):
 
 class Skin:
     """Builds the skin object. `look` is the person's colouring."""
-    def __init__(self, body, faces, look, out, name, size=2048):
+    def __init__(self, body, faces, look, out, name, size=2048, cover=()):
         self.b = body
         used = sorted({i for f, _ in faces for i in f})
         re = {i: k for k, i in enumerate(used)}
@@ -91,12 +91,12 @@ class Skin:
         scales = []
         for g in groups:
             d = body.dom[faces[g[0]][0][0]]
-            scales.append(1.0 if is_hand(d) else 1.7)
+            scales.append(1.0 if is_hand(d) or str(d).startswith("forearm") else 2.0)
         nuv = pack(ouv, groups, scales)
-        col, nrm, orm = self.paint(verts, floc, ouv, nuv, faces, look, size)
+        col, nrm, orm = self.paint(verts, floc, ouv, nuv, faces, look, size, cover)
         half = lambda a: np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).resize((size // 2, size // 2), Image.LANCZOS), np.float32) / 255
         cp = paint.save(f"{out}/{name}_skin.jpg", col, 86)
-        np_ = paint.save(f"{out}/{name}_skin_n.jpg", half(nrm), 80)
+        np_ = paint.save(f"{out}/{name}_skin_n.jpg", nrm, 78)
         op = paint.save(f"{out}/{name}_skin_orm.jpg", half(orm), 82)
         mat = scene.material(f"{name}_skin", image=cp, normal=np_, orm=op, rough=1.0, metal=1.0)
         W = {n: body.W[n][used] for n in body.names}
@@ -121,207 +121,267 @@ class Skin:
                 bpy.ops.object.modifier_apply(modifier=m.name)
             self.objs.append(o)
 
-    def paint(self, verts, floc, ouv, nuv, faces, look, size):
+    def shut_out(self, cover):
+        """How much of the sky each vertex sees past the face itself, the hair, the hat and the collar."""
+        from mathutils.bvhtree import BVHTree
         b = self.b
-        L = b.L
+        V, F = [Vector(p) for p in b.v], [f for f, _ in BASE.faces["body"]]
+        for v, f in cover:
+            n = len(V)
+            V += [Vector(p) for p in v]
+            F += [[n + i for i in q] for q in f]
+        tree = BVHTree.FromPolygons(V, F)
+        rng = np.random.RandomState(1)
+        rays = rng.randn(44, 3)
+        rays /= np.linalg.norm(rays, axis=1, keepdims=True)
+        out = np.zeros(len(self.used))
+        for k, i in enumerate(self.used):
+            n = b.normals[i]
+            d = rays * np.sign(rays @ n)[:, None]
+            w = d @ n
+            p = Vector(b.v[i] + n * 0.0012)
+            got = 0.0
+            for q, wq in zip(d, w):
+                hit = tree.ray_cast(p, Vector(q), 0.10)
+                got += wq * (1.0 if hit[0] is None else min(1.0, hit[3] / 0.10) ** 0.8)
+            out[k] = got / w.sum()
+        return out
+
+    def paint(self, verts, floc, ouv, nuv, faces, look, size, cover):
+        """Every zone is placed on the reference head (C, metres from between the eyes) and carried over vertex by vertex."""
+        import beard, hair as heads
+        b = self.b
         tris, attrs = [], []
-        vn = b.normals[self.used]
+        vn, cn = b.normals[self.used], canon()[self.used]
+        ao = self.shut_out(cover)[:, None]
         for f, uo, un in zip(floc, ouv, nuv):
             for i in range(1, len(f) - 1):
                 c = [0, i, i + 1]
                 tris.append([un[j] for j in c])
-                attrs.append([np.concatenate([verts[f[j]], vn[f[j]], uo[j]]) for j in c])
+                attrs.append([np.concatenate([verts[f[j]], vn[f[j]], uo[j], cn[f[j]], ao[f[j]]]) for j in c])
         A, cov = paint.raster(np.array(tris), np.array(attrs), size)
         P = A[cov][:, :3].astype(np.float64)
-        N = A[cov][:, 3:6]
         U = A[cov][:, 6:8]
+        C = A[cov][:, 8:11].astype(np.float64)
+        AO = np.clip(A[cov][:, 11], 0, 1)
+        S = paint.smooth
         n = len(P)
-        # drawn toward grey: under the warm lamps a full-coloured skin turns brick red
-        base = np.array(look["skin"], np.float32)
-        lum = float(base @ np.array((0.30, 0.59, 0.11), np.float32))
-        col = np.tile((lum + (base - lum) * 0.62) * np.array((0.965, 1.0, 1.02), np.float32), (n, 1)).astype(np.float32)
+        x, y, z = C[:, 0], C[:, 1], C[:, 2]
+        ax = np.abs(x)
+        male = b.male > 0.5
+        old = look.get("age", 0.0)
+        sun = look.get("weather", 0.0)
+        head = S(-0.20, -0.17, z) * (ax < 0.15)
         def blob(c, r):
-            return np.exp(-(((P - c) / np.asarray(r)) ** 2).sum(1))
+            """Soft spot, mirrored."""
+            return np.exp(-(((ax - c[0]) / r[0]) ** 2 + ((y - c[1]) / r[1]) ** 2 + ((z - c[2]) / r[2]) ** 2)) * head
+        base = np.array(look["skin"], np.float32)
+        # drawn toward grey: under the warm lamps and the low sun a full-coloured skin turns brick red
+        base = float(base @ (0.30, 0.59, 0.11)) + (base - float(base @ (0.30, 0.59, 0.11))) * 0.58
+        base = (base * (1.045, 1.06, 1.085)).astype(np.float32)
+        col = np.tile(base, (n, 1)).astype(np.float32)
+        def times(rgb, w):
+            nonlocal col
+            col = col * (1 + (np.asarray(rgb, np.float32) - 1) * np.clip(w, 0, 1)[:, None])
         def tint(rgb, w):
             nonlocal col
             col = paint.mix(col, rgb, w)
-        eye, nose, mouth, chin = L["eyes"], L["nose"], L["mouth"], L["chin"]
-        # mottling, warm and cool
-        m1 = paint.noise3(P, 90, 1) - 0.5
-        m2 = paint.noise3(P, 260, 2) - 0.5
-        m3 = paint.noise3(P, 800, 3) - 0.5
-        col *= (1 + m1 * 0.09 + m2 * 0.06 + m3 * 0.07)[:, None]
-        col[:, 0] *= 1 + (paint.noise3(P, 130, 4) - 0.5) * 0.07
-        red = look.get("red", (0.57, 0.37, 0.33))
-        tint(red, blob(nose + [0, 0.006, 0], 0.014) * 0.20)
-        for s in (-1, 1):
-            tint(red, blob(np.array([s * 0.047, nose[1] + 0.035, nose[2] + 0.006]), (0.024, 0.03, 0.018)) * look.get("cheek", 0.3) * 0.75)
-            tint((0.55, 0.36, 0.34), blob(np.array([s * 0.032, eye[1] - 0.012, eye[2] - 0.016]), (0.016, 0.02, 0.006)) * 0.22)
-            tint(look.get("lid", (0.52, 0.31, 0.28)), blob(np.array([s * 0.032, eye[1] - 0.012, eye[2] + 0.010]), (0.017, 0.02, 0.007)) * 0.35)
-        tint(red, mask("ears", U) * 0.18)
-        hand = np.zeros(n)
+        N = lambda f, seed, q=P: paint.noise3(q, f, seed)
+        # blood and bone: yellower on the brow, red in the middle, cooler round the mouth and jaw
+        ruddy = look.get("ruddy", 0.5 + 0.2 * sun) * 0.75
+        patch = 0.65 + 0.7 * N(85, 1)
+        times((1.035, 1.02, 0.95), blob((0.0, -0.02, 0.050), (0.05, 0.03, 0.026)))
+        nose = np.maximum(blob((0.0, -0.045, -0.040), (0.013, 0.014, 0.012)), blob((0.014, -0.026, -0.044), (0.008, 0.012, 0.009)))
+        cheeks = blob((0.045, -0.002, -0.036), (0.021, 0.026, 0.019))
+        times((1.08, 0.80, 0.74), nose * ruddy * 0.85)
+        times((1.08, 0.82, 0.76), cheeks * ruddy * patch * 0.85)
+        times((1.06, 0.80, 0.74), mask("ears", U) * 0.75)
+        times((0.93, 0.955, 0.97), S(-0.060, -0.095, z) * head * (0.75 if male else 0.25))
+        # planes of the head, as a painter would push them: bone catches light, hollows do not
+        bone = (blob((0.052, 0.004, -0.018), (0.017, 0.022, 0.009)) * 0.8 + blob((0.0, -0.030, -0.016), (0.0055, 0.02, 0.018)) * 0.8
+                + blob((0.026, -0.024, 0.026), (0.022, 0.014, 0.007)) * 0.5 + blob((0.0, -0.028, -0.108), (0.012, 0.012, 0.008)) * 0.5)
+        times((1.09, 1.08, 1.06), bone)
+        lean = 0.45 + 0.35 * old + look.get("gaunt", 0.0)
+        hollow = (blob((0.050, 0.018, -0.066), (0.014, 0.024, 0.018)) + blob((0.064, 0.022, 0.026), (0.010, 0.018, 0.018)) * 0.7) * lean
+        times((0.80, 0.74, 0.72), hollow * 0.75)
+        # round the eye: thin skin, brown and violet; deeper with years
+        socket = np.maximum(blob((0.018, -0.012, 0.003), (0.010, 0.016, 0.011)), blob((0.032, -0.014, 0.0095), (0.020, 0.02, 0.0065)))
+        under = blob((0.030, -0.014, -0.0135), (0.017, 0.02, 0.0060))
+        times((0.74, 0.64, 0.62), socket * (0.55 + 0.25 * old))
+        times((0.86, 0.74, 0.74), under * (0.45 + 0.45 * old))
+        times((0.80, 0.68, 0.65), blob((0.0, -0.028, -0.0875), (0.016, 0.012, 0.0035)) * 0.55)      # under the lip
+        times((0.84, 0.72, 0.70), blob((0.019, -0.025, -0.047), (0.0035, 0.010, 0.010)) * 0.55)     # beside the nostril
+        # mottling
+        col *= (1 + (N(60, 3) - 0.5) * 0.07 + (N(190, 4) - 0.5) * 0.06 + (N(900, 5) - 0.5) * 0.05)[:, None]
+        col[:, 0] *= 1 + (N(130, 6) - 0.5) * 0.05
+        col[:, 2] *= 1 - (N(110, 7) - 0.5) * 0.07
+        if sun:
+            high = np.clip(blob((0.0, -0.015, 0.052), (0.055, 0.04, 0.024)) + blob((0.0, -0.036, -0.024), (0.016, 0.02, 0.022)) + blob((0.050, 0.004, -0.024), (0.022, 0.03, 0.015)), 0, 1)
+            times((0.93, 0.80, 0.70), high * sun * 0.60)
+            marks = S(0.74, 0.84, N(150, 62)) * S(-0.05, 0.02, z) * old
+            times((0.86, 0.76, 0.68), marks * sun * 0.6)
+            veins = S(0.45, 0.50, N(330, 64)) * S(0.55, 0.50, N(330, 64)) * (nose + cheeks)
+            times((1.02, 0.78, 0.74), veins * sun * 0.5)
+        # hands
         for s in ("l", "r"):
             for f in ("index", "middle", "ring", "little", "thumb"):
-                for k in (2, 3):
+                for k in (1, 2, 3):
                     j = b.bones[f"{f}{k}_{s}"][0]
-                    tint(red, blob(j, 0.009) * 0.3)
+                    d2 = np.exp(-(((P - j) / 0.0085) ** 2).sum(1))
+                    times((1.02, 0.80, 0.75), d2 * 0.55)
                 tip = b.bones[f"{f}3_{s}"][1]
-                tint(red, blob(tip, 0.012) * 0.2)
+                times((1.05, 0.84, 0.80), np.exp(-(((P - tip) / 0.012) ** 2).sum(1)) * 0.5)
         nails = mask("fingernails", U)
-        tint((0.72, 0.47, 0.43), nails * 0.7)
-        sun = look.get("weather", 0.0)
-        if sun:     # years out of doors: brown where the light falls, blotched, pale in the folds
-            high = np.clip(blob(np.array([0, eye[1], eye[2] + 0.055]), (0.06, 0.05, 0.035)) + blob(nose + [0, 0.012, 0.006], (0.022, 0.03, 0.022))
-                           + sum(blob(np.array([s * 0.048, eye[1] + 0.02, eye[2] - 0.022]), (0.025, 0.035, 0.016)) for s in (-1, 1)), 0, 1)
-            tint((0.46, 0.29, 0.19), high * sun * (0.30 + 0.35 * paint.noise3(P, 110, 61)))
-            spots = paint.smooth(0.70, 0.82, paint.noise3(P, 230, 62)) * paint.smooth(eye[2] - 0.04, eye[2] + 0.02, P[:, 2])
-            tint((0.36, 0.22, 0.15), spots * sun * 0.45)
-            col *= (1 + (paint.noise3(P, 420, 63) - 0.5) * 0.22 * sun)[:, None]
-            for s in (-1, 1):      # hollows under the cheekbone and round the eye
-                col *= (1 - 0.13 * sun * blob(np.array([s * 0.050, eye[1] + 0.028, mouth[2] + 0.012]), (0.016, 0.03, 0.020)))[:, None]
-                col *= (1 - 0.14 * sun * blob(np.array([s * 0.033, eye[1] - 0.008, eye[2] - 0.017]), (0.015, 0.018, 0.005)))[:, None]
-        # stubble
-        st = look.get("stubble", 0.0)
-        if st:
-            region = (paint.smooth(mouth[2] + 0.02, mouth[2] - 0.005, P[:, 2]) * paint.smooth(chin[2] - 0.06, chin[2] - 0.02, P[:, 2])
-                      * paint.smooth(eye[1] + 0.085, eye[1] + 0.05, P[:, 1]))
-            tache = blob(np.array([0, mouth[1] + 0.004, mouth[2] + 0.012]), (0.024, 0.02, 0.006))
-            jaw = 0.0
-            for s in (-1, 1):
-                jaw = jaw + blob(np.array([s * 0.062, eye[1] + 0.06, mouth[2] - 0.004]), (0.018, 0.03, 0.03))
-            region = np.clip(region + tache + jaw * 0.6, 0, 1) * (1 - mask("lips", U))
-            grey = np.array(look["hair"]).mean() > 0.25
-            tint((0.50, 0.47, 0.44) if grey else (0.30, 0.25, 0.23), region * st * 0.55)
-            dots = paint.smooth(0.55, 0.8, paint.noise3(P, 1500, 11))
-            tint((0.66, 0.63, 0.59) if grey else (0.14, 0.10, 0.08), region * dots * st)
-        # lips
+        tint(base * (1.02, 0.88, 0.86), nails * 0.6)
+
+        # --- lines of age: broad and shallow, with a thin core, never ruled
+        crease = np.zeros(n)
+        fold = np.zeros(n)
+        def furrow(points, width, depth, breakup=0.35):
+            pts = np.array(points, float)
+            q = np.stack([ax, z], 1)
+            wob = (N(140, 71) - 0.5) * 0.0022
+            best = np.full(n, 9.0)
+            where = np.zeros(n)
+            for k in range(len(pts) - 1):
+                d, t = paint.seg_dist(q, pts[k], pts[k + 1])
+                take = d < best
+                best = np.where(take, d, best)
+                where = np.where(take, (k + t) / (len(pts) - 1), where)
+            ends = np.sin(np.pi * np.clip(where * 0.90 + 0.05, 0, 1)) ** 0.6
+            keep = ends * (1 - breakup * N(110, 72)) * head * (y < 0.075) * depth
+            return S(width, width * 0.15, np.abs(best + wob)) * keep, S(width * 3.2, 0, best) * keep
+        lines = [
+            ([(0.0195, -0.041), (0.0255, -0.052), (0.0315, -0.066), (0.0335, -0.078)], 0.0022, 0.30 + 0.75 * old),       # nose to mouth
+            ([(0.029, -0.081), (0.0285, -0.092), (0.027, -0.100)], 0.0018, 0.75 * old),                                  # corner of the mouth down
+            ([(0.0160, -0.0085), (0.0240, -0.0155), (0.0340, -0.0175), (0.0430, -0.0145)], 0.0018, 0.20 + 0.70 * old),   # under the bag
+            ([(0.0165, 0.0065), (0.024, 0.0118), (0.034, 0.0130), (0.044, 0.0085)], 0.0014, 0.55 + 0.2 * old),           # the fold of the upper lid
+            ([(0.050, 0.004), (0.058, 0.010), (0.065, 0.013)], 0.0014, 0.65 * old), ([(0.051, -0.001), (0.060, 0.0), (0.067, -0.001)], 0.0013, 0.65 * old),
+            ([(0.050, -0.006), (0.058, -0.011), (0.064, -0.016)], 0.0013, 0.55 * old),
+            ([(0.0065, 0.012), (0.0075, 0.021), (0.0065, 0.031)], 0.0017, 0.15 + 0.75 * old * look.get("stern", 0.8)),   # between the brows
+            ([(0.0, 0.0385), (0.020, 0.0405), (0.040, 0.0375)], 0.0019, 0.60 * old), ([(0.0, 0.0490), (0.018, 0.0480), (0.043, 0.0500)], 0.0019, 0.70 * old),
+            ([(0.0, 0.0590), (0.016, 0.0600), (0.036, 0.0580)], 0.0018, 0.50 * old),
+        ]
+        for pts, width, depth in lines:
+            if depth > 0.02:
+                a, c = furrow(pts, width, depth)
+                crease, fold = np.maximum(crease, a), np.maximum(fold, c)
         lips = mask("lips", U)
-        lc = np.array(look.get("lips", (0.60, 0.33, 0.30)))
-        tint(lc, lips * 0.82)
-        col *= (1 + lips * (paint.noise3(P * [3, 1, 0.4], 420, 12) - 0.5) * 0.25)[:, None]
-        line = paint.smooth(0.0016, 0.0003, np.abs(P[:, 2] - mouth[2] + 0.001)) * lips
-        tint((0.36, 0.14, 0.12), line * 0.55)
-        inside = mask("inside-mouth", U) * paint.smooth(0.008, 0.013, P[:, 1] - mouth[1])
-        tint((0.30, 0.10, 0.09), inside)
+        lips = S(0.15, 0.85, lips) * head
+        inside = mask("inside-mouth", U) * S(-0.004, 0.002, y)
+        crease, fold = crease * (1 - lips), fold * (1 - lips)
+        times((0.72, 0.62, 0.58), crease * 0.55)
+        times((0.86, 0.79, 0.76), fold * 0.50)
+
+        # --- lips: the skin's own colour with more blood in it
+        upper = S(-0.0755, -0.0735, z)
+        lc = np.array(look.get("lips", tuple(base * ((0.94, 0.76, 0.73) if male else (0.97, 0.76, 0.73)))), np.float32)
+        tint(lc, lips * (0.62 if male else 0.80))
+        times((0.94, 0.90, 0.90), lips * upper * 0.6)
+        col *= (1 + lips * (paint.noise3(P * [3, 1, 0.4], 420, 12) - 0.5) * 0.18)[:, None]
+        seam = np.clip(S(0.0017, 0.0004, np.abs(z + 0.0750)) * lips * S(0.028, 0.022, ax), 0, 1)
+        times((0.45, 0.32, 0.30), seam * 0.8)
+        tint((0.20, 0.07, 0.06), inside)
         fr = look.get("freckles", 0.0)
         if fr:
-            region = np.clip(blob(nose + [0, 0.02, 0.02], (0.02, 0.05, 0.015)) * 1.4 + sum(
-                blob(np.array([s * 0.043, nose[1] + 0.035, nose[2] + 0.018]), (0.03, 0.04, 0.022)) for s in (-1, 1))
-                + blob(np.array([0, eye[1], eye[2] + 0.055]), (0.05, 0.04, 0.03)) * 0.35, 0, 1) * (1 - lips)
-            d = paint.smooth(0.70, 0.80, paint.noise3(P, 420, 21)) * paint.smooth(0.3, 0.7, paint.noise3(P, 150, 22))
-            tint((0.50, 0.27, 0.15), region * d * fr)
-            d = paint.smooth(0.66, 0.78, paint.noise3(P, 800, 23))
-            tint((0.55, 0.30, 0.18), region * d * fr * 0.6)
-        # the lines of age: beside the nose and mouth, across the brow, at the corners of the eyes
-        creases = np.zeros(n)
-        old = look.get("age", 0.0)
-        if old:
-            seg = []
-            for s_ in (-1, 1):
-                seg.append(((s_ * 0.018, mouth[1] + 0.004, nose[2] + 0.004), (s_ * 0.031, mouth[1] + 0.012, mouth[2] - 0.004), 1.0))
-                seg.append(((s_ * 0.027, mouth[1] + 0.012, mouth[2] - 0.008), (s_ * 0.026, mouth[1] + 0.012, mouth[2] - 0.022), 0.6))
-                for dz in (0.006, -0.001, -0.008):
-                    seg.append(((s_ * 0.050, eye[1] + 0.010, eye[2] + dz * 0.4), (s_ * 0.064, eye[1] + 0.026, eye[2] + dz), 0.6))
-                seg.append(((s_ * 0.014, eye[1] - 0.008, eye[2] - 0.014), (s_ * 0.046, eye[1] + 0.000, eye[2] - 0.012), 0.55))
-            for k_, z_ in enumerate((0.040, 0.052, 0.063)):
-                seg.append(((-0.040 + 0.006 * k_, eye[1] - 0.004, eye[2] + z_), (0.040 - 0.004 * k_, eye[1] - 0.004, eye[2] + z_ + 0.002), 0.7))
-            for a_, b_, w_ in seg:
-                d_, t_ = paint.seg_dist(P, np.array(a_), np.array(b_))
-                # the face is curved, so measure mostly in its own plane
-                d_ = np.hypot(np.hypot(*(P - np.array(a_) - t_[:, None] * (np.array(b_) - np.array(a_)))[:, [0, 2]].T), 0)
-                near = np.abs(P[:, 1] - (a_[1] + (b_[1] - a_[1]) * t_)) < 0.03
-                creases = np.maximum(creases, paint.smooth(0.0031, 0.0004, d_) * near * w_ * np.sin(np.pi * np.clip(t_ * 0.9 + 0.05, 0, 1)) ** 0.5)
-            creases *= old * (1 - lips)
-            col *= (1 - 0.42 * creases)[:, None]
+            region = np.clip(blob((0.0, -0.03, -0.026), (0.02, 0.05, 0.015)) * 1.3 + blob((0.043, 0.0, -0.026), (0.028, 0.04, 0.020)) + blob((0, -0.02, 0.05), (0.05, 0.04, 0.03)) * 0.3, 0, 1) * (1 - lips)
+            times((0.80, 0.62, 0.50), region * S(0.68, 0.80, N(430, 21)) * S(0.3, 0.7, N(150, 22)) * fr)
+            times((0.85, 0.70, 0.60), region * S(0.66, 0.78, N(820, 23)) * fr * 0.6)
         scar = np.zeros(n)
         if look.get("scar"):
-            d_, t_ = paint.seg_dist(P, np.array((0.030, eye[1] + 0.012, eye[2] - 0.020)), np.array((0.055, eye[1] + 0.035, mouth[2] + 0.006)))
-            scar = paint.smooth(0.0030, 0.0006, d_) * np.sin(np.pi * np.clip(t_ * 0.9 + 0.05, 0, 1)) ** 0.5
-            tint((0.80, 0.55, 0.50), scar * 0.8)
-        # brows, drawn hair by hair
-        hair = np.array(look["hair"], np.float32)
+            d_, t_ = paint.seg_dist(np.stack([x, z], 1), np.array((0.026, -0.018)), np.array((0.047, -0.060)))
+            scar = S(0.0024, 0.0004, d_ + (N(200, 73) - 0.5) * 0.0012) * np.sin(np.pi * np.clip(t_ * 0.9 + 0.05, 0, 1)) ** 0.5 * (y < 0.06) * head
+            tint(base * (1.06, 0.88, 0.86), scar * 0.75)
+
+        # --- beard: shadow of the roots under the skin, then the hairs, then the dark ground under a full beard
+        tone = np.array(look.get("beard_look", {}).get("hair", look["hair"]), np.float32)
+        g = look.get("beard_look", {}).get("greying", look.get("greying", 0.0))
+        roots = tone * (1 - g) + np.array(look.get("grey", (0.60, 0.585, 0.565)), np.float32) * g
+        cut = look.get("cut")
+        st = look.get("stubble", 0.0)
+        if male and st:
+            region = beard.cover(C, {}) * head * (1 - lips)
+            region = region * (0.65 + 0.35 * N(240, 74))
+            tint(col * 0.80 + 0.20 * roots * 0.8, region * st * 0.75)
+            times((0.90, 0.955, 0.985), region * st * 0.8)
+            dots = S(0.52, 0.78, N(1250, 11, P * [1, 1, 0.55]))
+            tint(roots * 0.85, region * dots * st * 0.55)
+        if cut:
+            full = beard.cover(C, cut) * head * (1 - lips)
+            hairs = N(1000, 13, P * [1, 0.5, 0.22])
+            solid = S(0.10, 0.75, full + (hairs - 0.5) * 0.55)
+            tint(roots * (0.50 + 0.36 * g + 0.40 * hairs[:, None]), solid * 0.88)
+
+        # --- brows, hair by hair
+        spec = look["brow"]
+        bc = np.array(look.get("brow_look", {}).get("hair", look["hair"]), np.float32)
+        bg = look.get("brow_look", {}).get("greying", look.get("greying", 0.0) * 0.8)
+        bc = bc * (1 - bg) + np.array((0.52, 0.50, 0.48), np.float32) * bg
         rng = np.random.RandomState(5)
-        brow = look["brow"]
-        front = (P[:, 1] < eye[1] + 0.03) & (np.abs(P[:, 2] - eye[2] - 0.022) < 0.025)
-        idx = np.nonzero(front)[0]
-        Pf = P[idx]
+        idx = np.nonzero((np.abs(z - 0.018) < 0.022) & (y < 0.04) & (ax < 0.07) & (head > 0))[0]
+        q = np.stack([x[idx], z[idx]], 1)
         soft = np.zeros(len(idx))
         for s in (-1, 1):
-            pts = [np.array([s * x, 0, eye[2] + z]) for x, z in brow["shape"]]
-            for a_, b_ in zip(pts, pts[1:]):
-                d, t = paint.seg_dist(Pf[:, [0, 2]], a_[[0, 2]], b_[[0, 2]])
-                soft = np.maximum(soft, paint.smooth(brow["width"], brow["width"] * 0.2, d))
-            for _ in range(brow["count"]):
-                k = rng.rand() * (len(pts) - 1)
-                i = min(int(k), len(pts) - 2)
-                f = k - i
-                p = pts[i] * (1 - f) + pts[i + 1] * f
-                taper = 1 - 0.55 * (k / (len(pts) - 1)) ** 2
-                p = p + [0, 0, (rng.rand() - 0.5) * brow["width"] * 1.6 * taper]
-                along = pts[i + 1] - pts[i]
-                along /= np.linalg.norm(along)
-                direction = along * 0.8 + np.array([0, 0, 0.75 * max(0, 1 - k)]) + (rng.rand(3) - 0.5) * 0.3
-                direction[1] = 0
-                direction /= np.linalg.norm(direction)
-                e = p + direction * (0.004 + rng.rand() * 0.004)
-                d, t = paint.seg_dist(Pf[:, [0, 2]], p[[0, 2]], e[[0, 2]])
-                w = paint.smooth(0.00050, 0.00005, d) * (1 - 0.6 * t) * brow["dense"]
-                col[idx] = paint.mix(col[idx], hair * 1.05, w * 0.7)
-        soft = soft * (0.55 + 0.45 * paint.noise3(Pf, 600, 33))
-        col[idx] = paint.mix(col[idx], hair * 1.15, soft * brow.get("soft", 0.35))
-        # upper lid line
-        for s in ("l", "r"):
-            e = L[f"eye_{s}"]
-            d = np.hypot(P[:, 0] - e[0], (P[:, 2] - e[2]) * 1.9)
-            ring = paint.smooth(0.004, 0.0, np.abs(d - 0.0165)) * (P[:, 1] < e[1] - 0.008) * paint.smooth(-0.001, 0.004, P[:, 2] - e[2])
-            tint(hair * 0.5, ring * look.get("liner", 0.3))
-        # scalp under the hair
-        scalp = scalp_weight(b, P) * look.get("scalp", 1.0)
-        col = paint.mix(col, hair * (0.6 + 0.6 * paint.noise3(P * [1.6, 1, 0.3], 900, 31)[:, None]), scalp)
+            at = [heads.brow_line(spec["shape"], k) * [s, 1] for k in np.linspace(0, 1, 14)]
+            for k, (a_, b_) in enumerate(zip(at, at[1:])):
+                d, t = paint.seg_dist(q, a_, b_)
+                wide = spec["width"] * (1.0 - 0.45 * (k / 13) ** 2)
+                soft = np.maximum(soft, S(wide * 1.15, wide * 0.15, d) * S(-0.5, 2.5, k) * S(14, 10, k))
+            for _ in range(spec["count"]):
+                k = rng.rand() ** 0.9
+                wide = spec["width"] * (1.0 - 0.5 * k ** 2)
+                p = heads.brow_line(spec["shape"], k) + [0, (rng.rand() - 0.5) * wide * 1.7]
+                go = heads.brow_line(spec["shape"], min(1, k + 0.05)) - heads.brow_line(spec["shape"], max(0, k - 0.05))
+                go = go / np.linalg.norm(go) + [0, (0.9 if male else 0.5) * max(0, 0.6 - k)] + (rng.rand(2) - 0.5) * 0.35
+                e = p + go / np.linalg.norm(go) * (0.0045 + rng.rand() * 0.004)
+                d, t = paint.seg_dist(q, p * [s, 1], e * [s, 1])
+                w = S(0.00060, 0.00010, d) * (1 - 0.6 * t) * spec["dense"]
+                col[idx] = paint.mix(col[idx], bc * 0.9, w * 0.8)
+        soft = soft * (0.5 + 0.5 * N(600, 33)[idx])
+        col[idx] = paint.mix(col[idx], bc * 1.1, soft * spec["soft"])
+        lash = S(0.0016, 0.0002, np.abs(np.hypot((ax - 0.0305) / 0.0165, (z + 0.0005) / 0.0068) - 1) * 0.008) * (y < 0.0) * S(-0.002, 0.002, z) * head
+        times((0.35, 0.28, 0.26), lash * look.get("liner", 0.45))
 
-        C = np.zeros((size, size, 3), np.float32)
-        C[cov] = col
-        rough = np.full(n, 0.76, np.float32) + m2 * 0.08
-        rough -= blob(nose, 0.02) * 0.07
-        rough -= blob(np.array([0, eye[1], eye[2] + 0.05]), (0.04, 0.04, 0.03)) * 0.04
-        rough = rough * (1 - lips) + 0.58 * lips
-        rough = rough * (1 - scalp) + 0.75 * scalp
-        rough -= nails * 0.25
-        seam = np.clip(paint.smooth(0.0022, 0.0008, np.abs(P[:, 2] - mouth[2] + 0.0005)) * lips + inside, 0, 1)
-        rough = rough * (1 - seam) + 1.0 * seam
+        # --- the scalp under the hair, fading out between the first hairs
+        up = heads.above(C, male, look.get("recede", 0.0)) + (N(420, 51, P * [1, 1, 0.35]) - 0.5) * 0.010
+        crown = S(0.002, 0.015, up) * ~heads.ear(C) * (head > 0) * look.get("scalp", 1.0)
+        hg = look.get("greying", 0.0)
+        hc = np.array(look["hair"], np.float32) * (1 - hg) + np.array(look.get("grey", (0.60, 0.585, 0.565)), np.float32) * hg
+        tint(hc * (0.55 + 0.30 * hg + 0.35 * N(900, 31, P * [1.6, 1, 0.3])[:, None]), crown * 0.92)
+        # shade that lies in every fold and under hair, hat and collar; warm, for skin lets light through
+        shut = 1 - AO
+        times((0.70, 0.52, 0.46), np.clip(shut * 1.15 - 0.12, 0, 1) * 0.62)
+
+        COL = np.zeros((size, size, 3), np.float32)
+        COL[cov] = col
+        rough = np.full(n, 0.70 if male else 0.66, np.float32) + (N(260, 81) - 0.5) * 0.10
+        rough -= np.clip(blob((0.0, -0.02, 0.045), (0.040, 0.03, 0.024)) * 0.11 + blob((0.0, -0.045, -0.034), (0.012, 0.02, 0.02)) * 0.14 + bone * 0.05, 0, 0.2)
+        rough = rough * (1 - lips) + 0.42 * lips
+        rough = rough + (0.85 - rough) * np.clip(crown + (soft_full(cut, beard, C, head)), 0, 1)
+        rough -= nails * 0.2
+        rough = rough + (1 - rough) * np.clip(seam + inside, 0, 1)
         O = np.zeros((size, size, 3), np.float32)
-        O[cov] = np.stack([1 - 0.25 * seam, rough, np.zeros(n)], 1)
-        height = -creases * 4.5 - scar * 2.0 + m3 * 0.5 + (paint.noise3(P, 1700, 41) - 0.5) * 0.35 + lips * paint.noise3(P * [3, 1, 0.3], 700, 42) * 1.2 + nails * 1.0
+        O[cov] = np.stack([np.clip(AO * 1.12, 0.12, 1) * (1 - 0.4 * seam), np.clip(rough, 0.3, 1), np.zeros(n)], 1)
+        pore = N(1500, 41) * 0.6 + N(2300, 43) * 0.4
+        height = (-crease * 3.2 - fold * 2.6 - scar * 1.2 + (N(520, 44) - 0.5) * (0.55 + 0.9 * old) * head
+                  - S(0.45, 0.85, pore) * (0.55 + 0.35 * (nose + cheeks) + 0.3 * sun) * (1.0 if male else 0.6)
+                  + lips * paint.noise3(P * [3, 1, 0.3], 700, 42) * 1.3 + nails * 1.0)
+        # knuckles crumple and cords show on the back of a hand
+        for s in ("l", "r"):
+            for f in ("index", "middle", "ring", "little"):
+                for k in (2, 3):
+                    j = b.bones[f"{f}{k}_{s}"][0]
+                    axis_ = b.bones[f"{f}{k}_{s}"][1] - j
+                    axis_ = axis_ / np.linalg.norm(axis_)
+                    d2 = np.exp(-(((P - j) / 0.0075) ** 2).sum(1))
+                    height = height + d2 * np.sin(((P - j) @ axis_) * 2600) * (0.9 + old)
         H = np.zeros((size, size), np.float32)
         H[cov] = height
         H = paint.dilate(H, cov, 6)
-        return paint.dilate(C, cov), paint.normal_from_height(H, 0.55), paint.dilate(O, cov, 6)
+        return paint.dilate(COL, cov), paint.normal_from_height(H, 0.42), paint.dilate(O, cov, 6)
 
-def hairline(b, P):
-    """Lowest height that carries hair, at each point of the head."""
-    eye = b.L["eyes"]
-    depth = P[:, 1] - eye[1]
-    ys = [-0.03, 0.035, 0.06, 0.082, 0.10, 0.125, 0.16, 0.24]
-    zs = [0.072, 0.062, 0.035, -0.012, 0.022, -0.035, -0.072, -0.078]
-    if b.male < 0.5:
-        zs = [0.074, 0.040, 0.006, -0.010, -0.012, -0.055, -0.078, -0.082]
-    line = np.interp(depth, ys, zs)
-    if b.male < 0.5:
-        # parted in the middle: the forehead rises to a soft point and the hair sweeps down over the temples
-        arch = np.interp(np.abs(P[:, 0]), [0.0, 0.018, 0.038, 0.052, 0.064], [0.084, 0.076, 0.058, 0.036, 0.010])
-        front = paint.smooth(0.075, 0.035, depth)
-        line = line * (1 - front) + arch * front
-    else:
-        # temples: the hair comes forward and down beside the forehead
-        arch = np.interp(np.abs(P[:, 0]), [0.0, 0.040, 0.054, 0.066, 0.076], [0.070, 0.066, 0.046, 0.022, 0.010])
-        front = paint.smooth(0.075, 0.035, depth)
-        line = line * (1 - front) + arch * front
-    return eye[2] + line
-
-def scalp_weight(b, P):
-    z = hairline(b, P)
-    edge = (paint.noise3(P, 350, 51) - 0.5) * 0.012
-    return paint.smooth(-0.006, 0.012, P[:, 2] - z + edge) * (P[:, 2] > b.L["chin"][2] - 0.02)
+def soft_full(cut, beard, C, head):
+    return beard.cover(C, cut) * head if cut else 0.0
 
 def eyes(body, look, out, name):
     S = 256
@@ -330,25 +390,22 @@ def eyes(body, look, out, name):
     r = np.hypot(px, py)
     ang = np.arctan2(py, px)
     rng = np.random.RandomState(3)
-    white = np.array([0.66, 0.61, 0.58])
+    white = np.array([0.60, 0.555, 0.52])
     col = np.tile(white, (S, S, 1)).astype(np.float32)
-    col = paint.mix(col, (0.66, 0.45, 0.40), paint.smooth(0.55, 1.0, r) * 0.55)
+    col = paint.mix(col, (0.58, 0.36, 0.31), paint.smooth(0.60, 1.0, np.abs(px)) * 0.75)
     vein = paint.smooth(0.72, 0.85, paint.noise2(S, 7, 8)) * paint.smooth(0.55, 0.9, r)
-    col = paint.mix(col, (0.62, 0.30, 0.28), vein * 0.35)
-    R = look.get("iris_r", 0.47)
+    col = paint.mix(col, (0.56, 0.27, 0.24), vein * 0.35)
+    R = look.get("iris_r", 0.485)
     iris = np.array(look["iris"], np.float32)
     fib = np.interp(ang, np.linspace(-np.pi, np.pi, 160), rng.rand(160), period=2 * np.pi)
-    ic = iris * (0.6 + 0.8 * fib)[..., None]
-    ic = paint.mix(ic, iris * 1.9, paint.smooth(0.75, 0.35, r / R) * 0.6)
-    ic = paint.mix(ic, iris * 0.3, paint.smooth(0.72, 1.0, r / R))
-    ic *= (1 - 0.35 * paint.smooth(0.0, 0.8, py / R))[..., None]
-    col = paint.mix(col, ic, paint.smooth(R * 1.04, R * 0.93, r))
-    col = paint.mix(col, (0.015, 0.012, 0.01), paint.smooth(R * 0.44, R * 0.36, r))
-    # shade of the upper lid, and the wet catchlight
-    col *= (1 - 0.30 * paint.smooth(0.05, 0.55, py))[..., None]
-    col = paint.mix(col, (1, 0.98, 0.95), paint.smooth(0.085, 0.045, np.hypot(px + 0.14, py - 0.15)))
-    col = paint.mix(col, (0.8, 0.8, 0.85), paint.smooth(0.05, 0.02, np.hypot(px - 0.17, py + 0.17)) * 0.6)
-    mat = scene.material(f"{name}_eyes", image=paint.save(f"{out}/{name}_eyes.jpg", col), rough=0.12)
+    ic = iris * (0.65 + 0.7 * fib)[..., None]
+    ic = paint.mix(ic, iris * 1.7 + 0.03, paint.smooth(0.80, 0.45, r / R) * 0.55)
+    ic = paint.mix(ic, iris * 0.22, paint.smooth(0.74, 1.0, r / R))
+    col = paint.mix(col, ic, paint.smooth(R * 1.05, R * 0.90, r))
+    col = paint.mix(col, (0.012, 0.010, 0.010), paint.smooth(R * 0.46, R * 0.37, r))
+    # the lid and its lashes shade the upper half; the game adds the wet highlight
+    col *= (1 - 0.72 * paint.smooth(0.02, 0.46, py) - 0.18 * paint.smooth(-0.22, -0.45, py))[..., None]
+    mat = scene.material(f"{name}_eyes", image=paint.save(f"{out}/{name}_eyes.jpg", col), rough=0.10)
     objs = []
     for s in ("l", "r"):
         faces = BASE.faces[f"helper-{s}-eye"]

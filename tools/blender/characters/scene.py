@@ -92,3 +92,11 @@ def rigid(bone, n):
 
 def tris(objects):
     return sum(len(p.vertices) - 2 for o in objects if o.type == "MESH" for p in o.data.polygons)
+
+def colour(o, rgb):
+    """Per-vertex linear colour; the exporter writes it and the game multiplies the texture by it."""
+    a = o.data.color_attributes.new(name="Color", type="FLOAT_COLOR", domain="POINT")
+    c = np.ones((len(o.data.vertices), 4), np.float32)
+    c[:, :3] = rgb
+    a.data.foreach_set("color", c.ravel())
+    o.data.color_attributes.active_color = a

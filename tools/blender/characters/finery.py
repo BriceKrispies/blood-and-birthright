@@ -64,7 +64,7 @@ def tufts(path, out, down, rng, n=60, length=0.028):
         quads.append([root - side * w, root + side * w, tip + side * w * 0.15, tip - side * w * 0.15])
     return quads
 
-def links(A, path, normals, weights, rect, painter, pitch=0.033):
+def links(A, path, normals, weights, rect, painter, pitch=0.036):
     """A chain of separate links along a path, lying turn and turn about."""
     path = np.asarray(path)
     seg = np.linalg.norm(np.diff(path, axis=0), axis=1)
@@ -74,12 +74,12 @@ def links(A, path, normals, weights, rect, painter, pitch=0.033):
         t = cloth.norm(np.array([np.interp(d + 0.01, at, path[:, c]) - np.interp(d - 0.01, at, path[:, c]) for c in range(3)]))
         n = cloth.norm(np.array([np.interp(d, at, normals[:, c]) for c in range(3)]))
         side = cloth.norm(np.cross(t, n))
-        across = side if k % 2 == 0 else cloth.norm(side * 0.35 + n)
-        lift = n * (0.001 if k % 2 == 0 else 0.004)
-        ring = [p + lift + t * np.cos(a) * 0.0150 + across * np.sin(a) * 0.0105 for a in np.linspace(0, TAU, 6)]
+        across = side if k % 2 == 0 else cloth.norm(side * 0.8 + n * 0.45)
+        lift = n * (0.0005 if k % 2 == 0 else 0.002)
+        ring = [p + lift + t * np.cos(a) * 0.0165 + across * np.sin(a) * 0.0105 for a in np.linspace(0, TAU, 8)]
         A.add(f"link_{k}", F.sweep(np.array(ring), 0.0030, 3, ref=tuple(n)), rect, painter, weights)
 
-def collar_path(tree, centre, front=-0.62, side=0.98, back=0.72, lift=0.008, n=72):
+def collar_path(tree, centre, front=-0.62, side=0.98, back=0.72, lift=0.003, n=72):
     """A closed loop lying on the shoulders: round the nape and down across the breast."""
     pts, nrms = [], []
     for t in np.linspace(0, TAU, n):
@@ -93,6 +93,14 @@ def collar_path(tree, centre, front=-0.62, side=0.98, back=0.72, lift=0.008, n=7
     pts = np.array(pts)
     for _ in range(3):
         pts[1:-1] = (pts[:-2] + pts[2:] + 2 * pts[1:-1]) / 4
+    for i, p in enumerate(pts):       # smoothing cuts corners: lay it back on the cloth
+        d = cloth.norm(p - centre)
+        hit = tree.ray_cast(Vector(centre + d * 0.6), Vector(-d), 0.6)
+        if hit[0] is not None:
+            pts[i] = centre + d * (0.6 - hit[3] + lift)
+            n = np.array(hit[1]) * (1 if np.array(hit[1]) @ d > 0 else -1)
+            nrms[i] = cloth.norm(n + d * 0.5)
+    pts[-1] = pts[0]
     return pts, np.array(nrms)
 
 def plate(colour=(0.27, 0.29, 0.33)):
