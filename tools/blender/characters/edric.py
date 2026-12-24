@@ -351,7 +351,7 @@ def cloak(K, G, b, fit, under):
         K.add("capelet", thick, (0, 768, 1024, 256), fur_paint(S["mantle"]), weights)
         import cards, finery
         pelt = cards.Locks()
-        finery.pelt(pelt, thick, S["mantle"], np.random.RandomState(9), 520, length=0.040)
+        finery.pelt(pelt, thick, S["mantle"], np.random.RandomState(9), 700, length=0.032)
         S["pelt"] = (pelt, weights)
     else:
         K.add("capelet", cap, (0, 768, 1024, 256), bordered(NAVY, 0.042, 0.010, ("DB", "DL", "DR"), period=0.06), weights)

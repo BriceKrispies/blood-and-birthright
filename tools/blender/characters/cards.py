@@ -19,6 +19,11 @@ def norm(v):
 def linear(c):
     return np.asarray(c, float) ** 2.2
 
+def save_strands(g, a, path):
+    """Sixteen steps of each are more than a strand a pixel wide can show, and every person carries a copy."""
+    im = np.round(np.stack([g, a], -1).clip(0, 1) * 15) * 17
+    Image.fromarray(im.astype(np.uint8), "LA").save(path, optimize=True)
+
 def sheet(out, name, w=512, h=256, seed=2):
     """Eight strips of strands, roots at the top: three full locks, two that split, one airy, one of a few loose hairs,
     one of short tapering hairs."""
@@ -67,7 +72,39 @@ def sheet(out, name, w=512, h=256, seed=2):
     g = np.asarray(grey.resize((w, h), Image.LANCZOS), np.float32) / 255
     a = np.asarray(alpha.resize((w, h), Image.LANCZOS), np.float32) / 255
     path = f"{out}/{name}_strands.png"
-    Image.fromarray((np.stack([g, a], -1) * 255 + 0.5).clip(0, 255).astype(np.uint8), "LA").save(path, optimize=True)
+    save_strands(g, a, path)
+    return path
+
+def pelt_sheet(out, name, pale=0.0, w=512, h=128, seed=4):
+    """Eight tufts of fur, roots at the top: many fine hairs side by side, gathered into a few soft points, none alike
+    in length. A long pale guard hair stands here and there among the dark underfur."""
+    rng = np.random.RandomState(seed)
+    k = 4
+    W, H = w * k, h * k
+    grey, alpha = Image.new("L", (W, H), 100), Image.new("L", (W, H), 0)
+    dg, da = ImageDraw.Draw(grey), ImageDraw.Draw(alpha)
+    cw = W / COLUMNS
+    for c in range(COLUMNS):
+        mid, half = (c + 0.5) * cw, cw * 0.42
+        points = np.linspace(-0.8, 0.8, 4) + rng.rand(4) * 0.25
+        bend = (rng.rand() - 0.5) * 0.25
+        for i in range(150):
+            u = rng.rand() * 2 - 1
+            goal = points[np.abs(points - u).argmin()]
+            guard = i > 126
+            reach = (0.62 + 0.20 * rng.rand() - 0.30 * abs(u) ** 3 - 0.35 * abs(goal - u)) * (1.22 if guard else 1.0)
+            x0, x1 = mid + half * u, mid + half * np.clip(goal + (u - goal) * 0.55 + bend, -1.05, 1.05)
+            tone = int(np.clip((185 + 35 * pale if guard else 112 + 62 * pale) + (30 - 14 * pale) * rng.randn(), 50, 250))
+            top = H * 0.22 * rng.rand() * (0.4 + abs(u))
+            pts = [(x0 + (x1 - x0) * t ** 1.4, top + (H * reach - top) * t) for t in np.linspace(0, 1, 9)]
+            for s in range(8):
+                lw = max(1, int(round((8 if guard else 11) * (1 - 0.8 * (s / 8) ** 1.3))))
+                dg.line(pts[s:s + 2], fill=min(255, int(tone * (0.72 + 0.14 * pale + (0.5 - 0.25 * pale) * s / 8))), width=lw + 1)
+                da.line(pts[s:s + 2], fill=255, width=lw)
+    g = np.asarray(grey.resize((w, h), Image.LANCZOS), np.float32) / 255
+    a = np.asarray(alpha.resize((w, h), Image.LANCZOS), np.float32) / 255
+    path = f"{out}/{name}_pelt.png"
+    save_strands(g, a, path)
     return path
 
 class Surface:
