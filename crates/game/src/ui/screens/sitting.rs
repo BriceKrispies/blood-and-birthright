@@ -1,16 +1,17 @@
 //! The council at its table, step by step as the simulation stages it: who came, the address, the challenge,
 //! the evidence, the names called one by one and the result. Only what each elector has let be known is shown.
-use super::super::Tap;
-use super::super::draw::Rect;
-use super::super::text::{Face, TextStyle};
+use super::super::draw::{Color, Rect};
+use super::super::ornament::{self, Sym};
+use super::super::text::{Align, Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::Cx;
-use super::kit;
-use super::talk::stance_word;
+use super::super::{Layout, Tap};
+use super::{common, kit};
 use bb_sim::world::council::{CouncilMove, Seat, Stage, VOTES_NEEDED, view};
 use bb_sim::world::electors::{Candidate, ELECTORS};
 use bb_sim::world::journal::item_name;
-use bb_sim::{Action, Event, EventKind, PersonId};
+use bb_sim::{Action, Event, EventKind, PersonId, Stance};
+use glam::Vec2;
 
 /// The events of the latest sitting, as far as the player knows them.
 fn this_sitting<'a>(cx: &Cx<'a>) -> Vec<&'a Event> {
@@ -26,15 +27,10 @@ fn this_sitting<'a>(cx: &Cx<'a>) -> Vec<&'a Event> {
         .collect()
 }
 
-fn seat_line(cx: &Cx<'_>, who: PersonId, seat: Option<Seat>, events: &[&Event]) -> (String, String) {
+/// What a seat shows: the seal and the word under the name. A vote once named, else the chair, else what
+/// the elector has let be known.
+fn mark(cx: &Cx<'_>, who: PersonId, seat: Option<Seat>, events: &[&Event]) -> (Color, Sym, &'static str) {
     let w = cx.world;
-    let name = w.people[&who].name.clone();
-    let mut state = Vec::new();
-    match seat {
-        Some(Seat::ByProxy(p)) => state.push(format!("by {}", w.people[&p].name)),
-        Some(Seat::Absent) => state.push("chair empty".to_string()),
-        _ => {}
-    }
     let voted = events.iter().find_map(|e| match &e.kind {
         EventKind::VoteCast {
             by,
@@ -44,48 +40,66 @@ fn seat_line(cx: &Cx<'_>, who: PersonId, seat: Option<Seat>, events: &[&Event]) 
         } if proxy_of.unwrap_or(*by) == who => Some(*candidate),
         _ => None,
     });
-    state.push(match voted {
-        Some(Candidate::Edric) => "NAMED EDRIC".to_string(),
-        Some(Candidate::Rolf) => "NAMED ROLF".to_string(),
-        None => match w.known_stance(w.player, who) {
-            Some(k) => stance_word(k.stance).to_string(),
-            None => "not known".to_string(),
+    let green = Color::hex(0x4f7f2c);
+    let amber = Color::hex(0xb47c1e);
+    let grey = Color::hex(0x5d6068);
+    match (voted, seat) {
+        (Some(Candidate::Edric), _) => (green, Sym::Check, "named Edric"),
+        (Some(Candidate::Rolf), _) => (theme::SEAL_RED, Sym::Cross, "named Rolf"),
+        (None, Some(Seat::Absent)) => (grey, Sym::Cross, "absent"),
+        _ => match w.known_stance(w.player, who).map(|k| k.stance) {
+            Some(Stance::Supports) => (green, Sym::Check, "for you"),
+            Some(Stance::Undecided) => (amber, Sym::Question, "undecided"),
+            Some(Stance::Opposes) => (theme::SEAL_RED, Sym::Cross, "against"),
+            None => (grey, Sym::Question, "not known"),
         },
-    });
-    (name, state.join(", "))
+    }
 }
 
+/// The carved heron table with its seven, each with a seal and a word.
 fn table(cx: &mut Cx<'_>, r: Rect, seats: &[(PersonId, Option<Seat>)], events: &[&Event]) {
-    let row = (r.h() / seats.len() as f32).min(52.0);
+    let n = seats.len().max(1) as f32;
+    let name_h = cx.t(16.0) * 1.2;
+    let pr = (r.h() * 0.075).clamp(18.0, 40.0);
+    let label_w = (cx.t(104.0)).min(r.w() * 0.34);
+    let top = r.min.y + pr + 2.0;
+    let bottom = r.max.y - pr - name_h * 2.0 - 2.0;
+    let ry = (bottom - top) / (1.0 + (std::f32::consts::TAU / 14.0).cos());
+    let rx = (r.w() * 0.5 - label_w * 0.5).min(ry * 1.45);
+    let c = Vec2::new(r.center().x, top + ry);
+    let tr = (rx - pr - 16.0).min(ry - pr - 10.0).max(24.0);
+    ornament::council_table(cx.list, c + Vec2::new(0.0, name_h * 0.5), tr);
     for (i, (who, seat)) in seats.iter().enumerate() {
-        let (name, state) = seat_line(cx, *who, *seat, events);
-        let at = Rect::new(r.min.x, r.min.y + i as f32 * row, r.w(), row - 2.0);
-        cx.list.rect(at, theme::PANEL_LO.alpha(0.7));
-        cx.portrait(
-            *who,
-            at.min + glam::Vec2::new(18.0, at.h() * 0.5),
-            (row * 0.3).min(15.0),
-        );
-        let size = cx.t(theme::MIN_TEXT_DP);
-        let x = at.min.x + 40.0;
-        let ns = TextStyle::new(size, Face::Bold, theme::INK);
-        let ss = TextStyle::new(size, Face::Italic, theme::GOLD_LIGHT);
-        if row >= 42.0 {
-            cx.label(Rect::new(x, at.min.y, at.w() - 44.0, at.h() * 0.5), &name, ns);
-            cx.label(
-                Rect::new(x, at.min.y + at.h() * 0.5, at.w() - 44.0, at.h() * 0.5),
-                &state,
-                ss,
-            );
-        } else {
-            cx.label(Rect::new(x, at.min.y, at.w() * 0.4, at.h()), &name, ns);
-            cx.label(
-                Rect::new(x + at.w() * 0.4, at.min.y, at.w() * 0.5, at.h()),
-                &state,
-                ss,
-            );
+        let a = -std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::TAU / n;
+        let p = c + Vec2::new(a.cos() * rx, a.sin() * ry);
+        cx.portrait(*who, p, pr);
+        let (face, sym, word) = mark(cx, *who, *seat, events);
+        ornament::wax_seal(cx.list, p + Vec2::new(pr * 0.82, pr * 0.62), pr * 0.4, face, sym);
+        let mut name = common::short_name(cx, *who);
+        // With large lettering on a small screen the seats have room for a given name only.
+        if cx.layout == Layout::Phone && cx.t(1.0) > 1.15 {
+            name = name.rsplit(' ').next().unwrap_or_default().to_string();
         }
+        let at = Rect::new(p.x - label_w * 0.5, p.y + pr, label_w, name_h);
+        cx.list.rect(
+            Rect::new(at.min.x + 2.0, at.min.y, at.w() - 4.0, name_h * 2.0),
+            theme::PANEL_LO.alpha(0.82),
+        );
+        let ns = TextStyle::new(cx.t(16.0), Face::Medium, theme::IVORY).align(Align::Center);
+        let ws = TextStyle::new(cx.t(16.0), Face::Italic, theme::GOLD_LIGHT).align(Align::Center);
+        cx.label(at, &name, ns);
+        cx.label(Rect::new(at.min.x, at.max.y, label_w, name_h), word, ws);
     }
+}
+
+/// The table on the left, what is said and done on the right.
+fn halves(cx: &mut Cx<'_>, body: Rect) -> (Rect, Rect) {
+    let share = if cx.layout == Layout::Phone { 0.44 } else { 0.5 };
+    let (left, right) = body.split_left(body.w() * share);
+    (
+        left,
+        Rect::new(right.min.x + 10.0, right.min.y, right.w() - 10.0, right.h()),
+    )
 }
 
 pub fn draw(cx: &mut Cx<'_>) {
@@ -101,10 +115,9 @@ pub fn draw(cx: &mut Cx<'_>) {
         Stage::Evidence => "Evidence",
         Stage::Voting => "The names are called",
     };
-    let title = format!("{title} | Edric {}, Rolf {}", v.edric, v.rolf);
+    let title = format!("{title} \u{b7} Edric {}, Rolf {}", v.edric, v.rolf);
     let body = kit::frame(cx, &title, None);
-    let (left, right) = body.split_left((body.w() * 0.36).min(340.0));
-    let right = Rect::new(right.min.x + 10.0, right.min.y, right.w() - 10.0, right.h());
+    let (left, right) = halves(cx, body);
     let seats: Vec<(PersonId, Option<Seat>)> = v.seats.iter().map(|(p, s)| (*p, Some(*s))).collect();
     table(cx, left, &seats, &events);
 
@@ -180,8 +193,7 @@ fn answer_note(a: bb_sim::world::council::Answer) -> &'static str {
 fn result(cx: &mut Cx<'_>, events: &[&Event]) {
     let w = cx.world;
     let body = kit::frame(cx, "The council has voted", None);
-    let (left, right) = body.split_left((body.w() * 0.36).min(340.0));
-    let right = Rect::new(right.min.x + 10.0, right.min.y, right.w() - 10.0, right.h());
+    let (left, right) = halves(cx, body);
     let seats: Vec<(PersonId, Option<Seat>)> = ELECTORS.into_iter().map(|p| (p, None)).collect();
     table(cx, left, &seats, events);
     let mut paras: Vec<String> = events

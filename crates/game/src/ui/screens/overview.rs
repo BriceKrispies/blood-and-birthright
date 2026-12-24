@@ -6,7 +6,7 @@ use super::super::text::{Align, Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx, Icon};
 use super::super::{Layout, Screen, Tap, UiCommand};
-use super::common;
+use super::{affairs, common};
 use bb_sim::action::Action;
 use bb_sim::ids::{item, person::*};
 use bb_sim::{EventKind, Stance};
@@ -39,7 +39,12 @@ pub fn draw(cx: &mut Cx<'_>, content: Rect) {
 
     // Right: the letter, and what to do with it.
     cx.panel(right);
-    letter_panel(cx, right.inset(if phone { 9.0 } else { 12.0 }), phone);
+    let right = right.inset(if phone { 9.0 } else { 12.0 });
+    if cx.world.player == HUGH_VALE {
+        bridge_panel(cx, right, phone);
+    } else {
+        letter_panel(cx, right, phone);
+    }
 }
 
 /// One navigating row: picture, title, divider, live facts and an arrow.
@@ -67,8 +72,14 @@ fn row(cx: &mut Cx<'_>, r: Rect, title: &str, screen: Screen, key: &str, phone: 
                     1.0,
                 );
             }
+            // The next generation: the heir while Edric lives, afterwards the mother who is left.
+            let shown = if cx.world.player == HUGH_VALE {
+                ELINOR
+            } else {
+                HUGH_VALE
+            };
             cx.portrait(
-                HUGH_VALE,
+                shown,
                 Vec2::new(pic.center().x + if phone { 0.0 } else { 14.0 }, pic.center().y),
                 pr,
             );
@@ -131,7 +142,12 @@ fn row(cx: &mut Cx<'_>, r: Rect, title: &str, screen: Screen, key: &str, phone: 
             let (secured, needed) = common::vote_summary(cx);
             let seals_w = needed as f32 * cx.t(if phone { 0.0 } else { 34.0 });
             let tw = (vw - seals_w).max(60.0);
-            cx.label(Rect::new(a.min.x, a.min.y, tw, a.h()), "Succession vote", l1);
+            let what = if cx.world.player == HUGH_VALE {
+                "The council of 1462"
+            } else {
+                "Succession vote"
+            };
+            cx.label(Rect::new(a.min.x, a.min.y, tw, a.h()), what, l1);
             cx.label(
                 Rect::new(b.min.x, b.min.y, tw, b.h()),
                 &match (cx.world.warden, phone) {
@@ -238,7 +254,7 @@ fn banner_content(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     y += 5.0;
     cx.label(
         Rect::new(col.min.x, y, col.w(), sub_h),
-        data::role(who),
+        data::role(who, who),
         center(cx.t(if phone { 14.0 } else { 19.0 }), Face::Italic, theme::IVORY),
     );
     cx.label(
@@ -364,6 +380,52 @@ fn letter_panel(cx: &mut Cx<'_>, r: Rect, phone: bool) {
         "ov-council",
         Rect::new(r.min.x, by + bh + 6.0, r.w(), bh),
         "View council",
+        Btn::tap(Tap::Replace(Screen::Council)).icon(Icon::Rings),
+    );
+}
+
+/// The heir's pressing business in place of his father's letter.
+fn bridge_panel(cx: &mut Cx<'_>, r: Rect, phone: bool) {
+    let bh = if phone { 48.0 } else { 54.0 };
+    let by = r.max.y - 2.0 * bh - 6.0;
+    let pr = if phone { 22.0 } else { 56.0 };
+    let c = Vec2::new(r.center().x, r.min.y + pr + 4.0);
+    cx.portrait(PIERS, c, pr);
+    let mut y = c.y + pr + 6.0;
+    let title = TextStyle::new(cx.t(if phone { 18.0 } else { 26.0 }), Face::Medium, theme::IVORY)
+        .align(Align::Center);
+    cx.label(
+        Rect::new(r.min.x, y, r.w(), title.size * 1.25),
+        "The Bridge Claim",
+        title,
+    );
+    y += title.size * 1.25 + 4.0;
+    ornament::divider(cx.list, r.min.x + 10.0, r.max.x - 10.0, y, theme::GOLD);
+    y += 6.0;
+    let body = match cx.world.ending {
+        Some(_) => "The bridge is settled.",
+        None => "Holt & Sons claim Heron Bridge.",
+    };
+    let mut st = TextStyle::new(cx.t(if phone { 15.0 } else { 18.0 }), Face::Italic, theme::IVORY)
+        .align(Align::Center);
+    let room = (by - y - 4.0).max(0.0);
+    while cx.layout(body, &st, Some(r.w())).height > room && st.size > 14.0 {
+        st.size -= 0.5;
+    }
+    if cx.layout(body, &st, Some(r.w())).height <= room + 2.0 {
+        cx.paragraph(Rect::new(r.min.x, y, r.w(), room), body, st);
+    }
+    let claim = Tap::Seq(vec![Tap::Push(Screen::Affairs), Tap::Section(affairs::BRIDGE)]);
+    cx.button(
+        "ov-bridge",
+        Rect::new(r.min.x, by, r.w(), bh),
+        "Settle the bridge",
+        Btn::tap(claim).icon(Icon::Waves),
+    );
+    cx.button(
+        "ov-council",
+        Rect::new(r.min.x, by + bh + 6.0, r.w(), bh),
+        "The council of 1462",
         Btn::tap(Tap::Replace(Screen::Council)).icon(Icon::Rings),
     );
 }

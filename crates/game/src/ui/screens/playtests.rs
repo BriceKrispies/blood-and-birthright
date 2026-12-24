@@ -1,5 +1,5 @@
-//! Whole campaigns played through the interface. The player here has only fingers or keys: every act is a press on
-//! a control that the frame drew, carried out by the shell's own campaign. The world is read, never written.
+//! Whole campaigns played through the interface. The player here has only fingers, keys or a mouse: every act is
+//! a press on a control that the frame drew, carried out by the shell's own campaign. The world is read, never written.
 //! At every frame the controls on screen are checked: big enough, on the screen and not lying over one another.
 use crate::app::Campaign;
 use crate::store::{Memory, Store};
@@ -9,33 +9,41 @@ use bb_sim::ids::{item, person::*};
 use bb_sim::world::council::{Answer, CouncilMove, Theme};
 use bb_sim::world::dialogue::Topic;
 use bb_sim::world::electors::{Candidate, Office};
+use bb_sim::world::promises::Pledge;
 use bb_sim::world::promises::Term;
 use bb_sim::world::succession::{CharterOption, Ending, Milestone, Phase as Life};
 use bb_sim::world::toll::{Claim, Subject};
 use bb_sim::{Action, EventKind, ItemId, Money, PersonId, Spot, Time};
 
+#[derive(Clone, Copy, PartialEq)]
+enum How {
+    Touch,
+    Keys,
+    Mouse,
+}
+
 struct Player {
     game: Campaign,
     ui: Ui,
     viewport: Viewport,
-    keys: bool,
+    how: How,
 }
 
 impl Player {
-    fn new(keys: bool) -> Self {
+    fn new(how: How) -> Self {
         let game = Campaign::new(Store::new(Box::new(Memory::default())));
         let mut ui = Ui::new();
         game.restore(&mut ui);
-        let viewport = if keys {
-            Viewport::new(1280, 720, 1.0)
-        } else {
+        let viewport = if how == How::Touch {
             Viewport::new(844 * 2, 390 * 2, 2.0)
+        } else {
+            Viewport::new(1280, 720, 1.0)
         };
         let mut p = Player {
             game,
             ui,
             viewport,
-            keys,
+            how,
         };
         p.settle();
         p
@@ -43,13 +51,14 @@ impl Player {
 
     fn frame(&mut self, pointers: Vec<PointerEvent>, nav: Vec<Nav>) {
         self.game.tell(&mut self.ui);
+        self.game.point(&mut self.ui, self.viewport);
         let input = UiInput {
             pointers,
             nav,
-            device: if self.keys {
-                Device::Keyboard
-            } else {
-                Device::Touch
+            device: match self.how {
+                How::Touch => Device::Touch,
+                How::Keys => Device::Keyboard,
+                How::Mouse => Device::Pointer,
             },
             dt: 1.0 / 30.0,
             ..UiInput::default()
@@ -83,19 +92,7 @@ impl Player {
                 r.min.x >= -0.5 && r.min.y >= -0.5 && r.max.x <= size.x + 0.5 && r.max.y <= size.y + 0.5,
                 "off the screen: {at}"
             );
-            // The street screen's own corner controls crowd each other; that file is not this module's.
-            let street = [
-                "hud-menu",
-                "minimap",
-                "vote-tracker",
-                "hud-dynasty",
-                "hud-journal",
-            ]
-            .map(id);
             for b in &buttons[i + 1..] {
-                if street.contains(&a.id) && street.contains(&b.id) {
-                    continue;
-                }
                 let s = b.rect;
                 let w = r.max.x.min(s.max.x) - r.min.x.max(s.min.x);
                 let h = r.max.y.min(s.max.y) - r.min.y.max(s.min.y);
@@ -122,7 +119,18 @@ impl Player {
         self.shows(key)
     }
 
-    /// Presses a control that is in view, by finger or by keys.
+    /// The interact key, as the shell carries it out.
+    fn key_e(&mut self) {
+        self.game.tell(&mut self.ui);
+        let commands = self.ui.interact(&self.game.world);
+        assert!(!commands.is_empty(), "E does nothing on {:?}", self.ui.top());
+        for command in commands {
+            self.game.obey(&mut self.ui, command);
+        }
+        self.settle();
+    }
+
+    /// Presses a control that is in view, by finger, keys or mouse.
     fn activate(&mut self, key: &str) {
         let want = id(key);
         let hit = self
@@ -139,22 +147,25 @@ impl Player {
             self.game.world.now.hour()
         );
         let at = hit.rect.center();
-        if self.keys {
-            for _ in 0..80 {
-                if self.ui.focused() == Some(want) {
-                    break;
+        match self.how {
+            How::Keys => {
+                for _ in 0..80 {
+                    if self.ui.focused() == Some(want) {
+                        break;
+                    }
+                    self.frame(Vec::new(), vec![Nav::Down]);
                 }
-                self.frame(Vec::new(), vec![Nav::Down]);
+                assert_eq!(self.ui.focused(), Some(want), "keys cannot reach '{key}'");
+                self.frame(Vec::new(), vec![Nav::Confirm]);
             }
-            assert_eq!(self.ui.focused(), Some(want), "keys cannot reach '{key}'");
-            self.frame(Vec::new(), vec![Nav::Confirm]);
-        } else {
-            let touch = |phase| PointerEvent {
-                id: 1,
-                phase,
-                pos: at,
-            };
-            self.frame(vec![touch(Phase::Down), touch(Phase::Up)], Vec::new());
+            How::Touch | How::Mouse => {
+                let id = if self.how == How::Mouse { u64::MAX } else { 1 };
+                let event = |phase| PointerEvent { id, phase, pos: at };
+                if self.how == How::Mouse {
+                    self.frame(vec![event(Phase::Hover)], Vec::new());
+                }
+                self.frame(vec![event(Phase::Down), event(Phase::Up)], Vec::new());
+            }
         }
         self.settle();
     }
@@ -199,7 +210,8 @@ impl Player {
                 Screen::Pause => self.press("pause-resume"),
                 Screen::News => self.press("news-done"),
                 Screen::Confirm => self.press("confirm-no"),
-                Screen::Saves | Screen::Chronicle | Screen::Credits => self.press("leave"),
+                Screen::Journal => self.press("journal-close"),
+                Screen::Overview | Screen::Dynasty | Screen::Council | Screen::Estates => self.press("back"),
                 Screen::Heir => self.press("heir-go"),
                 Screen::Sitting => self.press("rise"),
                 _ => self.press("leave"),
@@ -208,20 +220,25 @@ impl Player {
         assert_eq!(self.ui.top(), Screen::Hud);
     }
 
+    /// From the street into one of the errands.
+    fn errand(&mut self, which: &str) {
+        self.home();
+        self.press("hud-errands");
+        self.press(&format!("errand-{which}"));
+    }
+
     fn travel(&mut self, spot: Spot) {
         if self.game.world.player_spot == spot {
             return;
         }
-        self.home();
-        self.press("hud-travel");
+        self.errand("travel");
         self.press(&format!("to-{}", spot.place().0));
         self.does(Action::Travel { to: spot });
         assert_eq!(self.game.world.player_spot, spot);
     }
 
     fn wait(&mut self, until: Time) {
-        self.home();
-        self.press("hud-wait");
+        self.errand("wait");
         self.does(Action::WaitUntil { at: until });
         assert_eq!(self.game.world.now, until);
         self.home();
@@ -243,8 +260,7 @@ impl Player {
     }
 
     fn speak_with(&mut self, who: PersonId) {
-        self.home();
-        self.press("hud-people");
+        self.errand("people");
         self.press(&format!("person-{}", who.0));
         assert_eq!(self.ui.top(), Screen::Dialogue);
     }
@@ -278,8 +294,7 @@ impl Player {
 
     fn collect(&mut self, holder: PersonId, object: ItemId) {
         self.talk_to(holder, Action::Obtain { item: object });
-        self.home();
-        self.press("hud-things");
+        self.errand("things");
         self.choose_thing(object);
         self.does(Action::Inspect { item: object });
     }
@@ -310,8 +325,7 @@ impl Player {
                     .is_ok()
                 })
                 .expect("the last choice is always open");
-            self.home();
-            self.press("hud-affairs");
+            self.errand("affairs");
             self.press("aff-waiting");
             self.does(Action::Decide { id: decision, option });
         }
@@ -321,8 +335,7 @@ impl Player {
     fn live_out(&mut self, prefer: u8) {
         for m in Milestone::ALL {
             if self.game.world.now < m.time() {
-                self.home();
-                self.press("hud-affairs");
+                self.errand("affairs");
                 self.press("aff-time");
                 self.does(Action::AdvanceTo { to: m });
             }
@@ -364,7 +377,7 @@ impl Player {
         self.home();
         self.frame(Vec::new(), vec![Nav::Back]);
         self.settle();
-        if !self.keys {
+        if self.how != How::Keys {
             // By finger the menu is opened from its button.
             self.press("pause-resume");
             self.press("hud-menu");
@@ -404,12 +417,12 @@ impl Player {
 
 #[test]
 fn by_touch_the_toll_is_proved_the_vote_won_and_the_bridge_returned() {
-    let mut p = Player::new(false);
+    let mut p = Player::new(How::Touch);
     p.press("title-new");
 
     // The letter refused, asked for again, taken and opened from the card.
     let letter = item::YSABEL_LETTER;
-    p.press("talk");
+    p.press("card-second");
     p.say(Action::DeclineOffer {
         item: letter,
         from: YSABEL,
@@ -429,8 +442,12 @@ fn by_touch_the_toll_is_proved_the_vote_won_and_the_bridge_returned() {
         "the answer offers the seal"
     );
     p.home();
-    p.does(Action::ReadItem { item: letter });
-    assert_eq!(p.ui.top(), Screen::Letter);
+    p.press("interact");
+    assert_eq!(
+        p.ui.top(),
+        Screen::Letter,
+        "the card breaks the seal and shows the words"
+    );
     p.does(Action::Travel {
         to: Spot::FerryLanding,
     });
@@ -473,8 +490,7 @@ fn by_touch_the_toll_is_proved_the_vote_won_and_the_bridge_returned() {
         (item::MASON_TALLY, item::GUILD_REGISTER),
         (item::MASON_TALLY, item::SEALED_ORDER),
     ] {
-        p.home();
-        p.press("hud-things");
+        p.errand("things");
         p.choose_thing(a);
         p.does(Action::Compare { a, b });
     }
@@ -515,8 +531,14 @@ fn by_touch_the_toll_is_proved_the_vote_won_and_the_bridge_returned() {
     p.travel(Spot::CouncilChamber);
     let open = p.game.world.vote_at.plus_minutes(-45);
     p.wait(open);
-    p.press("take-seat");
-    assert_eq!(p.ui.top(), Screen::Sitting);
+    p.press("interact");
+    assert_eq!(
+        p.ui.top(),
+        Screen::Sitting,
+        "{:?} {:?}",
+        p.ui.notice(),
+        p.game.world.session
+    );
     for step in [
         CouncilMove::Open,
         CouncilMove::Speak(Theme::Candour),
@@ -545,8 +567,7 @@ fn by_touch_the_toll_is_proved_the_vote_won_and_the_bridge_returned() {
     p.hugh_asks(FERRYMAN);
     p.hugh_asks(MASON);
     p.travel(Spot::Tollhouse);
-    p.home();
-    p.press("hud-affairs");
+    p.errand("affairs");
     p.press("aff-bridge");
     p.does(Action::SettleCharter {
         option: CharterOption::ReturnToCrown,
@@ -556,8 +577,16 @@ fn by_touch_the_toll_is_proved_the_vote_won_and_the_bridge_returned() {
 
 #[test]
 fn by_keys_the_vote_is_missed_a_rider_brings_it_and_the_long_opposition_ends() {
-    let mut p = Player::new(true);
+    let mut p = Player::new(How::Keys);
     p.press("title-new");
+    p.key_e();
+    assert_eq!(p.game.world.holder[&item::YSABEL_LETTER], EDRIC);
+    p.key_e();
+    assert_eq!(
+        p.ui.top(),
+        Screen::Letter,
+        "E breaks the seal and shows the words"
+    );
     p.morning();
     p.save_and_load();
     for _ in 0..2 {
@@ -565,7 +594,7 @@ fn by_keys_the_vote_is_missed_a_rider_brings_it_and_the_long_opposition_ends() {
     }
     // The 17th. Waiting past noon away from the chamber loses the vote, and is asked about first.
     p.later(3);
-    p.press("hud-wait");
+    p.errand("wait");
     let past = Action::WaitUntil {
         at: p.game.world.now.plus_minutes(180),
     };
@@ -585,11 +614,174 @@ fn by_keys_the_vote_is_missed_a_rider_brings_it_and_the_long_opposition_ends() {
     p.live_out(2);
     p.hugh_asks(PIERS);
     p.travel(Spot::Tollhouse);
-    p.home();
-    p.press("hud-affairs");
+    p.errand("affairs");
     p.press("aff-bridge");
     p.does(Action::SettleCharter {
         option: CharterOption::RenewToHolt,
     });
     p.finish(Ending::LongOpposition);
+}
+
+#[test]
+fn by_mouse_the_tolls_buy_the_vote_and_the_company_keeps_the_bridge() {
+    let mut p = Player::new(How::Mouse);
+    p.press("title-new");
+    p.travel(Spot::Guildhall);
+    let tolls = Term::RestoreTolls;
+    p.talk_to(
+        BERAN,
+        Action::Promise {
+            to: BERAN,
+            term: tolls,
+        },
+    );
+    p.morning();
+    p.morning();
+    p.later(3);
+    p.travel(Spot::Guildhall);
+    p.talk_to(
+        SIR_HUGH,
+        Action::Appoint {
+            to: SIR_HUGH,
+            office: Office::GuildMaster,
+        },
+    );
+    p.travel(Spot::Cathedral);
+    let chapel = Term::ChapelRepair {
+        gold: Money::gold(40),
+    };
+    p.talk_to(
+        OREN,
+        Action::Promise {
+            to: OREN,
+            term: chapel,
+        },
+    );
+    p.morning();
+    p.later(5);
+    p.home();
+    assert_eq!(p.game.world.warden, Some(EDRIC), "elected without being there");
+    p.travel(Spot::Tollhouse);
+    p.errand("affairs");
+    p.press("aff-bridge");
+    p.does(Action::EnactTolls { honest: false });
+    p.live_out(2);
+    p.hugh_asks(PIERS);
+    p.travel(Spot::Tollhouse);
+    p.errand("affairs");
+    p.press("aff-bridge");
+    p.does(Action::SettleCharter {
+        option: CharterOption::RenewToHolt,
+    });
+    p.finish(Ending::HoltCharter);
+}
+
+#[test]
+fn by_touch_the_family_wins_the_vote_and_the_heir_shares_the_bridge() {
+    let mut p = Player::new(How::Touch);
+    p.press("title-new");
+    p.travel(Spot::Keep);
+    p.talk_to(
+        ELINOR,
+        Action::Persuade {
+            who: ELINOR,
+            topic: Topic::Grain,
+        },
+    );
+    let reserve = Term::GrainReserve {
+        measures: 200,
+        gold: Money::gold(60),
+    };
+    p.talk_to(
+        MAUD,
+        Action::Promise {
+            to: MAUD,
+            term: reserve,
+        },
+    );
+    p.travel(Spot::GrainStores);
+    p.errand("affairs");
+    p.press("aff-promises");
+    p.does(Action::Endow {
+        what: Pledge::GrainReserve,
+    });
+    p.morning();
+    p.morning();
+    p.later(3);
+    p.travel(Spot::Guildhall);
+    p.talk_to(
+        SIR_HUGH,
+        Action::Appoint {
+            to: SIR_HUGH,
+            office: Office::GuildMaster,
+        },
+    );
+    p.travel(Spot::Cathedral);
+    let chapel = Term::ChapelRepair {
+        gold: Money::gold(40),
+    };
+    p.talk_to(
+        OREN,
+        Action::Promise {
+            to: OREN,
+            term: chapel,
+        },
+    );
+    p.morning();
+    p.travel(Spot::CouncilChamber);
+    let open = p.game.world.vote_at.plus_minutes(-45);
+    p.wait(open);
+    p.press("interact");
+    assert_eq!(
+        p.ui.top(),
+        Screen::Sitting,
+        "{:?} {:?}",
+        p.ui.notice(),
+        p.game.world.session
+    );
+    for step in [
+        CouncilMove::Open,
+        CouncilMove::Speak(Theme::Grain),
+        CouncilMove::Answer(Answer::Admit),
+        CouncilMove::Rest,
+    ] {
+        p.does(Action::Council { step });
+    }
+    while p.game.world.session.is_some() {
+        p.does(Action::Council {
+            step: CouncilMove::Call,
+        });
+    }
+    assert_eq!(p.game.world.warden, Some(EDRIC));
+    p.press("rise");
+    p.live_out(1);
+
+    // The house is Hugh's on every page.
+    p.press("hud-dynasty");
+    for tab in ["Overview", "Council", "Estates", "Dynasty"] {
+        p.press(&format!("tab-{tab}"));
+    }
+    p.press("back");
+    p.home();
+    p.press("hud-journal");
+    p.press("journal-close");
+
+    p.hugh_asks(PIERS);
+    p.hugh_asks(CLERK);
+    p.travel(Spot::Tollhouse);
+    p.morning();
+    p.later(2);
+    p.errand("affairs");
+    p.press("aff-bridge");
+    p.does(Action::Negotiate {
+        option: CharterOption::SharedLease,
+    });
+    if p.ui.top() != Screen::Affairs {
+        p.errand("affairs");
+        p.press("aff-bridge");
+    }
+    p.does(Action::SettleCharter {
+        option: CharterOption::SharedLease,
+    });
+    p.finish(Ending::SharedBridge);
 }

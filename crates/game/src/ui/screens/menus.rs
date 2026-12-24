@@ -6,6 +6,7 @@ use super::super::text::{Align, Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx, Icon};
 use super::super::{Edit, Layout, Screen, StartKind, Tap, UiCommand};
+use crate::store::SlotState;
 use glam::Vec2;
 
 pub fn title(cx: &mut Cx<'_>) {
@@ -28,6 +29,11 @@ pub fn title(cx: &mut Cx<'_>) {
     ] {
         ornament::corner_foliage(cx.list, corner + dir * 6.0, dir, full.h() * 0.22);
     }
+    let saved = cx
+        .sel
+        .saves
+        .iter()
+        .any(|s| matches!(s.state, SlotState::Saved { .. }));
     let mut items: Vec<(&str, &str, Btn<'_>)> = vec![
         (
             "title-new",
@@ -37,7 +43,11 @@ pub fn title(cx: &mut Cx<'_>) {
         (
             "title-continue",
             "Continue",
-            Btn::tap(Tap::Cmd(UiCommand::Start(StartKind::Continue))),
+            if saved {
+                Btn::tap(Tap::Cmd(UiCommand::Start(StartKind::Continue)))
+            } else {
+                Btn::tap(Tap::None).disabled("There is no saved game yet.")
+            },
         ),
         (
             "title-load",
@@ -54,11 +64,7 @@ pub fn title(cx: &mut Cx<'_>) {
             "Controls",
             Btn::tap(Tap::Push(Screen::Controls)),
         ),
-        (
-            "title-credits",
-            "Credits",
-            Btn::tap(Tap::None).disabled("The credits are not written yet."),
-        ),
+        ("title-credits", "Credits", Btn::tap(Tap::Push(Screen::Credits))),
         ("title-quit", "Quit", Btn::tap(Tap::Cmd(UiCommand::Quit))),
     ];
     // A web page cannot close itself.
@@ -101,6 +107,12 @@ fn masthead(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     let tw = cx.text.measure("Blood & Birthright", &title, None).x.min(r.w());
     let th = title.size * 1.25;
     let y = r.min.y + if phone { 8.0 } else { 26.0 };
+    // A dark board behind, so that the name reads against a bright sky.
+    let motto_h = cx.t(if phone { 16.0 } else { 21.0 }) * 1.3;
+    let half = tw * 0.5 + shield.x + 40.0;
+    let board = Rect::new(mid - half, y - 4.0, half * 2.0, th + motto_h + 14.0);
+    cx.list.rect(board, theme::PANEL_LO.alpha(0.82));
+    ornament::gold_frame(cx.list, board, 9.0, theme::GOLD);
     for side in [-1.0f32, 1.0] {
         let c = Vec2::new(mid + side * (tw * 0.5 + shield.x * 0.5 + 22.0), y + th * 0.75);
         ornament::heron_shield(
@@ -126,10 +138,10 @@ fn masthead(cx: &mut Cx<'_>, r: Rect, phone: bool) {
 pub fn pause(cx: &mut Cx<'_>) {
     let phone = cx.layout == Layout::Phone;
     let full = Rect::new(0.0, 0.0, cx.size.x, cx.size.y);
-    let w = if phone { 300.0 } else { 360.0 };
+    let w = if phone { 250.0 } else { 280.0 };
     let bh = if phone { 48.0 } else { 52.0 };
-    let h = 60.0 + 5.0 * (bh + 8.0);
-    let r = full.centered(w + 32.0, h);
+    let h = 60.0 + 4.0 * (bh + 8.0);
+    let r = full.centered(w * 2.0 + 40.0, h);
     cx.panel(r);
     cx.title(
         Rect::new(r.min.x, r.min.y + 12.0, r.w(), 34.0),
@@ -137,42 +149,52 @@ pub fn pause(cx: &mut Cx<'_>) {
         26.0,
         Face::Bold,
     );
-    let mut y = r.min.y + 56.0;
-    let bx = r.center().x - w * 0.5;
-    cx.button(
-        "pause-resume",
-        Rect::new(bx, y, w, bh),
-        "Resume",
-        Btn::tap(Tap::Cmd(UiCommand::Resume)).primary(),
-    );
-    y += bh + 8.0;
-    cx.button(
-        "pause-journal",
-        Rect::new(bx, y, w, bh),
-        "Journal",
-        Btn::tap(Tap::Push(Screen::Journal)).icon(Icon::Book),
-    );
-    y += bh + 8.0;
-    cx.button(
-        "pause-settings",
-        Rect::new(bx, y, w, bh),
-        "Settings",
-        Btn::tap(Tap::Push(Screen::Settings)),
-    );
-    y += bh + 8.0;
-    cx.button(
-        "pause-controls",
-        Rect::new(bx, y, w, bh),
-        "Controls",
-        Btn::tap(Tap::Push(Screen::Controls)),
-    );
-    y += bh + 8.0;
-    cx.button(
-        "pause-title",
-        Rect::new(bx, y, w, bh),
-        "Quit to title",
-        Btn::tap(Tap::Cmd(UiCommand::ToTitle)),
-    );
+    let save = Btn::tap(Tap::Saves(true));
+    let save = if cx.world.ending.is_some() {
+        save.disabled("The story is told.")
+    } else {
+        save
+    };
+    let items: [(&str, &str, Btn<'_>); 7] = [
+        (
+            "pause-resume",
+            "Resume",
+            Btn::tap(Tap::Cmd(UiCommand::Resume)).primary(),
+        ),
+        (
+            "pause-journal",
+            "Journal",
+            Btn::tap(Tap::Push(Screen::Journal)).icon(Icon::Book),
+        ),
+        ("pause-save", "Save game", save),
+        ("pause-load", "Load game", Btn::tap(Tap::Saves(false))),
+        (
+            "pause-settings",
+            "Settings",
+            Btn::tap(Tap::Push(Screen::Settings)),
+        ),
+        (
+            "pause-controls",
+            "Controls",
+            Btn::tap(Tap::Push(Screen::Controls)),
+        ),
+        (
+            "pause-title",
+            "Quit to title",
+            Btn::tap(Tap::Cmd(UiCommand::ToTitle)),
+        ),
+    ];
+    let x0 = r.center().x - w - 4.0;
+    for (i, (key, label, b)) in items.into_iter().enumerate() {
+        // The last stands alone, across both columns.
+        let at = if i == 6 {
+            Rect::new(x0, r.min.y + 56.0 + 3.0 * (bh + 8.0), w * 2.0 + 8.0, bh)
+        } else {
+            let x = x0 + (i % 2) as f32 * (w + 8.0);
+            Rect::new(x, r.min.y + 56.0 + (i / 2) as f32 * (bh + 8.0), w, bh)
+        };
+        cx.button(key, at, label, b);
+    }
     cx.notice_line(full);
 }
 

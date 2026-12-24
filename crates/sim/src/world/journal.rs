@@ -48,6 +48,32 @@ fn claim_text(claim: Claim) -> &'static str {
     }
 }
 
+/// "1 vote", "4 votes", "no vote".
+fn votes(n: usize) -> String {
+    match n {
+        0 => "no vote".into(),
+        1 => "1 vote".into(),
+        n => format!("{n} votes"),
+    }
+}
+
+/// A name in the middle of a sentence: "the ferryman", "Lady Ysabel".
+fn within(name: &str) -> String {
+    match name.strip_prefix("The ") {
+        Some(rest) => format!("the {rest}"),
+        None => name.to_string(),
+    }
+}
+
+/// "a", "a and b", "a, b and c".
+fn listed(parts: &[&str]) -> String {
+    match parts {
+        [] => String::new(),
+        [one] => (*one).to_string(),
+        [head @ .., last] => format!("{} and {last}", head.join(", ")),
+    }
+}
+
 pub(crate) fn candidate_text(c: Candidate) -> &'static str {
     match c {
         Candidate::Edric => "Edric",
@@ -189,14 +215,18 @@ impl World {
             Obtained { item, from, fee, .. } => format!(
                 "Had {} from {}{}.",
                 item_name(*item),
-                self.name(*from),
+                within(self.name(*from)),
                 if fee.0 > 0 {
                     format!(", for {} gold", fee.whole_gold())
                 } else {
                     String::new()
                 }
             ),
-            Inspected { item, fact, .. } => format!("Read {}: {}.", item_name(*item), fact_text(*fact)),
+            Inspected { item, fact, .. } => format!(
+                "Read {}: {}.",
+                item_name(*item),
+                fact_text(*fact).trim_end_matches('.')
+            ),
             Compared { a, b, link, .. } => match link {
                 Some(link) => format!(
                     "Set {} beside {}: {}.",
@@ -324,11 +354,15 @@ impl World {
                 elected, edric, rolf, ..
             } => match elected {
                 Some(c) => format!(
-                    "The council gave {edric} votes to Edric and {rolf} to Rolf. {} is Warden.",
+                    "The council gave {} to Edric and {} to Rolf. {} is Warden.",
+                    votes(*edric),
+                    votes(*rolf),
                     candidate_text(*c)
                 ),
                 None => format!(
-                    "The council gave {edric} votes to Edric and {rolf} to Rolf. Neither has four; it adjourns a week."
+                    "The council gave {} to Edric and {} to Rolf. Neither has four; it adjourns a week.",
+                    votes(*edric),
+                    votes(*rolf)
                 ),
             },
             MindChanged { who, to, because } => {
@@ -407,14 +441,31 @@ impl World {
         }
     }
 
-    /// The Journal of one person: every event they know of, oldest first.
+    /// The Journal of one person: every event they know of, oldest first. What one heir receives at one
+    /// time is one entry.
     pub fn journal(&self, who: PersonId) -> Vec<JournalEntry> {
-        self.known_to(who)
-            .map(|e| JournalEntry {
+        let mut out: Vec<JournalEntry> = Vec::new();
+        let mut inherited: Vec<&str> = Vec::new();
+        let mut events = self.known_to(who).peekable();
+        while let Some(e) = events.next() {
+            let mut text = self.describe(e);
+            if let EventKind::Inherited { to, what, .. } = &e.kind {
+                inherited.push(inheritance_text(*what));
+                let more = events.peek().is_some_and(|n| {
+                    n.at == e.at && matches!(&n.kind, EventKind::Inherited { to: t, .. } if t == to)
+                });
+                if more {
+                    continue;
+                }
+                text = format!("{} inherited {}.", self.name(*to), listed(&inherited));
+                inherited.clear();
+            }
+            out.push(JournalEntry {
                 at: e.at,
-                text: self.describe(e),
+                text,
                 event: e.id,
-            })
-            .collect()
+            });
+        }
+        out
     }
 }

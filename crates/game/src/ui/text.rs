@@ -18,6 +18,8 @@ pub struct Atlas {
     pub pixels: Vec<u8>,
     /// Set when pixels changed since the renderer last uploaded them.
     pub dirty: bool,
+    /// A glyph found no room. The interface then starts the atlas afresh and draws the frame again.
+    pub full: bool,
     cx: u32,
     cy: u32,
     row: u32,
@@ -40,6 +42,7 @@ impl Atlas {
             size,
             pixels: vec![0; (size * size * 4) as usize],
             dirty: true,
+            full: false,
             cx: 0,
             cy: 0,
             row: 0,
@@ -69,6 +72,7 @@ impl Atlas {
             self.row = 0;
         }
         if self.cy + h + 1 > self.size {
+            self.full = true;
             return None;
         }
         let at = (self.cx, self.cy);
@@ -201,7 +205,7 @@ impl TextSystem {
         TextSystem {
             fonts: FontSystem::new_with_locale_and_db("en-GB".into(), db),
             swash: SwashCache::new(),
-            atlas: Atlas::new(1024),
+            atlas: Atlas::new(2048),
             px_per_dp: 1.0,
         }
     }

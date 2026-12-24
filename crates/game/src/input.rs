@@ -29,6 +29,9 @@ pub struct Pointer {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Command {
     Interact,
+    /// The card's second choice.
+    Second,
+    Errands,
     Management,
     Journal,
     Map,
@@ -98,6 +101,8 @@ impl Input {
         self.held.insert(code);
         let command = match code {
             KeyCode::KeyE => Command::Interact,
+            KeyCode::KeyF => Command::Second,
+            KeyCode::KeyQ => Command::Errands,
             KeyCode::Tab => Command::Management,
             KeyCode::KeyJ => Command::Journal,
             KeyCode::KeyM => Command::Map,

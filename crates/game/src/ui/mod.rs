@@ -5,6 +5,7 @@
 //!
 //! Input is applied against the hit regions of the previous frame, so a control is always the
 //! one that was drawn under the finger. A press that moves past the slop never activates a control.
+pub mod cards;
 pub mod data;
 pub mod draw;
 pub mod gpu;
@@ -119,6 +120,8 @@ pub enum Nav {
     Journal,
     /// M: the estate map.
     Map,
+    /// Opens or closes the errands.
+    Errands,
 }
 
 /// Input of one frame.
@@ -246,7 +249,6 @@ pub enum Screen {
     Confirm,
     /// Decisions, promises, the bridge and the passing of time.
     Affairs,
-    Chronicle,
     /// A rider's news.
     News,
     /// The house passes to Hugh.
@@ -254,6 +256,8 @@ pub enum Screen {
     Ending,
     Credits,
     Saves,
+    /// The errands of the street: people, travel, waiting, things and the house's affairs.
+    Errands,
 }
 
 impl Screen {
@@ -367,8 +371,10 @@ pub struct Selection {
     /// Writing a save rather than reading one.
     pub saving: bool,
     pub letter_later: bool,
-    /// What has just changed, oldest first.
+    /// What has just changed, the weightiest first.
     pub news: Vec<String>,
+    /// How strongly the street still shows it.
+    pub news_alpha: f32,
     /// The rider's news being shown.
     pub rider: Option<EventId>,
 }
@@ -393,6 +399,7 @@ impl Default for Selection {
             saving: false,
             letter_later: false,
             news: Vec::new(),
+            news_alpha: 0.0,
             rider: None,
         }
     }
@@ -452,6 +459,9 @@ pub struct Ui {
     pub heading: f32,
     /// The player's feet in the opening set's metres (x, z), for the minimap arrow. Set by the shell.
     pub position: Option<Vec2>,
+    /// Where the head and the chest of the person on the street's card are on screen, in dp, or `None` if
+    /// they are not in the picture. Set by the shell, which has the camera.
+    pub person_at: Option<[Vec2; 2]>,
     stack: Vec<Screen>,
     pub settings: Settings,
     pub sel: Selection,
@@ -483,7 +493,7 @@ struct Watch {
 }
 
 /// How long the news stays on screen, in seconds.
-const NEWS_SECONDS: f32 = 14.0;
+const NEWS_SECONDS: f32 = 9.0;
 
 impl Default for Ui {
     fn default() -> Self {
@@ -498,6 +508,7 @@ impl Ui {
             reach: None,
             heading: -0.436,
             position: None,
+            person_at: None,
             stack: vec![Screen::Title],
             settings: Settings::default(),
             sel: Selection::default(),
@@ -547,20 +558,26 @@ impl Ui {
         self.top() == Screen::Hud
     }
 
-    /// What the interact key does now: the same as tapping the card. Taking is a command for the shell;
-    /// speaking opens the conversation here.
-    pub fn interact(&mut self, world: &World) -> Option<UiCommand> {
-        let from = self.reach.filter(|_| self.on_street())?;
-        let offered = world
-            .offers
-            .iter()
-            .find(|(i, to)| **to == world.player && world.holder.get(i) == Some(&from));
-        if let Some((item, _)) = offered {
-            return Some(screens::hud::take(*item, from));
-        }
+    /// What the interact key does now: the first thing on the street's card.
+    pub fn interact(&mut self, world: &World) -> Vec<UiCommand> {
+        self.card_act(world, 0)
+    }
+
+    /// The card's second choice, for its own key.
+    pub fn interact_second(&mut self, world: &World) -> Vec<UiCommand> {
+        self.card_act(world, 1)
+    }
+
+    fn card_act(&mut self, world: &World, n: usize) -> Vec<UiCommand> {
         let mut commands = Vec::new();
-        self.apply_tap(Tap::Talk(from), &mut commands);
-        Some(UiCommand::Approach(from))
+        if !self.on_street() {
+            return commands;
+        }
+        let card = cards::card(world, self.reach, self.sel.letter_later);
+        if let Some(act) = card.and_then(|c| c.acts.into_iter().nth(n)) {
+            self.apply_tap(act.tap, &mut commands);
+        }
+        commands
     }
 
     /// The control that keyboard focus is on.
@@ -614,36 +631,52 @@ impl Ui {
         }
 
         let size = vp.size_dp();
-        let mut list = DrawList::new(vp.px_per_dp, self.text.atlas.white_uv());
-        let hover_id = self.hover.and_then(|p| self.hit_at(p).map(|h| h.id));
-        let pressed = self.pointers.pressed_id();
-        let hits = {
-            let mut cx = Cx {
-                list: &mut list,
-                text: &mut self.text,
-                world,
-                layout: self.layout,
-                size,
-                safe: vp.safe,
-                text_scale: input.text_scale.max(0.5),
-                hits: Vec::new(),
-                focus: self.focus,
-                hover: hover_id,
-                pressed,
-                sel: &self.sel,
-                settings: &self.settings,
-                views: &self.views,
-                portraits: &self.portraits,
-                notice: self.notice.as_ref().map(|(s, _)| s.as_str()),
-                device: input.device,
-                time: self.time,
-                stack: &self.stack,
-                reach: self.reach,
-                heading: self.heading,
-                position: self.position,
+        // Sizes met over a long session fill the glyph atlas in the end. It then starts afresh and the
+        // frame is drawn again, so that no letter is ever missing.
+        let mut redrawn = false;
+        let (list, hits) = loop {
+            let mut list = DrawList::new(vp.px_per_dp, self.text.atlas.white_uv());
+            let hover_id = self.hover.and_then(|p| self.hit_at(p).map(|h| h.id));
+            let pressed = self.pointers.pressed_id();
+            let hits = {
+                let mut cx = Cx {
+                    list: &mut list,
+                    text: &mut self.text,
+                    world,
+                    layout: self.layout,
+                    size,
+                    safe: vp.safe,
+                    text_scale: input.text_scale.max(0.5),
+                    hits: Vec::new(),
+                    focus: self.focus,
+                    hover: hover_id,
+                    pressed,
+                    sel: &self.sel,
+                    settings: &self.settings,
+                    views: &self.views,
+                    portraits: &self.portraits,
+                    notice: self.notice.as_ref().map(|(s, _)| s.as_str()),
+                    device: input.device,
+                    time: self.time,
+                    stack: &self.stack,
+                    reach: self.reach,
+                    heading: self.heading,
+                    position: self.position,
+                    person_at: self.person_at,
+                };
+                screens::draw(&mut cx);
+                std::mem::take(&mut cx.hits)
             };
-            screens::draw(&mut cx);
-            std::mem::take(&mut cx.hits)
+            let fresh = self.text.atlas.full;
+            if fresh {
+                let side = self.text.atlas.size;
+                self.text.atlas = Atlas::new(side);
+                if !redrawn {
+                    redrawn = true;
+                    continue;
+                }
+            }
+            break (list, hits);
         };
         self.hits = hits;
         if let Some(f) = self.focus {
@@ -668,12 +701,11 @@ impl Ui {
         if w.age > NEWS_SECONDS {
             self.sel.news.clear();
         }
+        self.sel.news_alpha = ((NEWS_SECONDS - w.age) / 2.0).clamp(0.0, 1.0);
         let player = world.player;
         w.events.resize(world.history.len(), false);
         let mut fresh_news = Vec::new();
         let mut rider = None;
-        // A cause is given once, however many things followed from it.
-        let mut explained = Vec::new();
         for (i, e) in world.history.iter().enumerate() {
             if w.events[i] || !e.known_by.contains(&player) {
                 continue;
@@ -683,53 +715,25 @@ impl Ui {
                 continue;
             }
             match &e.kind {
-                EventKind::Travelled { .. }
-                | EventKind::Waited { .. }
-                | EventKind::Talked { .. }
-                | EventKind::SessionOpened { .. }
-                | EventKind::Spoke { .. }
-                | EventKind::Answered { .. }
-                | EventKind::Addressed { .. }
-                | EventKind::VoteCast { .. }
-                | EventKind::Census { .. } => {}
-                // The letter has a page of its own.
-                EventKind::LetterRead { .. } => {}
                 EventKind::MessengerArrived { from, about }
                     if *from == bb_sim::ids::person::HERALD && !about.is_empty() =>
                 {
                     rider = Some(e.id);
                 }
-                _ => {
-                    let mut line = world.describe(e);
-                    let because = e
-                        .causes
-                        .iter()
-                        .filter_map(|c| world.history.get(c.0 as usize))
-                        .find(|c| c.known_by.contains(&player) && !explained.contains(&c.id))
-                        .filter(|c| {
-                            !matches!(c.kind, EventKind::Talked { .. } | EventKind::LetterRead { .. })
-                        });
-                    if let Some(c) = because
-                        && !matches!(e.kind, EventKind::MindChanged { .. })
-                    {
-                        explained.push(c.id);
-                        let why = world.describe(c);
-                        if why != line {
-                            line = format!("{line} Because: {why}");
-                        }
-                    }
-                    fresh_news.push(line);
-                }
+                _ => fresh_news.extend(screens::words::news_line(world, e)),
             }
         }
         if !w.fresh {
             let gold = world.treasury.whole_gold() - w.treasury;
-            if gold != 0 {
-                fresh_news.push(format!("Treasury {gold:+} gold."));
+            if gold > 0 {
+                fresh_news.push(format!("The treasury gained {gold} gold."));
+            } else if gold < 0 {
+                fresh_news.push(format!("The treasury is {} gold the poorer.", -gold));
             }
             let influence = world.influence - w.influence;
             if influence != 0 {
-                fresh_news.push(format!("Influence {influence:+}."));
+                let way = if influence > 0 { "gained" } else { "spent" };
+                fresh_news.push(format!("You {way} {} influence.", influence.abs()));
             }
         }
         let inherited = !w.fresh && w.player.is_some_and(|p| p != player);
@@ -743,6 +747,7 @@ impl Ui {
         if !fresh_news.is_empty() {
             w.age = 0.0;
             self.sel.news = fresh_news;
+            self.sel.news_alpha = 1.0;
         }
 
         if let Some(event) = rider {
@@ -872,6 +877,13 @@ impl Ui {
             }
             Nav::Tab => self.toggle_screen(Screen::Dynasty),
             Nav::Journal => self.toggle_screen(Screen::Journal),
+            Nav::Errands => {
+                if self.top() == Screen::Errands {
+                    self.stack.pop();
+                } else if self.top() == Screen::Hud {
+                    self.stack.push(Screen::Errands);
+                }
+            }
             Nav::Map => self.toggle_screen(Screen::Estates),
         }
     }

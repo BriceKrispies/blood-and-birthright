@@ -40,8 +40,19 @@ pub const HOLDINGS: [PlaceId; 5] = [
     place::OAKWOOD,
 ];
 
-/// The role a person holds, as the references show it.
-pub fn role(p: PersonId) -> &'static str {
+/// The role a person holds, seen by whoever now heads the house.
+pub fn role(p: PersonId, player: PersonId) -> &'static str {
+    if player == HUGH_VALE {
+        match p {
+            x if x == HUGH_VALE => return "Head of House Vale",
+            x if x == EDRIC => return "Your late father",
+            x if x == ELINOR => return "Your mother",
+            x if x == YSABEL => return "Your aunt",
+            x if x == MAUD => return "Your grandmother",
+            x if x == ALDREN => return "Your grandfather",
+            _ => {}
+        }
+    }
     match p {
         x if x == EDRIC => "Head of House Vale",
         x if x == YSABEL => "Sister",

@@ -6,9 +6,13 @@ use super::super::ornament;
 use super::super::text::{Align, Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx, Icon};
-use super::super::{Layout, Tap};
-use super::common;
-use bb_sim::ids::{item, person::BERAN, place};
+use super::super::{Layout, Screen, Tap};
+use super::{affairs, common, wait};
+use bb_sim::ids::{
+    item,
+    person::{BERAN, HUGH_VALE},
+    place,
+};
 use bb_sim::{EventKind, PlaceId};
 use glam::Vec2;
 
@@ -754,15 +758,17 @@ fn compass_rose(l: &mut DrawList, r: Vec2) {
 /// Labels and targets in screen space, so names stay sharp and readable at every zoom.
 fn overlays(cx: &mut Cx<'_>, origin: Vec2, k: f32, map_r: Rect) {
     let phone = cx.layout == Layout::Phone;
-    for pl in data::HOLDINGS {
+    let pin = |pl| {
         let v = data::place_at(pl);
         let c = origin + at(v.x, v.y) * k;
-        cx.hit(
-            &format!("place-{}", pl.0),
-            Rect::new(c.x - 30.0, c.y - 30.0, 60.0, 60.0),
-            Tap::Place(pl),
-            true,
-        );
+        (c, Rect::new(c.x - 30.0, c.y - 30.0, 60.0, 60.0))
+    };
+    // What a name must keep clear of: every pin, the zoom buttons and the names already set.
+    let mut taken: Vec<Rect> = data::HOLDINGS.into_iter().map(|pl| pin(pl).1).collect();
+    taken.push(Rect::new(map_r.max.x - 50.0, map_r.max.y - 102.0, 48.0, 100.0));
+    for pl in data::HOLDINGS {
+        let (c, target) = pin(pl);
+        cx.hit(&format!("place-{}", pl.0), target, Tap::Place(pl), true);
         let selected = cx.sel.place == Some(pl);
         let name = data::place_name(pl);
         let st = TextStyle::new(
@@ -773,19 +779,43 @@ fn overlays(cx: &mut Cx<'_>, origin: Vec2, k: f32, map_r: Rect) {
         .align(Align::Center);
         let w = cx.text.measure(name, &st, None).x + 26.0;
         let h = st.size * 1.55;
-        // Kept whole inside the frame.
-        let x = (c.x - w * 0.5).clamp(map_r.min.x + 8.0, (map_r.max.x - w - 8.0).max(map_r.min.x + 8.0));
-        let y = (c.y + 52.0 * k.max(0.4)).min(map_r.max.y - h - 4.0);
-        let lr = Rect::new(x, y, w, h);
+        let pad = ((48.0 - h) * 0.5).max(0.0);
+        let tall = h + pad * 2.0;
+        // Below the pin if there is room, else above or beside it; kept whole inside the frame.
+        let place = |x: f32, y: f32| {
+            let x = x.clamp(map_r.min.x + 8.0, (map_r.max.x - w - 8.0).max(map_r.min.x + 8.0));
+            let y = y.clamp(
+                map_r.min.y + 2.0,
+                (map_r.max.y - tall - 2.0).max(map_r.min.y + 2.0),
+            );
+            Rect::new(x, y, w, tall)
+        };
+        let under = (52.0 * k.max(0.4)).max(31.0 + pad) - pad;
+        let choices = [
+            place(c.x - w * 0.5, c.y + under),
+            place(c.x - w * 0.5, c.y - 31.0 - tall),
+            place(c.x + 31.0, c.y - tall * 0.5),
+            place(c.x - 31.0 - w, c.y - tall * 0.5),
+            place(c.x - w * 0.5, c.y + under + tall),
+            place(c.x - w * 0.5, c.y - 31.0 - tall * 2.0),
+        ];
+        let clear = |r: &Rect| {
+            taken.iter().all(|t| {
+                r.max.x.min(t.max.x) - r.min.x.max(t.min.x) <= 1.0
+                    || r.max.y.min(t.max.y) - r.min.y.max(t.min.y) <= 1.0
+            })
+        };
+        // With no clear place the name is only drawn, and its pin stays the thing to press.
+        let found = choices.into_iter().find(clear);
+        let padded = found.unwrap_or(choices[0]);
+        taken.extend(found);
+        let lr = Rect::new(padded.min.x, padded.min.y + pad, w, h);
         let fill = if selected { theme::PLAQUE_HI } else { theme::PANEL };
         ornament::pointed_plaque(cx.list, lr, fill, theme::GOLD_LIGHT);
         cx.label(lr, name, st);
-        cx.hit(
-            &format!("label-{}", pl.0),
-            lr.inset(-((48.0 - h) * 0.5).max(0.0)),
-            Tap::Place(pl),
-            true,
-        );
+        if found.is_some() {
+            cx.hit(&format!("label-{}", pl.0), padded, Tap::Place(pl), true);
+        }
         if pl == place::HERON_BRIDGE && !cx.world.tolls_active {
             let s = Vec2::new(lr.max.x + 4.0, lr.min.y);
             ornament::wax_seal(cx.list, s, 10.0, theme::SEAL_RED, ornament::Sym::Cross);
@@ -953,32 +983,25 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     let x = r.min.x + if phone { 0.0 } else { 8.0 };
     let w = r.w() - if phone { 0.0 } else { 16.0 };
     let mut by = b1;
+    // Both open the page where the choice is made and each refusal says why.
     if bridge {
-        let label = if cx.world.tolls_active {
-            "River tolls"
-        } else {
-            "Restore river tolls"
-        };
+        let heir = cx.world.player == HUGH_VALE;
+        let label = if heir { "The bridge claim" } else { "River tolls" };
+        let tap = Tap::Seq(vec![Tap::Push(Screen::Affairs), Tap::Section(affairs::BRIDGE)]);
         cx.button(
             "est-tolls",
             Rect::new(x, by, w, bh),
             label,
-            Btn::tap(Tap::None)
-                .icon(Icon::Coin)
-                .disabled("The tolls cannot be ordered from this screen yet."),
+            Btn::tap(tap).icon(Icon::Coin),
         );
         by += bh + 4.0;
     }
+    let section = wait::section_of(pl);
+    let travel = Tap::Seq(vec![Tap::Push(Screen::Travel), Tap::Section(section)]);
     cx.button(
         "est-travel",
         Rect::new(x, by, w, bh),
-        if bridge {
-            "Travel to bridge"
-        } else {
-            "Travel there"
-        },
-        Btn::tap(Tap::None)
-            .icon(Icon::Pin)
-            .disabled("Travel cannot be started from this screen yet."),
+        "Travel there",
+        Btn::tap(travel).icon(Icon::Pin),
     );
 }

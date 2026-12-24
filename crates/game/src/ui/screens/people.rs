@@ -114,12 +114,14 @@ pub fn in_reach(w: &World, at: Vec3, facing: Vec3) -> Option<PersonId> {
         .map(|(_, who)| who)
 }
 
-/// Where the player steps to in order to face someone at their spot.
+/// Where the player steps to in order to speak with someone at their spot.
 pub fn beside(w: &World, who: PersonId) -> Option<Vec3> {
     standing(w)
         .into_iter()
         .find(|s| s.who == who && s.spot == w.player_spot)
-        .map(|s| s.at + Vec3::new(0.0, 0.0, 1.2))
+        // As the opening frames Ysabel: a step back and to their left, so that they stand clear of the
+        // player's own back.
+        .map(|s| s.at - slot(0))
 }
 
 /// The tap that walks up to someone and speaks.
@@ -139,7 +141,7 @@ pub fn usually(w: &World, who: PersonId) -> Spot {
 /// The list of people: those here, and where the others are usually found.
 pub fn draw(cx: &mut Cx<'_>) {
     let w = cx.world;
-    let title = format!("People | {}", w.player_spot.name());
+    let title = format!("People \u{b7} {}", w.player_spot.name());
     let body = kit::frame(cx, &title, Some(("Leave", Tap::Home)));
     let elsewhere = cx.sel.section == 1;
     let half = (body.w() - 6.0) * 0.5;

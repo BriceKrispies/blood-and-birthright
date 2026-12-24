@@ -1,5 +1,6 @@
 //! The house's business: what waits for an answer, what has been promised, the passing of time, the bridge and
 //! the family.
+use super::super::Layout;
 use super::super::Tap;
 use super::super::draw::Rect;
 use super::super::text::{Face, TextStyle};
@@ -50,6 +51,13 @@ fn lead_and(cx: &mut Cx<'_>, r: Rect, lead: &[String], share: f32, opts: Vec<Opt
     if opts.is_empty() {
         return kit::text(cx, r, lead, theme::INK);
     }
+    // A phone is too short to stack them: the text goes to the left and the choices to the right.
+    if cx.layout == Layout::Phone {
+        let (left, right) = r.split_left(r.w() * 0.46);
+        let right = Rect::new(right.min.x + 10.0, right.min.y, right.w() - 10.0, right.h());
+        kit::text(cx, left, lead, theme::INK);
+        return kit::options(cx, right, opts, 1);
+    }
     let tall = (r.h() * share).max(48.0);
     kit::text(cx, Rect::new(r.min.x, r.min.y, r.w(), tall), lead, theme::INK);
     let list = Rect::new(r.min.x, r.min.y + tall + 6.0, r.w(), r.h() - tall - 6.0);
@@ -84,18 +92,11 @@ fn waiting(cx: &mut Cx<'_>, r: Rect) {
             Tap::Pick((pick + 1) % open.len()),
         ));
     }
-    // The matter and the way there on the left, the answers on the right.
+    // The matter on the left; on the right the way there first, then the answers.
     let (left, right) = r.split_left(r.w() * 0.46);
     let right = Rect::new(right.min.x + 10.0, right.min.y, right.w() - 10.0, right.h());
-    let foot = if way.is_empty() { 0.0 } else { 58.0 };
-    let words = Rect::new(left.min.x, left.min.y, left.w(), left.h() - foot);
-    kit::text(cx, words, &lead, theme::INK);
-    if !way.is_empty() {
-        let columns = way.len();
-        let at = Rect::new(left.min.x, left.max.y - 52.0, left.w(), 52.0);
-        kit::options(cx, at, way, columns);
-    }
-    let mut opts = Vec::new();
+    kit::text(cx, left, &lead, theme::INK);
+    let mut opts = way;
     for (n, c) in d.choices.iter().enumerate() {
         let action = Action::Decide { id, option: n as u8 };
         let mut o = kit::act(cx, c.label.clone(), action);

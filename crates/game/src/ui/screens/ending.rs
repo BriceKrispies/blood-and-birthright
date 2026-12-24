@@ -1,10 +1,11 @@
-//! The pages that are read through: the rider's news, the house passing to Hugh, the family chronicle, everything
-//! the player has learned, and the credits.
+//! The pages that are read through: the rider's news, the house passing to Hugh, the family chronicle and the
+//! credits.
 use super::super::draw::Rect;
+use super::super::text::{Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx};
-use super::super::{Screen, Tap, UiCommand};
-use super::kit;
+use super::super::{Layout, Screen, Tap, UiCommand};
+use super::{journal, kit};
 use bb_sim::EventKind;
 
 /// A page of paragraphs with the given buttons under it.
@@ -58,14 +59,15 @@ pub fn heir(cx: &mut Cx<'_>) {
         w.now.year() - w.people[&w.player].born
     )];
     paras.extend(
-        w.known_to(w.player)
-            .filter(|e| {
+        w.journal(w.player)
+            .into_iter()
+            .filter(|j| {
                 matches!(
-                    e.kind,
+                    w.history[j.event.0 as usize].kind,
                     EventKind::Inherited { .. } | EventKind::OfficeLapsed { .. }
                 )
             })
-            .map(|e| w.describe(e)),
+            .map(|j| j.text),
     );
     paras.push("The wardenship is not yours: it was never anyone's by blood.".to_string());
     paras.push("Holt & Sons claim Heron Bridge. Piers Holt is at the tollhouse to be heard.".to_string());
@@ -73,35 +75,85 @@ pub fn heir(cx: &mut Cx<'_>) {
     page(cx, "The house passes", None, &paras, under);
 }
 
+/// The family chronicle, written into the same bound book as the Journal.
 pub fn ending(cx: &mut Cx<'_>) {
+    let phone = cx.layout == Layout::Phone;
+    let full = Rect::new(0.0, 0.0, cx.size.x, cx.size.y);
+    cx.list.rect(full, theme::BACKDROP.alpha(0.92));
+    let safe = kit::safe(cx);
     let mut paras = cx.world.ending_text();
     let title = if paras.is_empty() {
         "The chronicle".to_string()
     } else {
         paras.remove(0)
     };
-    let under = vec![
-        ("end-title", "Return to title", Tap::Cmd(UiCommand::ToTitle)),
-        ("end-credits", "Credits", Tap::Push(Screen::Credits)),
-    ];
-    page(cx, &title, None, &paras, under);
-}
-
-/// Everything the player's character has learned, newest first.
-pub fn chronicle(cx: &mut Cx<'_>) {
-    let w = cx.world;
-    let paras: Vec<String> = w
-        .journal(w.player)
-        .into_iter()
-        .rev()
-        .map(|e| format!("{}. {}", e.at.date(), e.text))
-        .collect();
-    page(
+    kit::heading(
         cx,
-        "All that has happened",
-        Some(("Close", Tap::Pop)),
-        &paras,
-        Vec::new(),
+        Rect::new(safe.center().x - 150.0, safe.min.y + 6.0, 300.0, cx.t(34.0)),
+        &title,
+    );
+    let top = safe.min.y + if phone { 48.0 } else { 80.0 };
+    let bottom = safe.max.y - if phone { 62.0 } else { 80.0 };
+    let side = if phone { 18.0 } else { safe.w() * 0.09 };
+    let pages = Rect::new(safe.min.x + side, top, safe.w() - side * 2.0, bottom - top);
+    journal::cover(cx.list, pages, phone);
+    let (left, right) = pages.split_left(pages.w() * 0.5);
+    let pad = if phone { 16.0 } else { 34.0 };
+    let st = TextStyle::new(
+        cx.t(if phone { 16.0 } else { 19.0 }),
+        Face::Italic,
+        theme::INK_DARK,
+    );
+    let inner = left.inset(pad);
+    let leaves = kit::paginate(cx, &paras, &st, inner.w(), inner.h());
+    let spreads = leaves.len().div_ceil(2).max(1);
+    let spread = cx.sel.leaf.min(spreads - 1);
+    for (side, page) in [left, right].into_iter().enumerate() {
+        cx.parchment(page);
+        journal::page_border(cx.list, page.inset(9.0));
+        let inner = page.inset(pad);
+        cx.list.push_clip(inner);
+        let mut y = inner.min.y;
+        for (piece, h) in leaves.get(spread * 2 + side).into_iter().flatten() {
+            cx.paragraph(Rect::new(inner.min.x, y, inner.w(), *h), piece, st);
+            y += h;
+        }
+        cx.list.pop_clip();
+    }
+    journal::spine(cx.list, pages, left.max.x);
+
+    let y = safe.max.y - 54.0;
+    let turn = |to: usize, ok: bool, why: &'static str| {
+        let b = Btn::tap(Tap::Leaf(to));
+        if ok { b } else { b.disabled(why) }
+    };
+    let prev = turn(spread.saturating_sub(1), spread > 0, "This is the first page.");
+    let next = turn(spread + 1, spread + 1 < spreads, "This is the last page.");
+    let w = 150.0;
+    cx.button(
+        "text-prev",
+        Rect::new(safe.min.x + 8.0, y, w, 48.0),
+        "Previous",
+        prev,
+    );
+    cx.button(
+        "text-next",
+        Rect::new(safe.max.x - w - 8.0, y, w, 48.0),
+        "Next",
+        next,
+    );
+    let mid = safe.center().x;
+    cx.button(
+        "end-title",
+        Rect::new(mid - 214.0, y, 210.0, 48.0),
+        "Return to title",
+        Btn::tap(Tap::Cmd(UiCommand::ToTitle)).primary(),
+    );
+    cx.button(
+        "end-credits",
+        Rect::new(mid + 4.0, y, 210.0, 48.0),
+        "Credits",
+        Btn::tap(Tap::Push(Screen::Credits)),
     );
 }
 

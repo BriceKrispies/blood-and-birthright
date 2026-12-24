@@ -61,7 +61,16 @@ fn rows<'a>(cx: &Cx<'a>) -> Vec<Row<'a>> {
             CouncilResult { .. } => ("The council's choice".to_string(), String::new(), Art::Vote),
             Married { a, .. } => ("A marriage".to_string(), name(*a), Art::House),
             Death { of } => ("A death".to_string(), name(*of), Art::House),
-            Inherited { to, .. } => ("The inheritance".to_string(), name(*to), Art::House),
+            // What one heir receives at one time is one entry, under the last of its events.
+            Inherited { to, .. } => {
+                if out
+                    .last()
+                    .is_some_and(|r| r.at == e.at && matches!(r.ev.kind, Inherited { .. }))
+                {
+                    out.pop();
+                }
+                ("The inheritance".to_string(), name(*to), Art::House)
+            }
             TollsEnacted { .. } => ("The river tolls".to_string(), String::new(), Art::Bridge),
             Accused { by, .. } => ("An accusation".to_string(), name(*by), Art::Note),
             Obtained { from, .. } => ("Something came to hand".to_string(), name(*from), Art::Note),
@@ -69,8 +78,33 @@ fn rows<'a>(cx: &Cx<'a>) -> Vec<Row<'a>> {
             Rumour { from, .. } => ("A rumour".to_string(), name(*from), Art::Note),
             MessengerArrived { from, .. } => ("A rider arrives".to_string(), name(*from), Art::Note),
             LeaningLearned { who, .. } => ("Where a vote leans".to_string(), name(*who), Art::Vote),
-            // Offers are not in the Journal until the letter is received.
-            _ => continue,
+            // Offers are not in the Journal until the letter is received, and comings and goings are not
+            // worth a page.
+            LetterOffered { .. }
+            | ItemGiven { .. }
+            | LetterRead { .. }
+            | Travelled { .. }
+            | Waited { .. }
+            | Talked { .. }
+            | SessionOpened { .. }
+            | Spoke { .. }
+            | Answered { .. }
+            | Addressed { .. }
+            | VoteCast { .. } => continue,
+            Famine { .. } => ("A hungry winter".to_string(), String::new(), Art::Note),
+            TownMood { .. } => ("The talk of the town".to_string(), String::new(), Art::Note),
+            MindChanged { who, .. } => ("A change of heart".to_string(), name(*who), Art::Vote),
+            DecisionOpened { .. } => ("A matter waiting".to_string(), String::new(), Art::Note),
+            DecisionMade { .. } => ("Your decision".to_string(), String::new(), Art::House),
+            DecisionLapsed { .. } => ("Left unanswered".to_string(), String::new(), Art::House),
+            Milestone { .. } => ("The years".to_string(), String::new(), Art::House),
+            Census { .. } => ("The census".to_string(), String::new(), Art::House),
+            Appointed { to, .. } => ("An office".to_string(), name(*to), Art::Note),
+            PromiseKept { .. } | PromiseBroken { .. } | PromiseDue { .. } => {
+                ("A promise".to_string(), String::new(), Art::Note)
+            }
+            InnocentHarmed { who } => ("An injustice".to_string(), name(*who), Art::Note),
+            _ => ("News".to_string(), String::new(), Art::Note),
         };
         out.push(Row {
             id: e.id,
@@ -199,7 +233,7 @@ pub fn draw(cx: &mut Cx<'_>, _full: Rect) {
 }
 
 /// The leather boards, the stacked page edges, the clasps.
-fn cover(l: &mut DrawList, pages: Rect, phone: bool) {
+pub(super) fn cover(l: &mut DrawList, pages: Rect, phone: bool) {
     let m = if phone { 8.0 } else { 20.0 };
     let board = Rect::new(
         pages.min.x - m,
@@ -248,7 +282,7 @@ fn cover(l: &mut DrawList, pages: Rect, phone: bool) {
 }
 
 /// The stitched gutter and the ribbon marker with its heron.
-fn spine(l: &mut DrawList, pages: Rect, x: f32) {
+pub(super) fn spine(l: &mut DrawList, pages: Rect, x: f32) {
     let dark = Color::rgba(30, 16, 4, 150);
     let w = 24.0;
     l.rect_gradient(
@@ -300,9 +334,9 @@ fn spine(l: &mut DrawList, pages: Rect, x: f32) {
 }
 
 /// The blue and gold illumination round the vellum page.
-fn page_border(l: &mut DrawList, r: Rect) {
+pub(super) fn page_border(l: &mut DrawList, r: Rect) {
     let blue = Color::hex(0x2f4a7a);
-    let s = (r.w().min(r.h()) * 0.2).clamp(20.0, 70.0);
+    let s = (r.w().min(r.h()) * 0.11).clamp(14.0, 40.0);
     for (inset, width) in [(4.0, 1.6), (9.0, 0.8)] {
         let q = r.inset(inset);
         let corners = [
@@ -631,6 +665,13 @@ fn page(cx: &mut Cx<'_>, r: Rect, row: &Row<'_>, phone: bool) {
             "{} was laid to rest at Vale Keep.",
             cx.world.people[of].name
         )),
+        EventKind::Inherited { .. } => paragraphs.extend(
+            cx.world
+                .journal(me)
+                .into_iter()
+                .find(|j| j.event == row.id)
+                .map(|j| j.text),
+        ),
         _ => paragraphs.push(cx.world.describe(row.ev)),
     }
 

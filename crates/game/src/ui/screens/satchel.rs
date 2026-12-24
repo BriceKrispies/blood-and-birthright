@@ -1,6 +1,7 @@
 //! What the player carries: the letter and the four pieces of the toll account. Read them, set them side by side,
 //! show them, put one away, or make a charge. And the letter itself, opened.
 use super::super::draw::Rect;
+use super::super::ornament::{self, Sym};
 use super::super::text::{Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx};
@@ -52,7 +53,14 @@ pub fn letter(cx: &mut Cx<'_>) {
     let rest = Rect::new(rest.min.x + 10.0, rest.min.y, rest.w() - 10.0, rest.h());
     cx.parchment(page);
     let paras: Vec<String> = YSABEL_LETTER_TEXT.split("\n\n").map(String::from).collect();
-    kit::text(cx, page.inset(14.0), &paras, theme::INK_DARK);
+    kit::text(cx, page.inset(16.0), &paras, theme::INK_DARK);
+    ornament::wax_seal(
+        cx.list,
+        page.max - glam::Vec2::splat(34.0),
+        18.0,
+        theme::SEAL_RED,
+        Sym::Heron,
+    );
 
     let held = |i| w.holder.get(&i) == Some(&w.player);
     let st = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Medium, theme::INK);

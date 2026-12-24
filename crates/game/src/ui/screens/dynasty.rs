@@ -1,5 +1,6 @@
 //! Dynasty: the living family, drawn as a tree with real connectors. Pan and zoom the tree; the selected
 //! person's card offers the contextual actions.
+use super::super::Screen;
 use super::super::data::{self, TREE};
 use super::super::draw::Rect;
 use super::super::ornament::{self, Sym};
@@ -7,8 +8,10 @@ use super::super::text::{Align, Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx, Icon};
 use super::super::{Layout, Tap};
+use super::affairs;
 use super::common::{self, short_name};
 use super::hud::stance_colour;
+use super::people;
 use bb_sim::ids::{item, person::*};
 use bb_sim::{EventKind, PersonId, Stance};
 use glam::Vec2;
@@ -229,6 +232,10 @@ fn tree(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     }
     cx.list.pop_clip();
 
+    // Large lettering on a phone leaves the buttons nowhere clear of the family, and the fingers can pinch.
+    if phone && cx.t(1.0) > 1.15 {
+        return;
+    }
     // Zoom buttons, for players without a wheel or pinch.
     // Bottom corners are empty in this tree: side by side on the left of a phone, stacked on the right
     // otherwise.
@@ -311,9 +318,13 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     let bh = if phone { 48.0 } else { 54.0 };
     let by = r.max.y - bh * 2.0 - 6.0;
     let role = if cx.world.people[&p].alive {
-        format!("{}  \u{2022}  Age {}", data::role(p), age_of(cx, p))
+        format!(
+            "{}  \u{2022}  Age {}",
+            data::role(p, cx.world.player),
+            age_of(cx, p)
+        )
     } else {
-        data::role(p).to_string()
+        data::role(p, cx.world.player).to_string()
     };
     let op = cx.world.people[&p].opinion;
     let name = cx.world.people[&p].name.clone();
@@ -390,7 +401,7 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     }
 
     // Where they stand on the succession, if they have a voice in it.
-    if cx.world.council.contains_key(&p) {
+    if cx.world.council.contains_key(&p) && cx.world.player == EDRIC {
         let stance = common::known(cx, p);
         let (word, col, sym) = match stance {
             Some(Stance::Supports) => ("Supports your claim", theme::POSITIVE, Some(Sym::Check)),
@@ -438,32 +449,62 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
         y += h + 2.0;
     }
 
-    // Contextual actions. Only the letter is offered from here so far.
-    let letter_known = cx.world.knows(
-        cx.world.player,
-        |k| matches!(k, EventKind::ItemGiven { item: i, .. } if *i == item::YSABEL_LETTER),
-    );
-    let letter = Btn::tap(Tap::Replace(super::super::Screen::Journal)).icon(Icon::Envelope);
-    let letter = if p == YSABEL && letter_known {
-        letter
-    } else {
-        letter.disabled(if p == YSABEL {
-            "Her letter has not reached you yet."
-        } else {
-            "Only Ysabel has written to you."
-        })
-    };
+    actions(cx, r, p, by, bh, phone);
+}
+
+/// What can be done with the person on the card.
+fn actions(cx: &mut Cx<'_>, r: Rect, p: PersonId, by: f32, bh: f32, phone: bool) {
     let x = r.min.x + if phone { 0.0 } else { 8.0 };
     let w = r.w() - if phone { 0.0 } else { 16.0 };
-    cx.button("dyn-letter", Rect::new(x, by, w, bh), "Read her letter", letter);
-    cx.button(
-        "dyn-marry",
-        Rect::new(x, by + bh + 4.0, w, bh),
-        "Arrange a marriage",
-        Btn::tap(Tap::None)
-            .icon(Icon::Rings)
-            .disabled("Marriage talks cannot be opened from this screen yet."),
+    let first = Rect::new(x, by, w, bh);
+    let me = cx.world.player;
+    let person = &cx.world.people[&p];
+    let (name, alive, spouse) = (person.name.clone(), person.alive, person.spouse);
+    let letter_known = cx.world.knows(
+        me,
+        |k| matches!(k, EventKind::ItemGiven { item: i, .. } if *i == item::YSABEL_LETTER),
     );
+    if p == YSABEL && letter_known && me == EDRIC {
+        let b = Btn::tap(Tap::Replace(Screen::Journal)).icon(Icon::Envelope);
+        cx.button("dyn-letter", first, "Read her letter", b);
+    } else {
+        let tap = if cx.world.locate(p) == cx.world.player_spot {
+            Tap::Seq(vec![Tap::Home, people::speak(p)])
+        } else {
+            Tap::Seq(vec![Tap::Home, Tap::Talk(p)])
+        };
+        let b = Btn::tap(tap).icon(Icon::Envelope);
+        let why = if p == me {
+            "This is you.".to_string()
+        } else {
+            format!("{name} is dead.")
+        };
+        let b = if p == me || !alive { b.disabled(&why) } else { b };
+        cx.button("dyn-letter", first, "Seek them out", b);
+    }
+
+    // The house arranges one marriage in each generation.
+    let wed = if me == HUGH_VALE { HUGH_VALE } else { YSABEL };
+    let why = if p != wed {
+        let whom = if wed == me {
+            "your own".to_string()
+        } else {
+            format!("{}'s", cx.world.people[&wed].name)
+        };
+        Some(format!("The house has only {whom} marriage to arrange."))
+    } else if !alive {
+        Some(format!("{name} is dead."))
+    } else {
+        spouse.map(|s| format!("{name} is married to {}.", cx.world.people[&s].name))
+    };
+    let tap = Tap::Seq(vec![Tap::Push(Screen::Affairs), Tap::Section(affairs::FAMILY)]);
+    let b = Btn::tap(tap).icon(Icon::Rings);
+    let b = match &why {
+        Some(why) => b.disabled(why),
+        None => b,
+    };
+    let second = Rect::new(x, by + bh + 4.0, w, bh);
+    cx.button("dyn-marry", second, "Arrange a marriage", b);
 }
 
 fn age_of(cx: &Cx<'_>, p: PersonId) -> i32 {

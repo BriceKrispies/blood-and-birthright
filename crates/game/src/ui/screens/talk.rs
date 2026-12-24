@@ -1,10 +1,10 @@
 //! A conversation with anyone: what they say, what can be said back and what that does, and the other matters
 //! that can be put to them. It can be left at any moment.
-use super::super::Tap;
 use super::super::draw::Rect;
 use super::super::text::{Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx};
+use super::super::{Layout, Tap};
 use super::kit::{self, Opt};
 use super::{people, satchel};
 use bb_sim::ids::{item, person::*};
@@ -13,6 +13,7 @@ use bb_sim::world::electors::{ELECTORS, Office};
 use bb_sim::world::journal::item_name;
 use bb_sim::world::promises::Term;
 use bb_sim::{Action, Money, PersonId};
+use glam::Vec2;
 
 /// The person being spoken with: the one chosen, else whoever holds something out, else whoever is in reach.
 fn partner(cx: &Cx<'_>) -> PersonId {
@@ -27,20 +28,82 @@ pub fn draw(cx: &mut Cx<'_>) {
     let w = cx.world;
     let who = partner(cx);
     let person = &w.people[&who];
-    let body = kit::frame(cx, &person.name.clone(), Some(("Leave", Tap::Home)));
     let here = w.locate(who) == w.player_spot && person.alive;
-    let narrow = (body.w() * 0.38).min(360.0);
-    let (left, right) = body.split_left(narrow);
-    let right = Rect::new(right.min.x + 10.0, right.min.y, right.w() - 10.0, right.h());
+    let phone = cx.layout == Layout::Phone;
+    let area = kit::safe(cx).inset(if phone { 5.0 } else { 14.0 });
 
-    cx.portrait(who, left.min + glam::Vec2::new(30.0, 30.0), 24.0);
-    let st = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Italic, theme::INK_MUTED);
-    cx.paragraph(
-        Rect::new(left.min.x + 64.0, left.min.y + 8.0, left.w() - 68.0, 48.0),
-        &kit::role(w, who),
-        st,
+    // The replies stand on the right; the speaker and their words at the lower left. The street shows above.
+    let right_w = (area.w() * if phone { 0.5 } else { 0.42 }).max(340.0);
+    let panel = Rect::new(area.max.x - right_w, area.min.y, right_w, area.h());
+    cx.panel(panel);
+    let inner = panel.inset(if phone { 8.0 } else { 14.0 });
+    cx.button(
+        "leave",
+        Rect::new(inner.max.x - 136.0, inner.min.y, 136.0, 48.0),
+        "Leave",
+        Btn::tap(Tap::Home).key("Esc"),
     );
-    let words = Rect::new(left.min.x, left.min.y + 64.0, left.w(), left.h() - 64.0);
+    kit::heading(
+        cx,
+        Rect::new(inner.min.x, inner.min.y + 4.0, inner.w() - 144.0, 40.0),
+        "Speaking",
+    );
+    let mut right = Rect::new(inner.min.x, inner.min.y + 54.0, inner.w(), inner.h() - 54.0);
+    if !cx.sel.news.is_empty() {
+        kit::news(cx, Rect::new(right.min.x, right.max.y - 48.0, right.w(), 48.0));
+        right = Rect::new(right.min.x, right.min.y, right.w(), right.h() - 54.0);
+    }
+
+    let left_w = panel.min.x - area.min.x - 8.0;
+    let plate_h = (area.h() * if phone { 0.48 } else { 0.34 }).max(150.0);
+    let plate = Rect::new(area.min.x, area.max.y - plate_h, left_w, plate_h);
+    cx.plate(plate);
+    let br = if phone { 46.0 } else { 92.0 };
+    let bust = Vec2::new(plate.min.x + br + 10.0, plate.min.y - br * 0.45);
+    cx.list.circle(bust, br + 7.0, theme::PANEL_LO);
+    cx.list.ring(bust, br + 6.0, 2.0, theme::GOLD);
+    cx.portrait(who, bust, br);
+    // Their name and place beside the bust, above the words.
+    let name = person.name.clone();
+    let role = kit::role(w, who);
+    let ns = TextStyle::new(cx.t(if phone { 19.0 } else { 26.0 }), Face::Medium, theme::IVORY);
+    let rs = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Italic, theme::IVORY);
+    let x = bust.x + br + 16.0;
+    let nw = cx
+        .text
+        .measure(&name, &ns, None)
+        .x
+        .max(cx.text.measure(&role, &rs, None).x);
+    let tall = ns.size * 1.3 + rs.size * 1.3 + 8.0;
+    let tag = Rect::new(
+        x,
+        plate.min.y - tall - 6.0,
+        (nw + 24.0).min(plate.max.x - x),
+        tall,
+    );
+    cx.plate(tag);
+    cx.label(
+        Rect::new(x + 12.0, tag.min.y + 4.0, tag.w() - 16.0, ns.size * 1.3),
+        &name,
+        ns,
+    );
+    cx.label(
+        Rect::new(
+            x + 12.0,
+            tag.min.y + 4.0 + ns.size * 1.3,
+            tag.w() - 16.0,
+            rs.size * 1.3,
+        ),
+        &role,
+        rs,
+    );
+    let top = br * 0.55 + 12.0;
+    let words = Rect::new(
+        plate.min.x + 14.0,
+        plate.min.y + top,
+        plate.w() - 28.0,
+        plate.h() - top - 8.0,
+    );
 
     let beats = lines_for(w, w.player, who);
     let beat = beats.get(cx.sel.beat.min(beats.len().saturating_sub(1)));
@@ -52,7 +115,7 @@ pub fn draw(cx: &mut Cx<'_>) {
         _ if who.0 >= FIRST_RESIDENT => vec![quoted(&w.resident_line(who))],
         _ => vec![format!("{} has nothing new to say to you.", person.name)],
     };
-    kit::text(cx, words, &line, theme::INK);
+    kit::text(cx, words, &line, theme::IVORY);
 
     if !person.alive {
         return;

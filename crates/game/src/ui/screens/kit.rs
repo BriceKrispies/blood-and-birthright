@@ -1,6 +1,7 @@
 //! What the campaign's screens share: a framed page with a way out, a list of choices that says what each one
 //! costs or why it cannot be taken, long text by pages, and the warning before an appointment is missed.
 use super::super::draw::Rect;
+use super::super::ornament;
 use super::super::text::{Align, Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx};
@@ -11,6 +12,7 @@ use bb_sim::world::journal::item_name;
 use bb_sim::world::promises::{Status, Term};
 use bb_sim::world::succession::Milestone;
 use bb_sim::{Action, PersonId, Spot, Time, World};
+use glam::Vec2;
 
 /// The room inside the safe area.
 pub fn safe(cx: &Cx<'_>) -> Rect {
@@ -22,32 +24,40 @@ pub fn safe(cx: &Cx<'_>) -> Rect {
     )
 }
 
-/// A page over the street: title, a button that leaves it, what has just changed, and the room that is left.
+/// A page over the street: its title on a plaque, a button that leaves it, what has just changed, and the
+/// room that is left.
 pub fn frame(cx: &mut Cx<'_>, title: &str, leave: Option<(&str, Tap)>) -> Rect {
     let phone = cx.layout == Layout::Phone;
     let full = Rect::new(0.0, 0.0, cx.size.x, cx.size.y);
-    cx.list.rect(full, theme::BACKDROP.alpha(0.55));
+    cx.list.rect(full, theme::BACKDROP.alpha(0.6));
     let area = safe(cx);
     let r = if phone {
-        area.inset(6.0)
+        area.inset(5.0)
     } else {
         area.centered(area.w().min(1040.0), area.h().min(660.0))
     };
     cx.panel(r);
-    let inner = r.inset(if phone { 8.0 } else { 18.0 });
-    let head = Rect::new(inner.min.x, inner.min.y, inner.w(), 48.0);
-    let mut tw = head.w() - 8.0;
-    if let Some((label, tap)) = leave {
-        let b = Rect::new(head.max.x - 132.0, head.min.y, 132.0, 48.0);
-        cx.button("leave", b, label, Btn::tap(tap));
-        tw -= 140.0;
+    if !phone {
+        for (corner, dir) in [
+            (r.min, Vec2::new(1.0, 1.0)),
+            (Vec2::new(r.max.x, r.min.y), Vec2::new(-1.0, 1.0)),
+        ] {
+            ornament::corner_foliage(cx.list, corner - dir * 8.0, dir, 120.0);
+        }
     }
-    let ts = TextStyle::new(
-        cx.t(if phone { 20.0 } else { 26.0 }),
-        Face::Bold,
-        theme::GOLD_LIGHT,
-    );
-    cx.label(Rect::new(head.min.x + 4.0, head.min.y, tw, 48.0), title, ts);
+    let inner = r.inset(if phone { 9.0 } else { 20.0 });
+    let head = Rect::new(inner.min.x, inner.min.y, inner.w(), 48.0);
+    let mut room = head.w();
+    if let Some((label, tap)) = leave {
+        // Opened from a management screen, leaving goes back to it.
+        let deeper = tap == Tap::Home && cx.stack.len() > 2;
+        let tap = if deeper { Tap::Pop } else { tap };
+        let label = if deeper { "Back" } else { label };
+        let b = Rect::new(head.max.x - 136.0, head.min.y, 136.0, 48.0);
+        cx.button("leave", b, label, Btn::tap(tap).key("Esc"));
+        room -= 148.0;
+    }
+    heading(cx, Rect::new(head.min.x, head.min.y + 4.0, room, 40.0), title);
     let mut body = Rect::new(
         inner.min.x,
         head.max.y + 6.0,
@@ -59,7 +69,6 @@ pub fn frame(cx: &mut Cx<'_>, title: &str, leave: Option<(&str, Tap)>) -> Rect {
         cx.stack.last(),
         Some(
             Screen::Sitting
-                | Screen::Chronicle
                 | Screen::News
                 | Screen::Heir
                 | Screen::Ending
@@ -69,48 +78,66 @@ pub fn frame(cx: &mut Cx<'_>, title: &str, leave: Option<(&str, Tap)>) -> Rect {
         )
     );
     if !cx.sel.news.is_empty() && !tells {
-        let h = if phone { 48.0 } else { 70.0 };
-        let strip = Rect::new(body.min.x, body.max.y - h, body.w(), h);
-        news(cx, strip);
+        let h = if phone { 48.0 } else { 52.0 };
+        news(cx, Rect::new(body.min.x, body.max.y - h, body.w(), h));
         body = Rect::new(body.min.x, body.min.y, body.w(), body.h() - h - 6.0);
     }
     body
 }
 
-/// What has just changed, as one strip: whole entries only, and a count of the rest. Tapping it opens the
-/// full record.
+/// A title in ink on a pointed gold plaque, as the management screens head their pages.
+pub fn heading(cx: &mut Cx<'_>, r: Rect, title: &str) {
+    let st = TextStyle::new(cx.t(20.0), Face::Medium, theme::INK_DARK).align(Align::Center);
+    let w = (cx.text.measure(title, &st, None).x + 76.0).min(r.w());
+    let plaque = Rect::new(r.min.x, r.min.y, w, r.h());
+    ornament::pointed_plaque(cx.list, plaque, theme::PLAQUE_HI, theme::GOLD_LIGHT);
+    cx.label(plaque.inset(4.0), title, st);
+    if r.max.x - plaque.max.x > 60.0 {
+        ornament::divider(cx.list, plaque.max.x + 10.0, r.max.x, r.center().y, theme::GOLD);
+    }
+}
+
+/// What has just changed, on one small framed strip: the weightiest first and a count of the rest. It fades,
+/// and tapping it opens the Journal.
 pub fn news(cx: &mut Cx<'_>, r: Rect) {
-    if cx.sel.news.is_empty() {
+    let alpha = cx.sel.news_alpha;
+    let Some(line) = cx.sel.news.first().cloned() else {
+        return;
+    };
+    if alpha <= 0.0 {
         return;
     }
-    cx.list.rect(r, theme::HERON_BLUE.alpha(0.96));
-    cx.list
-        .rect(Rect::new(r.min.x, r.min.y, 4.0, r.h()), theme::GOLD_LIGHT);
-    let st = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Medium, theme::INK);
-    let w = r.w() - 20.0;
-    let news = &cx.sel.news;
-    let worded = |n: usize| {
-        let mut s = news[..n].join("  ");
-        if n < news.len() {
-            s = format!("{s}  (and {} more)", news.len() - n);
-        }
-        s
-    };
-    let mut shown = worded(1);
-    for n in 2..=news.len() {
-        let longer = worded(n);
-        if cx.layout(&longer, &st, Some(w)).height > r.h() - 4.0 {
-            break;
-        }
-        shown = longer;
+    cx.list.rect(r, theme::PANEL_LO.alpha(0.9 * alpha));
+    ornament::gold_frame(cx.list, r, 7.0, theme::GOLD.alpha(alpha));
+    let more = cx.sel.news.len() - 1;
+    let tail = if more > 0 { 44.0 } else { 0.0 };
+    let room = Rect::new(r.min.x + 12.0, r.min.y + 2.0, r.w() - 24.0 - tail, r.h() - 4.0);
+    let mut st = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Italic, theme::IVORY.alpha(alpha))
+        .align(Align::Center);
+    // Two lines if need be; smaller only when even that will not do.
+    while cx.layout(&line, &st, Some(room.w())).height > room.h() && st.size > 14.0 {
+        st.size -= 0.5;
     }
+    let h = cx.layout(&line, &st, Some(room.w())).height.min(room.h());
+    let y = room.center().y - h * 0.5;
     cx.list.push_clip(r);
-    let h = cx.layout(&shown, &st, Some(w)).height;
-    let y = r.min.y + ((r.h() - h) * 0.5).max(2.0);
-    cx.paragraph(Rect::new(r.min.x + 12.0, y, w, r.h()), &shown, st);
+    cx.paragraph(Rect::new(room.min.x, y, room.w(), h), &line, st);
     cx.list.pop_clip();
-    let open = Tap::Seq(vec![Tap::Dismiss, Tap::Push(Screen::Chronicle)]);
-    cx.hit("news", r, open, true);
+    if more > 0 {
+        let st = TextStyle::new(cx.t(16.0), Face::Medium, theme::GOLD_LIGHT.alpha(alpha));
+        cx.label(
+            Rect::new(r.max.x - tail - 4.0, r.min.y, tail, r.h()),
+            &format!("+{more}"),
+            st,
+        );
+    }
+    cx.hot("news", r);
+    cx.hit(
+        "news",
+        r,
+        Tap::Seq(vec![Tap::Dismiss, Tap::Push(Screen::Journal)]),
+        true,
+    );
 }
 
 /// One thing that can be chosen.
@@ -240,7 +267,13 @@ fn option(cx: &mut Cx<'_>, r: Rect, o: &Opt) {
 }
 
 /// Fills pages with paragraphs, breaking a long one between sentences so that no page is left mostly empty.
-fn paginate(cx: &mut Cx<'_>, paras: &[String], st: &TextStyle, w: f32, room: f32) -> Vec<Vec<(String, f32)>> {
+pub(super) fn paginate(
+    cx: &mut Cx<'_>,
+    paras: &[String],
+    st: &TextStyle,
+    w: f32,
+    room: f32,
+) -> Vec<Vec<(String, f32)>> {
     let mut pages: Vec<Vec<(String, f32)>> = vec![Vec::new()];
     let mut used = 0.0;
     for para in paras {
@@ -362,11 +395,7 @@ pub fn role(w: &World, who: PersonId) -> String {
         MILLER => "Miller of Crownmarket".into(),
         PIERS => "Master of Holt & Sons".into(),
         _ if who.0 >= FIRST_RESIDENT => format!("{:?}", w.people[&who].trade),
-        // The family names are Edric's; his heir sees them from a generation on.
-        ELINOR if w.player == HUGH_VALE => "Your mother".into(),
-        YSABEL if w.player == HUGH_VALE => "Your aunt".into(),
-        MAUD if w.player == HUGH_VALE => "Your grandmother".into(),
-        _ => super::super::data::role(who).into(),
+        _ => super::super::data::role(who, w.player).into(),
     }
 }
 

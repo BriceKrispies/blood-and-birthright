@@ -11,6 +11,7 @@ use crate::{
     ui::{self, StartKind, Ui, UiCommand, UiInput, Viewport, gpu::UiRenderer, screens::people},
 };
 use bb_sim::{Action, World};
+use glam::camera::rh::{proj::directx as proj, view};
 use glam::{Mat4, Vec2, Vec3};
 use std::sync::Arc;
 use web_time::Instant;
@@ -147,9 +148,36 @@ impl Campaign {
     /// What the interface needs to know from outside the world: who is faced, and what is saved.
     pub fn tell(&self, ui: &mut Ui) {
         ui.reach = people::in_reach(&self.world, self.walker.at, self.walker.facing());
+        // The compass runs clockwise from north, which lies 25 degrees right of -Z; yaw grows to the left.
+        ui.heading = -25f32.to_radians() - self.walker.look_yaw;
+        ui.position = Some(Vec2::new(self.walker.at.x, self.walker.at.z));
         if ui.sel.saves != self.store.slots() {
             ui.sel.saves = self.store.slots().to_vec();
         }
+    }
+
+    /// Where the person on the street's card is in the picture, so that the card can stand beside them.
+    pub fn point(&self, ui: &mut Ui, viewport: Viewport) {
+        let card = ui::cards::card(&self.world, ui.reach, ui.selection().letter_later);
+        let standing = card.and_then(|c| c.who).and_then(|who| {
+            people::standing(&self.world)
+                .into_iter()
+                .find(|s| s.who == who && s.spot == self.world.player_spot)
+        });
+        ui.person_at = standing.and_then(|s| {
+            let camera = self.walker.camera();
+            let size = viewport.size_dp();
+            let aspect = size.x / size.y.max(1.0);
+            let see = proj::perspective(camera.fov_y, aspect, 0.08, 1500.0)
+                * view::look_at_mat4(camera.eye, camera.target, Vec3::Y);
+            let on_screen = |up: f32| {
+                let p = see * (s.at + Vec3::Y * up).extend(1.0);
+                let n = p.truncate() / p.w;
+                (p.w > 0.0 && n.x.abs() <= 1.0 && n.y.abs() <= 1.0)
+                    .then(|| Vec2::new(0.5 + 0.5 * n.x, 0.5 - 0.5 * n.y) * size)
+            };
+            Some([on_screen(HEAD)?, on_screen(CHEST)?])
+        });
     }
 
     /// Saves the moment, for a lost focus, a hidden page or a closing window.
@@ -280,6 +308,10 @@ struct App {
     mouse_held: bool,
 }
 
+/// Heights of a standing adult's face and chest, in metres.
+const HEAD: f32 = 1.62;
+const CHEST: f32 = 1.25;
+
 const SCENE: &str = "environment/crownmarket.json";
 /// The mouse, among the touch identities.
 const MOUSE: u64 = u64::MAX;
@@ -343,10 +375,16 @@ impl App {
             use ui::Nav;
             match c {
                 Command::Interact => {
-                    if let Some(c) = self.ui.interact(&self.game.world) {
+                    for c in self.ui.interact(&self.game.world) {
                         self.obey(c);
                     }
                 }
+                Command::Second => {
+                    for c in self.ui.interact_second(&self.game.world) {
+                        self.obey(c);
+                    }
+                }
+                Command::Errands => self.ui_input.nav.push(Nav::Errands),
                 Command::Management => self.ui_input.nav.push(Nav::Tab),
                 Command::Journal => self.ui_input.nav.push(Nav::Journal),
                 Command::Map => self.ui_input.nav.push(Nav::Map),
@@ -431,6 +469,7 @@ impl App {
         g.renderer
             .render(&view, &self.game.walker.camera(), &Light::afternoon(), seconds);
         let size = (g.config.width, g.config.height);
+        self.game.point(&mut self.ui, viewport);
         let out = self.ui.frame(&self.ui_input, &self.game.world, viewport);
         g.interface.prepare(
             &g.renderer.device,
@@ -482,7 +521,9 @@ impl App {
             .graphics
             .as_ref()
             .map_or((1, 1), |g| (g.config.width, g.config.height));
-        Viewport::new(w, h, self.density())
+        let mut viewport = Viewport::new(w, h, self.density());
+        viewport.safe = safe_insets();
+        viewport
     }
 
     fn obey(&mut self, command: UiCommand) {
@@ -724,6 +765,32 @@ fn watch_page(proxy: EventLoopProxy<Arrived>) {
 }
 #[cfg(not(target_arch = "wasm32"))]
 fn watch_page(_: EventLoopProxy<Arrived>) {}
+
+/// The browser's notches and gesture bars, as the page's `safe` element is padded by them, in CSS pixels, which
+/// are the game's dp there.
+#[cfg(target_arch = "wasm32")]
+fn safe_insets() -> ui::Insets {
+    let read = || {
+        let window = web_sys::window()?;
+        let element = window.document()?.get_element_by_id("safe")?;
+        let style = window.get_computed_style(&element).ok()??;
+        let side = |name| {
+            let value = style.get_property_value(name).ok()?;
+            value.trim_end_matches("px").parse::<f32>().ok()
+        };
+        Some(ui::Insets {
+            left: side("padding-left")?,
+            right: side("padding-right")?,
+            top: side("padding-top")?,
+            bottom: side("padding-bottom")?,
+        })
+    };
+    read().unwrap_or_default()
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn safe_insets() -> ui::Insets {
+    ui::Insets::default()
+}
 
 /// Floor of the arcade until the environment's own description is loaded.
 fn opening_ground() -> Place {

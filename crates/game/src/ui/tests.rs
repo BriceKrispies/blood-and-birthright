@@ -232,16 +232,48 @@ fn enter_on_the_title_starts_a_game_and_the_letter_can_be_taken_only_in_reach() 
             .any(|c| matches!(c, UiCommand::Start(StartKind::NewGame)))
     );
     assert!(ui.on_street());
-    assert!(ui.interact(&world).is_none(), "nobody is near");
+    assert!(ui.interact(&world).is_empty(), "nobody is near");
     ui.reach = Some(bb_sim::ids::person::YSABEL);
-    let Some(UiCommand::Act { actor, action }) = ui.interact(&world) else {
-        panic!("Ysabel holds out the letter");
+
+    // The key always does the card's first action: take, then break the seal, then speak.
+    let press = |ui: &mut Ui, world: &mut World| {
+        ui.frame(&UiInput::default(), world, desktop());
+        let commands = ui.interact(world);
+        for command in &commands {
+            if let UiCommand::Act { actor, action } = command {
+                world
+                    .apply(*actor, action.clone())
+                    .expect("the card offers what can be done");
+            }
+        }
+        commands
     };
-    world.apply(actor, action).expect("the letter can be taken");
-    assert!(
-        matches!(ui.interact(&world), Some(UiCommand::Approach(_))),
-        "with nothing held out, the key speaks"
+    use bb_sim::action::Action;
+    assert!(matches!(
+        press(&mut ui, &mut world)[..],
+        [UiCommand::Act {
+            action: Action::TakeOfferedItem { .. },
+            ..
+        }]
+    ));
+    assert!(ui.on_street());
+    assert!(matches!(
+        press(&mut ui, &mut world)[..],
+        [UiCommand::Act {
+            action: Action::ReadItem { .. },
+            ..
+        }]
+    ));
+    assert_eq!(ui.top(), Screen::Letter, "the words are shown");
+    ui.frame(
+        &UiInput {
+            nav: vec![Nav::Back],
+            ..UiInput::default()
+        },
+        &world,
+        desktop(),
     );
+    assert!(matches!(press(&mut ui, &mut world)[..], [UiCommand::Approach(_)]));
     assert_eq!(ui.top(), Screen::Dialogue);
 }
 
@@ -297,4 +329,26 @@ fn a_change_of_heart_the_player_has_not_heard_of_is_not_drawn() {
             "{screen:?} shows a stance nobody has told the player"
         );
     }
+}
+
+#[test]
+fn no_letter_goes_missing_when_the_glyph_atlas_fills() {
+    let world = World::new(1);
+    let mut ui = Ui::new();
+    ui.open(Screen::Hud);
+    ui.open(Screen::Overview);
+    // Small enough that the sizes of one setting leave no room for those of the next.
+    ui.text.atlas = super::Atlas::new(640);
+    let mut emptied = false;
+    for scale in [1.0, 1.15, 1.3, 1.45, 1.0] {
+        let held = ui.text.atlas.glyph_count();
+        let frame = UiInput {
+            text_scale: scale,
+            ..input(vec![])
+        };
+        ui.frame(&frame, &world, phone());
+        assert!(!ui.text.atlas.full, "a glyph was left out at text scale {scale}");
+        emptied |= ui.text.atlas.glyph_count() < held;
+    }
+    assert!(emptied, "the atlas was never filled, so nothing was tested");
 }

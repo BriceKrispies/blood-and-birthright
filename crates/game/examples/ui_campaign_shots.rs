@@ -1,11 +1,12 @@
-//! Pictures of the campaign screens, reached by pressing their controls, in the phone and 720p layouts, through
-//! the installed Vulkan driver (lavapipe on the test machine). The street behind them is not drawn.
+//! Pictures of the campaign screens, reached by pressing their controls, in the phone (also with large text)
+//! and 720p layouts, through the installed Vulkan driver (lavapipe on the test machine). The world is not
+//! drawn here: a picture of the opening at 16:9 may be given to lie behind.
 //!
-//! Usage: `cargo run -p bb-game --example ui_campaign_shots -- <output directory>`
+//! Usage: `cargo run -p bb-game --example ui_campaign_shots -- <output directory> [background.png]`
 use bb_game::app::Campaign;
 use bb_game::store::{Memory, Store};
 use bb_game::ui::input::{Phase, PointerEvent};
-use bb_game::ui::{Nav, Screen, Ui, UiInput, Viewport, gpu::UiRenderer, id};
+use bb_game::ui::{Device, Nav, Screen, Ui, UiInput, Viewport, gpu::UiRenderer, id};
 use bb_sim::ids::{item, person::*};
 use bb_sim::world::council::{Answer, CouncilMove, Theme};
 use bb_sim::world::dialogue::Topic;
@@ -19,8 +20,12 @@ struct Shooter<'a> {
     queue: &'a wgpu::Queue,
     out: &'a str,
     size: (&'a str, u32, u32, f32),
+    text_scale: f32,
+    background: Option<&'a image::RgbaImage>,
     game: Campaign,
     ui: Ui,
+    /// Kept between shots, as the game keeps it, so that the glyphs stay uploaded.
+    renderer: UiRenderer,
 }
 
 impl Shooter<'_> {
@@ -31,12 +36,19 @@ impl Shooter<'_> {
 
     fn frame(&mut self, pointers: Vec<PointerEvent>) -> bb_game::ui::draw::DrawList {
         self.game.tell(&mut self.ui);
+        let vp = self.viewport();
+        self.game.point(&mut self.ui, vp);
         let input = UiInput {
+            text_scale: self.text_scale,
+            device: if self.size.0 == "720p" {
+                Device::Keyboard
+            } else {
+                Device::Touch
+            },
             pointers,
             dt: 1.0 / 30.0,
             ..UiInput::default()
         };
-        let vp = self.viewport();
         let out = self.ui.frame(&input, &self.game.world, vp);
         for command in out.commands {
             self.game.obey(&mut self.ui, command);
@@ -60,7 +72,15 @@ impl Shooter<'_> {
         let list = self.frame(Vec::new());
         let (size, w, h, p) = self.size;
         let (w, h) = ((w as f32 * p) as u32, (h as f32 * p) as u32);
-        let pixels = render(self.device, self.queue, &mut self.ui, &list, w, h);
+        let behind = self.background.map(|b| fit(b, w, h));
+        let pixels = render(
+            self.device,
+            self.queue,
+            (&mut self.renderer, self.ui.atlas_mut()),
+            &list,
+            behind,
+            (w, h),
+        );
         let file = format!("{}/{name}-{size}.png", self.out);
         image::RgbaImage::from_raw(w, h, pixels)
             .expect("image size")
@@ -138,8 +158,13 @@ impl Shooter<'_> {
         });
     }
 
+    fn errand(&mut self, which: &str) {
+        self.press("hud-errands");
+        self.press(&format!("errand-{which}"));
+    }
+
     fn talk(&mut self, who: PersonId) {
-        self.press("hud-people");
+        self.errand("people");
         self.press(&format!("person-{}", who.0));
     }
 
@@ -153,7 +178,7 @@ impl Shooter<'_> {
         self.shot("01-title");
         self.press("title-new");
         self.shot("02-street-offer");
-        self.press("talk");
+        self.press("card-second");
         self.shot("03-talk-ysabel");
         self.act(Action::TakeOfferedItem {
             item: letter,
@@ -162,7 +187,10 @@ impl Shooter<'_> {
         self.shot("04-talk-answer-seal");
         self.press("leave");
         self.shot("05-street-letter-card");
-        self.act(Action::ReadItem { item: letter });
+        self.press("hud-errands");
+        self.shot("05a-errands");
+        self.press("leave");
+        self.press("interact");
         self.shot("06-letter");
         self.press("leave");
         for (open, name) in [
@@ -175,13 +203,13 @@ impl Shooter<'_> {
             self.shot(name);
             self.frame_back();
         }
-        self.press("hud-people");
+        self.errand("people");
         self.shot("07-people");
         self.press("leave");
-        self.press("hud-travel");
+        self.errand("travel");
         self.shot("08-travel");
         self.press("leave");
-        self.press("hud-wait");
+        self.errand("wait");
         self.shot("09-wait");
         self.press("leave");
 
@@ -194,7 +222,7 @@ impl Shooter<'_> {
             topic: Topic::Ledger,
         });
         self.get(item::GUILD_REGISTER);
-        self.press("hud-things");
+        self.errand("things");
         self.press(&format!("thing-{}", item::FERRY_BOOK.0));
         self.shot("10-things");
         self.act(Action::Compare {
@@ -211,7 +239,7 @@ impl Shooter<'_> {
         self.press("tab-matters");
         self.shot("12-matters");
         self.press("leave");
-        self.press("hud-affairs");
+        self.errand("affairs");
         self.press("aff-promises");
         self.shot("13-promises");
         self.press("leave");
@@ -229,7 +257,7 @@ impl Shooter<'_> {
         let open = self.game.world.vote_at.plus_minutes(-45);
         self.skip(Action::WaitUntil { at: open });
         self.shot("16-chamber-street");
-        self.press("take-seat");
+        self.press("interact");
         self.shot("17-sitting-arrivals");
         self.act(Action::Council {
             step: CouncilMove::Open,
@@ -262,7 +290,7 @@ impl Shooter<'_> {
         self.skip(Action::AdvanceTo {
             to: Milestone::Winter1462,
         });
-        self.press("hud-affairs");
+        self.errand("affairs");
         self.shot("23-decision");
         self.press("aff-time");
         self.shot("24-time");
@@ -273,12 +301,18 @@ impl Shooter<'_> {
         for (open, name) in [
             ("hud-dynasty", "26a-dynasty-hugh"),
             ("minimap", "26b-estates-hugh"),
+            ("vote-tracker", "26c-council-hugh"),
+            ("hud-journal", "26d-journal-hugh"),
         ] {
             self.press(open);
             self.shot(name);
+            if name == "26a-dynasty-hugh" {
+                self.press("tab-Overview");
+                self.shot("26e-overview-hugh");
+            }
             self.frame_back();
         }
-        self.press("hud-affairs");
+        self.errand("affairs");
         self.press("aff-family");
         self.shot("27-family");
         self.press("aff-bridge");
@@ -289,7 +323,7 @@ impl Shooter<'_> {
             with: PIERS,
             topic: Topic::Charter,
         });
-        self.press("hud-affairs");
+        self.errand("affairs");
         self.press("aff-bridge");
         self.act(Action::SettleCharter {
             option: CharterOption::RenewToHolt,
@@ -331,11 +365,14 @@ fn main() {
     let out = std::env::args()
         .nth(1)
         .unwrap_or_else(|| "campaign-shots".to_string());
+    let background = std::env::args()
+        .nth(2)
+        .map(|f| image::open(f).expect("the background picture").to_rgba8());
     std::fs::create_dir_all(&out).expect("create output directory");
-    pollster::block_on(run(&out));
+    pollster::block_on(run(&out, background.as_ref()));
 }
 
-async fn run(out: &str) {
+async fn run(out: &str, background: Option<&image::RgbaImage>) {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     let adapter = instance
         .request_adapter(&wgpu::RequestAdapterOptions {
@@ -350,26 +387,42 @@ async fn run(out: &str) {
         .request_device(&wgpu::DeviceDescriptor::default())
         .await
         .expect("device");
-    for size in [("phone", 844, 390, 2.0), ("720p", 1280, 720, 1.0)] {
+    for (size, text_scale) in [
+        (("phone", 844, 390, 2.0), 1.0),
+        (("phone13", 844, 390, 2.0), 1.3),
+        (("720p", 1280, 720, 1.0), 1.0),
+    ] {
         let mut shooter = Shooter {
             device: &device,
             queue: &queue,
             out,
             size,
+            text_scale,
+            background,
             game: Campaign::new(Store::new(Box::new(Memory::default()))),
             ui: Ui::new(),
+            renderer: UiRenderer::new(&device, FORMAT, 2048),
         };
         shooter.campaign();
     }
 }
 
+/// The picture scaled to the height of the screen and centred, as the camera's fixed vertical view would show it.
+fn fit(picture: &image::RgbaImage, w: u32, h: u32) -> image::RgbaImage {
+    let wide = picture.width() * h / picture.height();
+    let scaled = image::imageops::resize(picture, wide, h, image::imageops::FilterType::Triangle);
+    let mut out = image::RgbaImage::from_pixel(w, h, image::Rgba([10, 15, 23, 255]));
+    image::imageops::overlay(&mut out, &scaled, (i64::from(w) - i64::from(wide)) / 2, 0);
+    out
+}
+
 fn render(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
-    ui: &mut Ui,
+    (renderer, atlas): (&mut UiRenderer, &mut bb_game::ui::Atlas),
     list: &bb_game::ui::draw::DrawList,
-    w: u32,
-    h: u32,
+    behind: Option<image::RgbaImage>,
+    (w, h): (u32, u32),
 ) -> Vec<u8> {
     let target = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("shot"),
@@ -382,14 +435,31 @@ fn render(
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+            | wgpu::TextureUsages::COPY_SRC
+            | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
         texture_binding_view_dimension: Some(wgpu::TextureViewDimension::D2),
     });
     let view = target.create_view(&wgpu::TextureViewDescriptor::default());
-    let mut renderer = UiRenderer::new(device, FORMAT, 1024);
-    renderer.prepare(device, queue, list, ui.atlas_mut(), (w, h));
-    // Tone-mapped background: the shot is the interface alone over a dark field.
+    renderer.prepare(device, queue, list, atlas, (w, h));
+    let drawn = behind.is_some();
+    if let Some(picture) = behind {
+        queue.write_texture(
+            target.as_image_copy(),
+            &picture,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(w * 4),
+                rows_per_image: Some(h),
+            },
+            wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
+        );
+    }
     let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("shot") });
     {
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -399,12 +469,16 @@ fn render(
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: 0.04,
-                        g: 0.06,
-                        b: 0.09,
-                        a: 1.0,
-                    }),
+                    load: if drawn {
+                        wgpu::LoadOp::Load
+                    } else {
+                        wgpu::LoadOp::Clear(wgpu::Color {
+                            r: 0.04,
+                            g: 0.06,
+                            b: 0.09,
+                            a: 1.0,
+                        })
+                    },
                     store: wgpu::StoreOp::Store,
                 },
             })],

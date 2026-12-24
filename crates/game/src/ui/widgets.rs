@@ -40,6 +40,7 @@ pub struct Cx<'a> {
     pub heading: f32,
     /// The player's feet in the opening set's metres, x and z, when the shell knows them.
     pub position: Option<Vec2>,
+    pub person_at: Option<[Vec2; 2]>,
 }
 
 /// Options for a button.
@@ -449,20 +450,30 @@ impl<'a> Cx<'a> {
         self.label(r, s, style);
     }
 
-    /// Draws a notice (a disabled control's reason, or a message) along the bottom of `r`.
+    /// Draws a notice (a disabled control's reason, or a message) on a small framed plate at the top of
+    /// `r`, clear of the controls under it.
     pub fn notice_line(&mut self, r: Rect) {
-        if let Some(s) = self.notice {
-            let s = s.to_string();
-            let bg = Rect::new(
-                r.min.x,
-                r.max.y - self.t(theme::BODY_DP) * 2.0,
-                r.w(),
-                self.t(theme::BODY_DP) * 2.0,
-            );
-            self.list.rect(bg, theme::BACKDROP.alpha(0.92));
-            let style = TextStyle::new(self.t(theme::BODY_DP), Face::Medium, theme::INK).align(Align::Center);
-            self.label(bg.inset(8.0), &s, style);
-        }
+        let Some(s) = self.notice else {
+            return;
+        };
+        let s = s.to_string();
+        let style = TextStyle::new(self.t(theme::MIN_TEXT_DP), Face::Medium, theme::INK).align(Align::Center);
+        let phone = self.layout == Layout::Phone;
+        let most = r.w().min(if phone { 400.0 } else { 520.0 });
+        let one = self.text.measure(&s, &style, None).x;
+        let w = (one + 30.0).min(most);
+        let tall = self.text.measure(&s, &style, Some(w - 24.0)).y + 12.0;
+        let top = r.min.y + if phone { 4.0 } else { 56.0 };
+        let plate = Rect::new(r.center().x - w * 0.5, top, w, tall);
+        self.list.rect(plate, theme::PANEL_LO.alpha(0.95));
+        ornament::gold_frame(self.list, plate, 7.0, theme::GOLD);
+        let room = Rect::new(
+            plate.min.x + 12.0,
+            plate.min.y + 6.0,
+            plate.w() - 24.0,
+            plate.h() - 12.0,
+        );
+        self.paragraph(room, &s, style);
     }
 }
 

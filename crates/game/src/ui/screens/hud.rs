@@ -1,16 +1,16 @@
-//! The street: the place name and compass, the date, the minimap, the interaction card, the election
-//! tracker, the shortcuts, and the dialogue that opens from the card.
+//! The street: the place name and compass, the date, the minimap, the one interaction card, the election
+//! tracker, the shortcuts and the news.
+use super::super::cards::{self, Card};
 use super::super::data;
 use super::super::draw::{Color, Rect};
 use super::super::ornament::{self, Mark};
 use super::super::text::{Align, Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx, Icon};
-use super::super::{Layout, Screen, Tap, UiCommand};
+use super::super::{Layout, Screen, Tap};
 use super::common::{self, known};
+use super::kit;
 use bb_sim::Stance;
-use bb_sim::action::{Action, Refusal};
-use bb_sim::ids::{item, person::*};
 use bb_sim::world::council::VOTES_NEEDED;
 use glam::Vec2;
 use std::f32::consts::{PI, TAU};
@@ -22,14 +22,6 @@ pub fn pending_offer(cx: &Cx<'_>) -> Option<(bb_sim::ItemId, bb_sim::PersonId)> 
         .iter()
         .find(|(_, to)| **to == cx.world.player)
         .and_then(|(i, _)| cx.world.holder.get(i).map(|from| (*i, *from)))
-}
-
-/// Taking what is held out, as the card and the interact key both do.
-pub fn take(item: bb_sim::ItemId, from: bb_sim::PersonId) -> UiCommand {
-    UiCommand::Act {
-        actor: EDRIC,
-        action: Action::TakeOfferedItem { item, from },
-    }
 }
 
 /// Where the landmarks of the opening set stand, in its metres (x, z). From the set's description.
@@ -86,10 +78,14 @@ pub fn draw(cx: &mut Cx<'_>) {
     );
     cx.hit("minimap", mm_r, Tap::Push(Screen::Estates), true);
 
-    if let Some((item_id, from)) = pending_offer(cx).filter(|(_, from)| cx.reach == Some(*from)) {
-        interaction_card(cx, safe, phone, item_id, from);
+    if let Some(card) = cards::card(cx.world, cx.reach, cx.sel.letter_later) {
+        interaction_card(cx, safe, phone, card);
     }
     shortcuts(cx, safe, phone);
+    // A screen lying over the street tells the news in its own place.
+    if cx.top() == Screen::Hud {
+        news(cx, safe, phone);
+    }
 }
 
 /// A line with the bearings and the landmarks, turning with the player, and the place name beneath.
@@ -167,128 +163,185 @@ fn compass(cx: &mut Cx<'_>, safe: Rect, id_right: f32, date_left: f32, phone: bo
     );
 }
 
-fn interaction_card(
-    cx: &mut Cx<'_>,
-    safe: Rect,
-    phone: bool,
-    item_id: bb_sim::ItemId,
-    from: bb_sim::PersonId,
-) {
-    let label = if item_id == item::YSABEL_LETTER {
-        "Take the letter"
-    } else {
-        "Take it"
-    };
-    let name = cx.world.people[&from].name.clone();
+fn interaction_card(cx: &mut Cx<'_>, safe: Rect, phone: bool, card: Card) {
     let name_st = TextStyle::new(cx.t(19.0), Face::Medium, theme::IVORY);
-    let nw = cx.text.measure(&name, &name_st, None).x;
-    let w = (nw + 92.0).max(cx.t(250.0));
+    let sub = TextStyle::new(cx.t(16.0), Face::Regular, theme::IVORY);
+    let nw = cx.text.measure(&card.title, &name_st, None).x;
+    let sw = cx.text.measure(&card.sub, &sub, None).x + if card.opinion { 70.0 } else { 0.0 };
+    let w = (nw.max(sw) + 92.0).max(cx.t(250.0));
     let row1 = cx.t(19.0) * 1.35 + cx.t(16.0) * 1.35 + 14.0;
-    let act_h = theme::MIN_TARGET_DP.max(cx.t(44.0));
-    let h = row1 + act_h + 10.0;
-    // Beside the person, as in the reference, and clear of both thumbs.
-    let x = (safe.min.x + safe.w() * if phone { 0.52 } else { 0.50 }).min(safe.max.x - w - 8.0);
-    // On a phone the card also stays left of the Dynasty and Journal buttons.
-    let x = if phone {
-        x.min(safe.max.x - cx.t(150.0) - 20.0 - w)
-    } else {
-        x
+    let act_h = theme::MIN_TARGET_DP.max(cx.t(if phone { 36.0 } else { 44.0 }));
+    let h = row1 + (act_h + 4.0) * card.acts.len() as f32 + 8.0;
+    // To the right of them at chest height, so that neither their face nor the player's own body is covered;
+    // at the right-hand side when they are not in the picture.
+    let (shortcuts_left, shortcuts_top) = shortcuts_room(cx, safe, phone);
+    let (x, y, pointer) = match cx.person_at {
+        Some([head, chest]) => {
+            // Half the width of their shoulders, judged from how far the chest is below the face.
+            let half = (chest.y - head.y).abs().max(24.0);
+            let x = (chest.x + half + 26.0).min(safe.max.x - w - 8.0);
+            // Lifted only where the shortcuts lie under it.
+            let y = chest.y - row1 * 0.5;
+            let y = if x + w > shortcuts_left {
+                y.min(shortcuts_top - h - 4.0)
+            } else {
+                y
+            };
+            (x, y, Some(chest))
+        }
+        None => (safe.max.x - w - 12.0, safe.min.y + safe.h() * 0.4, None),
     };
-    let y = (safe.min.y + safe.h() * if phone { 0.40 } else { 0.56 }).min(safe.max.y - h - 8.0);
-    let r = Rect::new(x, y, w, h);
-    // The thin gold pointer toward her.
-    cx.list.stroke(
-        &[
-            Vec2::new(x, y + row1 * 0.7),
-            Vec2::new(x - 18.0, y + row1 * 0.7 + 4.0),
-            Vec2::new(x - 52.0, y + row1 * 0.7 + 22.0),
-        ],
-        1.2,
-        theme::GOLD_LIGHT,
-        false,
-    );
-    cx.plate(r);
-    let family = cx.world.people[&from].house == cx.world.people[&cx.world.player].house;
-    if family {
-        ornament::heron_shield(cx.list, Rect::new(x + 14.0, y + 11.0, 36.0, row1 - 20.0));
+    // Below the vote tracker where it lies over the card.
+    let tracker = tracker_rect(cx, safe, phone);
+    let y = if x + w > tracker.min.x {
+        y.max(tracker.max.y + 4.0)
     } else {
-        cx.portrait(from, Vec2::new(x + 32.0, y + row1 * 0.5), 19.0);
+        y
+    };
+    let y = y.max(safe.min.y + 8.0).min(safe.max.y - h - 8.0);
+    let r = Rect::new(x, y, w, h);
+    // The thin gold pointer to them.
+    if let Some(chest) = pointer.filter(|c| c.x < x - 12.0) {
+        let from = Vec2::new(x, y + row1 * 0.5);
+        // It stops at their side, short of anything they hold before them.
+        let to = Vec2::new((chest.x + (from.x - chest.x) * 0.45).min(from.x - 14.0), chest.y);
+        let knee = Vec2::new(from.x - 12.0, from.y);
+        cx.list.stroke(&[from, knee, to], 1.2, theme::GOLD_LIGHT, false);
+        ornament::diamond(cx.list, to, 3.0, theme::GOLD_LIGHT);
+    }
+    cx.plate(r);
+    let me = cx.world.player;
+    let family = card
+        .who
+        .is_none_or(|p| cx.world.people[&p].house == cx.world.people[&me].house);
+    match card.who {
+        Some(p) if !family => cx.portrait(p, Vec2::new(x + 32.0, y + row1 * 0.5), 19.0),
+        _ => ornament::heron_shield(cx.list, Rect::new(x + 14.0, y + 11.0, 36.0, row1 - 20.0)),
     }
     let tx = x + 66.0;
-    cx.text(Vec2::new(tx, y + 7.0), &name, name_st);
+    cx.text(Vec2::new(tx, y + 7.0), &card.title, name_st);
     let y2 = y + 7.0 + cx.t(19.0) * 1.35;
-    let sub = TextStyle::new(cx.t(16.0), Face::Regular, theme::IVORY);
-    let role = data::role(from);
-    let rw = cx.text(Vec2::new(tx, y2), role, sub).x;
-    let mid = y2 + cx.t(16.0) * 0.68;
-    ornament::diamond(cx.list, Vec2::new(tx + rw + 11.0, mid), 2.4, theme::GOLD);
-    ornament::heart(cx.list, Vec2::new(tx + rw + 30.0, mid), cx.t(16.0), theme::GOLD);
-    let op = format!("{:+}", cx.world.people[&from].opinion);
-    cx.text(Vec2::new(tx + rw + 42.0, y2), &op, sub);
+    let rw = cx.text(Vec2::new(tx, y2), &card.sub, sub).x;
+    if let Some(p) = card.who.filter(|_| card.opinion) {
+        let mid = y2 + cx.t(16.0) * 0.68;
+        ornament::diamond(cx.list, Vec2::new(tx + rw + 11.0, mid), 2.4, theme::GOLD);
+        ornament::heart(cx.list, Vec2::new(tx + rw + 30.0, mid), cx.t(16.0), theme::GOLD);
+        let op = format!("{:+}", cx.world.people[&p].opinion);
+        cx.text(Vec2::new(tx + rw + 42.0, y2), &op, sub);
+    }
     ornament::divider(cx.list, x + 12.0, r.max.x - 12.0, y + row1, theme::GOLD);
-    let act = Rect::new(x + 6.0, y + row1 + 5.0, w - 12.0, act_h);
-    // The whole card takes the tap. The words and the key are the prompt.
-    let tap = Tap::Cmd(take(item_id, from));
-    if cx.keys() {
-        cx.prompt(
-            act,
-            None,
-            Some("E"),
-            label,
-            Face::Medium,
-            theme::IVORY,
-            theme::GOLD_LIGHT,
-        );
-        cx.hit("interact", r, tap, true);
+    let mut ay = y + row1 + 5.0;
+    for (i, a) in card.acts.into_iter().enumerate() {
+        let at = Rect::new(x + 6.0, ay, w - 12.0, act_h);
+        ay += act_h + 4.0;
+        if cx.keys() {
+            // The words and the key are the prompt.
+            cx.hot(a.key, at);
+            let cap = ["E", "F"][i.min(1)];
+            let (ink, mark) = if i == 0 {
+                (theme::IVORY, theme::GOLD_LIGHT)
+            } else {
+                (theme::INK_MUTED, theme::GOLD)
+            };
+            cx.prompt(at, a.icon, Some(cap), a.label, Face::Medium, ink, mark);
+            cx.hit(a.key, at, a.tap, true);
+        } else {
+            let b = Btn::tap(a.tap).primary_if(i == 0);
+            let b = match a.icon {
+                Some(icon) => b.icon(icon),
+                None => b,
+            };
+            cx.button(a.key, at, a.label, b);
+        }
+    }
+}
+
+/// What has just changed, under the compass: over the sky, never over the people.
+fn news(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
+    // Narrow enough on a phone to stay clear of the vote tracker.
+    let w = if phone { 356.0 } else { 520.0 };
+    let h = if phone { 48.0 } else { cx.t(54.0) };
+    let top = safe.min.y
+        + if phone {
+            cx.t(14.0) * 1.35 + 40.0
+        } else {
+            cx.t(17.0) * 1.35 + 44.0
+        };
+    kit::news(cx, Rect::new(safe.center().x - w * 0.5, top, w, h));
+}
+
+/// Where the shortcuts begin, from the left and from the top.
+fn shortcuts_room(cx: &Cx<'_>, safe: Rect, phone: bool) -> (f32, f32) {
+    if phone {
+        let w = cx.t(118.0).min(178.0);
+        (safe.max.x - 3.0 * w - 30.0, safe.max.y - 62.0)
     } else {
-        cx.button(
-            "interact",
-            act,
-            label,
-            Btn::tap(tap).icon(Icon::Envelope).primary(),
-        );
-        cx.hit("interact-card", r, Tap::Cmd(take(item_id, from)), true);
+        let w = cx.t(178.0).min(178.0);
+        let tall = 4.0 * (cx.t(44.0).max(48.0) + 5.0) + 12.0;
+        (safe.max.x - w - 14.0, safe.max.y - tall)
     }
 }
 
 fn shortcuts(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
+    let waiting = cx.world.decisions.values().filter(|d| d.answer.is_none()).count();
+    let errands = if waiting > 0 {
+        format!("Errands ({waiting})")
+    } else {
+        "Errands".to_string()
+    };
     let mut rows = vec![
+        ("hud-errands", errands.as_str(), "Q", Icon::Pin, Screen::Errands),
         ("hud-dynasty", "Dynasty", "Tab", Icon::Crown, Screen::Dynasty),
         ("hud-journal", "Journal", "J", Icon::Journal, Screen::Journal),
     ];
     if !phone {
         rows.push(("hud-menu", "Menu", "Esc", Icon::Heron, Screen::Pause));
     }
-    let h = if phone {
-        48.0
-    } else {
-        cx.t(44.0).max(if cx.keys() { 36.0 } else { 48.0 })
-    };
+    // On a phone they lie in one row along the foot, so that the card has the room beside the person.
+    let h = if phone { 48.0 } else { cx.t(44.0).max(48.0) };
     let gap = if phone { 8.0 } else { 5.0 };
-    let w = cx.t(if phone { 150.0 } else { 178.0 });
-    let x = safe.max.x - w - 10.0;
+    let w = cx.t(if phone { 118.0 } else { 178.0 }).min(178.0);
     let n = rows.len() as f32;
-    let mut y = safe.max.y - n * h - (n - 1.0) * gap - 12.0;
-    for (key, label, cap, icon, screen) in rows {
-        let r = Rect::new(x, y, w, h);
+    for (i, (key, label, cap, icon, screen)) in rows.into_iter().enumerate() {
+        let r = if phone {
+            let x = safe.max.x - n * w - (n - 1.0) * gap - 10.0 + i as f32 * (w + gap);
+            Rect::new(x, safe.max.y - h - 10.0, w, h)
+        } else {
+            let y = safe.max.y - (n - i as f32) * (h + gap) - 8.0;
+            Rect::new(safe.max.x - w - 10.0, y, w, h)
+        };
+        let (x, y) = (r.min.x, r.min.y);
         let tap = Tap::Push(screen);
         if cx.keys() {
             cx.plate(r);
+            cx.hot(key, r);
             let st = TextStyle::new(cx.t(18.0), Face::Medium, theme::IVORY);
             let ic = Vec2::new(x + 22.0, r.center().y);
             if icon != Icon::Heron {
                 super::super::widgets::draw_icon(cx.list, icon, ic, 11.0, theme::GOLD_LIGHT);
             }
             cx.key_cap(Vec2::new(x + 62.0, r.center().y), cap);
-            cx.label(Rect::new(x + 88.0, y, w - 94.0, h), label, st);
+            let at = Rect::new(x + 82.0, y, w - 86.0, h);
+            let st = cx.fit(label, st, at.w());
+            cx.label(at, label, st);
             cx.hit(key, r, tap, true);
         } else {
             let b = Btn::tap(tap);
             let b = if icon == Icon::Heron { b } else { b.icon(icon) };
             cx.button(key, r, label, b);
         }
-        y += h + gap;
     }
+}
+
+/// Where the vote tracker stands.
+fn tracker_rect(cx: &Cx<'_>, safe: Rect, phone: bool) -> Rect {
+    let (w, h) = if phone {
+        (232.0, 50.0 + cx.t(14.0) * 1.35)
+    } else {
+        (cx.t(290.0), cx.t(18.0) * 1.35 + cx.t(16.0) * 1.35 + 56.0)
+    };
+    let top = safe.min.y + if phone { 58.0 } else { cx.t(18.0) * 1.32 + 28.0 };
+    Rect::new(safe.max.x - w - if phone { 6.0 } else { 14.0 }, top, w, h)
 }
 
 fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
@@ -303,17 +356,21 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
     let line = match cx.world.warden {
         Some(w) if cx.world.council_done => format!("{} is Warden", common::short_name(cx, w)),
         _ if cx.world.council_done => "The council has sat".to_string(),
-        _ => format!("Secure {VOTES_NEEDED} of {count} votes"),
+        _ => {
+            let d = cx.world.vote_at.date();
+            let month = &bb_sim::calendar::MONTHS[(d.month - 1) as usize][..3];
+            let when = if d == cx.world.now.date() {
+                "noon today".to_string()
+            } else {
+                format!("noon {} {month}", d.day)
+            };
+            format!("Secure {VOTES_NEEDED} of {count} by {when}")
+        }
     };
     let title_size = cx.t(18.0);
     let line_size = cx.t(16.0);
-    let (w, h) = if phone {
-        (232.0, 50.0)
-    } else {
-        (cx.t(290.0), title_size * 1.35 + line_size * 1.35 + 56.0)
-    };
-    let top = safe.min.y + if phone { 58.0 } else { cx.t(18.0) * 1.32 + 28.0 };
-    let r = Rect::new(safe.max.x - w - if phone { 6.0 } else { 14.0 }, top, w, h);
+    let r = tracker_rect(cx, safe, phone);
+    let (w, h) = (r.w(), r.h());
     cx.plate(r);
     let shields_x = if phone {
         r.min.x + 10.0
@@ -372,11 +429,16 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
     let gap = (r.max.x - 8.0 - shields_x) / count as f32;
     let sw = (gap - 4.0).min(if phone { 26.0 } else { 24.0 });
     let sh = sw * 1.25;
-    let y = if phone {
-        r.center().y - sh * 0.5
-    } else {
-        r.max.y - sh - 9.0
-    };
+    if phone {
+        let st = TextStyle::new(cx.t(14.0), Face::Regular, theme::IVORY).align(Align::Center);
+        let lh = cx.t(14.0) * 1.35;
+        cx.label(
+            Rect::new(r.min.x + 4.0, r.max.y - lh - 3.0, w - 8.0, lh),
+            &line,
+            st,
+        );
+    }
+    let y = if phone { r.min.y + 9.0 } else { r.max.y - sh - 9.0 };
     for (i, won) in people.into_iter().enumerate() {
         let c = shields_x + gap * (i as f32 + 0.5);
         ornament::lion_shield(cx.list, Rect::new(c - sw * 0.5, y, sw, sh), won);
@@ -523,127 +585,6 @@ fn minimap(cx: &mut Cx<'_>, c: Vec2, r: f32) {
         "N",
         TextStyle::new(13.0, Face::Bold, theme::IVORY).align(Align::Center),
     );
-}
-
-/// The dialogue with Ysabel: her line and the choices, each a real action or a way out.
-pub fn dialogue(cx: &mut Cx<'_>) {
-    let phone = cx.layout == Layout::Phone;
-    let full = Rect::new(0.0, 0.0, cx.size.x, cx.size.y);
-    let safe = common::safe_rect(cx);
-    let h = if phone {
-        (safe.h() * 0.68).min(280.0)
-    } else {
-        300.0
-    };
-    let w = (safe.w() - 20.0).min(920.0);
-    let r = Rect::new(safe.center().x - w * 0.5, safe.max.y - h - 10.0, w, h);
-    cx.list.rect(full, theme::BACKDROP.alpha(0.35));
-    cx.panel(r);
-    let inner = r.inset(18.0);
-    let (left, right) = inner.split_left(inner.w() * 0.54);
-    let right = right.split_left(12.0).1;
-    let speaker = pending_offer(cx).map(|(_, f)| f).unwrap_or(YSABEL);
-    let pr = if phone { 34.0 } else { 46.0 };
-    cx.portrait(
-        speaker,
-        Vec2::new(left.min.x + pr + 2.0, left.min.y + pr + 2.0),
-        pr,
-    );
-    let tx = left.min.x + pr * 2.0 + 18.0;
-    cx.label(
-        Rect::new(tx, left.min.y + 10.0, left.max.x - tx, 28.0),
-        &cx.world.people[&speaker].name.clone(),
-        TextStyle::new(cx.t(20.0), Face::Bold, theme::IVORY),
-    );
-    cx.label(
-        Rect::new(tx, left.min.y + 40.0, left.max.x - tx, 22.0),
-        data::role(speaker),
-        TextStyle::new(cx.t(15.0), Face::Italic, theme::INK_MUTED),
-    );
-    let line = data::HEARTH_LINES[0];
-    let st = TextStyle::new(cx.t(17.0), Face::Italic, theme::IVORY);
-    cx.paragraph(
-        Rect::new(left.min.x, left.min.y + pr * 2.0 + 14.0, left.w(), 80.0),
-        &format!("\u{201c}{line}\u{201d}"),
-        st,
-    );
-
-    // Choices on the right, each a real action.
-    let offer = pending_offer(cx);
-    let bh = 52.0;
-    let mut y = right.min.y;
-    match offer {
-        Some((item_id, from)) => {
-            let take = Action::TakeOfferedItem { item: item_id, from };
-            let decline = Action::DeclineOffer { item: item_id, from };
-            let (ok, why) = match cx.world.check(EDRIC, &take) {
-                Ok(()) => (true, None),
-                Err(e) => (false, Some(refusal_text(e))),
-            };
-            let label = if item_id == item::YSABEL_LETTER {
-                "Take the letter"
-            } else {
-                "Take it"
-            };
-            let b = Btn::tap(Tap::Seq(vec![
-                Tap::Cmd(UiCommand::Act {
-                    actor: EDRIC,
-                    action: take.clone(),
-                }),
-                Tap::Pop,
-            ]));
-            let b = if ok {
-                b.primary()
-            } else {
-                b.disabled(why.as_deref().unwrap_or(""))
-            };
-            cx.button("dlg-take", Rect::new(right.min.x, y, right.w(), bh), label, b);
-            y += bh + 8.0;
-            let (ok2, why2) = match cx.world.check(EDRIC, &decline) {
-                Ok(()) => (true, None),
-                Err(e) => (false, Some(refusal_text(e))),
-            };
-            let b2 = Btn::tap(Tap::Seq(vec![
-                Tap::Cmd(UiCommand::Act {
-                    actor: EDRIC,
-                    action: decline,
-                }),
-                Tap::Pop,
-            ]));
-            let b2 = if ok2 {
-                b2
-            } else {
-                b2.disabled(why2.as_deref().unwrap_or(""))
-            };
-            cx.button(
-                "dlg-decline",
-                Rect::new(right.min.x, y, right.w(), bh),
-                "Decline the letter",
-                b2,
-            );
-            y += bh + 8.0;
-        }
-        None => {
-            let t = TextStyle::new(cx.t(16.0), Face::Italic, theme::INK_MUTED);
-            cx.paragraph(
-                Rect::new(right.min.x, y, right.w(), 60.0),
-                "The matter is already decided.",
-                t,
-            );
-            y += 64.0;
-        }
-    }
-    cx.button(
-        "dlg-close",
-        Rect::new(right.min.x, y, right.w(), bh),
-        "Not now",
-        Btn::tap(Tap::Pop),
-    );
-}
-
-/// Words for a refusal, as the sim gives them.
-pub fn refusal_text(e: Refusal) -> String {
-    e.to_string()
 }
 
 /// The stance colour of a councillor, for seals.

@@ -30,7 +30,7 @@ pub fn travel(cx: &mut Cx<'_>) {
         }
         let minutes = w.cost(w.player, &action);
         let arrive = w.now.plus_minutes(minutes);
-        let found: Vec<&str> = w
+        let found: Vec<String> = w
             .people
             .iter()
             .filter(|(id, p)| {
@@ -42,7 +42,10 @@ pub fn travel(cx: &mut Cx<'_>) {
                         .iter()
                         .any(|b| (b.from..b.to).contains(&arrive.hour()) && b.spot == spot)
             })
-            .map(|(_, p)| p.name.as_str())
+            .map(|(_, p)| match p.name.strip_prefix("The ") {
+                Some(rest) => format!("the {rest}"),
+                None => p.name.clone(),
+            })
             .collect();
         let mut note = format!("{}, arriving {}.", kit::span(minutes), kit::clock(arrive));
         if !found.is_empty() {
