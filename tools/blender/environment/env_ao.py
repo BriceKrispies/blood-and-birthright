@@ -21,7 +21,8 @@ OPEN_GROUND = 0.9    # the least open ground keeps, away from walls
 GROUND = {"meadow", "cobble", "dirt", "field", "canopy_hill", "flag", "verge", "litter", "tuft"}
 RAYS = 20
 # neither shade others nor are shaded: foliage, water, fire and things that shine by themselves
-LEFT_OUT = {"canopy", "leaves", "water", "flame", "ember", "tuft", "smoke", "puddle"}
+LEFT_OUT = {"canopy", "leaves", "water", "flame", "ember", "tuft", "smoke", "puddle", "wet_cobble", "wet_dirt",
+            "wet_flag"}
 
 _DIRS = []
 for i in range(RAYS):

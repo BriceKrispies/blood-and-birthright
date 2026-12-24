@@ -74,9 +74,7 @@ def great_tower(P, mb):
     mb.shade = None
     hang(mb, "banner_heron", (cx, 16.6, cz + h + 0.45), (1, 0, 0), 2.3, 5.4, point=0.6, back=0.45, wave_scale=0.8)
     E.beam(mb, "oak", (cx, top, cz), (cx, top + 6.5, cz), 0.12)
-    pennon = [(cx, top + 6.5, cz), (cx, top + 4.6, cz), (cx + 4.6, top + 5.3, cz + 0.5), (cx + 4.2, top + 6.3, cz + 0.5)]
-    for pts in (pennon, pennon[::-1]):
-        mb.face("paint", pts, tint=(0.07, 0.13, 0.36))
+    T.streamer(mb, (cx, top + 6.5, cz), (cx, top + 4.6, cz), 4.6, (0.99, 0.11), (0.03, 0.055, 0.16), 0.5)
 
 
 def curtain(P, mb):
@@ -226,8 +224,7 @@ def family(P, mb):
     P.block(-1.0, -8.2, 0.65, 1.3)
     hang(mb, "banner_heron", (-4.6, 3.3, -14.68), (1, 0, 0), 1.3, 2.3, point=0.25, back=0.08, wave_scale=0.5)
     hang(mb, "banner_heron", (-0.22, 3.2, -12.4), (0, 0, 1), 1.0, 2.0, notch=0.2, back=0.06, wave_scale=0.5)
-    mb.box("cloth", (-4.6, 0.03, -10.6), 3.6, 0.015, 3.0, tint=RED)
-    mb.box("cloth", (-4.6, 0.033, -10.6), 3.2, 0.015, 2.6, tint=NAVY)
+    T.rug(mb, -4.6, 0.028, -10.6, 3.6, 3.0, (0.20, 0.25, 0.42), (0.47, 0.13, 0.10), (0.74, 0.60, 0.36))
     for x, z in ((-7.2, -14.3), (-2.2, -6.9)):
         E.candle_stand(mb, x, 0.02, z, 1.4)
         P.block(x, z, 0.5, 0.35)
@@ -447,7 +444,7 @@ def household(P, mb):
     mb.face("puddle", [(-8.3 + 0.45 * math.cos(-k * math.pi / 6), 0.36, 3.3 + 0.45 * math.sin(-k * math.pi / 6))
                        for k in range(12)])
     P.block(-8.3, 3.3, 1.0, 1.0, 0.0, 0.6)
-    T.basket(mb, -9.3, 0.0, 3.5, 0.3, 0.3, (0.94, 0.92, 0.84), 2)
+    T.basket(mb, -9.3, 0.0, 3.5, 0.3, 0.3, (0.70, 0.67, 0.58), 2)
     for x, z, rx, rz, s in ((-6.0, 5.9, 0.6, 0.4, 1), (-5.2, 3.3, 0.5, 0.35, 2), (-8.0, 4.0, 0.7, 0.5, 3)):
         T.puddle(mb, x, 0.006, z, rx, rz, s)
     T.pot(mb, -5.2, 0.0, 5.3, 0.19, 0.38)
@@ -457,16 +454,16 @@ def household(P, mb):
     P.block(-7.4, -5.25, 1.9, 0.4, 0.0, 0.5)
     T.churn(mb, -5.9, 0.0, -5.1)
     for i, (x, z, r, h) in enumerate(((-8.7, -5.3, 0.2, 0.44), (-9.15, -5.2, 0.15, 0.3), (-8.95, -4.85, 0.12, 0.22))):
-        T.pot(mb, x, 0.0, z, r, h, (0.66, 0.38, 0.24) if i % 2 else (0.50, 0.42, 0.30))
+        T.pot(mb, x, 0.0, z, r, h, (0.40, 0.17, 0.085) if i % 2 else (0.30, 0.20, 0.11))
     P.block(-8.9, -5.1, 0.8, 0.7, 0.0, 0.5)
     T.broom(mb, -5.0, 0.0, -5.55, math.pi)
-    T.basket(mb, -7.0, 0.485, -5.25, 0.17, 0.14, (0.55, 0.66, 0.2), 8)
+    T.basket(mb, -7.0, 0.485, -5.25, 0.17, 0.14, (0.30, 0.38, 0.06), 8)
     # hens about, where the grain is spilt
     rng = random.Random(33)
     for i, (x, z) in enumerate(((-10.4, 5.2), (-11.3, 5.8), (-10.0, 4.6), (9.8, 3.6), (10.4, 4.5), (-4.4, 12.4),
                                 (9.2, 4.9))):
-        T.hen(mb, x, 0.0, z, rng.uniform(0, 6.3), ((0.86, 0.80, 0.70), (0.58, 0.30, 0.12), (0.26, 0.20, 0.18))[i % 3],
-              i % 2 == 0)
+        P.moving(f"hen_{i + 1}", T.hen(((0.80, 0.75, 0.66), (0.60, 0.40, 0.23), (0.33, 0.29, 0.26))[i % 3]), (x, 0.0, z),
+                 math.degrees(rng.uniform(0, 6.3)), pecks=True)
     # stable: hay, a trough, buckets
     T.trough(mb, 10.4, 0.0, 6.5, math.pi / 2, 1.8)
     P.block(10.4, 6.5, 0.6, 1.9, 0.0, 0.6)

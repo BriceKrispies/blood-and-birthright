@@ -6,6 +6,7 @@ import random
 
 from env_common import MB, add, sub, mul, norm, cross
 import env_place as E
+import env_things as T
 import env_city as C
 import env_winter as W
 import env_later as L
@@ -21,7 +22,6 @@ PIER = 1.6
 NEW_PIER = 2      # counted from the near bank
 LANDING = -3.6
 MOSSY_PIER = (0.66, 0.67, 0.55)
-NAVY_FLAG = (0.07, 0.13, 0.36)
 
 
 def stone_wet(mb, k=1.0):
@@ -155,9 +155,7 @@ def gate(P, mb):
                  smooth=False)
         mb.lathe("gold", (x, 16.4, z), [(0.12, 0.0), (0.2, 0.2), (0.05, 0.45), (0.0, 0.7)], seg=8)
         E.beam(mb, "iron", (x, 16.9, z), (x, 18.9, z), 0.06)
-        pennon = [(x, 18.9, z), (x, 17.8, z), (x + 2.2, 18.1, z + 0.25), (x + 2.0, 18.7, z + 0.25)]
-        for pts in (pennon, pennon[::-1]):
-            mb.face("paint", pts, tint=NAVY_FLAG)
+        T.streamer(mb, (x, 18.9, z), (x, 17.8, z), 2.2, (0.99, 0.12), (0.03, 0.055, 0.16), 0.5)
         for y, a in ((2.0, 0.55), (7.4, 0.55), (7.4, -0.5)):
             mb.push((x, 0, z), -sg * a)
             mb.box("window", (0, y, 2.33), 0.42, 1.1, 0.12)
@@ -274,6 +272,11 @@ def river_banks(P, mb):
             zs = [z0 + (z1 - z0) * k / 30 for k in range(31)]
             R.verge(mb, [(x, z) for z in zs], [(side, 0)] * 31, 0.004)
     R.verge_round(mb, -21.0, -HALF, 6.4, 9.4, 0.005)
+    # the landing's bare ground runs out into the grass, and the paving's edge is trodden earth
+    R.verge(mb, [(12.0, 0.6 + 0.7 * k) for k in range(5)], [(1, 0)] * 5, 0.006, 1.0)
+    R.verge(mb, [(HALF + (12.0 - HALF) * k / 8, 3.4) for k in range(9)], [(0, 1)] * 9, 0.006, 1.0)
+    R.verge(mb, [(-HALF, 0.3 + 0.76 * k) for k in range(9)], [(-1, 0)] * 9, 0.004, 0.5)
+    R.verge(mb, [(HALF, 3.4 + 0.7 * k) for k in range(9)], [(1, 0)] * 9, 0.004, 0.5)
     R.verge_round(mb, -16.0, -11.0, 9.4, 15.0, 0.005)
     mb.shade = None
     P.walk(-HALF - 0.05, HALF + 0.05, 0.0, 20.0, 0.0, "road")
@@ -351,8 +354,7 @@ def ferry_way(P, mb, x):
     # a mast at the far end of the stage, its pennant well above the quay
     mx, mz = x + 8.0, -4.25
     mb.lathe("oak", (mx, -5.4, mz), [(0.13, 0.0), (0.07, 8.9)], seg=8)
-    mb.face("cloth", [(mx, 3.4, mz), (mx + 1.25, 3.18, mz + 0.1), (mx, 2.86, mz)], tint=(0.72, 0.1, 0.06))
-    mb.face("cloth", [(mx, 2.86, mz), (mx + 1.25, 3.18, mz + 0.1), (mx, 3.4, mz)], tint=(0.72, 0.1, 0.06))
+    T.streamer(mb, (mx, 3.4, mz), (mx, 2.86, mz), 1.3, (1.0, 0.08), (0.50, 0.045, 0.03))
     mb.lathe("gold", (mx, 3.5, mz), [(0.0, 0.0), (0.09, 0.08), (0.0, 0.18)], seg=8)
 
 
@@ -453,10 +455,9 @@ def cottages(P, mb):
     for px in (-14.6, -11.6):
         E.beam(mb, "timber", (px, 0.0, 11.8), (px, 1.8, 11.8), 0.045, caps=True)
     E.beam(mb, "bark", (-14.6, 1.75, 11.8), (-11.6, 1.75, 11.8), 0.008)
-    for i, tint in enumerate(((0.9, 0.86, 0.76), (0.34, 0.44, 0.72), (0.9, 0.86, 0.76), (0.62, 0.22, 0.14))):
+    for i, tint in enumerate(((0.70, 0.67, 0.58), (0.13, 0.19, 0.36), (0.66, 0.62, 0.52), (0.38, 0.09, 0.055))):
         x = -14.2 + 0.72 * i
-        mb.face("cloth", [(x, 1.02 + 0.1 * (i % 2), 11.83), (x + 0.52, 1.0, 11.78), (x + 0.5, 1.74, 11.8),
-                          (x, 1.74, 11.8)], tint=tint)
+        T.sheet(mb, (x, 1.74, 11.8), (x + 0.55, 1.74, 11.8), 0.66 + 0.08 * (i % 2), tint, i)
     P.block(-13.1, 11.8, 3.2, 0.3)
     W.cart(P, mb, -7.4, 0.0, 5.2, 1.9, later="timber")
     P.block(-7.4, 5.2, 2.6, 1.7, 0.0, 1.2)

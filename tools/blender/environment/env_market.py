@@ -13,16 +13,16 @@ from env_common import MB, add, sub, rot_y
 SQ = C.SQUARE_Y
 PI = math.pi
 CREAM = (0.93, 0.88, 0.72)
-WOOD = (0.34, 0.21, 0.11)
+WOOD = (0.20, 0.115, 0.055)
 # (x, z, yaw, awning colour, trade)
 STALLS = [(9.0, -16.6, -0.25, (0.16, 0.36, 0.22), "greens"), (-1.4, -17.6, 0.1, (0.14, 0.24, 0.52), "pots"),
           (2.3, -17.9, -0.05, (0.86, 0.55, 0.10), "bread"), (-10.0, -8.2, 0.55, (0.40, 0.12, 0.34), "cheese"),
           (5.4, -16.9, -0.2, (0.62, 0.12, 0.08), "bread")]
 CARTS = [(-2.9, -13.9, 0.9, "pots"), (12.8, -7.3, -0.5, "greens"), (-9.6, -16.2, 1.9, "sacks")]
 WELL = (-2.8, -7.1)
-RED, GREEN, ORANGE, BROWN = (0.82, 0.12, 0.07), (0.42, 0.60, 0.16), (0.95, 0.48, 0.07), (0.72, 0.46, 0.18)
-BLOOMS = [(0.92, 0.14, 0.12), (0.98, 0.78, 0.12), (0.96, 0.94, 0.90), (0.62, 0.28, 0.74), (0.94, 0.45, 0.62),
-          (0.28, 0.42, 0.90)]
+RED, GREEN, ORANGE, BROWN = (0.50, 0.045, 0.025), (0.30, 0.38, 0.06), (0.80, 0.32, 0.03), (0.42, 0.20, 0.06)
+# geranium, marigold and mallow, and paler stocks among them (shares of light)
+BLOOMS = [(0.50, 0.035, 0.03), (0.62, 0.24, 0.02), (0.42, 0.07, 0.20), (0.60, 0.50, 0.34), (0.20, 0.09, 0.36)]
 
 
 def assets(P):
@@ -35,50 +35,47 @@ def assets(P):
 
     for name, tint in (("apples", RED), ("pears", GREEN), ("loaves", BROWN)):
         mb = new(name)
-        T.basket(mb, 0.0, 0.0, 0.0, 0.24, 0.16, tint, 3, seg=8)
+        T.basket(mb, 0.0, 0.0, 0.0, 0.24, 0.16, tint, 3)
     mb = new("pots")
     for i, (x, z, r, h) in enumerate(((0.0, 0.0, 0.14, 0.30), (0.27, 0.05, 0.10, 0.18), (-0.2, 0.14, 0.09, 0.2))):
-        T.pot(mb, x, 0.0, z, r, h, ((0.72, 0.38, 0.22), (0.36, 0.40, 0.22), (0.80, 0.62, 0.38))[i], seg=7)
+        T.pot(mb, x, 0.0, z, r, h, ((0.40, 0.16, 0.08), (0.42, 0.24, 0.12), (0.46, 0.30, 0.15))[i], 11,
+              (None, (0.10, 0.16, 0.07), (0.30, 0.15, 0.04))[i])
     mb = new("cheeses")
     for x, y, z, r in ((0.0, 0.0, 0.0, 0.18), (0.02, 0.1, 0.0, 0.16), (0.34, 0.0, 0.06, 0.13)):
-        mb.lathe("paint", (x, y, z), [(r, 0.0), (r, 0.1), (0.0, 0.1)], seg=10, tint=(0.94, 0.76, 0.30))
+        mb.lathe("paint", (x, y, z), [(r, 0.0), (r, 0.1), (0.0, 0.1)], seg=10, tint=(0.62, 0.42, 0.12))
     mb = new("greens")
-    mb.box("paint", (0, 0.07, 0), 0.5, 0.12, 0.36, tint=WOOD)
+    mb.box("board", (0, 0.07, 0), 0.5, 0.12, 0.36, tint=WOOD)
     for i in range(6):
         T.lumps(mb, -0.15 + 0.15 * (i % 3), 0.17, -0.08 + 0.16 * (i // 3), 0.085,
                 (0.30, 0.52, 0.20) if i % 2 else (0.56, 0.68, 0.26), 0.8)
     mb = new("blooms")
-    mb.lathe("paint", (0, 0.0, 0), [(0.14, 0.0), (0.18, 0.34)], seg=9, tint=(0.15, 0.08, 0.035))
+    T.pot(mb, 0.0, 0.0, 0.0, 0.17, 0.30, (0.34, 0.14, 0.07), 9)
     rng = random.Random(4)
-    for i in range(14):
-        a, d = i * 2.4, 0.2 * math.sqrt(i / 14.0)
-        x, z, h = d * math.cos(a), d * math.sin(a), 0.46 + rng.uniform(-0.04, 0.12)
-        T.lumps(mb, x, h, z, 0.055, BLOOMS[i % len(BLOOMS)], 0.6)
-        if i % 3 == 0:
-            T.lumps(mb, x * 1.25, h - 0.09, z * 1.25, 0.07, (0.24, 0.42, 0.14), 0.5)
+    T.foliage(mb, (0.0, 0.30, 0.0), 0.24, 0.24, 0.20, 20, rng)
+    for i in range(13):
+        a, d = i * 2.4, math.sqrt((i + 0.4) / 13.0)
+        x, z = 0.21 * d * math.cos(a), 0.21 * d * math.sin(a)
+        T.flower(mb, (x, 0.50 - 0.14 * d * d + rng.uniform(-0.02, 0.04), z), (x * 3.0, 1.0 - 0.55 * d, z * 3.0),
+                 rng.uniform(0.042, 0.058), BLOOMS[(i * 3 // 4) % len(BLOOMS)], rng)
     mb = new("windowbox")
-    mb.box("paint", (0, 0.06, 0), 0.78, 0.13, 0.18, tint=WOOD)
-    for i in range(9):
-        x = -0.32 + 0.08 * i
-        T.lumps(mb, x, 0.16 + 0.03 * (i % 2), 0.02, 0.055, (0.26, 0.45, 0.14), 0.7)
-        if i % 2 == 0:
-            T.lumps(mb, x + 0.02, 0.23 + 0.02 * (i % 3), 0.06, 0.042,
-                    [(0.92, 0.12, 0.10), (0.96, 0.40, 0.55), (0.98, 0.80, 0.15)][(i // 2) % 3], 0.7)
+    mb.box("board", (0, 0.06, 0), 0.78, 0.13, 0.18, tint=WOOD)
+    rng = random.Random(9)
+    T.foliage(mb, (0.0, 0.12, 0.02), 0.40, 0.14, 0.13, 16, rng)
+    for i in range(7):
+        T.flower(mb, (-0.33 + 0.11 * i, 0.20 + 0.05 * (i % 2), 0.08 + 0.03 * (i % 3)), (rng.uniform(-0.5, 0.5), 0.6, 0.9),
+                 0.046, BLOOMS[(i // 2) % 3], rng, 3)
     mb = new("pumpkins")
     for x, z, r in ((0.0, 0.0, 0.19), (0.3, 0.1, 0.14), (-0.2, 0.22, 0.12)):
-        mb.lathe("paint", (x, 0.0, z), [(0.45 * r, 0.0), (0.92 * r, 0.22 * r), (r, 0.62 * r), (0.86 * r, 1.05 * r),
-                                        (0.45 * r, 1.22 * r), (0.0, 1.14 * r)], seg=7, tint=(0.88, 0.34, 0.03))
-        mb.box("paint", (x, r * 1.3, z), 0.035, 0.09, 0.035, tint=(0.24, 0.30, 0.10))
+        T.pumpkin(mb, x, 0.0, z, r, int(r * 100))
     mb = new("sack")
-    mb.lathe("paint", (0, 0, 0), [(0.25, 0.0), (0.31, 0.07), (0.29, 0.28), (0.25, 0.44), (0.16, 0.53), (0.05, 0.56),
-                                  (0.09, 0.64), (0.0, 0.62)], seg=9, tint=(0.66, 0.54, 0.34))
+    E.sack(mb, 0.0, 0.0, 0.0)
     mb = new("handcart")
-    mb.box("paint", (0, 0.55, 0), 0.82, 0.07, 1.35, tint=WOOD)
+    mb.box("board", (0, 0.55, 0), 0.82, 0.07, 1.35, tint=WOOD)
     for sx in (-0.41, 0.41):
-        mb.box("paint", (sx, 0.7, 0), 0.06, 0.24, 1.35, tint=WOOD)
-        E.beam(mb, "paint", (sx * 0.8, 0.55, 0.66), (sx * 0.8, 0.82, 1.4), 0.025, tint=WOOD)
+        mb.box("board", (sx, 0.7, 0), 0.06, 0.24, 1.35, tint=WOOD)
+        E.beam(mb, "board", (sx * 0.8, 0.55, 0.66), (sx * 0.8, 0.82, 1.4), 0.025, tint=WOOD)
         E.wheel(mb, sx * 1.22, 0.4, -0.1, 0.4, PI / 2, spokes=8, key="bark")
-    E.beam(mb, "paint", (0.0, 0.0, 0.55), (0.0, 0.55, 0.55), 0.03, tint=WOOD)
+    E.beam(mb, "board", (0.0, 0.0, 0.55), (0.0, 0.55, 0.55), 0.03, tint=WOOD)
     return names
 
 
@@ -129,8 +126,9 @@ def well(P, mb):
     mb.push((x, SQ, z), PI / 2)
     E.pitched_roof(mb, 1.3, 1.9, 2.25, 0.55, "roof", over=0.16, gable_key="planks")
     mb.pop()
-    E.beam(mb, "bark", (x + 0.1, SQ + 2.05, z), (x + 0.1, SQ + 1.3, z), 0.01)
-    E.barrel(mb, x + 0.1, SQ + 1.05, z, 0.14, 0.26)
+    with mb.moving("swing_"):
+        E.beam(mb, "bark", (x + 0.1, SQ + 2.05, z), (x + 0.1, SQ + 1.3, z), 0.01)
+        E.barrel(mb, x + 0.1, SQ + 1.05, z, 0.14, 0.26)
     E.barrel(mb, x + 1.15, SQ, z + 0.35, 0.18, 0.34)
     P.block_round(x, z, 0.95, SQ, 1.0)
     # water slopped where pails are filled: the stones lie wet round it
@@ -149,13 +147,16 @@ def street_signs(mb):
         px = side * w * 0.42
         E.beam(mb, "iron", (px, 3.05, d / 2 - 0.1), (px, 3.05, d / 2 + 0.95), 0.025, caps=True)
         E.beam(mb, "iron", (px, 2.55, d / 2 - 0.05), (px, 3.02, d / 2 + 0.5), 0.015)
-        R.sign_board(mb, (px, 2.55, d / 2 + 0.56), (1.0, 0.0), pictures[i], 0.66, 0.66, 0.05)
+        with mb.moving("swing_"):
+            R.sign_board(mb, (px, 2.53, d / 2 + 0.56), (1.0, 0.0), pictures[i], 0.66, 0.66, 0.05)
+            for dz in (-0.24, 0.24):
+                E.beam(mb, "iron", (px, 3.05, d / 2 + 0.56 + dz), (px, 2.88, d / 2 + 0.56 + dz), 0.012)
         mb.pop()
 
 
 def bunting(mb):
     """Cords of little flags across the square."""
-    colours = [(0.72, 0.09, 0.07), (0.95, 0.72, 0.12), (0.14, 0.28, 0.60), (0.92, 0.88, 0.74), (0.18, 0.42, 0.22)]
+    colours = [(0.50, 0.05, 0.035), (0.66, 0.42, 0.06), (0.07, 0.14, 0.34), (0.68, 0.62, 0.48), (0.08, 0.22, 0.10)]
     for k, (a, b) in enumerate((((-12.4, 3.5, -14.0), (-1.9, 3.9, -19.0)), ((-1.9, 3.9, -19.0), (10.8, 3.4, -13.0)),
                                 ((-13.0, 3.6, -5.2), (-4.6, 3.0, -15.0)), ((10.8, 3.4, -13.0), (15.8, 3.3, -3.4)))):
         d = sub(b, a)
@@ -171,20 +172,8 @@ def bunting(mb):
             p, q = at((i + 0.15) / n), at((i + 0.8) / n)
             tip = ((p[0] + q[0]) / 2, min(p[1], q[1]) - 0.3, (p[2] + q[2]) / 2)
             tint = colours[(i + k) % len(colours)]
-            mb.face("paint", [p, q, tip], tint=tint)
-            mb.face("paint", [q, p, tip], tint=tint)
-
-
-def smoke(mb, chimneys):
-    """A wisp from a chimney: two crossed sheets leaning with the wind."""
-    for n, (x, y, z) in enumerate(chimneys):
-        h, lean = 3.4 + 0.5 * (n % 3), 1.1 + 0.2 * (n % 2)
-        for turn in (0.0, PI / 2):
-            c, s = math.cos(turn + 0.3), math.sin(turn + 0.3)
-            pts = [(x - c * 0.22, y, z - s * 0.22), (x + c * 0.22, y, z + s * 0.22),
-                   (x + lean + c * 0.95, y + h, z + s * 0.95), (x + lean - c * 0.95, y + h, z - s * 0.95)]
-            mb.mesh("smoke", pts, [(0, 1, 2), (0, 2, 3)], normals=[(0, 1, 0)] * 4,
-                    uvs=[(0, 1), (1, 1), (1, 0), (0, 0)])
+            with mb.moving("wind_"):
+                mb.face("linen", [p, q, tip], tint=tint)
 
 
 def window_boxes(P, names):
@@ -241,4 +230,4 @@ def build(P):
             P.put(names["pumpkins"], (x, SQ, z), rng.uniform(0, 360))
     window_boxes(P, names)
     near = sorted((c for c in C.CHIMNEYS if -40.0 < c[2] < 2.0 and -26.0 < c[0] < 26.0), key=lambda c: c[2])
-    smoke(P.mb("smoke"), near[::max(1, len(near) // 6)][:6])
+    E.smoke(P.mb("smoke"), near[::max(1, len(near) // 6)][:6])

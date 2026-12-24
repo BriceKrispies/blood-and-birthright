@@ -20,14 +20,14 @@
  "assets": {
   "council_1": {
    "file": "assets/environment/council_1.glb",
-   "triangles": 59311,
-   "bytes": 3106464,
+   "triangles": 59069,
+   "bytes": 3092212,
    "instances": 1
   },
   "council_winter_1": {
    "file": "assets/environment/council_winter_1.glb",
-   "triangles": 2161,
-   "bytes": 99632,
+   "triangles": 2153,
+   "bytes": 98792,
    "instances": 1
   }
  },
@@ -733,9 +733,9 @@
  "props": [],
  "moving": [],
  "budget": {
-  "instanced_triangles": 61472,
+  "instanced_triangles": 61222,
   "limit_triangles": 300000,
-  "total_bytes": 3206096,
+  "total_bytes": 3191004,
   "limit_total_bytes": 8388608
  },
  "seats": [

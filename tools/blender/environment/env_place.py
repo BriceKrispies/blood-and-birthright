@@ -11,7 +11,7 @@ import random
 
 import env_common as C
 from env_common import MB, add, sub, mul, norm, cross, length, rot_y
-from env_city import pitched_roof, chimney, framed_wall, window, WASHES, TIMBERS
+from env_city import CHIMNEYS, pitched_roof, chimney, framed_wall, window, WASHES, TIMBERS
 
 PI = math.pi
 
@@ -33,6 +33,7 @@ class Place:
         self.when = None      # the dates that what is being built belongs to, or None for always
         self.seasonal, self.seasonal_instances = {}, []
         self.movers = []      # (name, builder, position, yaw, extra): parts the game may move
+        self.first_chimney = len(CHIMNEYS)
         self.budget = 35000   # triangles that contact shading may add
 
     def mb(self, name):
@@ -134,6 +135,11 @@ def write(place):
         env_ao.roof_over(asset, [(pos, deg) for m, pos, deg in place.instances if m == n]
                        + [(pos, deg) for m, pos, deg, _, _ in place.seasonal_instances if m == n], place.static)
     prefix = place.name
+    here = [c for c in CHIMNEYS[place.first_chimney:] if near(c)]
+    if here:
+        share = [c for i, c in enumerate(here) if i % 3 != 2][:6]  # not every hearth is lit
+        place.mb("smoke")
+        smoke(place.static[-1], share)
     for f in os.listdir(C.ASSET_DIR):
         if f.startswith(prefix + "_") and f.endswith(".glb"):
             os.remove(os.path.join(C.ASSET_DIR, f))
@@ -239,10 +245,11 @@ def banks(mb, z_near, z_far, water, x0, x1, side=1, key="meadow"):
         top.append((x, -0.006, z_near + side * wob))
         foot.append((x, water - 0.6, z_near + side * (wob + 0.4 + (z_far - 0.4) * away)))
     for i in range(n):
-        q = [top[i], foot[i], foot[i + 1], top[i + 1]]
-        if cross(sub(q[1], q[0]), sub(q[2], q[0]))[1] < 0:
-            q = q[::-1]
-        mb.face(key, q)
+        # where it leaves a wall it is so steep and so bent that each half has to be turned to the river by itself
+        toward = (0.0, 0.3, 1.0 if foot[i + 1][2] > top[i + 1][2] else -1.0)
+        for t in ((top[i], foot[i], foot[i + 1]), (top[i], foot[i + 1], top[i + 1])):
+            up = cross(sub(t[1], t[0]), sub(t[2], t[0]))
+            mb.face(key, t if sum(a * b for a, b in zip(up, toward)) > 0 else t[::-1])
         flat = [top[i], top[i + 1], (top[i + 1][0], -0.006, z_near - side * 3.2), (top[i][0], -0.006, z_near - side * 3.2)]
         if cross(sub(flat[1], flat[0]), sub(flat[2], flat[0]))[1] < 0:
             flat = flat[::-1]
@@ -654,12 +661,27 @@ def barrel(mb, x, y, z, r=0.34, h=0.85, key="oak"):
         mb.lathe("iron", (x, y, z), [(r * k, h * t - 0.022), (r * k + 0.006, h * t + 0.022)], seg=12, cap=False)
 
 
-def sack(mb, x, y, z, s=1.0, tint=(0.88, 0.78, 0.57)):
-    """A full sack slumped on its base, the neck tied off."""
-    prof = [(0.25, 0.0), (0.31, 0.07), (0.29, 0.28), (0.25, 0.44), (0.16, 0.53), (0.05, 0.56), (0.09, 0.64),
-            (0.0, 0.62)]
-    mb.lathe("cloth", (x, y, z), [(r * s, h * s) for r, h in prof], seg=10, scale=(1.0, 0.78),
-             phase=mb.rng.uniform(0, 6), tint=tint)
+def sack(mb, x, y, z, s=1.0, tint=(0.31, 0.215, 0.105)):
+    """A full sack slumped on its base: creased toward the tie, bulging where it will, the neck fallen to one side."""
+    rng = random.Random(round(x * 97 + z * 61 + s * 13, 2))
+    k = rng.uniform(0.82, 1.12)
+    phase, sag = rng.random(), rng.uniform(0.05, 0.11)
+    prof = [(0.24, 0.0), (0.315, 0.07), (0.30, 0.24), (0.245, 0.40), (0.13, 0.51), (0.05, 0.545), (0.105, 0.63),
+            (0.0, 0.60)]
+    creased = (0.0, 0.02, 0.05, 0.10, 0.22, 0.05, 0.28, 0.0)
+    lean = 2 * PI * rng.random()
+
+    def bulge(t, ring):
+        belly = 1.0 + sag * math.sin(2 * PI * (2 * t + phase)) * (1.0 if ring in (1, 2, 3) else 0.3)
+        return belly * (1.0 + creased[ring] * (1 if round(t * 12) % 2 else -1))
+
+    def colour(t, up, ring):
+        m = k * (0.62 if ring == 0 else 0.45 if ring == 5 else 0.72 if ring == 4 else 1.0)
+        m *= 1.0 - 0.14 * (round(t * 12) % 2) * (creased[ring] > 0.04)
+        return tuple(c * m for c in tint)
+
+    mb.shell("sacking", (x, y, z), [(r * s, h * s) for r, h in prof], 12, colour, bulge,
+             (0.10 * s * math.cos(lean), 0.10 * s * math.sin(lean)))
 
 
 def crate(mb, x, y, z, s=0.6, yaw=0.0):
@@ -729,7 +751,9 @@ def lantern(mb, x, y, z):
     for sx in (-0.07, 0.07):
         for sz in (-0.07, 0.07):
             mb.box("iron", (x + sx, y + 0.13, z + sz), 0.015, 0.26, 0.015)
-    mb.box("flame", (x, y + 0.11, z), 0.06, 0.14, 0.06)
+    # the flame seen through horn: bright at the heart and fading toward the frame
+    mb.shell("flame", (x, y + 0.02, z), [(0.03, 0.0), (0.052, 0.05), (0.056, 0.13), (0.04, 0.20), (0.0, 0.235)], 8,
+             (1.0, 1.0, 1.0))
     mb.lathe("iron", (x, y + 0.27, z), [(0.11, 0.0), (0.0, 0.09)], seg=4, phase=PI / 4, smooth=False, cap=False)
     beam(mb, "iron", (x, y + 0.36, z), (x, y + 0.5, z), 0.008)
 
@@ -775,6 +799,24 @@ def cottage(P, mb, x, z, w, d, yaw, roof="thatch", seed=0, door=True, collide=Tr
     if collide:
         c, s = abs(math.cos(yaw)), abs(math.sin(yaw))
         P.block(x, z, w * c + d * s + 0.1, w * s + d * c + 0.1)
+
+
+def smoke(mb, chimneys):
+    """A column of smoke over each chimney: two crossed sheets that widen as they rise. The renderer fills them with
+    rising puffs, by the height on the sheet, and lets the wind carry their upper part."""
+    for n, (x, y, z) in enumerate(chimneys):
+        h, rows = 4.2 + 0.6 * (n % 3), 6
+        for turn in (0.3, 0.3 + PI / 2):
+            c, s = math.cos(turn), math.sin(turn)
+            pts, uvs = [], []
+            for j in range(rows + 1):
+                t = j / rows
+                w, lean = 0.24 + 1.15 * t ** 0.8, 1.5 * t * t
+                for sg in (-1, 1):
+                    pts.append((x + lean + sg * c * w, y + h * t, z + 0.3 * lean + sg * s * w))
+                    uvs.append((0.5 + 0.5 * sg, 1.0 - t))
+            tris = [q for j in range(rows) for q in ((2 * j, 2 * j + 1, 2 * j + 3), (2 * j, 2 * j + 3, 2 * j + 2))]
+            mb.mesh("smoke", pts, tris, normals=[(0, 1, 0)] * len(pts), uvs=uvs)
 
 
 def fingerpost(P, mb, x, z, arms, y=0.0):
