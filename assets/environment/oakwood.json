@@ -26,14 +26,14 @@
   },
   "oakwood_1": {
    "file": "assets/environment/oakwood_1.glb",
-   "triangles": 66641,
-   "bytes": 3467672,
+   "triangles": 66638,
+   "bytes": 3468512,
    "instances": 1
   },
   "oakwood_2": {
    "file": "assets/environment/oakwood_2.glb",
-   "triangles": 384,
-   "bytes": 117660,
+   "triangles": 679,
+   "bytes": 132488,
    "instances": 1
   },
   "oakwood_autumn_1": {
@@ -62,8 +62,8 @@
   },
   "oakwood_winter_1": {
    "file": "assets/environment/oakwood_winter_1.glb",
-   "triangles": 7993,
-   "bytes": 468912,
+   "triangles": 10732,
+   "bytes": 651988,
    "instances": 1
   },
   "tree_a": {
@@ -9827,9 +9827,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 162018,
+  "instanced_triangles": 165049,
   "limit_triangles": 300000,
-  "total_bytes": 4430944,
+  "total_bytes": 4629688,
   "limit_total_bytes": 8388608
  }
 }

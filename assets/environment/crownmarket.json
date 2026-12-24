@@ -136,7 +136,7 @@
   "set_3": {
    "file": "assets/environment/set_3.glb",
    "triangles": 54467,
-   "bytes": 3412840,
+   "bytes": 3412764,
    "instances": 1
   },
   "set_4": {
@@ -11351,7 +11351,7 @@
  "budget": {
   "instanced_triangles": 299607,
   "limit_triangles": 450000,
-  "total_bytes": 12832076,
+  "total_bytes": 12832000,
   "limit_total_bytes": 26214400
  }
 }

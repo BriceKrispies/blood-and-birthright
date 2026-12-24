@@ -127,7 +127,7 @@ def well(P, mb):
     E.pitched_roof(mb, 1.3, 1.9, 2.25, 0.55, "roof", over=0.16, gable_key="planks")
     mb.pop()
     with mb.moving("swing_"):
-        E.beam(mb, "bark", (x + 0.1, SQ + 2.05, z), (x + 0.1, SQ + 1.3, z), 0.01)
+        E.beam(mb, "sacking", (x + 0.1, SQ + 2.05, z), (x + 0.1, SQ + 1.3, z), 0.013, tint=(0.36, 0.26, 0.14))
         E.barrel(mb, x + 0.1, SQ + 1.05, z, 0.14, 0.26)
     E.barrel(mb, x + 1.15, SQ, z + 0.35, 0.18, 0.34)
     P.block_round(x, z, 0.95, SQ, 1.0)

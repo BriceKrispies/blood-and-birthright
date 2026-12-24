@@ -113,9 +113,9 @@ def barn(P, mb, sacks):
         t = i / 11
         E.beam(mb, "oak", (lx - 0.22, 3.5 * t, z1 + 1.15 - 0.85 * t), (lx + 0.22, 3.5 * t, z1 + 1.15 - 0.85 * t), 0.02)
     P.block(lx, z1 + 0.7, 0.6, 1.0, 0.0, 2.5)
-    for i, (dx, dz, k) in enumerate(((9.45, 0.55, 1.0), (9.95, 0.5, 0.92), (9.7, 0.95, 0.85))):
+    for i, (dx, dz, k) in enumerate(((9.35, 0.55, 1.0), (10.0, 0.5, 0.92), (9.65, 1.0, 0.85))):
         x, z, a = x0 + dx, z1 + dz, 2.1 * i
-        sheaf(mb, (x, 0.0, z), (x + 0.03 * math.cos(a), 0.66 * k, z - 0.05), (x + 0.12 * math.cos(a), 1.1 * k, z - 0.14), a)
+        sheaf(mb, (x, 0.0, z), (x + 0.03 * math.cos(a), 0.66 * k, z - 0.05), (x + 0.12 * math.cos(a), 1.1 * k, z - 0.14), a, 1.45, 40)
     P.block(x0 + 9.7, z1 + 0.65, 1.0, 0.9, 0.0, 1.0)
     for sg in (-1, 1):  # the leaves thrown open
         x = (x0 + 6.5) + sg * 2.15
@@ -185,10 +185,11 @@ def farms(P, mb):
                                         (0.6, 0.1)], seg=14, cap=False)
     mb.lathe("window", (wx, 0, wz), [(0.6, 0.1), (0.0, 0.1)], seg=14, cap=False)
     for sg in (-1, 1):
-        mb.box("oak", (wx + sg * 0.8, 1.3, wz), 0.12, 1.6, 0.12, bevel=0.02)
+        mb.box("oak", (wx + sg * 0.76, 1.47, wz), 0.12, 1.26, 0.12, bevel=0.02)
     E.beam(mb, "oak", (wx - 0.95, 2.05, wz), (wx + 0.95, 2.05, wz), 0.06, caps=True)
-    E.beam(mb, "bark", (wx, 2.05, wz), (wx, 1.35, wz), 0.012)
-    E.barrel(mb, wx, 1.05, wz, 0.17, 0.3)
+    with mb.moving("swing_"):
+        E.beam(mb, "sacking", (wx, 2.05, wz), (wx, 1.33, wz), 0.015, tint=(0.36, 0.26, 0.14))
+        E.barrel(mb, wx, 1.05, wz, 0.17, 0.3)
     P.block_round(wx, wz, 0.95, 0.0, 1.0)
     W.cart(P, mb, -8.5, 0.0, -2.8, 0.9)
     P.block(-8.5, -2.8, 2.2, 2.2, 0.0, 1.2)
@@ -213,7 +214,7 @@ def farms(P, mb):
     with P.during("spring", "autumn", "later"):  # (in winter it lies under the snow)
         beaten = P.mb("threshing")
         beaten.mesh("clay", clay, tris, normals=[(0, 1, 0)] * 49,
-                    tints=[(0.40, 0.29, 0.17)] + [(0.36, 0.25, 0.14)] * 24 + [(0.20, 0.13, 0.07)] * 24)
+                    tints=[(0.25, 0.165, 0.09)] + [(0.21, 0.135, 0.07)] * 24 + [(0.13, 0.08, 0.042)] * 24)
     # earth trodden over its edge
     R.verge(mb, [(-1.5 + 3.12 * c, 1.5 + 3.12 * s) for c, s in ring], [(-c, -s) for c, s in ring], 0.022, 0.55)
     for i in range(420):  # straw beaten out of the ears, thick in the middle
@@ -227,11 +228,12 @@ def farms(P, mb):
         E.beam(mb, "planks", (x, 0.07, z - 0.1), (x + math.sin(a) * 0.7, 0.07, z - math.cos(a) * 0.7), 0.035, caps=True)
 
 
-def sheaf(mb, foot, waist, head, spin):
+def sheaf(mb, foot, waist, head, spin, stout=1.0, ears=0):
     """A round sheaf: thick at the butt, drawn in at the tie, spreading into a ragged head of ears."""
     seg = 8
     stations = [(foot, 0.14), (add(foot, mul(sub(waist, foot), 0.45)), 0.11), (waist, 0.065),
                 (add(waist, mul(sub(head, waist), 0.55)), 0.105), (head, 0.15)]
+    stations = [(p, r * stout) for p, r in stations]
     verts, normals, uvs = [], [], []
     for k, (p, r) in enumerate(stations):
         for i in range(seg + 1):
@@ -252,6 +254,15 @@ def sheaf(mb, foot, waist, head, spin):
     last = (len(stations) - 1) * (seg + 1)
     tris += [(last + i, crown, last + i + 1) for i in range(seg)]
     mb.mesh("thatch", verts, tris, normals=[norm(n) for n in normals], uvs=uvs)
+    for i in range(ears):  # single ears standing out of the head, and nodding
+        a, lift, far = 2.4 * i + spin, 0.10 + 0.16 * ((i * 5) % 7) / 6, 1.0 + 0.9 * ((i * 3) % 5) / 4
+        c, s, r = math.cos(a), math.sin(a), 0.10 * stout
+        k = 0.75 + 0.35 * ((i * 4) % 9) / 8
+        root, tip = (head[0] + r * c, head[1] - 0.06, head[2] + r * s), (head[0] + 0.17 * stout * far * c,
+                                                                     head[1] + lift, head[2] + 0.17 * stout * far * s)
+        for w in ((-s * 0.016, 0.0, c * 0.016), (0.0, 0.016, 0.0)):
+            mb.face("linen", [sub(root, mul(w, 0.4)), sub(tip, w), add(tip, w)], tint=(0.52 * k, 0.33 * k, 0.09 * k))
+            mb.face("linen", [add(tip, w), sub(tip, w), sub(root, mul(w, 0.4))], tint=(0.44 * k, 0.28 * k, 0.08 * k))
 
 
 def stook_asset(P):

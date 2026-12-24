@@ -245,6 +245,12 @@ def village(P, mb):
                                         (0.6, 0.1)], seg=14, cap=False)
     mb.lathe("window", (wx, 0, wz), [(0.6, 0.1), (0.0, 0.1)], seg=14, cap=False)
     P.block_round(wx, wz, 0.95, 0.0, 1.0)
+    for sg in (-1, 1):
+        E.beam(mb, "oak", (wx + sg * 0.78, 0.8, wz), (wx + sg * 0.78, 2.15, wz), 0.06, caps=True)
+    E.beam(mb, "oak", (wx - 0.95, 2.05, wz), (wx + 0.95, 2.05, wz), 0.06, caps=True)
+    with mb.moving("swing_"):
+        E.beam(mb, "sacking", (wx, 2.05, wz), (wx, 1.33, wz), 0.015, tint=(0.36, 0.26, 0.14))
+        E.barrel(mb, wx, 1.07, wz, 0.15, 0.28)
     for x, z in ((-10.6, -1.2), (-10.4, 9.6)):
         for i in range(6):
             R.log(mb, (x - 0.5, 0.13 + 0.22 * (i // 3), z + 0.26 * (i % 3)),

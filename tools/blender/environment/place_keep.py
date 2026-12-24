@@ -358,8 +358,9 @@ def court(P, mb):
     E.pitched_roof(mb, 1.5, 2.2, 2.45, 0.6, "slate", over=0.15, gable_key="planks")
     mb.pop()
     E.beam(mb, "oak", (wx - 0.95, 2.0, wz), (wx + 0.95, 2.0, wz), 0.07)
-    E.beam(mb, "bark", (wx, 2.0, wz), (wx, 1.35, wz), 0.012)
-    E.barrel(mb, wx, 1.05, wz, 0.18, 0.32)
+    with mb.moving("swing_"):
+        E.beam(mb, "sacking", (wx, 2.0, wz), (wx, 1.33, wz), 0.015, tint=(0.36, 0.26, 0.14))
+        E.barrel(mb, wx, 1.05, wz, 0.18, 0.32)
     P.block_round(wx, wz, 1.1, 0.0, 1.1)
     # stable lean-to along the east wall
     for z in (2.0, 5.0, 8.0, 11.0):

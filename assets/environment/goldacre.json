@@ -20,8 +20,8 @@
  "assets": {
   "goldacre_1": {
    "file": "assets/environment/goldacre_1.glb",
-   "triangles": 44624,
-   "bytes": 2455436,
+   "triangles": 45108,
+   "bytes": 2500564,
    "instances": 1
   },
   "goldacre_autumn_1": {
@@ -86,8 +86,8 @@
   },
   "goldacre_winter_1": {
    "file": "assets/environment/goldacre_winter_1.glb",
-   "triangles": 6795,
-   "bytes": 383828,
+   "triangles": 9565,
+   "bytes": 567884,
    "instances": 1
   },
   "grove": {
@@ -15781,9 +15781,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 153174,
+  "instanced_triangles": 153658,
   "limit_triangles": 300000,
-  "total_bytes": 3784852,
+  "total_bytes": 4014036,
   "limit_total_bytes": 8388608
  }
 }

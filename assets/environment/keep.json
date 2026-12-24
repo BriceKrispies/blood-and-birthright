@@ -27,13 +27,13 @@
   "keep_1": {
    "file": "assets/environment/keep_1.glb",
    "triangles": 73101,
-   "bytes": 3169440,
+   "bytes": 3171192,
    "instances": 1
   },
   "keep_2": {
    "file": "assets/environment/keep_2.glb",
    "triangles": 42104,
-   "bytes": 2421004,
+   "bytes": 2421308,
    "instances": 1
   },
   "keep_autumn_later_1": {
@@ -4014,7 +4014,7 @@
  "budget": {
   "instanced_triangles": 138088,
   "limit_triangles": 300000,
-  "total_bytes": 6096972,
+  "total_bytes": 6099028,
   "limit_total_bytes": 8388608
  }
 }
