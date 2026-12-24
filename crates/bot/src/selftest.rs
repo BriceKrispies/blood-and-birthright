@@ -32,9 +32,15 @@ fn perception(b: &mut dyn Backend) -> Res<Value> {
     let tpl = f.crop(at);
     // Search a margin around the original spot, at the same scale.
     let m = 24;
-    let roi = Rect::new(at.x.saturating_sub(m), at.y.saturating_sub(m), at.w + 2 * m, at.h + 2 * m);
+    let roi = Rect::new(
+        at.x.saturating_sub(m),
+        at.y.saturating_sub(m),
+        at.w + 2 * m,
+        at.h + 2 * m,
+    );
     let hit = match_template(&f, roi, &tpl, &[1.0], 1);
-    let template_ok = hit.is_some_and(|h| h.score > 0.95 && h.rect.x.abs_diff(at.x) <= 1 && h.rect.y.abs_diff(at.y) <= 1);
+    let template_ok =
+        hit.is_some_and(|h| h.score > 0.95 && h.rect.x.abs_diff(at.x) <= 1 && h.rect.y.abs_diff(at.y) <= 1);
     let mean = mean_color(&f, at);
     let colour = find_color(&f, f.full(), mean, 12, 20);
     let same = change_score(&f, &f) == 0.0;

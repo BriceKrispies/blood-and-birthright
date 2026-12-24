@@ -29,6 +29,8 @@ pub struct DesktopOpts {
     /// The window whose WM_NAME contains this text is the game.
     pub window_title: String,
     pub screen: (u32, u32),
+    /// A size to resize the game's window to, as a person dragging its corner would; `None` leaves it alone.
+    pub window: Option<(u32, u32)>,
     /// Clean HOME and XDG directories for the child programs live under this folder.
     pub home: PathBuf,
 }
@@ -195,6 +197,15 @@ impl Desktop {
             window_size: (0, 0),
         };
         desk.settle_placement()?;
+        if let Some((w, h)) = o.window {
+            let size = x11rb::protocol::xproto::ConfigureWindowAux::new()
+                .width(w)
+                .height(h);
+            desk.conn.configure_window(desk.window, &size)?;
+            desk.conn.flush()?;
+            std::thread::sleep(Duration::from_millis(500));
+            desk.settle_placement()?;
+        }
         desk.activate()?;
         Ok(desk)
     }
@@ -344,7 +355,8 @@ impl Backend for Desktop {
                 h as u16,
                 !0,
             )?
-            .reply()?;
+            .reply()
+            .map_err(|e| format!("cannot capture the game window at {ox},{oy} size {w}x{h}: {e}"))?;
         if reply.depth != 24 && reply.depth != 32 {
             return Err(format!("unexpected window depth {}", reply.depth).into());
         }

@@ -124,7 +124,8 @@ impl Cdp {
                 .to_string()
                 .into(),
         ))?;
-        let until = Instant::now() + Duration::from_secs(20);
+        // A software-rendered frame on a loaded machine can take many seconds.
+        let until = Instant::now() + Duration::from_secs(150);
         loop {
             if Instant::now() > until {
                 return Err(format!("no reply to {method}").into());

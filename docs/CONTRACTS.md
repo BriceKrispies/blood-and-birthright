@@ -74,6 +74,12 @@ player arrives, so each is at most 8 MB with its own models, 300k triangles as d
 Every scene has `spots`: the `Spot` name to `arrive` (`position`, `yaw_deg`) and `stand`, at least four places
 (`position`, `yaw_deg`) where people wait, all on walkable ground and clear of collision. Yaw 0 faces +Z and turns
 counter-clockwise seen from above. `council.json` also has `seats`: seven places at the table, and the challenger's place.
+`moving` lists parts that move, each with `name`, `file`, `position` (its pivot), `rotation_y_deg` at rest, and `when`
+if needed. A door is open at rest and also has `closed_rotation_y_deg`. Sails have `axis` and no closed angle. A ferry
+has `end`, its far mooring. The static models leave these parts out. `crates/game/src/moving.rs` moves them; the deck and
+rails of the ferry are the walkable area and collision boxes that lie over it. In winter Goldacre shows
+`goldacre_store_full` while the simulation holds a grain reserve, else `goldacre_store_empty`.
+
 An instance, collision box, walkable area or prop may carry `when`: `"autumn"`, `"winter"` or `"later"` (the years as Hugh).
 Without it, it is there always. The shell shows only what fits the date. Snow on upward faces and bare leaves in winter are
 done by the shader, so winter parts are objects: shutters, braziers, stacked wood, a covered stall.

@@ -19,6 +19,30 @@
  },
  "square_level_y": -1.2,
  "assets": {
+  "crownmarket_autumn_1": {
+   "file": "assets/environment/crownmarket_autumn_1.glb",
+   "triangles": 34807,
+   "bytes": 1096576,
+   "instances": 1
+  },
+  "crownmarket_autumn_later_1": {
+   "file": "assets/environment/crownmarket_autumn_later_1.glb",
+   "triangles": 20,
+   "bytes": 15896,
+   "instances": 2
+  },
+  "crownmarket_later_1": {
+   "file": "assets/environment/crownmarket_later_1.glb",
+   "triangles": 12998,
+   "bytes": 891176,
+   "instances": 1
+  },
+  "crownmarket_winter_1": {
+   "file": "assets/environment/crownmarket_winter_1.glb",
+   "triangles": 8841,
+   "bytes": 503488,
+   "instances": 1
+  },
   "grove": {
    "file": "assets/environment/grove.glb",
    "triangles": 144,
@@ -27,33 +51,33 @@
   },
   "set_1": {
    "file": "assets/environment/set_1.glb",
-   "triangles": 66419,
-   "bytes": 3526768,
+   "triangles": 67366,
+   "bytes": 3512568,
    "instances": 1
   },
   "set_2": {
    "file": "assets/environment/set_2.glb",
-   "triangles": 49810,
-   "bytes": 3724304,
+   "triangles": 50212,
+   "bytes": 3490080,
    "instances": 1
   },
   "set_3": {
    "file": "assets/environment/set_3.glb",
-   "triangles": 73173,
-   "bytes": 3188124,
+   "triangles": 54940,
+   "bytes": 3452972,
    "instances": 1
   },
   "set_4": {
    "file": "assets/environment/set_4.glb",
-   "triangles": 26489,
-   "bytes": 2246704,
+   "triangles": 5535,
+   "bytes": 826468,
    "instances": 1
   },
   "tree_a": {
    "file": "assets/environment/tree_a.glb",
    "triangles": 884,
    "bytes": 133648,
-   "instances": 19
+   "instances": 60
   }
  },
  "instances": [
@@ -100,7 +124,33 @@
     -1.2,
     -16.0
    ],
-   "rotation_y_deg": 81.61
+   "rotation_y_deg": 81.61,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -24.5,
+    -1.2,
+    -16.0
+   ],
+   "rotation_y_deg": 81.61,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -24.5,
+    -1.2,
+    -16.0
+   ],
+   "rotation_y_deg": 81.61,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -109,7 +159,33 @@
     -1.2,
     8.0
    ],
-   "rotation_y_deg": 346.43
+   "rotation_y_deg": 346.43,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -25.0,
+    -1.2,
+    8.0
+   ],
+   "rotation_y_deg": 346.43,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -25.0,
+    -1.2,
+    8.0
+   ],
+   "rotation_y_deg": 346.43,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -118,7 +194,33 @@
     -1.2,
     -16.6
    ],
-   "rotation_y_deg": 45.48
+   "rotation_y_deg": 45.48,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    23.5,
+    -1.2,
+    -16.6
+   ],
+   "rotation_y_deg": 45.48,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    23.5,
+    -1.2,
+    -16.6
+   ],
+   "rotation_y_deg": 45.48,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -127,7 +229,33 @@
     -1.2,
     4.0
    ],
-   "rotation_y_deg": 253.73
+   "rotation_y_deg": 253.73,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    24.0,
+    -1.2,
+    4.0
+   ],
+   "rotation_y_deg": 253.73,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    24.0,
+    -1.2,
+    4.0
+   ],
+   "rotation_y_deg": 253.73,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -136,7 +264,33 @@
     -1.2,
     -24.4
    ],
-   "rotation_y_deg": 30.67
+   "rotation_y_deg": 30.67,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -9.0,
+    -1.2,
+    -24.4
+   ],
+   "rotation_y_deg": 30.67,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -9.0,
+    -1.2,
+    -24.4
+   ],
+   "rotation_y_deg": 30.67,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -145,7 +299,33 @@
     -1.2,
     9.0
    ],
-   "rotation_y_deg": 89.08
+   "rotation_y_deg": 89.08,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    24.0,
+    -1.2,
+    9.0
+   ],
+   "rotation_y_deg": 89.08,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    24.0,
+    -1.2,
+    9.0
+   ],
+   "rotation_y_deg": 89.08,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -154,7 +334,33 @@
     -1.2,
     12.5
    ],
-   "rotation_y_deg": 359.69
+   "rotation_y_deg": 359.69,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -6.0,
+    -1.2,
+    12.5
+   ],
+   "rotation_y_deg": 359.69,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -6.0,
+    -1.2,
+    12.5
+   ],
+   "rotation_y_deg": 359.69,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -163,7 +369,33 @@
     -1.2,
     13.0
    ],
-   "rotation_y_deg": 75.38
+   "rotation_y_deg": 75.38,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    6.0,
+    -1.2,
+    13.0
+   ],
+   "rotation_y_deg": 75.38,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    6.0,
+    -1.2,
+    13.0
+   ],
+   "rotation_y_deg": 75.38,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -172,7 +404,33 @@
     -1.2,
     -8.5
    ],
-   "rotation_y_deg": 231.07
+   "rotation_y_deg": 231.07,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    27.0,
+    -1.2,
+    -8.5
+   ],
+   "rotation_y_deg": 231.07,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    27.0,
+    -1.2,
+    -8.5
+   ],
+   "rotation_y_deg": 231.07,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -181,7 +439,33 @@
     -1.2,
     4.5
    ],
-   "rotation_y_deg": 165.29
+   "rotation_y_deg": 165.29,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    33.0,
+    -1.2,
+    4.5
+   ],
+   "rotation_y_deg": 165.29,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    33.0,
+    -1.2,
+    4.5
+   ],
+   "rotation_y_deg": 165.29,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -190,7 +474,33 @@
     -1.2,
     -5.0
    ],
-   "rotation_y_deg": 163.13
+   "rotation_y_deg": 163.13,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    45.0,
+    -1.2,
+    -5.0
+   ],
+   "rotation_y_deg": 163.13,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    45.0,
+    -1.2,
+    -5.0
+   ],
+   "rotation_y_deg": 163.13,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -199,7 +509,33 @@
     -1.2,
     -1.0
    ],
-   "rotation_y_deg": 178.19
+   "rotation_y_deg": 178.19,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    49.0,
+    -1.2,
+    -1.0
+   ],
+   "rotation_y_deg": 178.19,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    49.0,
+    -1.2,
+    -1.0
+   ],
+   "rotation_y_deg": 178.19,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -208,7 +544,33 @@
     -1.2,
     4.0
    ],
-   "rotation_y_deg": 69.2
+   "rotation_y_deg": 69.2,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    46.0,
+    -1.2,
+    4.0
+   ],
+   "rotation_y_deg": 69.2,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    46.0,
+    -1.2,
+    4.0
+   ],
+   "rotation_y_deg": 69.2,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -217,7 +579,33 @@
     4.2,
     -40.0
    ],
-   "rotation_y_deg": 298.99
+   "rotation_y_deg": 298.99,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -27.0,
+    4.2,
+    -40.0
+   ],
+   "rotation_y_deg": 298.99,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -27.0,
+    4.2,
+    -40.0
+   ],
+   "rotation_y_deg": 298.99,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -226,7 +614,33 @@
     4.2,
     -52.0
    ],
-   "rotation_y_deg": 32.24
+   "rotation_y_deg": 32.24,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -30.0,
+    4.2,
+    -52.0
+   ],
+   "rotation_y_deg": 32.24,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -30.0,
+    4.2,
+    -52.0
+   ],
+   "rotation_y_deg": 32.24,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -235,7 +649,33 @@
     4.2,
     -36.0
    ],
-   "rotation_y_deg": 84.31
+   "rotation_y_deg": 84.31,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    34.0,
+    4.2,
+    -36.0
+   ],
+   "rotation_y_deg": 84.31,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    34.0,
+    4.2,
+    -36.0
+   ],
+   "rotation_y_deg": 84.31,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -244,7 +684,33 @@
     4.2,
     -52.0
    ],
-   "rotation_y_deg": 7.2
+   "rotation_y_deg": 7.2,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    38.0,
+    4.2,
+    -52.0
+   ],
+   "rotation_y_deg": 7.2,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    38.0,
+    4.2,
+    -52.0
+   ],
+   "rotation_y_deg": 7.2,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -253,7 +719,33 @@
     4.2,
     -34.0
    ],
-   "rotation_y_deg": 96.04
+   "rotation_y_deg": 96.04,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -40.0,
+    4.2,
+    -34.0
+   ],
+   "rotation_y_deg": 96.04,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -40.0,
+    4.2,
+    -34.0
+   ],
+   "rotation_y_deg": 96.04,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "tree_a",
@@ -262,7 +754,33 @@
     4.2,
     -40.0
    ],
-   "rotation_y_deg": 146.76
+   "rotation_y_deg": 146.76,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    47.0,
+    4.2,
+    -40.0
+   ],
+   "rotation_y_deg": 146.76,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    47.0,
+    4.2,
+    -40.0
+   ],
+   "rotation_y_deg": 146.76,
+   "when": "later",
+   "scale": [
+    1.28,
+    1.28,
+    1.28
+   ]
   },
   {
    "asset": "grove",
@@ -3791,6 +4309,101 @@
     -103.339
    ],
    "rotation_y_deg": 188.83
+  },
+  {
+   "asset": "crownmarket_autumn_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "asset": "crownmarket_autumn_later_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "asset": "crownmarket_autumn_later_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "later"
+  },
+  {
+   "asset": "crownmarket_later_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "later"
+  },
+  {
+   "asset": "crownmarket_winter_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -2.6,
+    -1.2,
+    -16.4
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "later",
+   "scale": [
+    0.42,
+    0.42,
+    0.42
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -8.6,
+    -1.2,
+    -15.2
+   ],
+   "rotation_y_deg": 90.0,
+   "when": "later",
+   "scale": [
+    0.42,
+    0.42,
+    0.42
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -7.0,
+    -1.2,
+    -18.2
+   ],
+   "rotation_y_deg": 180.0,
+   "when": "later",
+   "scale": [
+    0.42,
+    0.42,
+    0.42
+   ]
   }
  ],
  "sky": "open",
@@ -6134,6 +6747,300 @@
     0.2
    ],
    "yaw_deg": 0.0
+  },
+  {
+   "center": [
+    -3.6,
+    -0.7,
+    -9.4
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -3.6,
+    -0.7,
+    -9.4
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -3.6,
+    -0.7,
+    -9.4
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    3.6,
+    -0.7,
+    -19.0
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    3.6,
+    -0.7,
+    -19.0
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    3.6,
+    -0.7,
+    -19.0
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -10.0,
+    -0.7,
+    -5.6
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -10.0,
+    -0.7,
+    -5.6
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -10.0,
+    -0.7,
+    -5.6
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    9.2,
+    -0.7,
+    1.9
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    9.2,
+    -0.7,
+    1.9
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    9.2,
+    -0.7,
+    1.9
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -16.4,
+    -0.8,
+    -18.6
+   ],
+   "size": [
+    2.103,
+    0.8,
+    1.206
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    12.6,
+    -0.8,
+    2.7
+   ],
+   "size": [
+    1.5,
+    0.8,
+    0.65
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    17.2,
+    -0.8,
+    2.9
+   ],
+   "size": [
+    0.65,
+    0.8,
+    1.8
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -5.6,
+    -0.4,
+    -14.6
+   ],
+   "size": [
+    1.775,
+    1.6,
+    1.775
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
+  },
+  {
+   "center": [
+    -5.6,
+    -0.4,
+    -14.6
+   ],
+   "size": [
+    2.5,
+    1.6,
+    1.125
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
+  },
+  {
+   "center": [
+    -5.6,
+    -0.4,
+    -14.6
+   ],
+   "size": [
+    1.125,
+    1.6,
+    2.5
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
+  },
+  {
+   "center": [
+    -2.6,
+    -0.45,
+    -16.4
+   ],
+   "size": [
+    0.3,
+    1.5,
+    0.3
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
+  },
+  {
+   "center": [
+    -8.6,
+    -0.45,
+    -15.2
+   ],
+   "size": [
+    0.3,
+    1.5,
+    0.3
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
+  },
+  {
+   "center": [
+    -7.0,
+    -0.45,
+    -18.2
+   ],
+   "size": [
+    0.3,
+    1.5,
+    0.3
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   }
  ],
  "walkable_areas": [
@@ -8100,7 +9007,7 @@
     -2.62
    ],
    "rotation_y_deg": -12.0,
-   "triangles": 92,
+   "triangles": 128,
    "closed_rotation_y_deg": -90.0,
    "axis": [
     0,
@@ -8117,7 +9024,7 @@
     -0.18
    ],
    "rotation_y_deg": 12.0,
-   "triangles": 92,
+   "triangles": 128,
    "closed_rotation_y_deg": 90.0,
    "axis": [
     0,
@@ -8127,9 +9034,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 289899,
+  "instanced_triangles": 287144,
   "limit_triangles": 450000,
-  "total_bytes": 12946200,
+  "total_bytes": 12722020,
   "limit_total_bytes": 26214400
  }
 }

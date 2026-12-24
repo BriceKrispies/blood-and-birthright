@@ -5,6 +5,7 @@ mod backend;
 mod clock;
 mod control;
 mod evidence;
+mod explore;
 mod frame;
 mod grade;
 mod perceive;
@@ -26,17 +27,20 @@ const USAGE: &str = "usage:
   bb-bot run --scenario <name> --backend phone|desktop [options]
   bb-bot grade <run-folder>
   bb-bot list
+  bb-bot explore <command-file> <out-dir> --backend ... [options]   development tool: one command per line
+  bb-bot read <png>              print the lines of text the bot reads in a picture, with their places
 
 run options:
   --seed N              seed for human timing (default 1)
-  --budget-s N          wall-clock budget for the whole run (default 120)
-  --mem-mb N            memory cap for the browser or game process group (default 3072)
+  --budget-s N          wall-clock budget for the whole run (default 1800)
+  --mem-mb N            memory cap for the browser or game process group (default 4096)
   --out DIR             where run folders go (default ./bot-runs)
   phone:   --url URL (default: the fixture page) --width N --height N (default 844x390)
            --chrome PATH (default /opt/pw-browsers/chromium)
            --graphics webgpu|webgl2 (default webgpu)
   desktop: --app PATH (required) --app-arg ARG (repeatable) --window-title TEXT (default Blood)
-           --screen WxH (default 960x640)
+           --screen WxH (default 1300x780; it must hold the whole game window)
+           --window WxH (resize the game window after it opens, as a person would)
 ";
 
 struct RunOpts {
@@ -54,6 +58,7 @@ struct RunOpts {
     app_args: Vec<String>,
     window_title: String,
     screen: (u32, u32),
+    window: Option<(u32, u32)>,
     graphics: String,
 }
 
@@ -68,8 +73,8 @@ fn parse_run(args: &[String]) -> Res<RunOpts> {
         scenario: String::new(),
         backend: String::new(),
         seed: 1,
-        budget_s: 120,
-        mem_mb: 3072,
+        budget_s: 1800,
+        mem_mb: 4096,
         out: PathBuf::from("bot-runs"),
         url: fixture,
         width: 844,
@@ -78,7 +83,8 @@ fn parse_run(args: &[String]) -> Res<RunOpts> {
         app: None,
         app_args: Vec::new(),
         window_title: "Blood".into(),
-        screen: (960, 640),
+        screen: (1300, 780),
+        window: None,
         graphics: "webgpu".into(),
     };
     let mut i = 0;
@@ -105,6 +111,7 @@ fn parse_run(args: &[String]) -> Res<RunOpts> {
             "--app-arg" => o.app_args.push(val()?),
             "--window-title" => o.window_title = val()?,
             "--screen" => o.screen = parse_size(&val()?)?,
+            "--window" => o.window = Some(parse_size(&val()?)?),
             "--graphics" => o.graphics = val()?,
             other => return Err(format!("unknown option {other}\n{USAGE}").into()),
         }
@@ -162,8 +169,7 @@ fn run(args: &[String]) -> Res<ExitCode> {
     let mut ev = Evidence::create(&o.out, &label)?;
     let started = std::time::SystemTime::now();
     let command: Vec<String> = std::env::args().collect();
-    let app_path = o.app.clone();
-    let build = build_id(app_path.as_deref());
+    let build = build_id(o.app.as_deref());
     ev.write_json(
         "run.json",
         &json!({
@@ -188,34 +194,7 @@ fn run(args: &[String]) -> Res<ExitCode> {
         ));
         ev.event("scenario", json!({"name": o.scenario, "implemented": false}))?;
     } else {
-        let launched: Res<Box<dyn Backend>> = if o.backend == "phone" {
-            Phone::launch(&PhoneOpts {
-                chrome: o.chrome.clone(),
-                url: o.url.clone(),
-                width: o.width,
-                height: o.height,
-                // Chromium's socket path must stay under 108 bytes, so the profile lives in a short folder.
-                profile: PathBuf::from(format!("/tmp/bbot-{}", std::process::id())).join("profile"),
-                heap_mb: 512,
-                graphics: o.graphics.clone(),
-            })
-            .map(|p| Box::new(p) as Box<dyn Backend>)
-        } else {
-            let app = app_path
-                .clone()
-                .ok_or("--app is required for the desktop backend");
-            match app {
-                Ok(app) => Desktop::launch(&DesktopOpts {
-                    app,
-                    app_args: o.app_args.clone(),
-                    window_title: o.window_title.clone(),
-                    screen: o.screen,
-                    home: ev.dir.join("home"),
-                })
-                .map(|d| Box::new(d) as Box<dyn Backend>),
-                Err(e) => Err(e.into()),
-            }
-        };
+        let launched = launch(&o, &ev.dir);
         match launched {
             Ok(mut backend) => {
                 settings = backend.settings();
@@ -292,6 +271,7 @@ fn selftest_cmd(args: &[String]) -> Res<ExitCode> {
             app_args: o.app_args.clone(),
             window_title: o.window_title.clone(),
             screen: o.screen,
+            window: o.window,
             home: ev.dir.join("home"),
         })?;
         selftest::run_desktop(&mut desk, &ev.dir)?
@@ -302,11 +282,76 @@ fn selftest_cmd(args: &[String]) -> Res<ExitCode> {
     Ok(if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 
+fn explore_cmd(args: &[String]) -> Res<ExitCode> {
+    let [commands, dir, rest @ ..] = args else {
+        return Err(USAGE.into());
+    };
+    let o = parse_run(&[rest, &["--scenario".into(), "opening".into()]].concat())?;
+    let dir = PathBuf::from(dir);
+    std::fs::create_dir_all(&dir)?;
+    let mut backend = launch(&o, &dir)?;
+    explore::run(
+        backend.as_mut(),
+        Path::new(commands),
+        &dir,
+        Duration::from_secs(o.budget_s),
+    )?;
+    drop(backend);
+    let _ = std::fs::remove_dir_all(format!("/tmp/bbot-{}", std::process::id()));
+    Ok(ExitCode::SUCCESS)
+}
+
+fn launch(o: &RunOpts, home_base: &Path) -> Res<Box<dyn Backend>> {
+    if o.backend == "phone" {
+        let phone = Phone::launch(&PhoneOpts {
+            chrome: o.chrome.clone(),
+            url: o.url.clone(),
+            width: o.width,
+            height: o.height,
+            // Chromium's socket path must stay under 108 bytes, so the profile lives in a short folder.
+            profile: PathBuf::from(format!("/tmp/bbot-{}", std::process::id())).join("profile"),
+            heap_mb: 512,
+            graphics: o.graphics.clone(),
+        })?;
+        Ok(Box::new(phone))
+    } else {
+        let app = o.app.clone().ok_or("--app is required for the desktop backend")?;
+        let desk = Desktop::launch(&DesktopOpts {
+            app,
+            app_args: o.app_args.clone(),
+            window_title: o.window_title.clone(),
+            screen: o.screen,
+            window: o.window,
+            home: home_base.join("home"),
+        })?;
+        Ok(Box::new(desk))
+    }
+}
+
+fn read_cmd(png: &Path) -> Res<ExitCode> {
+    let frame = frame::Frame::from_png(&std::fs::read(png)?, 0)?;
+    let scratch = std::env::temp_dir().join(format!("bb-bot-read-{}", std::process::id()));
+    let t = std::time::Instant::now();
+    let words = perceive::ocr::read(&frame, None, &scratch)?;
+    if std::env::var_os("BB_OCR_KEEP").is_none() {
+        let _ = std::fs::remove_dir_all(&scratch);
+    }
+    for line in perceive::ocr::text_lines(&words) {
+        println!(
+            "{:4},{:4} {:4}x{:<3} {:3.0} {}",
+            line.rect.x, line.rect.y, line.rect.w, line.rect.h, line.conf, line.text
+        );
+    }
+    eprintln!("read in {} ms", t.elapsed().as_millis());
+    Ok(ExitCode::SUCCESS)
+}
+
 fn main() -> ExitCode {
     let _ = clock::now_ms();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result: Res<ExitCode> = match args.first().map(String::as_str) {
         Some("run") => run(&args[1..]),
+        Some("explore") => explore_cmd(&args[1..]),
         Some("selftest") => selftest_cmd(&args[1..]),
         Some("grade") => match args.get(1) {
             Some(dir) => grade::grade(Path::new(dir)).map(|(pass, report)| {
@@ -317,6 +362,10 @@ fn main() -> ExitCode {
                     ExitCode::FAILURE
                 }
             }),
+            None => Err(USAGE.into()),
+        },
+        Some("read") => match args.get(1) {
+            Some(png) => read_cmd(Path::new(png)),
             None => Err(USAGE.into()),
         },
         Some("list") => {

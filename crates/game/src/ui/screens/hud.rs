@@ -65,8 +65,12 @@ pub fn draw(cx: &mut Cx<'_>) {
 
     compass(cx, safe, id_right, date_left, phone);
 
-    // Election tracker: seven shields. Tapping it opens the Council.
-    election_tracker(cx, safe, phone);
+    // What is at stake: the vote's seven shields until the council has risen, then the next thing.
+    if vote_ahead(cx.world) {
+        election_tracker(cx, safe, phone);
+    } else {
+        aim_tracker(cx, safe, phone);
+    }
 
     // Minimap: upper left beneath the portrait on phones, bottom left on desktop.
     let mm = if phone { 46.0 } else { 86.0 };
@@ -92,7 +96,19 @@ pub fn draw(cx: &mut Cx<'_>) {
     } else {
         Rect::new(0.0, 0.0, 0.0, 0.0)
     };
-    if let Some(card) = card {
+    // A narrow panel over the street has the card's place.
+    let aside = matches!(
+        cx.top(),
+        Screen::Errands
+            | Screen::Travel
+            | Screen::Wait
+            | Screen::People
+            | Screen::Confirm
+            | Screen::News
+            | Screen::Heir
+            | Screen::Aftermath
+    );
+    if let Some(card) = card.filter(|_| !aside) {
         interaction_card(cx, safe, phone, card, above);
     }
     shortcuts(cx, safe, phone);
@@ -352,6 +368,15 @@ fn signs(cx: &mut Cx<'_>, safe: Rect, phone: bool, card: Option<f32>) -> Rect {
     let x = safe.center().x - w * 0.5;
     let x = beside.map_or(x, |b| x.min(b - 8.0 - w).max(least));
     let w = beside.map_or(w, |b| w.min((b - 8.0 - x).max(260.0)));
+    // Nothing told lies over the tracker.
+    let tracker = tracker_rect(cx, safe, phone);
+    let right = tracker.min.x - 8.0;
+    let (x, w) = if top < tracker.max.y && x + w > right {
+        let w = w.min(right - least);
+        (x.min(right - w), w)
+    } else {
+        (x, w)
+    };
     let mid = x + w * 0.5;
     let mut y = top;
     // What the player has just done takes the herald's room; he cries on behind it.
@@ -496,15 +521,69 @@ fn shortcuts(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
     }
 }
 
-/// Where the vote tracker stands.
-fn tracker_rect(cx: &Cx<'_>, safe: Rect, phone: bool) -> Rect {
-    let (w, h) = if phone {
+fn vote_ahead(w: &bb_sim::World) -> bool {
+    !w.council_done && w.player == bb_sim::ids::person::EDRIC
+}
+
+/// The most pressing thing, as the tracker words it: title, line and date.
+fn aim_words(cx: &Cx<'_>) -> Option<(bb_sim::world::outlook::Aim, [(String, TextStyle); 3])> {
+    let aim = bb_sim::world::outlook::aims(cx.world).into_iter().next()?;
+    let date = aim.date.map_or(String::new(), |t| {
+        let d = t.date();
+        let month = bb_sim::calendar::MONTHS[(d.month - 1) as usize];
+        format!("{} {month} {}", d.day, d.year)
+    });
+    let size = cx.t(16.0);
+    let words = [
+        (
+            aim.title.clone(),
+            TextStyle::new(cx.t(17.0), Face::Medium, theme::GOLD_LIGHT),
+        ),
+        (
+            aim.line.clone(),
+            TextStyle::new(size, Face::Regular, theme::IVORY),
+        ),
+        (date, TextStyle::new(size, Face::Italic, theme::IVORY)),
+    ];
+    Some((aim, words))
+}
+
+/// Where the tracker stands.
+fn tracker_rect(cx: &mut Cx<'_>, safe: Rect, phone: bool) -> Rect {
+    let (w, h) = if !vote_ahead(cx.world) {
+        let w = if phone { 238.0 } else { cx.t(300.0) };
+        let tall: f32 = aim_words(cx).map_or(0.0, |(_, words)| {
+            words
+                .iter()
+                .filter(|(s, _)| !s.is_empty())
+                .map(|(s, st)| cx.layout(s, st, Some(w - 20.0)).height + 2.0)
+                .sum()
+        });
+        (w, (tall + 14.0).max(52.0))
+    } else if phone {
         (232.0, 50.0 + cx.t(14.0) * 1.35)
     } else {
         (cx.t(290.0), cx.t(18.0) * 1.35 + cx.t(16.0) * 1.35 + 56.0)
     };
     let top = safe.min.y + if phone { 58.0 } else { cx.t(18.0) * 1.32 + 28.0 };
     Rect::new(safe.max.x - w - if phone { 6.0 } else { 14.0 }, top, w, h)
+}
+
+fn aim_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
+    let r = tracker_rect(cx, safe, phone);
+    let Some((aim, words)) = aim_words(cx) else {
+        return;
+    };
+    cx.plate(r);
+    let mut y = r.min.y + 7.0;
+    for (s, st) in &words {
+        if !s.is_empty() {
+            let at = Rect::new(r.min.x + 10.0, y, r.w() - 20.0, r.max.y - y);
+            y += cx.paragraph(at, s, *st) + 2.0;
+        }
+    }
+    let taps = super::after::open(cx, aim.goto);
+    cx.hit("aim-tracker", r, Tap::Seq(taps), true);
 }
 
 fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {

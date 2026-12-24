@@ -10,6 +10,9 @@ import env_country as R
 import env_moving
 import env_place as E
 import env_props as PR
+import env_winter
+import env_later as L
+import env_hill as H
 
 SQ = C.SQUARE_Y
 PI = math.pi
@@ -140,6 +143,8 @@ def lanes(P, mb):
         C.house(mb, 5.8, 3.0, 2, False, roof, random.Random(seed))
         mb.pop()
         P.block(14.2, z, 6.2, 3.1, SQ, 4.0)
+    wash = MB("crownmarket_washing")
+    P.seasonal.setdefault(("autumn", "later"), []).append(wash)
     for x, cols in ((12.9, ((0.75, 0.7, 0.6), (0.4, 0.1, 0.07), (0.2, 0.28, 0.45))),
                     (15.2, ((0.6, 0.48, 0.2), (0.75, 0.72, 0.65)))):
         E.beam(mb, "bark", (x, SQ + 3.35, -3.4), (x, SQ + 3.35, 0.6), 0.012)
@@ -147,9 +152,9 @@ def lanes(P, mb):
             z = -2.5 + 1.05 * i
             drop = 0.45 + 0.2 * (i % 2)
             top = SQ + 3.34
-            mb.face("cloth", [(x, top, z - 0.22), (x, top, z + 0.22), (x, top - drop, z + 0.3), (x, top - drop, z - 0.27)],
+            wash.face("cloth", [(x, top, z - 0.22), (x, top, z + 0.22), (x, top - drop, z + 0.3), (x, top - drop, z - 0.27)],
                     tint=col)
-            mb.face("cloth", [(x, top - drop, z - 0.27), (x, top - drop, z + 0.3), (x, top, z + 0.22), (x, top, z - 0.22)],
+            wash.face("cloth", [(x, top - drop, z - 0.27), (x, top - drop, z + 0.3), (x, top, z + 0.22), (x, top, z - 0.22)],
                     tint=col)
     gatehouse(P, mb)
     E.fingerpost(P, mb, 16.45, -2.85, (90.0,), y=SQ)
@@ -157,6 +162,31 @@ def lanes(P, mb):
     P.block(11.6, -2.85, 0.65, 0.65, SQ, 0.9)
     E.crate(mb, 16.5, SQ, 0.05, 0.55, 0.2)
     P.block(16.5, 0.05, 0.6, 0.6, SQ, 0.6)
+
+
+def later(P):
+    """Hugh's years in Crownmarket: a market cross, young trees, the creeper grown thick, a tower rising over the
+    water."""
+    with P.during("later"):
+        mb = P.mb("later_things")
+        L.market_cross(P, mb, -5.6, -14.6, SQ)
+        L.thicker_creeper(P.mb("later_creeper"))
+        L.new_tower(P.mb("later_tower"), -7.0, H.height(-7.0, -84.0) - 0.5, -84.0)
+        for i, (x, z) in enumerate(((-2.6, -16.4), (-8.6, -15.2), (-7.0, -18.2))):
+            P.put("tree_a", (x, SQ, z), 90.0 * i, scale=0.42)
+            P.block(x, z, 0.3, 0.3, SQ, 1.5)
+
+
+def winter(P):
+    """Braziers in the square and by the doors, wood laid in along the walls, ground-floor shutters closed."""
+    with P.during("winter"):
+        mb = P.mb("winter_things")
+        for i, (x, z) in enumerate(((-3.6, -9.4), (3.6, -19.0), (-10.0, -5.6), (9.2, 1.9))):
+            env_winter.brazier(P, mb, x, z, SQ, i)
+        env_winter.woodpile(P, mb, -16.4, -18.6, 17.0, SQ, 1.8)
+        env_winter.woodpile(P, mb, 12.6, 2.7, 0.0, SQ, 1.3)
+        env_winter.woodpile(P, mb, 17.2, 2.9, 90.0, SQ, 1.6)
+        env_winter.shuttered(mb, lambda at: at[1] < SQ + 2.4 and -24.0 < at[0] < 24.0 and -24.0 < at[2] < 12.0)
 
 
 def gatehouse(P, mb):
@@ -173,9 +203,9 @@ def gatehouse(P, mb):
     for z in (-2.95, 0.15):
         E.lantern(mb, x - 0.6, SQ + 2.7, z)
     # the leaves stand open, away from the town
-    P.moving("lane_gate_north", env_moving.door(1.2, 2.45), (x + 0.42, SQ, -2.62), -12.0,
+    P.moving("lane_gate_north", env_moving.door(1.22, 2.38, 1.2), (x + 0.42, SQ, -2.62), -12.0,
              closed_rotation_y_deg=-90.0, axis=[0, 1, 0])
-    P.moving("lane_gate_south", env_moving.door(1.2, 2.45), (x + 0.42, SQ, -0.18), 12.0,
+    P.moving("lane_gate_south", env_moving.door(1.22, 2.38, 1.2), (x + 0.42, SQ, -0.18), 12.0,
              closed_rotation_y_deg=90.0, axis=[0, 1, 0])
     E.floor(mb, "dirt", x - 0.4, 48.0, -2.7, -0.1, SQ + 0.012, 3.0)
     E.floor(mb, "meadow", x + 0.5, 48.0, -5.6, -2.7, SQ + 0.008, 4.0)

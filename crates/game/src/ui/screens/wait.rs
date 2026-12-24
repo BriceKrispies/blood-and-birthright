@@ -1,5 +1,7 @@
 //! Travel and waiting. Each choice says when it ends; one that would cost the vote asks first.
 use super::super::draw::Rect;
+use super::super::text::{Face, TextStyle};
+use super::super::theme;
 use super::super::widgets::{Btn, Cx};
 use super::super::{Ask, Tap};
 use super::kit::{self, Opt};
@@ -10,14 +12,7 @@ use bb_sim::{Action, Time};
 
 pub fn travel(cx: &mut Cx<'_>) {
     let w = cx.world;
-    let body = kit::frame(cx, "Travel", Some(("Leave", Tap::Home)));
     let section = cx.sel.section.min(4);
-    let tw = (body.w() - 4.0 * 4.0) / 5.0;
-    for (i, p) in place::ALL.into_iter().enumerate() {
-        let r = Rect::new(body.min.x + i as f32 * (tw + 4.0), body.min.y, tw, 48.0);
-        let b = Btn::tap(Tap::Section(i)).primary_if(i == section);
-        cx.button(&format!("to-{}", p.0), r, bb_sim::ids::place_name(p), b);
-    }
     let here = place::ALL[section];
     let mut opts = Vec::new();
     for spot in SPOTS.into_iter().filter(|s| s.place() == here) {
@@ -57,8 +52,24 @@ pub fn travel(cx: &mut Cx<'_>) {
         }
         opts.push(o);
     }
-    let list = Rect::new(body.min.x, body.min.y + 54.0, body.w(), body.h() - 54.0);
-    kit::options(cx, list, opts, 2);
+    // The holdings stand in a column, their spots beside them.
+    let tabs = cx.t(130.0).min(170.0);
+    let wide = (tabs + cx.t(400.0)).min(640.0);
+    let tall = kit::options_height(cx, &opts, wide - tabs - 26.0).max(5.0 * 52.0 - 4.0);
+    let body = kit::side(cx, "Travel", Some(("Leave", Tap::Home)), wide, tall);
+    let th = ((body.h() + 4.0) / 5.0 - 4.0).min(48.0);
+    for (i, p) in place::ALL.into_iter().enumerate() {
+        let r = Rect::new(body.min.x, body.min.y + i as f32 * (th + 4.0), tabs, th);
+        let b = Btn::tap(Tap::Section(i)).primary_if(i == section);
+        cx.button(&format!("to-{}", p.0), r, bb_sim::ids::place_name(p), b);
+    }
+    let list = Rect::new(
+        body.min.x + tabs + 8.0,
+        body.min.y,
+        body.w() - tabs - 8.0,
+        body.h(),
+    );
+    kit::options(cx, list, opts, 1);
 }
 
 /// The section of the travel screen that shows a holding.
@@ -68,7 +79,6 @@ pub fn section_of(p: bb_sim::PlaceId) -> usize {
 
 pub fn wait(cx: &mut Cx<'_>) {
     let w = cx.world;
-    let body = kit::frame(cx, "Wait", Some(("Leave", Tap::Home)));
     let now = w.now;
     let at = |days: i64, hour: u32| {
         let d = now.plus_days(days).date();
@@ -86,7 +96,7 @@ pub fn wait(cx: &mut Cx<'_>) {
     if !w.council_done && open > now {
         choices.push(("Until the chamber opens", open));
     }
-    let opts = choices
+    let opts: Vec<Opt> = choices
         .into_iter()
         .map(|(label, until)| {
             let mut o = kit::act_then(cx, label, Action::WaitUntil { at: until }, vec![Tap::Home]);
@@ -94,7 +104,10 @@ pub fn wait(cx: &mut Cx<'_>) {
             o
         })
         .collect();
-    kit::options(cx, body, opts, 2);
+    let wide = cx.t(400.0).min(520.0);
+    let tall = kit::options_height(cx, &opts, wide - 18.0);
+    let body = kit::side(cx, "Wait", Some(("Leave", Tap::Home)), wide, tall);
+    kit::options(cx, body, opts, 1);
 }
 
 /// The question before something that costs an appointment or cannot be undone.
@@ -102,18 +115,23 @@ pub fn confirm(cx: &mut Cx<'_>) {
     let Some(Ask { title, lines, yes }) = cx.sel.ask.clone() else {
         return;
     };
-    let body = kit::frame(cx, &title, None);
+    let wide = cx.t(460.0).min(560.0);
+    let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Regular, theme::INK);
+    let paras: Vec<_> = lines.iter().map(|l| (l.clone(), st)).collect();
+    let need = kit::text_height(cx, &paras, wide - 18.0);
+    let body = kit::side(cx, &title, None, wide, need + 60.0);
     let tall = body.h() - 60.0;
     kit::text(
         cx,
         Rect::new(body.min.x, body.min.y, body.w(), tall),
         &lines,
-        super::super::theme::INK,
+        theme::INK,
     );
     let half = (body.w() - 10.0) * 0.5;
     let y = body.max.y - 52.0;
     let no = Rect::new(body.min.x, y, half, 52.0);
     cx.button("confirm-no", no, "No, stay", Btn::tap(Tap::Pop).primary());
+    cx.prefer("confirm-no");
     let go = Rect::new(body.min.x + half + 10.0, y, half, 52.0);
     cx.button(
         "confirm-yes",

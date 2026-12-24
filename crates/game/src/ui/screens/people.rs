@@ -14,6 +14,8 @@ use glam::Vec3;
 
 /// How near a person must be to deal with them, in metres.
 pub const REACH: f32 = 2.2;
+/// How far off someone in front of the player can be hailed; speaking then walks up to them.
+const HAIL: f32 = 7.0;
 /// The nearest person turns a little toward the player's side, which keeps what they hand over in sight.
 const OFFERING_TURN: f32 = 0.25;
 /// Townspeople shown at one spot.
@@ -201,11 +203,32 @@ pub fn in_reach(w: &World, l: &Layout, at: Vec3, facing: Vec3) -> Option<PersonI
         .filter_map(|s| {
             let to = s.at - at;
             let flat = Vec3::new(to.x, 0.0, to.z);
-            let near = to.length() < REACH && flat.normalize_or_zero().dot(facing) > 0.3;
-            near.then_some((to.length(), s.who))
+            let ahead = flat.normalize_or_zero().dot(facing);
+            // In the arcade a letter changes hands, so there the player must stand close.
+            let hailed = to.length() < HAIL && ahead > 0.75 && w.player_spot != Spot::Arcade;
+            let near = to.length() < REACH && ahead > 0.3;
+            (near || hailed).then_some((to.length(), s.who))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, who)| who)
+}
+
+/// Which way to look on arriving: toward the nearest person there, who then stands clear of the player's own back.
+pub fn greeting(w: &World, l: &Layout, at: Vec3) -> Option<f32> {
+    const CLEAR: f32 = 0.26;
+    let flat = |s: &Standing| Vec3::new(s.at.x - at.x, 0.0, s.at.z - at.z);
+    let all = standing(w, l);
+    let here = || all.iter().filter(|s| s.spot == w.player_spot);
+    // A council that has gathered is seen as a whole.
+    if here().filter(|s| s.seated).count() > 2 {
+        return None;
+    }
+    here()
+        .filter(|s| (s.at.y - at.y).abs() < 1.0)
+        .map(flat)
+        .filter(|d| d.length() < 2.0 * HAIL)
+        .min_by(|a, b| a.length().total_cmp(&b.length()))
+        .map(|d| (-d.x).atan2(-d.z) + CLEAR)
 }
 
 /// Where the player steps to in order to face someone at their spot, and which way they then look.
@@ -215,7 +238,8 @@ pub fn beside(w: &World, l: &Layout, who: PersonId) -> Option<(Vec3, f32)> {
         .find(|s| s.who == who && s.spot == w.player_spot)?;
     let (sin, cos) = s.yaw.sin_cos();
     Some((
-        s.at + Vec3::new(-sin, 0.0, -cos) * 1.2,
+        // A little to the left, so that the player's back does not hide them.
+        s.at + Vec3::new(-sin, 0.0, -cos) * 1.35 + Vec3::new(cos, 0.0, -sin) * 0.6,
         s.yaw + std::f32::consts::PI,
     ))
 }
@@ -238,22 +262,7 @@ pub fn usually(w: &World, who: PersonId) -> Spot {
 pub fn draw(cx: &mut Cx<'_>) {
     let w = cx.world;
     let title = format!("People \u{b7} {}", w.player_spot.name());
-    let body = kit::frame(cx, &title, Some(("Leave", Tap::Home)));
     let elsewhere = cx.sel.section == 1;
-    let half = (body.w() - 6.0) * 0.5;
-    for (i, (key, label)) in [("people-here", "Here"), ("people-away", "Elsewhere")]
-        .iter()
-        .enumerate()
-    {
-        let r = Rect::new(body.min.x + i as f32 * (half + 6.0), body.min.y, half, 48.0);
-        cx.button(
-            key,
-            r,
-            label,
-            Btn::tap(Tap::Section(i)).primary_if((i == 1) == elsewhere),
-        );
-    }
-    let list = Rect::new(body.min.x, body.min.y + 54.0, body.w(), body.h() - 54.0);
     let mut opts = Vec::new();
     if elsewhere {
         for (&id, p) in &w.people {
@@ -276,11 +285,35 @@ pub fn draw(cx: &mut Cx<'_>) {
             opts.push(Opt::new(format!("person-{}", id.0), name, note, speak(id)));
         }
     }
+    // A handful stand in the narrow panel with the street in view; a long list has the whole page.
+    let leave = Some(("Leave", Tap::Home));
+    let wide = cx.t(420.0).min(520.0);
+    let few = opts.len() <= 5;
+    let body = if few {
+        let tall = kit::options_height(cx, &opts, wide - 18.0).max(48.0);
+        kit::side(cx, &title, leave, wide, tall + 54.0)
+    } else {
+        kit::frame(cx, &title, leave)
+    };
+    let half = (body.w() - 6.0) * 0.5;
+    for (i, (key, label)) in [("people-here", "Here"), ("people-away", "Elsewhere")]
+        .iter()
+        .enumerate()
+    {
+        let r = Rect::new(body.min.x + i as f32 * (half + 6.0), body.min.y, half, 48.0);
+        cx.button(
+            key,
+            r,
+            label,
+            Btn::tap(Tap::Section(i)).primary_if((i == 1) == elsewhere),
+        );
+    }
+    let list = Rect::new(body.min.x, body.min.y + 54.0, body.w(), body.h() - 54.0);
     if opts.is_empty() {
         let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Italic, theme::INK);
         cx.paragraph(list, "There is nobody here to speak to.", st);
     }
-    kit::options(cx, list, opts, 2);
+    kit::options(cx, list, opts, if few { 1 } else { 2 });
 }
 
 /// What can be done about someone who is not here: go to them, or send a rider.
@@ -341,5 +374,30 @@ mod tests {
             }
         }
         assert!(sat.iter().all(|s| s.who != w.player));
+    }
+
+    #[test]
+    fn whoever_the_town_says_is_somewhere_can_be_spoken_to_on_arrival() {
+        use bb_sim::ids::person::{FERRYMAN, OREN, ROLF};
+        for (who, spot) in [
+            (FERRYMAN, Spot::FerryLanding),
+            (OREN, Spot::Cathedral),
+            (ROLF, Spot::CouncilChamber),
+        ] {
+            let file = format!(
+                "{}/../../assets/{}",
+                env!("CARGO_MANIFEST_DIR"),
+                crate::scene::file(spot)
+            );
+            let scene = Scene::parse(&std::fs::read(file).unwrap(), Season::Autumn).unwrap();
+            let mut w = World::new(1);
+            w.player_spot = spot;
+            assert!(at_spot(&w, spot).contains(&who), "{who:?} is not at {spot:?}");
+            let post = scene.layout.arrival(None, spot).unwrap();
+            let yaw = greeting(&w, &scene.layout, post.at).expect("someone to greet");
+            let player = crate::street::Walker::arriving(post.at, yaw);
+            let faced = in_reach(&w, &scene.layout, player.at, player.ahead());
+            assert_eq!(faced, Some(who), "arriving at {spot:?}");
+        }
     }
 }

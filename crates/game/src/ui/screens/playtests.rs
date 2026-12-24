@@ -84,6 +84,18 @@ impl Player {
             .iter()
             .filter(|h| h.kind == HitKind::Button)
             .collect();
+        // Wherever control comes back on the street, the next thing at stake is there to be opened.
+        let w = &self.game.world;
+        if self.ui.top() == Screen::Hud && w.ending.is_none() {
+            let aim = bb_sim::world::outlook::aims(w);
+            assert!(!aim.is_empty(), "no next aim at {:?}", w.now.date());
+            assert!(
+                self.shows("vote-tracker") || self.shows("aim-tracker"),
+                "the next aim is not on screen at {:?}: {}",
+                w.now.date(),
+                aim[0].title
+            );
+        }
         for (i, a) in buttons.iter().enumerate() {
             let r = a.rect;
             let at = format!("{:?} {:?} at {:?}", self.ui.top(), r, self.game.world.now.date());
@@ -269,9 +281,6 @@ impl Player {
     fn say(&mut self, action: Action) {
         let key = Self::act_key(&action);
         assert_eq!(self.ui.top(), Screen::Dialogue);
-        if self.shows("continue") {
-            self.press("continue");
-        }
         for _ in 0..8 {
             if self.find(&key) {
                 return self.does(action);
@@ -560,6 +569,15 @@ fn by_touch_the_toll_is_proved_the_vote_won_and_the_bridge_returned() {
         }
     )));
     p.press("rise");
+    assert_eq!(p.ui.top(), Screen::Aftermath, "the win is talked over");
+    p.press("way-0");
+    p.home();
+    p.press("aim-tracker");
+    assert_ne!(
+        p.ui.top(),
+        Screen::Hud,
+        "the tracker opens where the thing is done"
+    );
 
     p.live_out(0);
     p.hugh_asks(PIERS);
@@ -611,6 +629,8 @@ fn by_keys_the_vote_is_missed_a_rider_brings_it_and_the_long_opposition_ends() {
     assert_eq!(p.ui.top(), Screen::News, "a rider brings the result");
     assert_eq!(p.game.world.phase(), Life::Opposition);
     p.press("news-done");
+    assert_eq!(p.ui.top(), Screen::Aftermath, "the defeat is talked over");
+    p.press("leave");
     p.live_out(2);
     p.hugh_asks(PIERS);
     p.travel(Spot::Tollhouse);

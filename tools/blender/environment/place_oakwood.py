@@ -7,7 +7,9 @@ from env_common import MB, add, sub, mul, norm
 import env_city as C
 import env_country as R
 import env_nature as N
+import env_moving
 import env_place as E
+import env_winter as W
 import env_props as PR
 
 SKY = "open"
@@ -68,8 +70,9 @@ def chapel(P, mb):
             if x > 0 or z < z1 - 4.0:
                 mb.box("stone", (x, 1.4, z), 0.45, 2.8, 0.6, bevel=0.05)
                 mb.box("trim", (x, 2.88, z), 0.55, 0.2, 0.7, bevel=0.05)
-    for sg in (-1, 1):  # the doors stand open, folded back inside
-        E.plank_door(mb, sg * 1.45, 0.02, z1 - 0.72, 0.9, 2.7, yaw=math.radians(sg * 68), key="planks")
+    for sg, name in ((-1, "west"), (1, "east")):  # the doors stand open, folded back inside
+        P.moving(f"chapel_door_{name}", env_moving.door(0.9, 2.18, 0.9, "planks"), (sg * 0.9, 0.02, z1 - 0.3),
+                 90.0 - sg * 52.0, closed_rotation_y_deg=90.0 + sg * 90.0, axis=[0, 1, 0])
     mb.box("stone", (0, 0.03, z1 + 0.55), 2.4, 0.06, 0.6, bevel=0.02)
     # altar, cross and candles
     mb.box("stone", (0, 0.55, -29.9), 2.0, 1.1, 0.8, bevel=0.04)
@@ -194,7 +197,7 @@ def timber_yard(P, mb):
     mb.lathe("oak", (bx - 0.57, 0.86, bz - 0.17), [(0.0, 0.0), (0.08, 0.02), (0.085, 0.12), (0.0, 0.14)], seg=10)
     P.block(bx, bz, 1.55, 0.75, 0.0, 0.9)
     P.prop("mason_tally", PR.mason_tally, (bx, 0.862, bz + 0.2), 14.0)
-    E.cart(mb, 10.0, 0.0, 7.6, math.radians(100), "empty")
+    W.cart(P, mb, 10.0, 0.0, 7.6, math.radians(100), "empty", 3)
     P.block(10.0, 7.6, 3.0, 1.6, 0.0, 1.2)
 
 
@@ -265,6 +268,17 @@ def wood(P, mb):
             n += 1
 
 
+def winter(P):
+    with P.during("winter"):
+        mb = P.mb("winter_things")
+        for i, (x, z) in enumerate(((-7.6, -1.2), (17.6, 3.0), (3.6, -15.8))):
+            W.brazier(P, mb, x, z, 0.0, i)
+        W.woodpile(P, mb, -10.4, -8.8, 90.0, 0.0, 1.8)
+        W.woodpile(P, mb, -10.2, 9.4, 70.0, 0.0, 1.8)
+        W.woodpile(P, mb, 7.6, 15.4, 50.0, 0.0, 1.6)
+        W.shuttered(mb, lambda at: at[1] < 2.4)
+
+
 def build(P):
     P.budget = 35000
     mb = P.mb("chapel")
@@ -273,6 +287,7 @@ def build(P):
     village(P, P.mb("village"))
     mb = P.mb("wood")
     wood(P, mb)
+    winter(P)
     P.walk(-22.0, 27.5, -34.0, 24.0, 0.0, "clearing")
     E.fingerpost(P, mb, 2.2, 14.0, (0.0,))
     for sg in (-1, 1):  # the field gate on the road to Goldacre, standing open

@@ -4,10 +4,34 @@ import math
 import random
 
 from env_common import MB, add, sub, mul, norm
+import env_moving
 import env_place as E
+import env_winter as W
 import env_country as R
 
 SKY = "open"
+
+
+def sails(mb):
+    """Four lattices on their whips, set square to each other and turned a little, about the hub at the origin."""
+    for k in range(4):
+        a = math.radians(32 + 90 * k)
+        d = (math.cos(a), math.sin(a), 0.0)
+        s = (-d[1], d[0], 0.0)
+
+        def at(r, w, dz=0.12, d=d, s=s):
+            return (d[0] * r + s[0] * w, d[1] * r + s[1] * w, dz)
+
+        E.beam(mb, "oak", at(0.0, 0.0), at(8.6, 0.0), 0.09, caps=True)
+        for w in (0.75, 1.5):
+            E.beam(mb, "planks", at(1.8, w), at(8.5, w), 0.035, caps=True)
+        r = 1.8
+        while r <= 8.51:
+            E.beam(mb, "planks", at(r, 0.0), at(r, 1.5), 0.035, caps=True)
+            r += 0.74
+        cloth = [at(2.6, 0.08, 0.08), at(7.7, 0.08, 0.08), at(7.7, 1.42, 0.08), at(2.6, 1.42, 0.08)]
+        if k % 2 == 0:
+            mb.face("cloth", cloth, tint=(0.93, 0.88, 0.74))
 
 
 def windmill(P, mb):
@@ -28,24 +52,8 @@ def windmill(P, mb):
     hub = (cx, 11.6, cz + 4.2)
     E.beam(mb, "oak", (cx, 11.6, cz + 2.4), hub, 0.22, caps=True)
     mb.lathe("iron", (hub[0], hub[1] - 0.3, hub[2] + 0.12), [(0.0, 0.0), (0.3, 0.3), (0.0, 0.6)], seg=8)
-    for k in range(4):
-        a = math.radians(32 + 90 * k)
-        d = (math.cos(a), math.sin(a), 0.0)
-        s = (-d[1], d[0], 0.0)
-
-        def at(r, w, dz=0.12, d=d, s=s):
-            return (hub[0] + d[0] * r + s[0] * w, hub[1] + d[1] * r + s[1] * w, hub[2] + dz)
-
-        E.beam(mb, "oak", at(0.0, 0.0), at(8.6, 0.0), 0.09, caps=True)
-        for w in (0.75, 1.5):
-            E.beam(mb, "planks", at(1.8, w), at(8.5, w), 0.035, caps=True)
-        r = 1.8
-        while r <= 8.51:
-            E.beam(mb, "planks", at(r, 0.0), at(r, 1.5), 0.035, caps=True)
-            r += 0.74
-        cloth = [at(2.6, 0.08, 0.08), at(7.7, 0.08, 0.08), at(7.7, 1.42, 0.08), at(2.6, 1.42, 0.08)]
-        if k % 2 == 0:
-            mb.face("cloth", cloth, tint=(0.93, 0.88, 0.74))
+    # they turn: a part of their own, about the axle
+    P.moving("mill_sails", sails, hub, axis=[0, 0, 1])
     for i in range(3):
         E.sack(mb, cx - 2.2 - 0.55 * i, 0.0, cz + 5.2 + 0.2 * (i % 2), 0.95)
     P.block_round(cx, cz, 4.3, 0.0, 4.0)
@@ -69,7 +77,9 @@ def barn(P, mb, sacks):
     mb.box("stone_old", ((x0 + x1) / 2, 0.14, z0 - 0.1), x1 - x0 + 0.5, 0.3, 0.3, bevel=0.05)
     for sg in (-1, 1):  # the leaves thrown open
         x = (x0 + 6.5) + sg * 2.15
-        E.plank_door(mb, x + sg * 0.55, 0.02, z1 + 0.95, 1.9, 3.1, yaw=math.radians(90 - sg * 55), key="planks")
+        P.moving(f"barn_door_{'west' if sg < 0 else 'east'}", env_moving.door(1.95, 3.1, key="planks"),
+                 (x0 + 6.5 + sg * 2.0, 0.02, z1 + 0.18), -90.0 + sg * 41.0,
+                 closed_rotation_y_deg=-90.0 - sg * 90.0, axis=[0, 1, 0])
         P.block(x + sg * 0.55, z1 + 0.95, 1.2, 1.6, 0.0, 2.0)
     mb.push(((x0 + x1) / 2, 0, (z0 + z1) / 2), math.pi / 2)
     E.pitched_roof(mb, z1 - z0, x1 - x0, H_, 4.2, "thatch", over=0.6, gable_key="planks")
@@ -83,8 +93,9 @@ def barn(P, mb, sacks):
     for cx, cz, n in ((9.5, -15.6, 14), (19.4, -15.4, 16), (19.6, -10.0, 8), (13.2, -16.0, 9)):
         for i in range(n):
             col, row = i % 4, i // 4
-            P.put(sacks, (cx - 0.82 + 0.55 * col + 0.14 * (row % 2), 0.02 + 0.46 * (row % 3 > 1),
-                          cz - 0.3 + 0.5 * (row % 2)), rng.uniform(0, 360))
+            with P.during("autumn", "later"):
+                P.put(sacks, (cx - 0.82 + 0.55 * col + 0.14 * (row % 2), 0.02 + 0.46 * (row % 3 > 1),
+                              cz - 0.3 + 0.5 * (row % 2)), rng.uniform(0, 360))
         P.block(cx, cz, 2.3, 1.3, 0.0, 1.1)
     for i, x in enumerate((15.6, 17.0)):
         mb.box("planks", (x, 0.6, -16.2), 1.3, 1.16, 1.1, bevel=0.03)
@@ -137,7 +148,7 @@ def farms(P, mb):
     E.beam(mb, "bark", (wx, 2.05, wz), (wx, 1.35, wz), 0.012)
     E.barrel(mb, wx, 1.05, wz, 0.17, 0.3)
     P.block_round(wx, wz, 0.95, 0.0, 1.0)
-    E.cart(mb, -8.5, 0.0, -2.8, 0.9, "sacks")
+    W.cart(P, mb, -8.5, 0.0, -2.8, 0.9)
     P.block(-8.5, -2.8, 2.2, 2.2, 0.0, 1.2)
     for a, b in (((-25.5, 4.6), (-21.0, 4.8)), ((-21.0, 4.8), (-20.6, 8.6)), ((-20.6, 8.6), (-25.5, 8.6))):
         E.fence(P, mb, a, b)
@@ -215,12 +226,14 @@ def fields(P, mb):
     for i in range(5):
         for j in range(5):
             x, z = 6.0 + 4.6 * i + rng.uniform(-0.5, 0.5), 9.0 + 4.4 * j + rng.uniform(-0.5, 0.5)
-            P.put(stook, (x, 0.0, z), rng.uniform(0, 360))
-            if x < 26.0 and z < 27.0:
-                P.block(x, z, 0.7, 0.7, 0.0, 1.0)
+            with P.during("autumn", "later"):
+                P.put(stook, (x, 0.0, z), rng.uniform(0, 360))
+                if x < 26.0 and z < 27.0:
+                    P.block(x, z, 0.7, 0.7, 0.0, 1.0)
     for _ in range(90):
         x0, x1, z0, z1 = ((31.0, 74.0, -18.0, 28.0), (-68.0, -32.0, 16.0, 56.0), (32.0, 72.0, -66.0, -30.0))[rng.randrange(3)]
-        P.put(stook, (rng.uniform(x0, x1), 0.0, rng.uniform(z0, z1)), rng.uniform(0, 360))
+        with P.during("autumn", "later"):
+            P.put(stook, (rng.uniform(x0, x1), 0.0, rng.uniform(z0, z1)), rng.uniform(0, 360))
     for x, z in ((-28.0, -20.0), (-33.0, -10.0), (29.0, 10.0)):  # ricks
         mb.lathe("thatch", (x, 0, z), [(2.2, 0.0), (2.5, 1.8), (2.3, 2.3), (0.0, 4.4)], seg=14, cap=False)
     for a, b in (((3.0, 5.4), (27.0, 5.4)), ((3.0, 8.4), (3.0, 27.0))):
@@ -254,6 +267,48 @@ def land(P, mb):
         E.fence(P, mb, (x, -20.0), (x + 4.5, -20.2))
 
 
+def store(P, full):
+    """The reserve as the winter finds it: held back (sacks to the eaves, grain in the bins) or sold off."""
+    mb = P.asset("store_full" if full else "store_empty")
+    mb.shade = lambda p, n: 0.6 if n[1] > 0.45 else 1.0  # under the barn's roof: no snow
+    rng = random.Random(31)
+    heaps = ((9.5, -15.6), (19.4, -15.4), (19.6, -10.0), (13.2, -16.0))
+    if full:
+        for cx, cz in heaps:
+            for row, n in enumerate((8, 6, 3)):
+                for i in range(n):
+                    x = cx - 0.82 + 0.55 * (i % 4) + 0.2 * row
+                    E.sack(mb, x, 0.02 + 0.42 * row, cz - 0.3 + 0.5 * (i // 4), rng.uniform(0.92, 1.05))
+        for x in (15.6, 17.0):  # grain heaped above the bins
+            mb.lathe("thatch", (x, 1.24, -16.2), [(0.66, 0.0), (0.4, 0.22), (0.0, 0.42)], seg=12, cap=False)
+    else:
+        for cx, cz in heaps:
+            for i in range(2):  # empty sacks left lying, and what was spilled
+                x, z = cx + rng.uniform(-0.8, 0.8), cz + rng.uniform(-0.4, 0.5)
+                mb.box("cloth", (x, 0.05 + 0.012 * i, z), 0.56, 0.035, 0.38, ry=rng.uniform(0, 3), bevel=0.012,
+                       tint=(0.82, 0.72, 0.52))
+            for _ in range(26):
+                x, z = cx + rng.gauss(0, 0.45), cz + rng.gauss(0, 0.3)
+                mb.face("thatch", [(x - 0.04, 0.03, z), (x, 0.03, z + 0.03), (x + 0.04, 0.03, z), (x, 0.03, z - 0.03)])
+        for x in (15.6, 17.0):  # the bins stand open, their lids leaned against them
+            mb.box("oak", (x, 0.55, -15.55), 1.35, 1.1, 0.07, rx=-0.16, bevel=0.015)
+    return mb
+
+
+def winter(P):
+    with P.during("winter"):
+        mb = P.mb("winter_things")
+        for i, (x, z) in enumerate(((-9.5, 6.6), (13.6, -5.4), (-18.6, -1.6))):
+            W.brazier(P, mb, x, z, 0.0, i)
+        W.woodpile(P, mb, -20.4, -2.8, 33.0, 0.0, 2.0)
+        W.woodpile(P, mb, -10.0, -7.6, 0.0, 0.0, 1.8)
+        W.woodpile(P, mb, -18.4, 16.4, 126.0, 0.0, 1.8)
+        W.shuttered(mb, lambda at: at[1] < 2.4)
+        for full in (True, False):
+            asset = store(P, full)
+            P.put(asset, (0.0, 0.0, 0.0))
+
+
 def build(P):
     P.budget = 25000
     mb = P.mb("mill")
@@ -265,6 +320,7 @@ def build(P):
     fields(P, P.mb("fields"))
     mb = P.mb("land")
     land(P, mb)
+    winter(P)
     P.walk(-28.0, 28.0, -23.0, 30.0, 0.0, "land")
     E.fingerpost(P, mb, -4.0, 6.6, (-90.0, 0.0, 90.0))
     # the two roads out, each through a field gate

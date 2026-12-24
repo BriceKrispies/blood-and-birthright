@@ -264,6 +264,8 @@ pub enum Screen {
     Errands,
     /// The dated entries behind the house's totals.
     Receipts,
+    /// The word had after a sitting.
+    Aftermath,
 }
 
 impl Screen {
@@ -500,6 +502,8 @@ pub struct Ui {
     pub settings: Settings,
     pub sel: Selection,
     hits: Vec<Hit>,
+    /// What Enter takes on the screen last drawn while no arrow has chosen otherwise.
+    preferred: Option<(Screen, u64)>,
     focus: Option<u64>,
     pointers: input::Pointers,
     views: HashMap<u64, View>,
@@ -527,13 +531,16 @@ struct Watch {
     influence: i32,
     age: f32,
     spot: Option<bb_sim::Spot>,
+    /// Results of the council the player has heard of, and whether one has yet to be talked over.
+    results: usize,
+    to_tell: bool,
 }
 
 /// How long the name of a spot just entered stays up, in seconds.
 const SPOT_SECONDS: f32 = 3.0;
 
 /// How long the news stays on screen, in seconds.
-const NEWS_SECONDS: f32 = 9.0;
+const NEWS_SECONDS: f32 = 6.0;
 
 impl Default for Ui {
     fn default() -> Self {
@@ -556,6 +563,7 @@ impl Ui {
             sel: Selection::default(),
             hits: Vec::new(),
             focus: None,
+            preferred: None,
             pointers: input::Pointers::default(),
             views: HashMap::new(),
             momentum: HashMap::new(),
@@ -680,6 +688,10 @@ impl Ui {
         // Sizes met over a long session fill the glyph atlas in the end. It then starts afresh and the
         // frame is drawn again, so that no letter is ever missing.
         let mut redrawn = false;
+        // With keys in hand the choice Enter would take is shown as chosen.
+        let keys = input.device == Device::Keyboard;
+        let ringed = self.focus.or_else(|| self.chosen_for_enter().filter(|_| keys));
+        let mut preferred;
         let (list, hits) = loop {
             let mut list = DrawList::new(vp.px_per_dp, self.text.atlas.white_uv());
             let hover_id = self.hover.and_then(|p| self.hit_at(p).map(|h| h.id));
@@ -695,7 +707,9 @@ impl Ui {
                     text_scale: input.text_scale.max(0.5),
                     hits: Vec::new(),
                     inked: Vec::new(),
-                    focus: self.focus,
+                    // With keys in hand the choice Enter would take is shown as chosen.
+                    focus: ringed,
+                    preferred: None,
                     hover: hover_id,
                     pressed,
                     sel: &self.sel,
@@ -715,6 +729,7 @@ impl Ui {
                     person_at: self.person_at,
                 };
                 screens::draw(&mut cx);
+                preferred = cx.preferred;
                 std::mem::take(&mut cx.hits)
             };
             let fresh = self.text.atlas.full;
@@ -732,6 +747,7 @@ impl Ui {
             break (list, hits);
         };
         self.hits = hits;
+        self.preferred = self.default_choice(preferred).map(|c| (self.top(), c));
         if let Some(f) = self.focus
             && !self.hits.iter().any(|h| h.id == f)
         {
@@ -773,9 +789,17 @@ impl Ui {
             self.sel.vote_age = Some(0.0);
         }
         w.votes = votes;
+        let results = world
+            .known_to(world.player)
+            .filter(|e| matches!(e.kind, bb_sim::EventKind::CouncilResult { .. }))
+            .count();
+        w.to_tell |= !w.fresh && results > w.results;
+        w.results = results;
         if let Some(left) = w.spot.filter(|s| *s != world.player_spot) {
             self.sel.spot_age = Some(0.0);
             self.sel.came_from = Some(left);
+            // Notices belong to the place they came in.
+            self.sel.news.clear();
         }
         // The herald is heard in the streets of Crownmarket and no further.
         use bb_sim::Spot::{CouncilChamber, Guildhall};
@@ -873,6 +897,15 @@ impl Ui {
             self.sel.page = 0;
             self.stack = vec![Screen::Hud, Screen::Sitting];
         }
+        // Talked over once the player is back on the street: after the table, or after the rider.
+        if self.seen.to_tell && self.stack.len() == 1 && self.travelling.is_none() && world.session.is_none()
+        {
+            self.seen.to_tell = false;
+            if bb_sim::world::outlook::aftermath(world).is_some() {
+                self.stack.push(Screen::Aftermath);
+                self.fresh_screen();
+            }
+        }
     }
 
     /// A campaign has started or been loaded: go to the street with nothing left over from before.
@@ -927,6 +960,32 @@ impl Ui {
         &self.sel
     }
 
+    /// The choice to offer Enter: what the screen named, else the way out of a page. Menus take their first.
+    fn default_choice(&self, named: Option<u64>) -> Option<u64> {
+        let usable = |c: u64| {
+            self.hits
+                .iter()
+                .any(|h| h.id == c && h.enabled && h.kind == HitKind::Button)
+        };
+        match self.top() {
+            Screen::Hud => None,
+            Screen::Title | Screen::Pause => self
+                .hits
+                .iter()
+                .find(|h| h.enabled && h.kind == HitKind::Button)
+                .map(|h| h.id),
+            // In a conversation Enter would rather do nothing than take what was not read.
+            Screen::Dialogue => named.filter(|c| usable(*c)),
+            _ => named
+                .filter(|c| usable(*c))
+                .or_else(|| Some(id("leave")).filter(|c| usable(*c))),
+        }
+    }
+
+    fn chosen_for_enter(&self) -> Option<u64> {
+        self.preferred.filter(|(s, _)| *s == self.top()).map(|(_, c)| c)
+    }
+
     fn hit_at(&self, p: Vec2) -> Option<&Hit> {
         self.hits
             .iter()
@@ -947,12 +1006,9 @@ impl Ui {
             Nav::Down | Nav::Right => self.move_focus(1),
             Nav::Up | Nav::Left => self.move_focus(-1),
             Nav::Confirm => {
-                // Menus show their first choice as chosen, so Enter takes it before any arrow key.
-                if self.focus.is_none() && matches!(self.top(), Screen::Title | Screen::Pause) {
-                    self.move_focus(1);
-                }
                 if let Some(h) = self
                     .focus
+                    .or_else(|| self.chosen_for_enter())
                     .and_then(|f| self.hits.iter().find(|h| h.id == f).cloned())
                     && h.kind == HitKind::Button
                 {
@@ -1016,7 +1072,8 @@ impl Ui {
             self.focus = None;
             return;
         }
-        let cur = self.focus.and_then(|f| buttons.iter().position(|&b| b == f));
+        let from = self.focus.or_else(|| self.chosen_for_enter());
+        let cur = from.and_then(|f| buttons.iter().position(|&b| b == f));
         let n = buttons.len() as i32;
         let next = match cur {
             Some(i) => (i as i32 + step).rem_euclid(n),
@@ -1046,6 +1103,8 @@ impl Ui {
         match tap {
             Tap::None => {}
             Tap::Cmd(c) => {
+                // What was chosen is done: the next step offers its own first choice.
+                self.focus = None;
                 self.accepted(&c);
                 commands.push(c);
             }
@@ -1056,6 +1115,7 @@ impl Ui {
                     // Opened from elsewhere, a conversation is with whoever holds something out or is near.
                     if s == Screen::Dialogue {
                         self.sel.talk = None;
+                        self.sel.news.clear();
                     }
                 }
             }
@@ -1105,6 +1165,7 @@ impl Ui {
                 }
             }
             Tap::Talk(who) => {
+                self.sel.news.clear();
                 self.sel.talk = Some(who);
                 self.sel.person = Some(who);
                 if self.stack.last() != Some(&Screen::Dialogue) {
@@ -1113,6 +1174,7 @@ impl Ui {
                 self.fresh_screen();
             }
             Tap::Answer { said, answer } => {
+                self.sel.news.clear();
                 self.sel.answer = Some((said, answer));
                 self.sel.page = 0;
             }
