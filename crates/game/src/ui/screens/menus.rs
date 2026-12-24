@@ -1,0 +1,332 @@
+//! Title, pause, settings and the controls page.
+use super::super::data;
+use super::super::draw::Rect;
+use super::super::ornament;
+use super::super::text::{Align, Face, TextStyle};
+use super::super::theme;
+use super::super::widgets::{Btn, Cx, Icon};
+use super::super::{Edit, Layout, Screen, StartKind, Tap, UiCommand};
+
+pub fn title(cx: &mut Cx<'_>) {
+    let phone = cx.layout == Layout::Phone;
+    let full = Rect::new(0.0, 0.0, cx.size.x, cx.size.y);
+    let bh = if phone { 48.0 } else { 52.0 };
+    let gap = 8.0;
+    let (plaque_w, head_top) = if phone {
+        (300.0, full.min.y + 24.0)
+    } else {
+        (420.0, full.min.y + full.h() * 0.12)
+    };
+    let head = Rect::new(full.center().x - plaque_w * 0.5, head_top, plaque_w, 78.0);
+    ornament::pointed_plaque(cx.list, head, theme::PANEL_HI, theme::GOLD);
+    cx.title(
+        Rect::new(head.min.x, head.min.y + 6.0, head.w(), 40.0),
+        "Blood & Birthright",
+        if phone { 24.0 } else { 34.0 },
+        Face::Bold,
+    );
+    cx.label(
+        Rect::new(head.min.x, head.min.y + 46.0, head.w(), 26.0),
+        data::MOTTO,
+        TextStyle::new(cx.t(17.0), Face::Italic, theme::INK_MUTED).align(Align::Center),
+    );
+    let items: Vec<(&str, &str, Btn<'_>)> = vec![
+        (
+            "title-new",
+            "New Game",
+            Btn::tap(Tap::Cmd(UiCommand::Start(StartKind::NewGame))).primary(),
+        ),
+        (
+            "title-continue",
+            "Continue",
+            Btn::tap(Tap::Cmd(UiCommand::Start(StartKind::Continue))),
+        ),
+        (
+            "title-load",
+            "Load",
+            Btn::tap(Tap::Cmd(UiCommand::Start(StartKind::Load))),
+        ),
+        (
+            "title-settings",
+            "Settings",
+            Btn::tap(Tap::Push(Screen::Settings)),
+        ),
+        (
+            "title-controls",
+            "Controls",
+            Btn::tap(Tap::Push(Screen::Controls)),
+        ),
+        (
+            "title-credits",
+            "Credits",
+            Btn::tap(Tap::None).disabled("The credits are not written yet."),
+        ),
+        ("title-quit", "Quit", Btn::tap(Tap::Cmd(UiCommand::Quit))),
+    ];
+    if phone {
+        // Two columns, four rows, under the plaque.
+        let cw = 300.0;
+        let x0 = full.center().x - cw - gap * 0.5;
+        let y0 = head.max.y + 14.0;
+        for (i, (key, label, b)) in items.into_iter().enumerate() {
+            let col = (i % 2) as f32;
+            let row = (i / 2) as f32;
+            let r = Rect::new(x0 + col * (cw + gap), y0 + row * (bh + gap), cw, bh);
+            cx.button(key, r, label, b);
+        }
+    } else {
+        let bw = 340.0;
+        let bx = full.center().x - bw * 0.5;
+        let mut y = head.max.y + 18.0;
+        for (key, label, b) in items {
+            cx.button(key, Rect::new(bx, y, bw, bh), label, b);
+            y += bh + 6.0;
+        }
+    }
+    cx.notice_line(full);
+}
+
+pub fn pause(cx: &mut Cx<'_>) {
+    let phone = cx.layout == Layout::Phone;
+    let full = Rect::new(0.0, 0.0, cx.size.x, cx.size.y);
+    let w = if phone { 300.0 } else { 360.0 };
+    let bh = if phone { 48.0 } else { 52.0 };
+    let h = 60.0 + 5.0 * (bh + 8.0);
+    let r = full.centered(w + 32.0, h);
+    cx.panel(r);
+    cx.title(
+        Rect::new(r.min.x, r.min.y + 12.0, r.w(), 34.0),
+        "Paused",
+        26.0,
+        Face::Bold,
+    );
+    let mut y = r.min.y + 56.0;
+    let bx = r.center().x - w * 0.5;
+    cx.button(
+        "pause-resume",
+        Rect::new(bx, y, w, bh),
+        "Resume",
+        Btn::tap(Tap::Cmd(UiCommand::Resume)).primary(),
+    );
+    y += bh + 8.0;
+    cx.button(
+        "pause-journal",
+        Rect::new(bx, y, w, bh),
+        "Journal",
+        Btn::tap(Tap::Push(Screen::Journal)).icon(Icon::Book),
+    );
+    y += bh + 8.0;
+    cx.button(
+        "pause-settings",
+        Rect::new(bx, y, w, bh),
+        "Settings",
+        Btn::tap(Tap::Push(Screen::Settings)),
+    );
+    y += bh + 8.0;
+    cx.button(
+        "pause-controls",
+        Rect::new(bx, y, w, bh),
+        "Controls",
+        Btn::tap(Tap::Push(Screen::Controls)),
+    );
+    y += bh + 8.0;
+    cx.button(
+        "pause-title",
+        Rect::new(bx, y, w, bh),
+        "Quit to title",
+        Btn::tap(Tap::Cmd(UiCommand::ToTitle)),
+    );
+    cx.notice_line(full);
+}
+
+pub fn settings(cx: &mut Cx<'_>) {
+    let phone = cx.layout == Layout::Phone;
+    let full = Rect::new(0.0, 0.0, cx.size.x, cx.size.y);
+    let s = cx.settings.clone();
+    cx.panel(full.inset(if phone { 8.0 } else { 24.0 }));
+    cx.title(
+        Rect::new(full.min.x, full.min.y + 12.0, full.w(), 34.0),
+        "Settings",
+        26.0,
+        Face::Bold,
+    );
+    let inner = full.inset(if phone { 20.0 } else { 40.0 });
+    let col_w = (inner.w() - 20.0) * 0.5;
+    let rh = if phone { 48.0 } else { 58.0 };
+    let gap = if phone { 2.0 } else { 4.0 };
+    let top = inner.min.y + 52.0;
+    let rows_l: Vec<(&str, Row)> = vec![
+        (
+            "Text size",
+            Row::Stepper(
+                format!("{:.0}%", s.text_scale * 100.0),
+                Edit::TextScale(-0.05),
+                Edit::TextScale(0.05),
+            ),
+        ),
+        (
+            "Look sensitivity",
+            Row::Stepper(
+                format!("{:.1}", s.sensitivity),
+                Edit::Sensitivity(-0.1),
+                Edit::Sensitivity(0.1),
+            ),
+        ),
+        (
+            "Stick size",
+            Row::Stepper(
+                format!("{:.1}", s.stick_size),
+                Edit::StickSize(-0.1),
+                Edit::StickSize(0.1),
+            ),
+        ),
+        (
+            "Control opacity",
+            Row::Stepper(
+                format!("{:.0}%", s.opacity * 100.0),
+                Edit::Opacity(-0.1),
+                Edit::Opacity(0.1),
+            ),
+        ),
+        ("Left-handed layout", Row::Toggle(s.left_handed, Edit::LeftHanded)),
+    ];
+    let rows_r: Vec<(&str, Row)> = vec![
+        ("Vibration", Row::Toggle(s.vibration, Edit::Vibration)),
+        (
+            "Music",
+            Row::Stepper(
+                format!("{:.0}%", s.volume_music * 100.0),
+                Edit::VolumeMusic(-0.1),
+                Edit::VolumeMusic(0.1),
+            ),
+        ),
+        (
+            "Effects",
+            Row::Stepper(
+                format!("{:.0}%", s.volume_effects * 100.0),
+                Edit::VolumeEffects(-0.1),
+                Edit::VolumeEffects(0.1),
+            ),
+        ),
+        (
+            "Voices",
+            Row::Stepper(
+                format!("{:.0}%", s.volume_voices * 100.0),
+                Edit::VolumeVoices(-0.1),
+                Edit::VolumeVoices(0.1),
+            ),
+        ),
+    ];
+    for (col, rows) in [(inner.min.x, rows_l), (inner.min.x + col_w + 20.0, rows_r)] {
+        for (i, (label, row)) in rows.into_iter().enumerate() {
+            let y = top + i as f32 * (rh + gap);
+            let r = Rect::new(col, y, col_w, rh);
+            let lr = Rect::new(r.min.x, r.min.y, r.w() * 0.5, r.h());
+            cx.label(lr, label, TextStyle::new(cx.t(17.0), Face::Medium, theme::INK));
+            let vr = Rect::new(r.min.x + r.w() * 0.5, r.min.y, r.w() * 0.5, r.h());
+            match row {
+                Row::Stepper(value, dec, inc) => {
+                    let b = 48.0;
+                    let minus = Rect::new(vr.min.x, vr.min.y + (vr.h() - b) * 0.5, b, b);
+                    let plus = Rect::new(vr.max.x - b, vr.min.y + (vr.h() - b) * 0.5, b, b);
+                    cx.button(&format!("set-{label}-"), minus, "-", Btn::tap(Tap::Edit(dec)));
+                    cx.button(&format!("set-{label}+"), plus, "+", Btn::tap(Tap::Edit(inc)));
+                    let mid = Rect::new(
+                        minus.max.x + 4.0,
+                        vr.min.y,
+                        plus.min.x - minus.max.x - 8.0,
+                        vr.h(),
+                    );
+                    cx.label(
+                        mid,
+                        &value,
+                        TextStyle::new(cx.t(17.0), Face::Bold, theme::GOLD_LIGHT).align(Align::Center),
+                    );
+                }
+                Row::Toggle(on, edit) => {
+                    let word = if on { "On" } else { "Off" };
+                    let b = Rect::new(vr.max.x - 120.0, vr.min.y + (vr.h() - 48.0) * 0.5, 120.0, 48.0);
+                    cx.button(
+                        &format!("tog-{label}"),
+                        b,
+                        word,
+                        Btn::tap(Tap::Edit(edit)).primary_if(on),
+                    );
+                }
+            }
+        }
+    }
+    let back = Rect::new(inner.min.x, inner.min.y - 4.0, 140.0, 48.0);
+    cx.button("settings-back", back, "Back", Btn::tap(Tap::Pop));
+    cx.notice_line(full);
+}
+
+enum Row {
+    Stepper(String, Edit, Edit),
+    Toggle(bool, Edit),
+}
+
+pub fn controls(cx: &mut Cx<'_>) {
+    let phone = cx.layout == Layout::Phone;
+    let full = Rect::new(0.0, 0.0, cx.size.x, cx.size.y);
+    cx.panel(full.inset(if phone { 8.0 } else { 24.0 }));
+    cx.title(
+        Rect::new(full.min.x, full.min.y + 12.0, full.w(), 34.0),
+        "Controls",
+        26.0,
+        Face::Bold,
+    );
+    let inner = full.inset(if phone { 24.0 } else { 44.0 });
+    let col = (inner.w() - 24.0) * 0.5;
+    let touch = [
+        "Left thumb: a stick where the thumb lands. Push to the edge to run.",
+        "Right thumb: drag anywhere on the right half to look.",
+        "Tap the card on screen to act. Tap a person to select them.",
+        "Pinch or use the + and - buttons to zoom a map or the tree.",
+    ];
+    let keys = [
+        "WASD move, mouse look, Shift runs.",
+        "E interacts, Tab opens Dynasty, J the Journal, M the estate map.",
+        "Esc backs out or pauses. Arrow keys move focus, Enter confirms.",
+        "Wheel zooms or scrolls the tree, map and lists.",
+    ];
+    let head = |cx: &mut Cx<'_>, r: Rect, s: &str| {
+        cx.label(r, s, TextStyle::new(cx.t(19.0), Face::Bold, theme::GOLD_LIGHT))
+    };
+    head(
+        cx,
+        Rect::new(inner.min.x, inner.min.y + 40.0, col, 28.0),
+        "On a touch screen",
+    );
+    head(
+        cx,
+        Rect::new(inner.min.x + col + 24.0, inner.min.y + 40.0, col, 28.0),
+        "With a keyboard or mouse",
+    );
+    for (i, line) in touch.iter().enumerate() {
+        cx.paragraph(
+            Rect::new(inner.min.x, inner.min.y + 78.0 + i as f32 * 52.0, col, 50.0),
+            line,
+            TextStyle::new(cx.t(16.0), Face::Regular, theme::INK),
+        );
+    }
+    for (i, line) in keys.iter().enumerate() {
+        cx.paragraph(
+            Rect::new(
+                inner.min.x + col + 24.0,
+                inner.min.y + 78.0 + i as f32 * 52.0,
+                col,
+                50.0,
+            ),
+            line,
+            TextStyle::new(cx.t(16.0), Face::Regular, theme::INK),
+        );
+    }
+    cx.button(
+        "controls-back",
+        Rect::new(inner.min.x, inner.max.y - 50.0, 160.0, 48.0),
+        "Back",
+        Btn::tap(Tap::Pop).icon(Icon::Chevron),
+    );
+    cx.notice_line(full);
+}

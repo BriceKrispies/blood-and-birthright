@@ -3,18 +3,19 @@ use crate::{
     anim::{Pose, express},
     asset::Model,
     files,
-    input::{Command, Input},
+    input::{Command, Device, Input},
     render::{Instance, Light, Quality, Renderer},
     scene::Scene,
     street::{Place, Walker},
+    ui::{self, StartKind, Ui, UiCommand, UiInput, Viewport, gpu::UiRenderer},
 };
-use bb_sim::World;
+use bb_sim::{PersonId, World, ids::person::YSABEL};
 use glam::{Mat4, Vec2, Vec3};
 use std::sync::Arc;
 use web_time::Instant;
 use winit::{
     application::ApplicationHandler,
-    event::{DeviceEvent, DeviceId, WindowEvent},
+    event::{DeviceEvent, DeviceId, MouseButton, TouchPhase, WindowEvent},
     event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy},
     keyboard::PhysicalKey,
     window::{CursorGrabMode, Window, WindowId},
@@ -31,6 +32,7 @@ struct Graphics {
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     renderer: Renderer,
+    interface: UiRenderer,
 }
 
 impl Graphics {
@@ -64,13 +66,20 @@ impl Graphics {
         let mut config = surface
             .get_default_config(&adapter, w, h)
             .ok_or("this display cannot be drawn to")?;
+        // The interface blends in display space, so the surface must not convert again.
+        let plain = config.format.remove_srgb_suffix();
+        if surface.get_capabilities(&adapter).formats.contains(&plain) {
+            config.format = plain;
+        }
         config.present_mode = wgpu::PresentMode::AutoVsync;
         surface.configure(&device, &config);
+        let interface = UiRenderer::new(&device, config.format, 1024);
         let renderer = Renderer::new(device, queue, config.format, (w, h), quality);
         Ok(Graphics {
             surface,
             config,
             renderer,
+            interface,
         })
     }
 
@@ -103,9 +112,27 @@ struct App {
     last: Instant,
     focused: bool,
     grabbed: bool,
+    ui: Ui,
+    /// Presses and keys for the interface since the last frame.
+    ui_input: UiInput,
+    /// Touches that began on a control and stay with the interface.
+    claimed: Vec<u64>,
+    cursor: Vec2,
+    mouse_held: bool,
+    /// Real seconds not yet turned into a minute of the world's day.
+    unspent: f32,
+    quitting: bool,
 }
 
+/// Where Ysabel waits when the game begins.
+const YSABEL_SPOT: Vec3 = Vec3::new(0.85, 0.0, -0.55);
 const SCENE: &str = "environment/crownmarket.json";
+/// The mouse, among the touch identities.
+const MOUSE: u64 = u64::MAX;
+/// Real seconds to one minute of the world's day while walking.
+const MINUTE: f32 = 2.0;
+/// How near a person must be to deal with them, in metres.
+const REACH: f32 = 2.2;
 /// Longest step the game takes at once, so that a pause never throws the player across the street.
 const LONGEST_FRAME: f32 = 0.1;
 
@@ -159,17 +186,51 @@ impl App {
     fn update(&mut self, dt: f32) {
         let look = self.input.take_look();
         self.walker.look(look);
+        self.ui.reach = self.person_in_reach();
         for c in self.input.take_commands() {
-            if c == Command::Back {
+            use ui::Nav;
+            match c {
+                Command::Interact => {
+                    if let Some(c) = self.ui.interact(&self.world) {
+                        self.obey(c);
+                    }
+                }
+                Command::Management => self.ui_input.nav.push(Nav::Tab),
+                Command::Journal => self.ui_input.nav.push(Nav::Journal),
+                Command::Map => self.ui_input.nav.push(Nav::Map),
+                Command::Back => self.ui_input.nav.push(Nav::Back),
+                Command::Up => self.ui_input.nav.push(Nav::Up),
+                Command::Down => self.ui_input.nav.push(Nav::Down),
+                Command::Confirm => self.ui_input.nav.push(Nav::Confirm),
+            }
+        }
+        if !self.ui.on_street() {
+            if self.grabbed {
                 self.grab(false);
             }
+            return;
+        }
+        self.unspent += dt;
+        while self.unspent >= MINUTE {
+            self.unspent -= MINUTE;
+            self.world.advance(1);
         }
         let (want, run) = self.input.movement();
         self.walker.update(&self.place, want, run, dt);
     }
 
-    fn draw(&mut self) {
+    fn draw(&mut self, dt: f32) {
         let seconds = self.started.elapsed().as_secs_f32();
+        let viewport = self.viewport();
+        self.ui_input.dt = dt;
+        self.ui_input.wheel += self.input.take_wheel();
+        self.ui_input.wheel_at = self.cursor / self.density();
+        self.ui_input.text_scale = self.ui.settings.text_scale;
+        self.ui_input.device = if self.input.device == Device::Touch {
+            ui::Device::Touch
+        } else {
+            ui::Device::Keyboard
+        };
         let Some(g) = &mut self.graphics else { return };
         if let Some(a) = &self.player {
             let w = &self.walker;
@@ -221,15 +282,99 @@ impl App {
         let view = texture.texture.create_view(&Default::default());
         g.renderer
             .render(&view, &self.walker.camera(), &Light::afternoon(), seconds);
+        let size = (g.config.width, g.config.height);
+        let out = self.ui.frame(&self.ui_input, &self.world, viewport);
+        g.interface.prepare(
+            &g.renderer.device,
+            &g.renderer.queue,
+            &out.draw,
+            self.ui.atlas_mut(),
+            size,
+        );
+        let mut encoder = g.renderer.device.create_command_encoder(&Default::default());
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("interface"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            g.interface.draw(&mut pass, &out.draw, size);
+        }
+        g.renderer.queue.submit([encoder.finish()]);
         g.renderer.queue.present(texture);
+        self.ui_input.pointers.clear();
+        self.ui_input.nav.clear();
+        self.ui_input.wheel = 0.0;
+        for c in out.commands {
+            self.obey(c);
+        }
+    }
+
+    /// Pixels to a dp. A desktop window shows the references' composition at any size.
+    fn density(&self) -> f32 {
+        let Some(w) = &self.window else { return 1.0 };
+        let (dp, height) = (w.scale_factor() as f32, w.inner_size().height as f32);
+        if cfg!(target_arch = "wasm32") {
+            dp
+        } else {
+            dp.max(height / 720.0)
+        }
+    }
+
+    fn viewport(&self) -> Viewport {
+        let (w, h) = self
+            .graphics
+            .as_ref()
+            .map_or((1, 1), |g| (g.config.width, g.config.height));
+        Viewport::new(w, h, self.density())
+    }
+
+    fn person_in_reach(&self) -> Option<PersonId> {
+        let near = |at: Vec3| at.distance(self.walker.at) < REACH;
+        near(YSABEL_SPOT).then_some(YSABEL)
+    }
+
+    /// Carries out what the interface asks for. The world decides whether an action is allowed.
+    fn obey(&mut self, command: UiCommand) {
+        match command {
+            UiCommand::Act { actor, action } => {
+                if let Err(refusal) = self.world.apply(actor, action) {
+                    log::warn!("{refusal}");
+                }
+            }
+            UiCommand::Start(StartKind::NewGame) => {
+                self.world = World::new(self.world.seed);
+                self.walker = Walker::opening();
+                self.unspent = 0.0;
+                self.input.release_all();
+            }
+            UiCommand::Quit => self.quitting = true,
+            UiCommand::Settings(_) => self.scale_input(),
+            UiCommand::Start(_) | UiCommand::Resume | UiCommand::ToTitle => {}
+        }
+    }
+
+    fn press(&mut self, id: u64, phase: ui::input::Phase, pixels: Vec2) {
+        let pos = pixels / self.density();
+        self.ui_input
+            .pointers
+            .push(ui::input::PointerEvent { id, phase, pos });
     }
 
     fn scale_input(&mut self) {
-        let Some(w) = &self.window else { return };
-        let dp = w.scale_factor() as f32;
-        self.input.stick_radius = 56.0 * dp;
-        self.input.touch_look = 0.0065 / dp;
-        self.input.mouse_look = 0.0022;
+        let (dp, s) = (self.density(), &self.ui.settings);
+        self.input.stick_radius = 56.0 * dp * s.stick_size;
+        self.input.touch_look = 0.0065 / dp * s.sensitivity;
+        self.input.mouse_look = 0.0022 * s.sensitivity;
+        self.input.left_handed = s.left_handed;
     }
 }
 
@@ -281,6 +426,10 @@ impl ApplicationHandler<Arrived> for App {
     }
 
     fn window_event(&mut self, events: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        use ui::input::Phase;
+        if self.quitting {
+            events.exit();
+        }
         match event {
             WindowEvent::CloseRequested => events.exit(),
             WindowEvent::Resized(s) => {
@@ -299,7 +448,24 @@ impl ApplicationHandler<Arrived> for App {
             WindowEvent::Occluded(true) => self.input.release_all(),
             WindowEvent::Touch(t) => {
                 let width = self.graphics.as_ref().map_or(1.0, |g| g.config.width as f32);
-                self.input.touch(&t, width, |_: Vec2| false);
+                let at = Vec2::new(t.location.x as f32, t.location.y as f32);
+                if t.phase == TouchPhase::Started && self.ui.claims(at / self.density()) {
+                    self.claimed.push(t.id);
+                }
+                let claimed = self.claimed.contains(&t.id);
+                self.input.touch(&t, width, |_| claimed);
+                if claimed {
+                    let phase = match t.phase {
+                        TouchPhase::Started => Phase::Down,
+                        TouchPhase::Moved => Phase::Move,
+                        TouchPhase::Ended => Phase::Up,
+                        TouchPhase::Cancelled => Phase::Cancel,
+                    };
+                    self.press(t.id, phase, at);
+                    if matches!(phase, Phase::Up | Phase::Cancel) {
+                        self.claimed.retain(|id| *id != t.id);
+                    }
+                }
             }
             WindowEvent::KeyboardInput {
                 event,
@@ -312,8 +478,27 @@ impl ApplicationHandler<Arrived> for App {
             }
             WindowEvent::MouseInput { button, state, .. } => {
                 self.input.mouse_button(button, state);
-                if state.is_pressed() && !self.grabbed {
+                self.mouse_held = button == MouseButton::Left && state.is_pressed();
+                if button != MouseButton::Left || self.grabbed {
+                    return;
+                }
+                if !state.is_pressed() {
+                    self.press(MOUSE, Phase::Up, self.cursor);
+                } else if self.ui.claims(self.cursor / self.density()) {
+                    self.press(MOUSE, Phase::Down, self.cursor);
+                } else {
                     self.grab(true);
+                }
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                self.cursor = Vec2::new(position.x as f32, position.y as f32);
+                let phase = if self.mouse_held {
+                    Phase::Move
+                } else {
+                    Phase::Hover
+                };
+                if !self.grabbed {
+                    self.press(MOUSE, phase, self.cursor);
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => self.input.scroll(delta),
@@ -322,7 +507,7 @@ impl ApplicationHandler<Arrived> for App {
                 let dt = (now - self.last).as_secs_f32().min(LONGEST_FRAME);
                 self.last = now;
                 self.update(dt);
-                self.draw();
+                self.draw(dt);
                 if let Some(w) = &self.window {
                     w.request_redraw();
                 }
@@ -357,6 +542,13 @@ pub fn run() {
         last: Instant::now(),
         focused: true,
         grabbed: false,
+        ui: Ui::new(),
+        ui_input: UiInput::default(),
+        claimed: vec![],
+        cursor: Vec2::ZERO,
+        mouse_held: false,
+        unspent: 0.0,
+        quitting: false,
     };
     log::info!("{}", app.world.now.date());
     start(events, app);

@@ -33,6 +33,9 @@ pub enum Command {
     Journal,
     Map,
     Back,
+    Up,
+    Down,
+    Confirm,
 }
 
 #[derive(Default)]
@@ -99,6 +102,9 @@ impl Input {
             KeyCode::KeyJ => Command::Journal,
             KeyCode::KeyM => Command::Map,
             KeyCode::Escape => Command::Back,
+            KeyCode::ArrowUp | KeyCode::ArrowLeft => Command::Up,
+            KeyCode::ArrowDown | KeyCode::ArrowRight => Command::Down,
+            KeyCode::Enter => Command::Confirm,
             _ => return,
         };
         if !repeat {

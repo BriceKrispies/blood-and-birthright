@@ -7,3 +7,4 @@ pub mod input;
 pub mod render;
 pub mod scene;
 pub mod street;
+pub mod ui;
