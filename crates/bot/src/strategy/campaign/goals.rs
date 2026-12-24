@@ -133,17 +133,23 @@ fn describe(goal: &Goal) -> String {
 /// Where a speaker is named.
 const SPEAKER: Area = Area {
     x0: 0,
-    y0: 30,
+    y0: 15,
     x1: 48,
     y1: 100,
 };
+
+/// Where the column of choices begins, in hundredths of the width. A talk keeps its replies on the right of the
+/// street; a long list takes the whole page, and has no "Speaking" plaque.
+fn column(seen: &Seen) -> u32 {
+    if seen.has("Speaking") { 47 } else { 0 }
+}
 
 /// The choice whose label and note together hold every one of `words`: its label's place.
 fn choice(seen: &Seen, words: &[&str]) -> Option<Rect> {
     let (width, height) = (seen.frame.w, seen.frame.h);
     let mut lines: Vec<_> = ocr::text_lines(&seen.words)
         .into_iter()
-        .filter(|l| l.conf > 30.0 && l.rect.center().x as u32 * 100 > width * 47)
+        .filter(|l| l.conf > 30.0 && l.rect.center().x as u32 * 100 > width * column(seen))
         .collect();
     lines.sort_by_key(|l| l.rect.y);
     let mut blocks: Vec<(Rect, u32, String)> = Vec::new();
@@ -273,7 +279,7 @@ fn say(ctx: &mut Ctx, seen: &Seen, screen: Screen, who: &str, words: &[&str], w:
 fn offered(seen: &Seen) -> Vec<String> {
     ocr::text_lines(&seen.words)
         .into_iter()
-        .filter(|l| l.conf > 80.0 && l.rect.center().x as u32 * 100 > seen.frame.w * 47)
+        .filter(|l| l.conf > 80.0 && l.rect.center().x as u32 * 100 > seen.frame.w * column(seen))
         .filter(|l| l.text.len() >= 12)
         .map(|l| l.text.to_lowercase())
         .collect()
