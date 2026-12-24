@@ -87,7 +87,7 @@ fn drive(ctx: &mut Ctx, route: &Route) -> Res<String> {
                 if !route.win && !w.vote_lost {
                     return Err("back at the title without ever having read that the vote was lost".into());
                 }
-                if !route.win && ctx.has_keys() && w.lands_after.is_none() {
+                if !route.win && w.lands_after.is_none() {
                     return Err("back at the title without having read the Vale lands after the vote".into());
                 }
                 ctx.ev.event("returned_to_title", json!({"method": "ocr"}))?;
@@ -131,6 +131,8 @@ enum Screen {
     Speaking,
     Journal,
     Estates,
+    /// One of the house's other management pages, with the tab bar.
+    Management,
     Street,
 }
 
@@ -151,8 +153,10 @@ fn classify(s: &Seen) -> Option<Screen> {
         Screen::Credits
     } else if s.has("Affairs of the house") {
         Screen::Affairs
-    } else if s.has("holdings") && s.has("Monthly income") {
+    } else if s.has("holdings") && (s.has("Monthly income") || s.has("Vale Lands")) {
         Screen::Estates
+    } else if s.has("Overview") && s.has("Council") && s.has("Estates") {
+        Screen::Management
     } else if s.has("All entries") {
         Screen::Journal
     } else if goals::SITTING.iter().any(|p| s.has(p)) {
@@ -273,11 +277,21 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, route: &Route, w: &mut Wit
         Screen::Errands => press(ctx, seen, "open the affairs of the house", "Affairs", None),
         // The map of the Vale lands is read before the vote and again once it is lost.
         Screen::Street
-            if !route.win
-                && ctx.has_keys()
-                && (w.lands_before.is_none() || (w.vote_lost && w.lands_after.is_none())) =>
+            if !route.win && (w.lands_before.is_none() || (w.vote_lost && w.lands_after.is_none())) =>
         {
-            press(ctx, seen, "look at the Vale lands", "Estates", Some("m"))
+            // A keyboard opens the map at once; a phone goes by the house's pages.
+            if ctx.has_keys() {
+                press(ctx, seen, "look at the Vale lands", "Estates", Some("m"))
+            } else {
+                press(ctx, seen, "open the house's pages", "Dynasty", None)
+            }
+        }
+        Screen::Management => {
+            if !route.win && (w.lands_before.is_none() || (w.vote_lost && w.lands_after.is_none())) {
+                press(ctx, seen, "turn to the Estates", "Estates", None)
+            } else {
+                press(ctx, seen, "close the page", "Close", Some("Escape"))
+            }
         }
         // A matter that can be settled here is offered on a card in the street.
         Screen::Street if seen.has("Hear it") => press(ctx, seen, "hear the matter", "Hear it", Some("e")),
@@ -378,7 +392,11 @@ fn estates(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
             json!({"holdings": count, "before": before}),
         )?;
     }
-    press(ctx, seen, "put the map away", "Estates", Some("m"))
+    if ctx.has_keys() {
+        press(ctx, seen, "put the map away", "Estates", Some("m"))
+    } else {
+        press(ctx, seen, "put the map away", "Close", None)
+    }
 }
 
 fn affairs(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
