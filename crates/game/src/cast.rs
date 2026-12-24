@@ -7,11 +7,14 @@ use crate::{
 };
 use bb_sim::{
     PersonId, World,
-    ids::person::{EDRIC, HERALD, YSABEL},
+    ids::person::{AGNES, BERAN, EDRIC, ELINOR, HERALD, HUGH_VALE, MAUD, OREN, ROLF, SIR_HUGH, YSABEL},
     world::{Pronoun, Trade},
 };
 use glam::{Mat4, Quat, Vec3};
-use std::{collections::HashMap, f32::consts::PI};
+use std::{
+    collections::{HashMap, HashSet},
+    f32::consts::PI,
+};
 
 /// Someone to draw, with feet at `at`. `yaw` is 0 toward -Z, as the walker's.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -19,6 +22,8 @@ pub struct Mark {
     pub who: PersonId,
     pub at: Vec3,
     pub yaw: f32,
+    pub seated: bool,
+    pub speaking: bool,
 }
 
 const LETTER: &str = "characters/letter.glb";
@@ -40,6 +45,28 @@ pub const FILES: [&str; 15] = [
     "characters/townswoman_young.glb",
     "characters/townswoman_young_lod1.glb",
 ];
+/// The people of the story who come later than the opening. Each is fetched when first wanted.
+const LATER: [(PersonId, &str); 9] = [
+    (MAUD, "characters/maud.glb"),
+    (ELINOR, "characters/elinor.glb"),
+    (BERAN, "characters/beran.glb"),
+    (ROLF, "characters/rolf.glb"),
+    (AGNES, "characters/agnes.glb"),
+    (OREN, "characters/oren.glb"),
+    (SIR_HUGH, "characters/sir_hugh.glb"),
+    (HUGH_VALE, "characters/hugh.glb"),
+    (HUGH_VALE, "characters/hugh_child.glb"),
+];
+const EDRIC_OLD: &str = "characters/edric_old.glb";
+/// The age from which Edric shows his years, and that at which Hugh is grown.
+const GREY: i32 = 45;
+const GROWN: i32 = 16;
+
+/// Whether a file is one of the cast's.
+pub fn owns(file: &str) -> bool {
+    FILES.contains(&file) || file == EDRIC_OLD || LATER.iter().any(|(_, f)| *f == file)
+}
+
 /// From this distance a person is drawn with fewer triangles, in metres.
 const FAR: f32 = 7.0;
 /// The most people drawn at once, nearest first.
@@ -68,7 +95,17 @@ fn costume(world: &World, who: PersonId) -> [&'static str; 2] {
         _ => "townsman_labourer",
     };
     let own = match who {
+        EDRIC if age >= GREY => "edric_old",
         EDRIC => "edric",
+        HUGH_VALE if age < GROWN => "hugh_child",
+        HUGH_VALE => "hugh",
+        MAUD => "maud",
+        ELINOR => "elinor",
+        BERAN => "beran",
+        ROLF => "rolf",
+        AGNES => "agnes",
+        OREN => "oren",
+        SIR_HUGH => "sir_hugh",
         YSABEL => "ysabel",
         HERALD => "herald",
         _ => town,
@@ -88,6 +125,9 @@ const FAR_EDGE: Vec3 = Vec3::new(-0.142, -0.03, 0.0);
 #[derive(Default)]
 pub struct Cast {
     models: HashMap<String, (Model, usize)>,
+    /// Files asked for, and those still to be asked for.
+    asked: HashSet<String>,
+    pub wanted: Vec<String>,
     /// The batch of each person in each model they have worn, near and far.
     members: HashMap<(PersonId, String), usize>,
     letter: Option<usize>,
@@ -175,6 +215,9 @@ impl Cast {
             let own = seconds + m.who.0 as f32 * 1.37;
             let mut pose = Pose::rest(model);
             let busy = match m.who {
+                _ if m.seated && m.speaking => "sit_talk",
+                _ if m.seated => "sit_idle",
+                _ if m.speaking => "talk",
                 HERALD if m.at.y > PLATFORM.y - 0.1 && m.at.distance(PLATFORM) < 0.5 => "herald_proclaim",
                 _ if m.who.0 % 2 == 0 => "look_about",
                 _ => "idle",
@@ -288,7 +331,12 @@ impl Cast {
         who: PersonId,
         far: bool,
     ) -> Option<(usize, &Model, (PersonId, String))> {
-        let options = costume(world, who).into_iter().flat_map(|name| {
+        let costume = costume(world, who);
+        let own = format!("characters/{}.glb", costume[0]);
+        if owns(&own) && !FILES.contains(&own.as_str()) && self.asked.insert(own.clone()) {
+            self.wanted.push(own);
+        }
+        let options = costume.into_iter().flat_map(|name| {
             let (whole, lighter) = (
                 format!("characters/{name}.glb"),
                 format!("characters/{name}_lod1.glb"),
@@ -319,6 +367,8 @@ pub fn watch(scene: &str) -> Vec<Mark> {
         who: PersonId(WATCH + n as u16),
         at: Vec3::new(p.0, p.1, p.2),
         yaw: p.3,
+        seated: false,
+        speaking: false,
     };
     posts.iter().enumerate().map(mark).collect()
 }
