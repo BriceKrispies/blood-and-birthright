@@ -11,7 +11,7 @@ must reproduce it first and may reject it with evidence.
 | Story | 5 | Opening, a Warden's winter, Hugh to one ending; not the council sitting, nor Edric's death |
 | Interface | 6 | Every screen, the vote; not the Warden's years |
 | Art direction | 6 | Every place by day or night, winter, 1476; not Beran, Wenlow, Sir Hugh in talk |
-| Playability | playing | |
+| Playability | 4 | Opening, both ways to the vote, the first winter; not Hugh |
 
 ## A. The game explains itself (interface owner)
 
@@ -98,6 +98,22 @@ The critic saw the build before the new surfaces; what they have cured is left o
 7. Claimed. In winter: jagged white blobs on trees, snow in flat sheets on the square, a honeycomb on the bridge.
 8. Seen. The grain stores fill the view with one plank wall. A hoist, a ladder, a sheaf over the door.
 9. Claimed. In the archive the open book floats over the desk.
+
+## F. Stakes and consequences (stakes fixer)
+
+1. Seen. The board says "4 pledged, 4 needed" while Rolf offers posts to two of those four on two mornings, and nothing
+   warns of it; the vote is then lost with four on the board. The rule is good and stays. The player must see that a
+   supporter can be bought, hear that Rolf is at it while there is time to answer, and learn who turned and why.
+2. Seen. Being absent at noon on the 17th hands Rolf the vote. Say so where the player waits or rides, not after.
+3. Claimed. What a promise costs is not told before it is made: what Goldacre holds and the winter eats, who will take
+   offence (Agnes's audit turns Beran).
+4. Claimed. Elinor opens the archive and the stores at the first asking. She should want something the player can see.
+5. Claimed. No "until the next matter is due" in the Wait list; a deadline takes many equal clicks.
+6. Seen. The first winter's hunger is one paragraph. Name who went hungry and where; show it on the map and in the
+   street, in the journal once and not again at each arrival.
+7. Claimed. Each of the Warden's decisions costs a ride and nothing happens on it. Let what needs no presence be settled
+   by a rider, and let a ride be worth taking.
+8. Claimed. "River tolls" on the map opens a ledger, not the tolls. Results of a decision: one line for each effect.
 
 ## Rejected
 
