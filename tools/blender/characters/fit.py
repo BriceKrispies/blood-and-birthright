@@ -46,7 +46,7 @@ class Fit:
         """Hips at the top; each side follows its thigh lower down."""
         d = paint.smooth(top, low, V[:, 2])
         t = d * amount
-        left = paint.smooth(-0.09, 0.09, V[:, 0])
+        left = paint.smooth(-0.06, 0.06, V[:, 0])
         return {"pelvis": 1 - t, "thigh_l": t * left, "thigh_r": t * (1 - left)}
 
 def keep_skin(b, fit, neckline=None):
@@ -56,10 +56,12 @@ def keep_skin(b, fit, neckline=None):
         d = b.dom[f[0]]
         P = b.v[f]
         c = P.mean(0)
+        if d == "neck" and neckline is None and c[2] < fit.neck + 0.008 and (abs(c[0]) > 0.066 or c[1] > b.bones["neck"][0][1]):
+            return False        # the slope of the shoulder lies under the collar
         if d in ("head", "jaw", "neck") or is_hand(d):
             return True
         # the throat below the collar's dip: without it the neckline shows slits into the body
-        if c[2] > fit.neck - 0.055 and abs(c[0]) < 0.075 and not str(d).startswith(("upperarm", "clavicle_")):
+        if c[2] > fit.neck - 0.055 and abs(c[0]) < 0.075 and (neckline is not None or c[1] < b.bones["neck"][0][1]) and not str(d).startswith(("upperarm", "clavicle_")):
             return True
         if neckline is None and abs(c[0]) < 0.06 and fit.neck - 0.075 < c[2] <= fit.neck - 0.055:
             return True

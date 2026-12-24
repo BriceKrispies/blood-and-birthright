@@ -87,6 +87,7 @@ def build(name):
 def clips(name, sk, P, b):
     a = anim.Actor(sk, P.get("grip_end", "near"))
     kind = P.get("kind", "hero")
+    a.sword = P["outfit"] == "edric"
     a.legs_under = P.get("wear", {}).get("length") == "calf"
     a.style, a.loose = P.get("stance"), P["outfit"] == "folk"
     # the front of the belly, so that folded hands rest on the clothes and not in them
@@ -98,6 +99,8 @@ def clips(name, sk, P, b):
     info = {}
     gown = P.get("gown", False)
     def add(clip, poses, **extra):
+        if "cloak_sleeve_l" in sk.head and not clip.startswith("sit"):
+            anim.fall_sleeves(a, poses, extra.get("loop", True))
         rig.bake(sk, clip, poses)
         info[clip] = dict(duration=round((len(poses) - 1) / 30, 4), loop=extra.pop("loop", True), **extra)
     held = P.get("held")
@@ -184,6 +187,55 @@ def finish(path, factors):
         for c in a["channels"]:
             if c["target"]["path"] == "rotation":
                 pack(a["samplers"][c["sampler"]]["output"], 5122, lambda x: np.round(x * 32767))
+    # a joint that keeps its place and size in every clip needs no curves for them
+    def still(c, a):
+        node, path = j["nodes"][c["target"]["node"]], c["target"]["path"]
+        x = j["accessors"][a["samplers"][c["sampler"]]["output"]]
+        if path == "rotation" or path == "weights" or "sparse" in x or x["componentType"] != 5126:
+            return False
+        rest = node.get(path, [0.0] * 3 if path == "translation" else [1.0] * 3)
+        return np.abs(np.frombuffer(views[x["bufferView"]], np.float32)[:x["count"] * 3].reshape(-1, 3) - rest).max() < 2e-5
+    moving = {(c["target"]["node"], c["target"]["path"]) for a in j.get("animations", []) for c in a["channels"] if not still(c, a)}
+    for a in j.get("animations", []):
+        a["channels"] = [c for c in a["channels"] if (c["target"]["node"], c["target"]["path"]) in moving]
+        a["samplers"] = [a["samplers"][c["sampler"]] for c in a["channels"]]
+        for i, c in enumerate(a["channels"]):
+            c["sampler"] = i
+    # curves that say the same thing are stored once
+    first, moved = {}, {}
+    for i, a in enumerate(j["accessors"]):
+        if "bufferView" in a and "sparse" not in a:
+            what = json.dumps({k: v for k, v in a.items() if k != "bufferView"}, sort_keys=True)
+            moved[i] = first.setdefault((what, views[a["bufferView"]]), i)
+    for a in j.get("animations", []):
+        for s in a["samplers"]:
+            s["input"], s["output"] = moved.get(s["input"], s["input"]), moved.get(s["output"], s["output"])
+    used = {x for a in j.get("animations", []) for s in a["samplers"] for x in (s["input"], s["output"])}
+    used |= {s["inverseBindMatrices"] for s in j.get("skins", []) if "inverseBindMatrices" in s}
+    for m in j["meshes"]:
+        for p in m["primitives"]:
+            used |= set(p["attributes"].values()) | {p["indices"]} | {x for t in p.get("targets", []) for x in t.values()}
+    keep = sorted(used)
+    at = {old: new for new, old in enumerate(keep)}
+    j["accessors"] = [j["accessors"][i] for i in keep]
+    for a in j.get("animations", []):
+        for s in a["samplers"]:
+            s["input"], s["output"] = at[s["input"]], at[s["output"]]
+    for s in j.get("skins", []):
+        if "inverseBindMatrices" in s:
+            s["inverseBindMatrices"] = at[s["inverseBindMatrices"]]
+    for m in j["meshes"]:
+        for p in m["primitives"]:
+            p["indices"] = at[p["indices"]]
+            for t in [p["attributes"]] + p.get("targets", []):
+                t.update({k: at[v] for k, v in t.items()})
+    holders = [a for a in j["accessors"] if "bufferView" in a] + [i for i in j.get("images", [])]
+    holders += [x for a in j["accessors"] if "sparse" in a for x in (a["sparse"]["indices"], a["sparse"]["values"])]
+    keep = sorted({h["bufferView"] for h in holders})
+    at = {old: new for new, old in enumerate(keep)}
+    for h in holders:
+        h["bufferView"] = at[h["bufferView"]]
+    j["bufferViews"], views = [j["bufferViews"][i] for i in keep], [views[i] for i in keep]
     body = b""
     for v, data in zip(j["bufferViews"], views):
         v["byteOffset"], v["byteLength"] = len(body), len(data)

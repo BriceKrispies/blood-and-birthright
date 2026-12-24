@@ -51,6 +51,7 @@ struct VOut {
     @location(2) tangent: vec4f,
     @location(3) uv: vec2f,
     @location(4) color: vec4f,
+    @location(5) years: f32, // how far a person has aged since they were painted, 0 to 1
 }
 
 fn place(v: VIn, skin: mat4x4f) -> VOut {
@@ -67,6 +68,7 @@ fn place(v: VIn, skin: mat4x4f) -> VOut {
     o.tangent = vec4f((model * vec4f(v.tangent.xyz, 0.0)).xyz, v.tangent.w);
     o.uv = v.uv;
     o.color = vec4f(v.color.rgb * v.tint.rgb, 1.0);
+    o.years = 0.0;
     return o;
 }
 fn skin_matrix(v: VIn) -> mat4x4f {
@@ -78,8 +80,11 @@ fn identity() -> mat4x4f {
 }
 @vertex fn vs_static(v: VIn) -> VOut { return place(v, identity()); }
 @vertex fn vs_skinned(v: VIn) -> VOut {
-    var o = place(v, skin_matrix(v));
+    var still = v;
+    still.tint.w = 0.0; // On people this holds their years, not the wind.
+    var o = place(still, skin_matrix(v));
     o.color.a = 0.0; // No snow settles on people.
+    o.years = v.tint.w * v.color.a; // Fur does not age with its wearer.
     return o;
 }
 // Winter leaves few on the twigs. Steady in space, so nothing flickers.
@@ -218,12 +223,15 @@ fn person(world: vec3f, gn: vec3f, n: vec3f, along: vec3f, view: vec3f, albedo: 
         return c;
     }
     if is_kind(5.0) {
+        // The upper lid and its lashes shade the ball, wherever the eye turns under them.
+        let lid = mix(1.0, 0.30, smoothstep(-0.05, 0.36, gn.y));
+        var c = albedo * (key / 3.14159 * clamp((raw + 0.25) / 1.25, 0.0, 1.0) * sun + ambient * 0.75 + fill * 1.2) * lid;
+        // One light in a wet eye: the bright part of the sky, on the side the sun is on.
         let wet = reflect(-view, n);
-        // Sun, sky and one steady window over the viewer's shoulder: a live eye always holds a light.
-        let window = normalize(view + vec3f(0.0, 0.55, 0.0) + cross(vec3f(0.0, 1.0, 0.0), view) * -0.45);
-        var c = albedo * (key / 3.14159 * max(raw, 0.0) * sun + ambient * 0.75 + fill * 1.2);
-        c += key * pow(max(dot(wet, l), 0.0), 400.0) * sun * 1.2;
-        c += (frame.sky_color.rgb + key * 0.10) * (smoothstep(0.962, 0.980, dot(wet, window)) * 1.7 + 0.015 * up);
+        let aside = normalize(cross(vec3f(0.0, 1.0, 0.0), view));
+        let window = normalize(view + vec3f(0.0, 0.36, 0.0) + aside * clamp(dot(aside, l) * 2.5, -1.0, 1.0) * 0.34);
+        let shine = frame.sky_color.rgb * 1.6 + key * (0.10 + 0.25 * sun);
+        c += shine * (smoothstep(0.955, 0.985, dot(wet, window)) * 1.5 + 0.02 * clamp(wet.y + 0.2, 0.0, 1.0) * lid);
         return c;
     }
     // Skin. Red light travels farther under it: the edge of a shadow glows and never ends in grey.
@@ -242,7 +250,7 @@ fn person(world: vec3f, gn: vec3f, n: vec3f, along: vec3f, view: vec3f, albedo: 
     let hf = normalize(view + fill_l);
     c += f * key * max(raw, 0.0) * sun * (0.75 * gloss(max(dot(n, h), 0.0), rough) + 0.25 * gloss(max(dot(n, h), 0.0), rough * 0.62)) * 0.40;
     c += f * fill * 3.5 * gloss(max(dot(n, hf), 0.0), rough * 0.9) * orm.r;
-    c += rim * (0.10 + albedo * 0.45);
+    c += rim * (0.06 + albedo * 0.35);
     return c;
 }
 fn lobe(t: vec3f, l: vec3f, v: vec3f, sharp: f32) -> f32 {
@@ -256,7 +264,18 @@ fn gloss(nh: f32, rough: f32) -> f32 {
 }
 
 @fragment fn fs_main(v: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
-    let texel = textureSample(albedo_tex, tex_sampler, v.uv);
+    // The iris lies a little way behind the clear front of the eye, which bulges from the ball.
+    let on_eye = vec2f(v.uv.x * 2.0 - 1.0, 1.0 - v.uv.y * 2.0);
+    var bulge = 0.0;
+    var uv = v.uv;
+    if is_kind(5.0) {
+        bulge = smoothstep(0.62, 0.40, length(on_eye));
+        let gaze = normalize(v.normal);
+        let across = normalize(v.tangent.xyz - gaze * dot(gaze, v.tangent.xyz) + vec3f(1e-5));
+        let to = normalize(frame.eye.xyz - v.world);
+        uv += vec2f(-dot(to, across), dot(to, cross(gaze, across) * v.tangent.w)) * 0.07 * bulge;
+    }
+    let texel = textureSample(albedo_tex, tex_sampler, uv);
     let nm = textureSample(normal_tex, tex_sampler, v.uv).xyz * 2.0 - 1.0;
     let orm = textureSample(orm_tex, tex_sampler, v.uv);
     // Hair, leaves and tracery: the edge covers part of a pixel instead of ending in steps.
@@ -282,9 +301,19 @@ fn gloss(nh: f32, rough: f32) -> f32 {
     // Hair and leaves carry the normals of the mass they belong to, so the side of the strip does not matter.
     var gn = normalize(v.normal);
     if cutout { gn = normalize(gn + view * max(0.15 - dot(gn, view), 0.0)); } else if !front { gn = -gn; }
+    // Where a fold of cloth turns its smoothed normal from the viewer, no sky may shine off it.
+    if mat.params.w > 0.0 { gn = normalize(gn + view * max(0.10 - dot(gn, view), 0.0)); }
     let tg = normalize(v.tangent.xyz - gn * dot(gn, v.tangent.xyz) + vec3f(1e-5));
     let along = cross(gn, tg) * v.tangent.w;
-    let n = normalize(tg * nm.x + along * nm.y + gn * nm.z);
+    // The years cut every line of the face a little deeper.
+    let cut = select(1.0, 1.0 + v.years * 0.45, is_kind(3.0));
+    let round = on_eye * bulge * 0.5;
+    let n = normalize(tg * (nm.x * cut + round.x) + along * (nm.y * cut + round.y) + gn * nm.z);
+    if v.years > 0.0 && is_kind(4.0) {
+        // Hair turns grey lock by lock.
+        let lock = noise(vec2f(v.uv.x * 70.0 + v.color.r * 90.0, v.uv.y * 0.12));
+        albedo = mix(albedo, texel.rgb * vec3f(0.40, 0.385, 0.365), smoothstep(1.0 - v.years * 1.15, 1.25 - v.years * 0.8, lock) * 0.9);
+    }
     if is_kind(3.0) || is_kind(4.0) || is_kind(5.0) {
         return vec4f(finish(haze(person(v.world, gn, n, along, view, albedo, orm.rgb, luminance(texel.rgb)), v.world)), cover);
     }
@@ -331,7 +360,7 @@ fn gloss(nh: f32, rough: f32) -> f32 {
     let carried = mix(vec3f(2.6, 1.5, 0.7), frame.sun_color.rgb * 0.16, smoothstep(0.0, 0.75, frame.ground_color.w));
     let fill = carried * wrap * pow(clamp(1.0 - fill_d / 7.0, 0.0, 1.0), 1.5);
     color += albedo * (1.0 - metal * 0.6) * fill + f0 * fill * pow(max(dot(n, normalize(view + fill_l)), 0.0), 24.0) * (1.0 - rough) * 4.0;
-    let grazing = pow(1.0 - nv, 5.0) * select(1.0, 0.15, cutout);
+    let grazing = pow(1.0 - nv, 5.0) * select(1.0, 0.15, cutout || mat.params.w > 0.0);
     let mirror = mix(ambient, sky(reflect(-view, n)), 1.0 - rough);
     color += (albedo * (1.0 - metal) * ambient + (f0 + (max(vec3f(1.0 - rough), f0) - f0) * grazing) * mirror) * orm.r * mix(0.12, 1.0, shade);
     // Wool and velvet catch light at their edges.
@@ -342,7 +371,7 @@ fn gloss(nh: f32, rough: f32) -> f32 {
 
 struct DepthOut { @builtin(position) clip: vec4f, @location(0) uv: vec2f }
 @vertex fn vs_shadow_static(v: VIn) -> DepthOut { let o = place(v, identity()); return DepthOut(o.clip, o.uv); }
-@vertex fn vs_shadow_skinned(v: VIn) -> DepthOut { let o = place(v, skin_matrix(v)); return DepthOut(o.clip, o.uv); }
+@vertex fn vs_shadow_skinned(v: VIn) -> DepthOut { var still = v; still.tint.w = 0.0; let o = place(still, skin_matrix(v)); return DepthOut(o.clip, o.uv); }
 @fragment fn fs_shadow(v: DepthOut) {
     if fallen(v.uv) { discard; }
     if textureSample(albedo_tex, tex_sampler, v.uv).a * mat.base.a < mat.emissive.w { discard; }

@@ -13,7 +13,7 @@ use bb_sim::{
     },
     world::{Pronoun, Trade},
 };
-use glam::{Mat4, Quat, Vec3};
+use glam::{Mat4, Quat, Vec2, Vec3};
 use std::{
     collections::{HashMap, HashSet},
     f32::consts::PI,
@@ -68,6 +68,18 @@ const LATER: [(PersonId, &str); 14] = [
     (PIERS, "characters/piers.glb"),
 ];
 const EDRIC_OLD: &str = "characters/edric_old.glb";
+/// Someone where they stand, with the years gone by since their body was made: 0 not at all, 1 to white hair.
+fn aged(place: Mat4, world: &World, who: PersonId) -> Instance {
+    let year = world.now.date().year;
+    let mut person = Instance::at(place);
+    if let Some(p) = world.people.get(&who) {
+        let age = year - p.born;
+        let grey = if who == EDRIC && age >= GREY { GREY } else { 36 };
+        person.tint.w = ((year - 1462).min(age - grey) as f32 / 22.0).clamp(0.0, 1.0);
+    }
+    person
+}
+
 /// The age from which Edric shows his years, and that at which Hugh is grown.
 const GREY: i32 = 45;
 const GROWN: i32 = 16;
@@ -151,6 +163,8 @@ pub struct Cast {
     was_offered: bool,
     /// How the letter lay in his fingers when hers let go.
     caught: Option<Mat4>,
+    /// Where everyone looks, from one picture to the next.
+    gazes: HashMap<PersonId, Gaze>,
     /// Who gave a vote last, and when.
     voted: Option<(PersonId, f32)>,
     /// Where his fingers meet the letter.
@@ -219,6 +233,8 @@ impl Cast {
         let (mut caught, last) = (self.caught, self.last);
         let mut offered_at = None;
         let unseen = self.unseen;
+        let mut gazes = std::mem::take(&mut self.gazes);
+        let company = company(world, walker, marks);
         let mut seen = vec![];
         let mut near: Vec<(f32, &Mark)> = marks.iter().map(|m| (m.at.distance(walker.at), m)).collect();
         near.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -278,9 +294,26 @@ impl Cast {
                     sheet = held;
                 }
             }
-            r.place(batch, &[Instance::at(place)]);
+            let mut lids = 0.0;
+            if away < NOTICES || m.speaking {
+                let ahead = place.transform_point3(Vec3::new(0.0, 1.45, 6.0));
+                let to = attention(m.who, m.speaking, &company, ahead, own);
+                let to = place.inverse().transform_point3(to);
+                lids = gazes
+                    .entry(m.who)
+                    .or_default()
+                    .follow(&mut pose, model, to, seconds);
+            }
+            r.place(batch, &[aged(place, world, m.who)]);
             r.pose(batch, &pose.palette(model));
-            face(r, batch, model, own, worry);
+            let mood = Mood {
+                worry,
+                warmth: world.people.get(&m.who).map_or(0.0, |p| p.opinion as f32 / 60.0),
+                speaking: m.speaking,
+                still: away > CLOSE && !m.speaking,
+            };
+            let mind = gazes.entry(m.who).or_default();
+            face(r, batch, model, own, lids, mood, &mut mind.face);
         }
 
         // He takes the edge opposite her fingers.
@@ -295,24 +328,20 @@ impl Cast {
             if let Some(c) = model.clip("idle") {
                 pose.blend(c, seconds, true, 1.0);
             }
-            if let Some(c) = model.clip("walk") {
-                pose.blend(
-                    c,
-                    walker.distance / 1.34 * c.duration,
-                    true,
-                    (walker.speed / 1.2).min(1.0),
-                );
-            }
-            if let Some(c) = model.clip("run") {
-                let run = ((walker.speed - 1.8) / 1.8).clamp(0.0, 1.0);
-                pose.blend(c, walker.distance / 2.4 * c.duration, true, run);
-            }
+            stride(&mut pose, model, walker);
             if let (Some(c), true) = (model.clip("edric_take"), since < PUT_AWAY) {
-                let on = ramp(0.0, 0.25, since) * (1.0 - ramp(PUT_AWAY - 0.8, PUT_AWAY, since));
+                // Walking off, he lets the reach go and carries the letter in a swinging hand.
+                let still = 1.0 - ramp(0.1, 0.9, walker.speed);
+                let on = ramp(0.0, 0.25, since) * (1.0 - ramp(PUT_AWAY - 0.8, PUT_AWAY, since)) * still;
                 pose.blend(c, since, false, on);
                 let target = place.inverse().transform_point3(met);
-                let near =
-                    ramp(0.5, CLOSED - 0.1, since) * (1.0 - ramp(RELEASED + 0.1, RELEASED + 1.1, since));
+                // No arm goes back for her once she is behind him or out of reach.
+                let away = target.with_y(0.0).length();
+                let near = still
+                    * ramp(0.0, 0.25, target.z)
+                    * (1.0 - ramp(1.1, 1.5, away))
+                    * ramp(0.5, CLOSED - 0.1, since)
+                    * (1.0 - ramp(RELEASED + 0.1, RELEASED + 1.1, since));
                 // Shoulders and eyes go with the hand.
                 let aside = target.x.atan2(target.z.max(0.25)).clamp(-0.9, 0.9);
                 for (bone, share) in [("spine2", 0.22), ("chest", 0.22), ("neck", 0.15), ("head", 0.25)] {
@@ -331,10 +360,22 @@ impl Cast {
                     sheet = fingers * between(caught, settled, ramp(RELEASED + 0.4, RELEASED + 1.6, since));
                 }
             }
+            let ahead = walker.at + Vec3::Y * 1.45 + walker.ahead() * 6.0;
+            let to = if sheet.w_axis.y > -100.0 && since < PUT_AWAY {
+                sheet.w_axis.truncate()
+            } else {
+                attention(world.player, false, &company, ahead, seconds)
+            };
+            let to = place.inverse().transform_point3(to);
+            let lids = gazes
+                .entry(world.player)
+                .or_default()
+                .follow(&mut pose, model, to, seconds);
             let shown = if unseen { nowhere() } else { place };
-            r.place(batch, &[Instance::at(shown)]);
+            r.place(batch, &[aged(shown, world, world.player)]);
             r.pose(batch, &pose.palette(model));
-            face(r, batch, model, seconds, 0.0);
+            let mind = gazes.entry(world.player).or_default();
+            face(r, batch, model, seconds, lids, Mood::default(), &mut mind.face);
         }
         let mut spare = self.members.len().saturating_sub(seen.len() + SPARE);
         self.members.retain(|key, batch| {
@@ -349,6 +390,7 @@ impl Cast {
             r.place(*batch, &[Instance::at(nowhere())]);
             true
         });
+        self.gazes = gazes;
         self.caught = caught;
         self.last = sheet;
         if let Some(b) = self.letter {
@@ -406,16 +448,243 @@ pub fn watch(scene: &str) -> Vec<Mark> {
     posts.iter().enumerate().map(mark).collect()
 }
 
-/// Blinks and the set of the brow keep a still face alive.
-fn face(r: &mut Renderer, batch: usize, model: &Model, seconds: f32, worry: f32) {
-    let blink = (1.0 - ((seconds % 4.3) - 0.09).abs() / 0.09).max(0.0);
-    for (i, p) in model
-        .primitives
+/// Within this distance of the player, people look at somebody.
+const NOTICES: f32 = 16.0;
+/// Within this distance, small changes of a face can be seen.
+const CLOSE: f32 = 7.0;
+
+/// Someone who can be looked at: their eyes, and whether they have the floor.
+struct Other {
+    who: PersonId,
+    eyes: Vec3,
+    speaking: bool,
+}
+
+/// The player first, then everyone else in sight.
+fn company(world: &World, walker: &Walker, marks: &[Mark]) -> Vec<Other> {
+    let other = |m: &Mark| {
+        let child = world.people.get(&m.who).is_some_and(|p| p.trade == Trade::Child);
+        let tall = if child { 1.2 } else { 1.62 };
+        Other {
+            who: m.who,
+            eyes: m.at + Vec3::Y * if m.seated { 1.22 } else { tall },
+            speaking: m.speaking,
+        }
+    };
+    let player = Other {
+        who: world.player,
+        eyes: walker.at + Vec3::Y * 1.62,
+        speaking: false,
+    };
+    std::iter::once(player).chain(marks.iter().map(other)).collect()
+}
+
+/// An even spread between 0 and 1, the same every time for the same number.
+fn chance(n: f32) -> f32 {
+    ((n * 12.9898).sin() * 43_758.547).rem_euclid(1.0)
+}
+
+/// The spot someone looks at now: one eye, the other or the mouth of whoever holds their attention.
+fn attention(who: PersonId, speaking: bool, company: &[Other], ahead: Vec3, own: f32) -> Vec3 {
+    let Some(me) = company.iter().find(|o| o.who == who).map(|o| o.eyes) else {
+        return ahead;
+    };
+    let front = (ahead - me).with_y(0.0).normalize_or(Vec3::Z);
+    let seed = who.0 as f32 * 0.731;
+    let turn = (own / 2.9).floor();
+    let fancy = chance(turn + seed);
+    let visible = |o: &&Other| {
+        let to = (o.eyes - me).with_y(0.0);
+        o.who != who && to.length() < 10.0 && to.normalize_or(-front).dot(front) > 0.1
+    };
+    let player = company.first().filter(visible);
+    let floor = company.iter().filter(visible).find(|o| o.speaking);
+    let nearest = company
         .iter()
-        .enumerate()
-        .filter(|(_, p)| !p.morphs.is_empty())
+        .skip(1)
+        .filter(visible)
+        .min_by(|a, b| a.eyes.distance(me).total_cmp(&b.eyes.distance(me)));
+    let held = if speaking {
+        // A speaker keeps to the player, and now and then takes in someone else.
+        if fancy < 0.8 {
+            player.or(nearest)
+        } else {
+            nearest.or(player)
+        }
+    } else if floor.is_some() {
+        if fancy < 0.75 { floor } else { player.or(floor) }
+    } else {
+        let near = |o: &&Other| o.eyes.distance(me) < 4.5;
+        let (player, nearest) = (player.filter(near), nearest.filter(near));
+        match fancy {
+            f if f < 0.5 => player.or(nearest),
+            f if f < 0.75 => nearest.or(player),
+            _ => None,
+        }
+    };
+    let Some(other) = held else {
+        let side = front.cross(Vec3::Y);
+        return ahead + side * (fancy * 40.0).sin() * 2.2 - Vec3::Y * chance(turn - seed) * 0.8;
+    };
+    let side = (other.eyes - me).cross(Vec3::Y).normalize_or(Vec3::X);
+    // Uneven beats: a long look, two short ones.
+    let dart = chance((own * 1.15 + 0.45 * (own * 0.83 + seed).sin()).floor() + seed);
+    other.eyes
+        + match dart {
+            d if d < 0.38 => side * 0.032,
+            d if d < 0.72 => side * -0.032,
+            d if d < 0.90 || !speaking => Vec3::Y * -0.07,
+            // Finding a word, a speaker looks away for a moment.
+            d => side * (d - 0.95) * 9.0 - Vec3::Y * 0.28,
+        }
+}
+
+/// Eyes leap to what they look at, and the head follows part of the way.
+#[derive(Clone, Copy, Default)]
+struct Gaze {
+    /// Turn to the side and up, in radians, added to the head.
+    head: Vec2,
+    /// The spot looked at, in the model's space.
+    spot: Option<Vec3>,
+    at: f32,
+    /// The set of the face last shown, and in which batch.
+    face: Option<(usize, [f32; 7])>,
+}
+
+/// The farthest an eye turns to the side, up and down.
+const EYE_ASIDE: f32 = 0.50;
+const EYE_UP: f32 = 0.26;
+
+fn angles(d: Vec3) -> Vec2 {
+    Vec2::new(d.x.atan2(d.z), d.y.atan2(d.with_y(0.0).length()))
+}
+fn turned(a: Vec2) -> Quat {
+    Quat::from_rotation_y(a.x) * Quat::from_rotation_x(-a.y)
+}
+
+impl Gaze {
+    /// Turns head and eyes to `target` in the model's space, both eyes to the same spot. Returns how far the lids go
+    /// down with the eyes.
+    fn follow(&mut self, pose: &mut Pose, model: &Model, target: Vec3, seconds: f32) -> f32 {
+        let [Some(neck), Some(head), Some(l), Some(r)] =
+            ["neck", "head", "eye_l", "eye_r"].map(|n| node(model, n))
+        else {
+            return 0.0;
+        };
+        // Out of sight for a while, they have long since turned.
+        let gap = seconds - self.at;
+        let fresh = self.spot.is_none() || !(0.0..0.5).contains(&gap);
+        let after = |rate: f32| if fresh { 1.0 } else { 1.0 - (-rate * gap).exp() };
+        self.at = seconds;
+        let spot = self.spot.unwrap_or(target).lerp(target, after(34.0));
+        self.spot = Some(spot);
+        let still = Pose::rest(model).globals(model);
+        let facing = |g: &[Mat4]| -> Quat {
+            let q = |m: Mat4| m.to_scale_rotation_translation().1;
+            q(g[head]) * q(still[head]).inverse()
+        };
+        let g = pose.globals(model);
+        let to = angles(spot - (g[l].w_axis + g[r].w_axis).truncate() * 0.5);
+        // What lies behind the shoulder is let go.
+        let keen = 1.0 - ramp(1.5, 1.9, to.x.abs());
+        let want = (to - angles(facing(&g) * Vec3::Z)) * 0.62 * keen;
+        let want = want.clamp(Vec2::new(-0.60, -0.22), Vec2::new(0.60, 0.20));
+        self.head += (want - self.head) * after(5.0);
+        pose.turn(model, neck, turned(self.head * 0.4));
+        pose.turn(model, head, turned(self.head * 0.6));
+        let g = pose.globals(model);
+        let face = facing(&g);
+        let mut down = 0.0;
+        for eye in [l, r] {
+            pose.0[eye].1 = model.nodes[eye].rotation;
+            let to = face.inverse() * (spot - g[eye].w_axis.truncate());
+            let to = angles(to) * keen;
+            let to = to.clamp(Vec2::new(-EYE_ASIDE, -EYE_UP), Vec2::new(EYE_ASIDE, EYE_UP));
+            pose.turn(model, eye, face * turned(to) * face.inverse());
+            down -= to.y * 0.5;
+        }
+        if down > 0.0 { down * 1.5 } else { down * 0.6 }
+    }
+}
+
+/// What a face shows besides its own shape.
+#[derive(Clone, Copy, Default)]
+struct Mood {
+    worry: f32,
+    /// How they feel about the player, from -1 to 1 and beyond.
+    warmth: f32,
+    speaking: bool,
+    /// Too far off for small changes to be seen.
+    still: bool,
+}
+
+/// How far the lids are shut: a blink every few seconds, sometimes two, and now and then a long look without one.
+fn blink(own: f32) -> f32 {
+    const BEAT: f32 = 3.3;
+    let (n, t) = ((own / BEAT).floor(), own.rem_euclid(BEAT));
+    // Shut in a twelfth of a second, open in twice that.
+    let shut = |from: f32| {
+        let t = t - from;
+        if t < 0.0 {
+            0.0
+        } else {
+            (t / 0.08).min(1.0 - (t - 0.08) / 0.17).max(0.0)
+        }
+    };
+    let first = 0.1 + chance(n) * 2.4;
+    match chance(n + 0.5) {
+        c if c < 0.15 => 0.0,
+        c if c > 0.78 => shut(first).max(shut(first + 0.34) * 0.85),
+        _ => shut(first),
+    }
+}
+
+/// Lids, brows and mouth. Nobody holds a face still, least of all while speaking.
+fn face(
+    r: &mut Renderer,
+    batch: usize,
+    model: &Model,
+    own: f32,
+    lids: f32,
+    mood: Mood,
+    last: &mut Option<(usize, [f32; 7])>,
+) {
+    let drift = if mood.still {
+        0.0
+    } else {
+        (own * 0.61).sin() * (own * 0.23 + 1.0).sin()
+    };
+    let speech = if mood.speaking { 1.0 } else { 0.0 };
+    // The brows go up on the words that matter.
+    let stress = ((own * 2.3).sin() * (own * 0.9 + 0.6).sin() - 0.25).max(0.0) * speech;
+    let smile = mood.warmth.clamp(0.0, 1.0) * (1.0 - mood.worry) * (0.30 + 0.08 * drift);
+    let stern = (-mood.warmth).clamp(0.0, 1.0);
+    let shapes = [
+        // A smile lifts the lower lids too.
+        ("blink", (blink(own) + lids + smile * 0.22).clamp(-0.12, 1.0)),
+        ("brow_worry", mood.worry * (0.80 + 0.20 * drift) + stress * 0.35),
+        ("brow_down", stern * 0.55 - stress * 0.9 - 0.12 * drift.max(0.0)),
+        ("smile", smile),
+        ("frown", stern * 0.30 + mood.worry * 0.08),
+        (
+            "mouth_oh",
+            ((own * 7.9).sin() * (own * 3.1 + 1.0).sin()).max(0.0) * 0.38 * speech,
+        ),
+        ("lips_part", (own * 11.3).sin().max(0.0) * 0.28 * speech),
+    ];
+    // Moving a face costs a phone more than leaving it.
+    let now = shapes.map(|(_, w): (&str, f32)| w);
+    let step = if mood.still { 0.12 } else { 0.012 };
+    if let Some((b, was)) = last
+        && *b == batch
+        && now.iter().zip(was).all(|(a, b)| (a - *b).abs() < step)
     {
-        r.express(batch, i, &express(p, &[("blink", blink), ("brow_worry", worry)]));
+        return;
+    }
+    *last = Some((batch, now));
+    let moved = model.primitives.iter().enumerate();
+    for (i, p) in moved.filter(|(_, p)| !p.morphs.is_empty()) {
+        r.express(batch, i, &express(p, &shapes));
     }
 }
 
@@ -476,6 +745,66 @@ mod tests {
         }
     }
 
+    /// A neck, a head and two eyes, as every person has them.
+    fn head() -> Model {
+        let mut m = arm();
+        for (name, parent, t) in [
+            ("neck", 0, [0.0, 0.1, 0.0]),
+            ("head", 0, [0.0, 0.1, 0.0]),
+            ("eye_l", 0, [0.03, 0.08, 0.08]),
+            ("eye_r", 0, [-0.03, 0.08, 0.08]),
+        ] {
+            let n = m.nodes.len();
+            m.nodes.push(Node {
+                name: name.into(),
+                parent: Some(match name {
+                    "neck" => parent,
+                    "head" => n - 1,
+                    "eye_l" => n - 1,
+                    _ => n - 2,
+                }),
+                translation: t.into(),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            });
+        }
+        m
+    }
+
+    #[test]
+    fn both_eyes_meet_on_what_is_looked_at() {
+        let m = head();
+        for spot in [[0.4, 1.7, 1.2], [-0.5, 1.5, 2.0], [0.0, 1.68, 0.7]] {
+            let (spot, mut pose) = (Vec3::from(spot), Pose::rest(&m));
+            Gaze::default().follow(&mut pose, &m, spot, 1.0);
+            let g = pose.globals(&m);
+            for eye in ["eye_l", "eye_r"] {
+                let eye = g[node(&m, eye).unwrap()];
+                let (at, along) = (eye.w_axis.truncate(), eye.transform_vector3(Vec3::Z));
+                let off = (spot - at).angle_between(along);
+                assert!(off < 0.02, "an eye misses {spot} by {off}");
+            }
+        }
+    }
+
+    #[test]
+    fn nobody_looks_through_the_back_of_the_head() {
+        let (m, mut pose) = (head(), Pose::rest(&head()));
+        Gaze::default().follow(&mut pose, &m, Vec3::new(0.3, 1.6, -2.0), 1.0);
+        let ahead = pose.globals(&m)[node(&m, "head").unwrap()].transform_vector3(Vec3::Z);
+        assert!(ahead.z > 0.99);
+    }
+
+    #[test]
+    fn blinks_are_short_and_uneven() {
+        let shut: Vec<bool> = (0..6000).map(|i| blink(i as f32 / 60.0) > 0.5).collect();
+        let starts: Vec<usize> = (1..6000).filter(|&i| shut[i] && !shut[i - 1]).collect();
+        let share = shut.iter().filter(|s| **s).count() as f32 / 6000.0;
+        assert!((0.01..0.08).contains(&share), "eyes are shut {share} of the time");
+        let gaps: Vec<usize> = starts.windows(2).map(|w| w[1] - w[0]).collect();
+        assert!(gaps.iter().max().unwrap() > &(gaps.iter().min().unwrap() * 4));
+    }
+
     #[test]
     fn the_fingers_come_to_the_letter_and_the_arm_keeps_its_length() {
         let m = arm();
@@ -499,5 +828,82 @@ mod tests {
         let at = |n: usize| g[n].w_axis.truncate();
         assert!(at(3).is_finite() && at(3).distance(at(1)) < 0.56);
         assert!(at(3).z > 0.4, "the arm points at it");
+    }
+}
+
+/// The player's steps over the idle pose. Walk and run share one count of steps, so that where they mix, the same
+/// foot and the same arm are forward in both.
+fn stride(pose: &mut Pose, model: &Model, walker: &Walker) {
+    if let Some(c) = model.clip("walk") {
+        pose.blend(c, walker.steps * c.duration, true, (walker.speed / 1.2).min(1.0));
+    }
+    if let Some(c) = model.clip("run") {
+        pose.blend(c, walker.steps * c.duration, true, walker.running());
+    }
+}
+
+#[cfg(test)]
+mod steps {
+    use super::*;
+    use crate::street::{Ground, Place, Walker};
+    use glam::Vec2;
+
+    /// At every pace a thumb stick can hold, the hands swing once a stride and never faster than an arm can.
+    #[test]
+    fn hands_swing_evenly_at_every_pace() {
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/characters/edric.glb");
+        let model = Model::parse(&std::fs::read(file).unwrap()).unwrap();
+        let hands = ["hand_l", "hand_r"].map(|n| node(&model, n).unwrap());
+        let far = Vec3::new(500.0, 0.0, 500.0);
+        let place = Place {
+            grounds: vec![Ground { min: -far, max: far }],
+            ..Place::default()
+        };
+        for (push, run) in [
+            (0.3, false),
+            (1.0, false),
+            (0.5, true),
+            (0.6, true),
+            (0.75, true),
+            (1.0, true),
+        ] {
+            let mut w = Walker::arriving(Vec3::ZERO, 0.0);
+            let (mut last, mut swung) = ([Vec3::ZERO; 2], [0.0_f32; 2]);
+            let (mut turns, mut way, mut peak, mut began) = (0, 1.0_f32, 0.0, 0.0);
+            for i in 0..600 {
+                w.update(&place, Vec2::new(0.0, push), run, 1.0 / 60.0);
+                let mut pose = Pose::rest(&model);
+                pose.blend(model.clip("idle").unwrap(), i as f32 / 60.0, true, 1.0);
+                stride(&mut pose, &model, &w);
+                let g = pose.globals(&model);
+                let at = hands.map(|h| g[h].w_axis.truncate());
+                if i == 120 {
+                    (began, peak) = (w.steps, at[0].z);
+                }
+                if i > 120 {
+                    for k in 0..2 {
+                        swung[k] = swung[k].max((at[k] - last[k]).length() * 60.0);
+                    }
+                    // A turn counts once the hand has come a centimetre back.
+                    let z = at[0].z;
+                    if (z - peak) * way > 0.0 {
+                        peak = z;
+                    } else if (z - peak).abs() > 0.01 {
+                        (turns, way, peak) = (turns + 1, -way, z);
+                    }
+                }
+                last = at;
+            }
+            let strides = w.steps - began;
+            println!(
+                "push {push} run {run}: speed {:.2}, hands {swung:.2?} m/s, {turns} turns in {strides:.1} strides",
+                w.speed
+            );
+            assert!(swung.iter().all(|v| *v < 4.5), "a hand flies at {swung:?} m/s");
+            assert!(
+                (turns as f32 - 2.0 * strides).abs() < 3.0,
+                "{turns} turns of the hand in {strides} strides"
+            );
+        }
     }
 }

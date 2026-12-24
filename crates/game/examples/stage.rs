@@ -2,6 +2,7 @@
 //! `stage ASSETS OUT WIDTHxHEIGHT SECONDS[,SECONDS...] [eyeX,Y,Z targetX,Y,Z fov]`: seconds count from taking the letter, and
 //! negative ones come before it. Without a camera the player's own is used.
 //! `SCENE=council SIT=8` shows the council in the hour of the vote with person 8 speaking (0: nobody).
+//! `TALK=8` stands the player before person 8, who speaks, and looks through the talk camera.
 mod offscreen;
 use bb_game::{
     asset::Model,
@@ -14,6 +15,7 @@ use bb_game::{
 };
 use bb_sim::{Action, PersonId, World, ids::person::EDRIC};
 use glam::Vec3;
+use std::f32::consts::PI;
 
 fn vector(s: &str) -> Vec<f32> {
     s.split(',').map(|v| v.parse().expect("a number")).collect()
@@ -57,6 +59,9 @@ fn main() {
         world.now = world.vote_at.plus_minutes(-30);
         walker = Walker::arriving(layout.seats[7].at, layout.seats[7].yaw);
     }
+    let talker = std::env::var("TALK")
+        .ok()
+        .map(|s| PersonId(s.parse().expect("a person's number")));
     let camera = args.get(4).map_or_else(
         || walker.camera(),
         |eye| Camera {
@@ -74,7 +79,7 @@ fn main() {
                 at: s.at,
                 yaw: s.yaw,
                 seated: s.seated,
-                speaking: speaker == Some(s.who),
+                speaking: speaker.or(talker) == Some(s.who),
                 voting: false,
             })
             .chain(cast::watch(&scene_file))
@@ -96,6 +101,15 @@ fn main() {
         }
         _ => camera,
     };
+    let other = marks(&world).into_iter().find(|m| Some(m.who) == talker);
+    let camera = other.map_or(camera, |m| {
+        walker = Walker::arriving(
+            m.at + Vec3::new(-m.yaw.sin(), 0.0, -m.yaw.cos()) * 1.7,
+            m.yaw + PI,
+        );
+        staging::talk(m, size.0 as f32 / size.1 as f32, |_, _, far| far).expect("room for the camera")
+    });
+    cast.unseen = other.is_some();
     cast.draw(&mut r, &world, &walker, &marks(&world), 0.0);
     for f in std::mem::take(&mut cast.wanted) {
         cast.add(&mut r, &f, Model::parse(&read(&f)).unwrap());

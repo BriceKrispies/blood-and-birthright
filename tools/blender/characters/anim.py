@@ -18,6 +18,7 @@ class Actor:
         self.sk = sk
         self.end = end
         self.style, self.loose, self.belly = None, False, -0.19
+        self.sword = False      # one hangs at the left hip
         self.legs_under = False      # a robe with shins beneath it must stay outside them
         h = sk.head
         self.ankle = {s: h[f"foot_{s}"].copy() for s in "lr"}
@@ -58,7 +59,7 @@ class Actor:
         def mix(rest, to):
             return [rest[k] * (1 - g) + to[k] * g - opening * 14 for k in range(3)]
         curls = [mix(rest, to) for rest, to in zip(((-4, 2, 2), (0, 6, 3), (4, 9, 4), (7, 10, 5)), self.grip_curls(grip["x"]))]
-        self.fingers(pose, s, curls, thumb=tuple(mix((17, 7, 9), grip["thumb"])))
+        self.fingers(pose, s, curls, thumb=tuple(mix((27, 8, 10), grip["thumb"])))
 
     def solve_pinch(self, s):
         """A grip on the letter: thumb pad on one face, finger pads and every other finger on the far side.
@@ -190,9 +191,9 @@ class Actor:
     def relaxed(self, pose, s, more=0.0):
         if self.loose:      # townsfolk at ease: fingers together and curled, not spread
             self.fingers(pose, s, [(14 + more, 22 + more, 14), (20 + more, 30 + more, 18), (24 + more, 34 + more, 20), (28 + more, 38 + more, 24)],
-                         thumb=(17, 10, 12))
+                         thumb=(24, 10, 12))
             return
-        self.fingers(pose, s, [(2 + more, 9 + more, 5), (6 + more, 14 + more, 7), (10 + more, 18 + more, 9), (13 + more, 21 + more, 11)], thumb=(17, 7, 9))
+        self.fingers(pose, s, [(2 + more, 9 + more, 5), (6 + more, 14 + more, 7), (10 + more, 18 + more, 9), (13 + more, 21 + more, 11)], thumb=(27, 8, 10))
 
     def hand(self, pose, s, along, palm):
         """Orient the hand so the fingers point `along` with the palm facing `palm`."""
@@ -237,7 +238,7 @@ class Actor:
             for s, sign, dy, dz in (("l", 1, -0.030, -0.005), ("r", -1, -0.082, 0.014)):
                 w = pose.point("spine1", Vector((sign * 0.100, self.belly + dy, waist + dz)))
                 self.reach(pose, s, w, (-sign, -0.20, -0.30), (-sign * 0.2, 1, 0.05), elbow=(sign * 0.35, 0.15, -0.55))
-                self.fingers(pose, s, [(12, 24, 16), (20, 32, 18), (28, 36, 20), (34, 40, 22)], thumb=(17, 10, 12))
+                self.fingers(pose, s, [(12, 24, 16), (20, 32, 18), (28, 36, 20), (34, 40, 22)], thumb=(24, 10, 12))
             return
         if self.style == "belt":
             w = pose.point("spine1", Vector((-0.175, self.belly + 0.035, waist - 0.015)))
@@ -386,9 +387,9 @@ def gait(a, stride, period, duty, lift, bob, lean, arm, running=False, gown=Fals
         p.turn("chest", X, lean * 0.25 + 0.8 * np.sin(2 * w))
         p.turn("spine2", Z, -yaw * 0.9)
         p.turn("chest", Z, -yaw * 0.9)
-        p.turn("chest", Y, 1.8 * np.cos(w - mid * TAU))
-        p.turn("neck", X, -lean * 0.45)
-        p.turn("head", X, -lean * 0.4 - 0.6 * np.sin(2 * w))
+        p.turn("chest", Y, 1.2 * np.cos(w - mid * TAU))
+        p.turn("neck", X, -lean * 0.5)
+        p.turn("head", X, -lean * 0.5 - 0.6 * np.sin(2 * w))
         p.turn("head", Z, yaw * 0.7)
         swings = {}
         for s, ph in (("l", u), ("r", (u + 0.5) % 1)):
@@ -396,23 +397,36 @@ def gait(a, stride, period, duty, lift, bob, lean, arm, running=False, gown=Fals
             a.plant(p, s, ankle, pitch, toe=toe)
             swings[s] = (ankle.y - (start + travel / 2)) / (travel / 2 + 1e-6)
         for s, sign in (("l", 1), ("r", -1)):
-            swing = np.cos(w - (np.pi if s == "l" else 0))      # forward when the other foot leads
-            shoulder = a.sk.head[f"upperarm_{s}"]
-            hang = a.sk.head[f"hand_{s}"] + Vector((sign * 0.015, 0, 0.012)) - shoulder
+            to = w - (np.pi if s == "l" else 0)      # forward when the other foot leads
+            swing, late = np.cos(to), np.cos(to - 0.35)      # the forearm follows a little behind
+            head = a.sk.head
+            sho, elb, wri = (head[f"{n}_{s}"] for n in ("upperarm", "forearm", "hand"))
+            upper, fore = (elb - sho).length, (wri - elb).length
+            out_ = (wri.x - sho.x) / abs(wri.z - sho.z) + sign * 0.03
+            if s == "l" and a.sword:        # round the hilt at the hip
+                out_ += (0.09 if not running else 0.05) * (0.55 - 0.45 * swing)
+            # both from the vertical, in degrees, forward positive
             if running:
-                ang = -arm * swing - 12
-                wr = shoulder + rot(X, ang) @ Vector((hang.x + sign * 0.02, -0.26, -0.27))
-                along = rot(X, ang) @ Vector((0, -1, 0.15))
-                a.reach(p, s, p.point("chest", wr), p.globals()[0]["chest"] @ along, (-sign, 0, 0.1))
-                a.relaxed(p, s, 30)
+                shoulder, bend = -10 + 30 * swing, 90 - 4 * late
+                inward = -sign * (0.16 + 0.16 * late)
             else:
-                ang = -arm * swing - 2
-                wr = shoulder + rot(X, ang) @ (hang * (0.99 - 0.03 * max(0, swing)))
-                along = rot(X, ang * 1.25 - 6 * max(0, swing)) @ Vector((sign * 0.02, -0.08, -1))
-                a.reach(p, s, p.point("chest", wr), p.globals()[0]["chest"] @ along, (-sign, 0.15, 0))
-                a.relaxed(p, s, 2)
-        a.cloak(p, (13 if running else 5) + (3 if running else 1.5) * np.sin(2 * w), 4.0 if running else 1.8, 2 * w)
-        a.skirts(p, swings["l"] * 9, swings["r"] * 9, 2.0, w * 2)
+                shoulder, bend = (2.5 + 18 * swing) * arm / 17, 8 + (17 * (late + 1) / 2) * (0.5 + 0.5 * arm / 17)
+                inward = out_ * 0.5 - sign * 0.05 * max(0.0, late)
+            down = rot(X, -shoulder) @ Vector((out_, 0, -1)).normalized()
+            lower = rot(X, -(shoulder + bend)) @ Vector((inward, 0, -1)).normalized()
+            at = p.point("chest", sho)
+            elbow = at + down * upper
+            wrist = elbow + lower * fore
+            pole = elbow - (at + wrist) / 2
+            pole.normalize()
+            a.reach(p, s, wrist, lower, (-sign, 0.0 if running else 0.15, 0), elbow=(pole.x - sign * 0.45, pole.y, pole.z))
+            if running:     # a loose fist, the thumb over the first finger
+                a.fingers(p, s, [(40, 56, 32), (46, 62, 36), (50, 64, 38), (54, 66, 40)], thumb=(26, 16, 22))
+            else:
+                a.fingers(p, s, [(19, 25, 14), (22, 29, 16), (25, 32, 18), (28, 35, 20)], thumb=(30, 10, 14))
+        a.cloak(p, (20 if running else 5) + (3 if running else 1.5) * np.sin(2 * w), 4.0 if running else 1.8, 2 * w)
+        k = 23 if gown else 9      # a long hem is carried by the shins and kept off the shoes
+        a.skirts(p, swings["l"] * k, swings["r"] * k, 2.0, w * 2)
         out.append(p)
     return out
 
@@ -422,7 +436,7 @@ def walk(a, gown=False):
 
 def run(a, gown=False):
     stride = 1.9 if gown else 2.4
-    return gait(a, stride, 22 / 30, 0.36, 0.20, (0.060, 0.028), 12.0, 30.0, running=True, gown=gown), stride
+    return gait(a, stride, 22 / 30, 0.36, 0.20, (0.060, 0.028), 7.5, 30.0, running=True, gown=gown), stride
 
 def phrases(u):
     """Two things said, with the hand settling between them: (how far the hand is out, the beat of the words)."""
@@ -441,7 +455,7 @@ def speaking_hand(a, p, s, rest, along0, palm0, curls0, g, beat):
     a.reach(p, s, wrist, along, palm, elbow=(0, 0.7, -0.5))
     open_ = [(3, 8, 6), (7, 13, 9), (11, 18, 12), (15, 23, 15)]
     curls = [[c0 * (1 - g) + c1 * g for c0, c1 in zip(x, y)] for x, y in zip(curls0, open_)]
-    a.fingers(p, s, curls, thumb=(17 - 13 * g, 7 - 5 * g, 9 - 5 * g), spread=4.5 * g)
+    a.fingers(p, s, curls, thumb=(27 - 21 * g, 8 - 5 * g, 10 - 5 * g), spread=4.5 * g)
 
 def talk(a, seconds=4.0):
     out = []
@@ -508,11 +522,6 @@ def offer(a, seconds=5.0):
         a.hang(p, "l", (0.02 * g, -0.07 * g, 0.05 * g))
         a.fingers(p, "l", [(14 + 30 * g, 20 + 40 * g, 10 + 20 * g)] * 4, thumb=(6 * g, 12 * g, 16 * g))
         a.cloak(p, 0, 0, 0)
-        for s in "lr":
-            n_ = f"cloak_sleeve_{s}"
-            if n_ in a.sk.head:
-                G, _ = p.globals()
-                p.set_global(n_, G[f"forearm_{s}"].slerp(rig.Quaternion(), 0.65))
         out.append(p)
     return out
 
@@ -699,6 +708,15 @@ def sitting(a, breath, lap=True):
             lap_hand(a, p, s, sign)
         hang_sleeves(a, p)
     return p
+
+def fall_sleeves(a, poses, loop):
+    """The long end of a wide sleeve hangs plumb under the forearm, a little behind its swing."""
+    for i, p in enumerate(poses):
+        before = poses[(i - 3) % (len(poses) - 1) if loop else max(0, i - 3)]
+        for s in "lr":
+            n, arm = f"cloak_sleeve_{s}", f"forearm_{s}"
+            late = before.globals()[0][arm].slerp(rig.Quaternion(), 0.92)
+            p.set_global(n, late)
 
 def hang_sleeves(a, p):
     for s in "lr":

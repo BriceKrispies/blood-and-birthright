@@ -81,7 +81,7 @@ def shell(K, b, surf, male, recede, thick, colour, line=0.0):
             continue
         K.f.append([k[0] for k in kept])
         # strands run back from the hairline; there the sheet frays
-        K.uv.append([(0.048 + 0.012 * abs(((np.arctan2(c[0], 0.09 - c[1]) * 3.2) % 2.0) - 1.0), float(np.clip(0.10 + a / 0.035 * 0.3, 0.10, 0.40))) for _, c, a in kept])
+        K.uv.append([(0.030 + 0.066 * abs(((np.arctan2(c[0], 0.09 - c[1]) * 6.0) % 2.0) - 1.0), 0.72 - 0.60 * abs(((0.10 + a / 0.070) % 2.0) - 1.0)) for _, c, a in kept])
 
 class Head:
     """What every style needs: the surface, the comb's bearings and the person's colours."""
@@ -133,7 +133,7 @@ class Head:
     def baby(self, n, goal, length=0.018, tone=0.9, band=(0.0, 0.010)):
         """Fine short hairs that start on the bare side of the hairline and lie back over the edge."""
         edge = lambda C: (S(-0.005, 0.0005, above(C, self.male, self.recede)) * S(band[1], band[0] + 0.002, above(C, self.male, self.recede))
-                          * (C[:, 1] < 0.066) * ~ear(C) * (1.0 if self.male else S(0.008, 0.020, np.abs(C[:, 0]))))
+                          * (C[:, 1] < 0.066) * ~ear(C) * (0.22 + 0.78 * S(0.046, 0.058, C[:, 2])) * (1.0 if self.male else S(0.008, 0.020, np.abs(C[:, 0]))))
         self.layer(n, edge, goal, length, 0.0095, 0.0022, steps=2, kind=SHORT + WISP, tone=tone, root=0.85, tip=1.0, low=0.0005, flat=True, taper=0.35, curl=0.0, spread=0.2)
     def object(self, name, image, factors):
         return self.K.object(name, image, self.weights, factors=factors)
@@ -183,11 +183,11 @@ def man(h, style, hat):
         clear = lambda c: long_ * 1.15 * (1 - 0.55 * S(0.030, 0.015, abs(c[1] - 0.084)) * S(0.050, 0.025, c[2]) * S(-0.03, 0.0, c[2]))      # cut round the ear
         g = fringe_comb()
         h.layer(150, shown, g, clear, 0.018, high(0.0030), steps=2, tone=0.80, flat=True, root=0.8)
-        h.layer(560, shown, g, clear, 0.0135, high(0.0045), steps=2, wave=0.05, curl=0.06, kind=AIRY + SHORT, root=0.92, tip=1.0, taper=0.6, flat=True)
+        h.layer(600, shown, g, clear, 0.0150, high(0.0040), steps=2, wave=0.05, curl=0.06, kind=AIRY + SPLIT, root=0.92, tip=1.0, taper=0.6, flat=True)
     else:
         long_ = h.look.get("hair_length", 0.110)
         w = h.look.get("wave", 0.12)
-        more = 0.75 if capped else 1.0
+        more = h.look.get("thrift", 0.75) if capped else 1.0
         g = back_comb(h.look.get("part", 0.0), h.look.get("back", 0.75))
         ln = lambda c: long_ * (0.70 + 0.45 * S(0.02, 0.08, c[2]) + 0.15 * S(0.10, 0.05, c[1]))
         h.shell(0.003)
@@ -280,7 +280,7 @@ def tied(h):
     h.layer(190, grown, goal, ln, 0.0165, 0.012, steps=6, wave=0.06, curl=0.05, taper=0.5, v_range=(1, 0.15), root=0.5)
     h.layer(60, lambda C: grown(C) * (np.abs(C[:, 0]) > 0.052) * (C[:, 1] < 0.070), goal, ln, 0.010, 0.004, steps=6, wave=0.05, curl=0.0, taper=0.5, flat=True, root=0.7)
     h.layer(24, grown, goal, ln, 0.010, 0.017, steps=6, wave=0.2, curl=0.5, kind=WISP, flat=True, root=0.8)
-    h.baby(90, lambda q, t: np.array([np.sign(q[0]) * 0.45, 0.85, 0.25]) if q[2] > 0.04 else np.array([0, 0.5, -0.8]))
+    h.baby(70, lambda q, t: np.array([np.sign(q[0]) * 0.45, 0.85, 0.25]) if q[2] > 0.04 else np.array([0, 0.9, -0.35]))
     h.layer(26, lambda C: scalp(C, True) * (C[:, 1] > 0.10) * (C[:, 2] < -0.045), lambda q, t: np.array([q[0] * 2, 0.12, -1.0]), 0.045, 0.009, 0.004, steps=2, wave=0.25, kind=WISP + SHORT, flat=True, root=0.8)
     for k in range(26):
         a = TAU * k / 26
@@ -394,7 +394,10 @@ def brows(b, surf, look, image, name, factors):
             w = 1 / (np.hypot(C[near, 0] - s * x, C[near, 2] - z) + 1e-4)
             w /= w.sum()
             p = (b.v[near] * w[:, None]).sum(0)
-            p, nn, _ = surf.near(p)
+            q, nn, _ = surf.near(p)
+            if np.linalg.norm(q - p) > 0.004:      # no tuft on the lid below
+                continue
+            p = q
             x2, z2 = brow_line(spec["shape"], min(1.0, k + 0.06))
             along = norm(np.array([s * (x2 - x), 0.0, z2 - z + 0.0035 * max(0.0, 0.40 - k) * (3 if b.male > 0.5 else 1.5) + (rng.rand() - 0.5) * 0.001]))
             along = norm(along - nn * (along @ nn))
