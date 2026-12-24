@@ -16,7 +16,7 @@ here, with the reason). Record facts, never estimates of duration.
 1. Examine and script the environment (`docs/KICKOFF.md`, "First steps") and record it below.
 2. Create the Cargo workspace with these boundaries agreed first: stable identities, validated actions, event
    history, save versions, asset paths, and one input layer that takes touch, mouse and keyboard.
-3. In parallel from there: simulation core, renderer on desktop and Android, Blender-to-GLB pipeline with the
+3. In parallel from there: simulation core, renderer on desktop and in mobile Chrome, Blender-to-GLB pipeline with the
    opening's three characters, and the external bot launching the game and seeing its window.
 4. Integrate them into the opening encounter, playable by touch and by keyboard, through its first consequence.
 
@@ -55,8 +55,7 @@ Not examined.
 | 9 | Additional tests | not started | |
 | 10 | Two or more full critique cycles | not started | |
 | 11 | Packages, clean-install check, handoff | not started | |
-| 12 | Android build | not started | |
-| 12 | iOS build | not started | needs macOS and a device |
+| 12 | Mobile Chrome build (WebAssembly) | not started | replaces the Android package; see `DECISIONS.md` |
 | 12 | Touch controls and phone layouts | not started | |
 | 12 | Interruption and return | not started | |
 | 12 | Phone performance, heat, battery | not started | needs a real phone |

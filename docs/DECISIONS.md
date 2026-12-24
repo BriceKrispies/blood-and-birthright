@@ -6,11 +6,13 @@ Newest last. Each entry gives the decision, the reason, and who made it.
 
 - **Mobile-first, works on desktop** (2026-12-23). Added to the brief as section 12.
 - **Public repository** (2026-12-23).
+- **The phone version runs in mobile Chrome** (2026-12-24). The owner allowed a browser build in place of a native
+  Android package if it is easier. It is: no Android SDK, nothing to install, and touch can be tested in Chromium.
+  It is the same Rust and wgpu code compiled to WebAssembly. The rest of the brief stands.
 
 ## Made while setting up; the owner may overrule
 
-- **Native apps, no web build.** The brief says not to turn the game into a browser app, and mobile-first
-  does not require one. Android is the primary package, desktop ships alongside, iOS stays buildable.
+- ~~Native apps, no web build.~~ Replaced by the owner's decision above. Desktop stays native.
 - **Landscape only.** The references, the shoulder camera and the two-panel screens are wide compositions.
 - **The phone minimap moves to the upper left.** In the reference it sits where the left thumb moves.
 - **Phone screens reflow.** The reference is 941 pixels high. Shown on a phone about 390 points high, its

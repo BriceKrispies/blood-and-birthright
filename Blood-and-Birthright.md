@@ -96,7 +96,7 @@ Pause the clock while reading, in management screens, in player dialogue choices
 
 ## 6. Engineering and player controls
 
-- Build a native Rust Cargo workspace. Use winit for window, touch and desktop input, wgpu directly for rendering, WGSL shaders and a custom game UI drawn through wgpu with proper text shaping and font rasterization. Build Android and desktop from the same workspace and keep iOS buildable (section 12). Use focused libraries for physics, animation, glTF loading, navigation, audio playback, serialization and tooling. Keep the simulation independently testable. Pin compatible dependencies, commit the lockfile and document the tested toolchain. Do not switch engines or turn this into a browser app.
+- Build a native Rust Cargo workspace. Use winit for window, touch and desktop input, wgpu directly for rendering, WGSL shaders and a custom game UI drawn through wgpu with proper text shaping and font rasterization. Build the mobile browser version and desktop from the same workspace (section 12). Use focused libraries for physics, animation, glTF loading, navigation, audio playback, serialization and tooling. Keep the simulation independently testable. Pin compatible dependencies, commit the lockfile and document the tested toolchain. Do not switch engines or turn this into a browser app.
 - Implement a skinned character renderer, PBR materials, sun and sky lighting, stable contact and directional shadows, atmospheric depth, water, foliage, cloth motion, antialiasing, color grading, instancing, culling and sensible LODs. Keep UI crisp after tone mapping. Profile the actual crowded arcade and council. Meet the phone targets in section 12 first, and target 60 fps at 1080p on a documented desktop GPU. Report the measured frame-time distribution and hardware. Provide scaling settings. A software-rendered check cannot establish hardware performance.
 - Ship a real title screen, New Game, Continue, Load, Settings, Pause, controls/help, accessible subtitles, credits and quit. Handle resizing, alt-tab, mouse capture, DPI, clipping, scroll, keyboard focus and input rebinding. Check the phone and tablet shapes in section 12, then 1280×720, 1920×1080 and ultrawide. Use icons and words alongside color. Make the experience playable offline without a developer console.
 - Touch controls are specified in section 12 and are designed first. Default desktop controls are WASD movement, mouse look, Shift to run, E to interact, Tab for management, J for journal, M for estate map, Esc to back out or pause. Use left click to select, drag to pan, wheel to zoom or scroll, arrow keys to navigate and Enter to confirm. Keep prompts synchronized with bindings. Prevent click-through and remove stuck input on focus changes. Implement readable focus, hover, pressed, disabled-with-reason and confirmation states.
@@ -176,7 +176,7 @@ Keep a concise progress file with implemented features, launch instructions, cur
 
 Before claiming completion, run formatting, linting, unit, integration, simulation, asset, save/load and rendering checks. Exercise a clean release build outside the source tree, with no network or local development assets. Verify that no critical placeholder, dead control, softlock or divergent save remains on the tested paths. Check all six reference views and the actual final endings. Fix failures at their source.
 
-Deliver the playable Android and desktop packages, complete source, Blender sources and export scripts, credited asset manifest, controls, build and run instructions, external bot, test scenarios, captured evidence, side-by-side comparisons, critic reports and a short account of changes made because of the reviews. Give exact locations and single-line commands. Distinguish verified results, remaining defects and untested claims. Start implementation now.
+Deliver the playable mobile browser and desktop packages, complete source, Blender sources and export scripts, credited asset manifest, controls, build and run instructions, external bot, test scenarios, captured evidence, side-by-side comparisons, critic reports and a short account of changes made because of the reviews. Give exact locations and single-line commands. Distinguish verified results, remaining defects and untested claims. Start implementation now.
 
 ## 12. Mobile first, complete on desktop
 
@@ -184,16 +184,16 @@ Design every screen, control and scene for a phone in landscape, held in two han
 
 ### Platforms
 
-- **Android** is the primary shipping build: a native package from the Rust workspace, drawing through wgpu on Vulkan. Document the minimum version and the graphics features it needs.
-- **iOS** uses the same code through wgpu on Metal. Keep it free of Android-only assumptions. Building and signing it needs macOS, so mark it unverified until it has run on a device.
+- **Chrome on a phone** is the primary shipping build: the same Rust workspace compiled to WebAssembly, drawing through wgpu on WebGPU, with WebGL2 where WebGPU is missing. It is served as static files, can be added to the home screen and plays offline after the first load. Document the minimum browser version and the graphics features it needs. (Owner's change; it replaces the native Android package wherever this brief mentions one.)
+- **Other mobile browsers**, including Safari on iOS, are welcome where they work and unverified until tried on a device.
 - **Desktop** ships for Windows and Linux with every control listed in section 6.
-- This remains a native game. The instruction in section 6 not to make a browser app still applies.
+- The engine stays Rust and wgpu on every platform, with the interface drawn by the game and not by HTML. The instruction in section 6 not to make a browser app now means only that.
 
 ### Touch controls
 
 - The left thumb moves: a stick appears where the thumb lands in the left half of the screen, and pushing it to its edge runs. The right thumb looks, by dragging anywhere on the right half that is not a control. Both work at the same time, along with a tap on an action.
 - The interaction card is itself the button. Tap “Take the letter”; never show a key name on a touch screen. Tapping the visible person selects them when more than one interaction is in reach.
-- Management and Journal are buttons at the lower right, where the reference shows their shortcuts. Tap the minimap to open the estate map. A visible pause control and the Android back gesture do what Esc does.
+- Management and Journal are buttons at the lower right, where the reference shows their shortcuts. Tap the minimap to open the estate map. A visible pause control and the browser's back gesture do what Esc does.
 - In screens, tap selects, drag pans or scrolls with momentum, and pinch zooms around the fingers. A drag never triggers the control it started on. Provide on-screen zoom buttons too.
 - There is no hover on a phone. Everything desktop shows on hover must be reachable by a tap, including the reason an action is disabled.
 - Offer left-handed layout, look sensitivity, stick size, control opacity, text size and an option to turn vibration off. Camera assistance may keep a conversation partner in frame, but the player's thumb always overrides it.
@@ -206,7 +206,7 @@ Design every screen, control and scene for a phone in landscape, held in two han
 - Lay out for phones from 16:9 to 21:9 and for 4:3 tablets. Keep controls and text clear of notches, rounded corners and system gesture edges. Let the world and the ornament run to the screen edge.
 - On the street, move the minimap to the upper left beneath the portrait and resources, because the left thumb covers its place in the reference. Collapse the election tracker to its seven shields and expand it on tap. Keep faces, the letter and the interaction card out of the areas the thumbs cover.
 - In management, let the selected person or holding open as a panel over the tree, table or map when both do not fit. Keep the primary actions in reach of the right thumb. In the Journal, show the entry list and the page as separate leaves that turn when the screen is too narrow for a readable spread.
-- Lock to landscape. Support both landscape directions.
+- Lock to landscape where the browser allows it, and ask for the phone to be turned where it does not. Offer full screen. Support both landscape directions.
 
 ### Playing on a phone
 

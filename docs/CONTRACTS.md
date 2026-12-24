@@ -1,0 +1,55 @@
+# Shared contracts
+
+What separately built parts must agree on. Change this file and every user of it in one commit.
+
+## Ownership
+
+| Area | Files |
+| --- | --- |
+| Simulation, campaign, saves | `crates/sim/` |
+| App shell, renderer, camera, movement, input | `crates/game/src/` except `ui/`, and `web/` |
+| Interface | `crates/game/src/ui/`, `crates/game/examples/ui_*.rs`, `assets/ui/` |
+| Characters | `tools/blender/characters/`, `art/characters/`, `assets/characters/` |
+| Environment | `tools/blender/environment/`, `art/environment/`, `assets/environment/` |
+| External bot | `crates/bot/`, `scripts/bot/`, `docs/BOT.md` |
+
+Root manifests, `docs/PROGRESS.md` and everything else belong to the coordinator.
+
+## Simulation
+
+- `World::check` and `World::apply` are the only ways anyone acts. The interface shows `Refusal` as the reason on a
+  disabled control.
+- Events are append-only and carry causes and knowers. Nobody, including the Journal, uses what a person does not know.
+- Identities in `ids.rs` are never renumbered. Money is whole pence, 240 to the gold.
+- Saves carry a version. A new shape raises it and brings a migration.
+
+## Assets
+
+- Blender runs headless: `/opt/bb-blender/bin/python <script>` with `import bpy`. Scripts are repeatable, and the editable
+  `.blend` is kept under `art/`. The game reads only `assets/`, as binary glTF.
+- Metres. In glTF: +Y up, characters face +Z (Blender -Y), feet at the origin.
+- PBR metallic-roughness. Embedded textures are power-of-two JPEG, or PNG when alpha is needed, at most 1024 per side
+  for phones, 2048 for a hero's face or costume. No Draco or meshopt compression.
+- Characters: at most 35k triangles for a hero, 12k for a townsperson, 4k for a crowd LOD named `<name>_lod1`.
+  Four weights per vertex, at most 80 bones.
+- Bones: `root pelvis spine1 spine2 chest neck head jaw eye_l eye_r`, and with `_l`/`_r`: `clavicle upperarm forearm hand
+  thigh shin foot toe`, and fingers `thumb1..3 index1..3 middle1..3 ring1..3 little1..3`. Cloth bones: `cloak_*`, `skirt_*`.
+- Sockets are bones named `socket_*`: `socket_hand_l`, `socket_hand_r`, `socket_hip_l`.
+- Expressions are shape keys: `blink`, `brow_worry`, `brow_down`, `smile`, `frown`, `lips_part`, `mouth_oh`, `mouth_wide`.
+- Clips are named `idle`, `walk`, `run`, `talk`, and `ysabel_offer`, `edric_take` and so on. 30 keys a second,
+  in place, looped clips have identical first and last poses.
+
+## The opening set
+
+Origin at Edric's feet on the arcade floor. +X right, -Z away from the camera toward the square, bridge and hill.
+North lies 25 degrees to the right of -Z. Ysabel stands near (0.85, 0, -0.55). The balustrade runs along
+Z = -1.6. The square is 1.2 m below the arcade. The herald's platform is near (5.5, -1.2, -13). The river lies between
+Z = -32 and -62, the bridge crosses it, and the hill with the castle and cathedral rises behind.
+
+## Interface
+
+- `Ui::frame(&mut self, &UiInput, &World, Viewport) -> UiOutput` builds one frame and returns a draw list and commands.
+  It never changes the world; the shell validates and applies commands.
+- `UiInput` holds pointers with stable ids (touch or mouse), wheel, navigation keys, text scale and which device was
+  used last. `Viewport` holds pixels, pixels per dp and safe-area insets.
+- The draw list is drawn by `ui::gpu` after tone mapping, at native resolution, in a single pass.
