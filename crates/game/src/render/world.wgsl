@@ -8,7 +8,7 @@ struct Frame {
     sun_color: vec4f,  // w: exposure
     sky_color: vec4f,  // w: fog density
     ground_color: vec4f,
-    shadow: vec4f,     // x: texel, y: near range, z: far range
+    shadow: vec4f,     // x: texel, y: near range, z: far range, w: snow
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var shadow_map: texture_depth_2d_array;
@@ -17,7 +17,7 @@ struct Frame {
 struct MaterialData {
     base: vec4f,
     emissive: vec4f, // w: cutoff
-    params: vec4f,   // metallic, roughness, water, cloth
+    params: vec4f,   // metallic, roughness, 1 for water and 2 for leaves, cloth
 }
 @group(1) @binding(0) var<uniform> mat: MaterialData;
 @group(1) @binding(1) var albedo_tex: texture_2d<f32>;
@@ -75,7 +75,15 @@ fn identity() -> mat4x4f {
     return mat4x4f(vec4f(1.0, 0.0, 0.0, 0.0), vec4f(0.0, 1.0, 0.0, 0.0), vec4f(0.0, 0.0, 1.0, 0.0), vec4f(0.0, 0.0, 0.0, 1.0));
 }
 @vertex fn vs_static(v: VIn) -> VOut { return place(v, identity()); }
-@vertex fn vs_skinned(v: VIn) -> VOut { return place(v, skin_matrix(v)); }
+@vertex fn vs_skinned(v: VIn) -> VOut {
+    var o = place(v, skin_matrix(v));
+    o.color.a = 0.0; // No snow settles on people.
+    return o;
+}
+// Winter leaves few on the twigs. Steady in space, so nothing flickers.
+fn fallen(uv: vec2f) -> bool {
+    return mat.params.z > 1.5 && frame.shadow.w > 0.0 && noise(uv * 23.0) < 0.55;
+}
 
 fn hash(p: vec2f) -> f32 {
     let q = fract(p * vec2f(123.34, 456.21));
@@ -179,19 +187,26 @@ fn water(world: vec3f) -> vec3f {
         cover = clamp((alpha - mat.emissive.w) / max(edge, 0.001) + 0.5, 0.0, 1.0);
         if cover <= 0.0 { discard; }
     }
-    if mat.params.z > 0.5 { return vec4f(finish(haze(water(v.world), v.world)), 1.0); }
+    if fallen(v.uv) { discard; }
+    if mat.params.z > 0.5 && mat.params.z < 1.5 { return vec4f(finish(haze(water(v.world), v.world)), 1.0); }
 
-    let albedo = texel.rgb * mat.base.rgb * v.color.rgb;
+    var albedo = texel.rgb * mat.base.rgb * v.color.rgb;
     let view = normalize(frame.eye.xyz - v.world);
     // Hair and leaves carry the normals of the mass they belong to, so the side of the strip does not matter.
     var gn = normalize(v.normal);
     if cutout { gn = normalize(gn + view * max(0.15 - dot(gn, view), 0.0)); } else if !front { gn = -gn; }
     let tg = normalize(v.tangent.xyz - gn * dot(gn, v.tangent.xyz) + vec3f(1e-5));
     let n = normalize(tg * nm.x + cross(gn, tg) * v.tangent.w * nm.y + gn * nm.z);
+    // Snow lies on what faces the sky. The painted shade under roofs keeps it out of rooms.
+    let open_sky = smoothstep(0.62, 0.85, dot(v.color.rgb, vec3f(0.333)));
+    let ragged = noise(v.world.xz * 1.7 + v.world.y) * 0.25;
+    let snow = frame.shadow.w * v.color.a * open_sky * smoothstep(0.45 + ragged, 0.72 + ragged, n.y);
+    if mat.params.z > 1.5 && frame.shadow.w > 0.0 { albedo = vec3f(0.10, 0.075, 0.06); }
+    albedo = mix(albedo, vec3f(0.80, 0.84, 0.90), snow);
     let l = frame.sun_dir.xyz;
     let h = normalize(view + l);
-    let metal = orm.b * mat.params.x;
-    let rough = clamp(orm.g * mat.params.y, 0.08, 1.0);
+    let metal = orm.b * mat.params.x * (1.0 - snow);
+    let rough = clamp(mix(orm.g * mat.params.y, 0.85, snow), 0.08, 1.0);
     let nl = max(dot(n, l), 0.0);
     let nv = max(dot(n, view), 0.001);
     let nh = max(dot(n, h), 0.0);
@@ -230,6 +245,7 @@ struct DepthOut { @builtin(position) clip: vec4f, @location(0) uv: vec2f }
 @vertex fn vs_shadow_static(v: VIn) -> DepthOut { let o = place(v, identity()); return DepthOut(o.clip, o.uv); }
 @vertex fn vs_shadow_skinned(v: VIn) -> DepthOut { let o = place(v, skin_matrix(v)); return DepthOut(o.clip, o.uv); }
 @fragment fn fs_shadow(v: DepthOut) {
+    if fallen(v.uv) { discard; }
     if textureSample(albedo_tex, tex_sampler, v.uv).a * mat.base.a < mat.emissive.w { discard; }
 }
 

@@ -51,6 +51,8 @@ pub struct Light {
     pub ground: Vec3,
     pub haze: f32,
     pub exposure: f32,
+    /// 0 to 1: how much snow lies on what faces the sky. Leaves are bare from the first of it.
+    pub snow: f32,
 }
 impl Light {
     /// Late October sun over the left shoulder of the opening camera.
@@ -62,6 +64,20 @@ impl Light {
             ground: Vec3::new(0.44, 0.32, 0.20) * 1.0,
             haze: 0.0042,
             exposure: 0.72,
+            snow: 0.0,
+        }
+    }
+
+    /// A low, pale sun over snow.
+    pub fn winter() -> Self {
+        Light {
+            sun: Vec3::new(-0.66, 0.34, 0.42).normalize(),
+            sun_color: Vec3::new(1.0, 0.80, 0.60) * 5.2,
+            sky: Vec3::new(0.42, 0.50, 0.64) * 1.15,
+            ground: Vec3::new(0.40, 0.40, 0.44),
+            haze: 0.009,
+            exposure: 0.72,
+            snow: 1.0,
         }
     }
 
@@ -463,7 +479,11 @@ impl Renderer {
                     Vec4::new(
                         x.metallic,
                         x.roughness,
-                        (x.surface == Surface::Water) as u32 as f32,
+                        match x.surface {
+                            Surface::Water => 1.0,
+                            _ if ["leaf", "leaves", "canopy"].iter().any(|n| x.name.contains(n)) => 2.0,
+                            _ => 0.0,
+                        },
                         cloth as u32 as f32,
                     ),
                 ];
@@ -608,7 +628,12 @@ impl Renderer {
             sun_color: light.sun_color.extend(light.exposure),
             sky_color: light.sky.extend(light.haze),
             ground_color: light.ground.extend(0.0),
-            shadow: Vec4::new(1.0 / q.shadow_size as f32, q.near_shadows, q.far_shadows, 0.0),
+            shadow: Vec4::new(
+                1.0 / q.shadow_size as f32,
+                q.near_shadows,
+                q.far_shadows,
+                light.snow,
+            ),
         };
         self.queue.write_buffer(&self.frame, 0, bytes_of(&data));
         for (m, (buffer, _)) in sun_view_proj.iter().zip(&self.sun_frames) {

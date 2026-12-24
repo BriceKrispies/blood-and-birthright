@@ -3,6 +3,15 @@ use bb_game::render::*;
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 
+/// `SEASON=winter` and `SEASON=indoors` change the light.
+fn light() -> Light {
+    match std::env::var("SEASON").as_deref() {
+        Ok("winter") => Light::winter(),
+        Ok("indoors") => Light::indoors(),
+        _ => Light::afternoon(),
+    }
+}
+
 pub fn renderer(size: (u32, u32)) -> Renderer {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     let adapter =
@@ -31,7 +40,7 @@ pub fn save(r: &mut Renderer, size: (u32, u32), camera: &Camera, seconds: f32, p
     r.render(
         &texture.create_view(&Default::default()),
         camera,
-        &Light::afternoon(),
+        &light(),
         seconds,
     );
     let stride = (size.0 * 4).next_multiple_of(256);

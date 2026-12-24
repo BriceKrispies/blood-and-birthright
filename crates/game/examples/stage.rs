@@ -2,7 +2,14 @@
 //! `stage ASSETS OUT WIDTHxHEIGHT SECONDS[,SECONDS...] [eyeX,Y,Z targetX,Y,Z fov]`: seconds count from taking the letter, and
 //! negative ones come before it. Without a camera the player's own is used.
 mod offscreen;
-use bb_game::{asset::Model, cast::*, render::*, scene::Scene, street::Walker, ui::screens::people};
+use bb_game::{
+    asset::Model,
+    cast::*,
+    render::*,
+    scene::{Scene, Season},
+    street::Walker,
+    ui::screens::people,
+};
 use bb_sim::{Action, World, ids::person::EDRIC};
 use glam::Vec3;
 
@@ -17,7 +24,14 @@ fn main() {
     let (w, h) = args[2].split_once('x').expect("WIDTHxHEIGHT");
     let size = (w.parse().unwrap(), h.parse().unwrap());
     let mut r = offscreen::renderer(size);
-    for (file, instances) in Scene::parse(&read("environment/crownmarket.json"))
+    // `SCENE=keep` shows another place.
+    let place = std::env::var("SCENE").unwrap_or("crownmarket".into());
+    let season = match std::env::var("SEASON").as_deref() {
+        Ok("winter") => Season::Winter,
+        Ok("later") => Season::Later,
+        _ => Season::Autumn,
+    };
+    for (file, instances) in Scene::parse(&read(&format!("environment/{place}.json")), season)
         .unwrap()
         .models
     {

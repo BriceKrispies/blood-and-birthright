@@ -46,7 +46,7 @@ here, with the reason). Record facts, never estimates of duration.
 | 4 | Toll investigation with four pieces of evidence | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; evidence objects not yet used in the world |
 | 4 | Routes: Beran, Maud, Agnes, losing or declining | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window |
 | 4 | Live council and vote, including absence | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; not staged in the chamber |
-| 4 | Winter as Warden and in opposition | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; no winter scenery |
+| 4 | Winter as Warden and in opposition | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; winter light and snow drawn in four places with `examples/stage.rs`, not yet seen in play |
 | 4 | Years between, Edric's death, play as Hugh | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; no model of Hugh, no changed town |
 | 4 | Three or more endings with causes from the run | in progress | headless tests in `crates/sim/tests`; six endings; ending book drawn and inspected |
 | 5 | Simulation, about 200 residents, economy | tested | headless tests in `crates/sim/tests`; economy balance untuned |

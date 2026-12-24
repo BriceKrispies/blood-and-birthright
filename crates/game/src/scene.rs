@@ -1,7 +1,10 @@
 //! Reads a place description made by the Blender scripts: what stands where, and where one can walk.
 use crate::render::Instance;
 use crate::street::{Block, Ground, Place};
-use bb_sim::{ItemId, Spot, ids::item};
+use bb_sim::{
+    ItemId, Spot, World,
+    ids::{item, person},
+};
 use glam::{Mat4, Vec3};
 use serde::Deserialize;
 use std::{collections::BTreeMap, f32::consts::PI};
@@ -68,6 +71,8 @@ pub struct Prop {
     #[serde(default)]
     pub rotation_y_deg: f32,
     pub file: String,
+    #[serde(default)]
+    pub when: Option<Season>,
 }
 impl Prop {
     /// The piece of evidence this object is.
@@ -168,8 +173,30 @@ struct Asset {
 fn one() -> [f32; 3] {
     [1.0; 3]
 }
+/// When a part of a place is there.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Season {
+    #[default]
+    Autumn,
+    Winter,
+    /// The years as Hugh.
+    Later,
+}
+impl Season {
+    pub fn of(w: &World) -> Season {
+        match w.now.date().month {
+            _ if w.player == person::HUGH_VALE => Season::Later,
+            12 | 1 | 2 => Season::Winter,
+            _ => Season::Autumn,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 struct Standing {
+    #[serde(default)]
+    when: Option<Season>,
     asset: String,
     position: [f32; 3],
     #[serde(default)]
@@ -179,6 +206,8 @@ struct Standing {
 }
 #[derive(Deserialize)]
 struct Solid {
+    #[serde(default)]
+    when: Option<Season>,
     center: [f32; 3],
     size: [f32; 3],
     #[serde(default)]
@@ -186,6 +215,8 @@ struct Solid {
 }
 #[derive(Deserialize)]
 struct Area {
+    #[serde(default)]
+    when: Option<Season>,
     min: [f32; 2],
     max: [f32; 2],
     y: f32,
@@ -201,8 +232,13 @@ pub struct Scene {
 }
 
 impl Scene {
-    pub fn parse(json: &[u8]) -> Result<Scene, String> {
-        let f: File = serde_json::from_slice(json).map_err(|e| e.to_string())?;
+    pub fn parse(json: &[u8], season: Season) -> Result<Scene, String> {
+        let mut f: File = serde_json::from_slice(json).map_err(|e| e.to_string())?;
+        let now = |when: Option<Season>| when.is_none_or(|w| w == season);
+        f.instances.retain(|x| now(x.when));
+        f.collision_boxes.retain(|x| now(x.when));
+        f.walkable_areas.retain(|x| now(x.when));
+        f.props.retain(|x| now(x.when));
         let mut models: BTreeMap<&str, Vec<Instance>> = BTreeMap::new();
         for i in &f.instances {
             let asset = f
@@ -278,26 +314,29 @@ mod tests {
         let make = |asset: &str| {
             format!(
                 r#"{{"assets":{{"pier":{{"file":"assets/environment/pier.glb"}}}},
-                "instances":[{{"asset":"{asset}","position":[1,0,2]}},{{"asset":"pier","position":[3,0,2],"rotation_y_deg":90}}],
+                "instances":[{{"asset":"{asset}","position":[1,0,2]}},{{"asset":"pier","position":[3,0,2],"rotation_y_deg":90}},
+                    {{"asset":"pier","position":[5,0,2],"when":"winter"}}],
                 "collision_boxes":[{{"center":[0,1,0],"size":[4,2,1],"yaw_deg":90}}],
                 "walkable_areas":[{{"min":[-1,-1],"max":[1,1],"y":0.5}}],
                 "spots":{{"Archive":{{"arrive":{{"position":[1,0,2],"yaw_deg":180}},"stand":[]}}}},"sky":"indoors"}}"#
             )
         };
-        let s = Scene::parse(make("pier").as_bytes()).unwrap();
+        let s = Scene::parse(make("pier").as_bytes(), Season::Autumn).unwrap();
         assert_eq!(
             (s.models.len(), s.models[0].0.as_str(), s.models[0].1.len()),
             (1, "environment/pier.glb", 2)
         );
         assert!((s.place.blocks[0].max - Vec3::new(0.5, 2.0, 2.0)).length() < 1e-4);
         assert_eq!(s.place.height(Vec3::new(0.0, 0.5, 0.0)), Some(0.5));
+        let winter = Scene::parse(make("pier").as_bytes(), Season::Winter).unwrap();
+        assert_eq!(winter.models[0].1.len(), 3);
         // Turned half round in the file is straight ahead, toward -Z, for the walker.
         assert!(
             s.layout.spots[&Spot::Archive].arrive.yaw.sin().abs() < 1e-5
                 && s.layout.spots[&Spot::Archive].arrive.yaw.cos() > 0.99
         );
         assert_eq!(s.sky, Sky::Indoors);
-        assert!(Scene::parse(make("tower").as_bytes()).is_err());
+        assert!(Scene::parse(make("tower").as_bytes(), Season::Autumn).is_err());
     }
 
     #[test]
