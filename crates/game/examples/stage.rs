@@ -4,7 +4,7 @@
 //! `SCENE=council SIT=8` shows the council in the hour of the vote with person 8 speaking (0: nobody).
 //! `TALK=8` stands the player before person 8, who speaks, and looks through the talk camera.
 //! `PUT=x,y,z,yaw` stands the one who speaks there (yaw in degrees, as the layout's posts), for a place at a time
-//! when they are not in it. `SPOT=Archive` stands the player where they arrive there, turned to a free look; `FROM=Lanes` by which way.
+//! when they are not in it. `ARRIVE=Archive` stands the player where they arrive at that spot, turned to a free look.
 mod offscreen;
 use bb_game::{
     asset::Model,
@@ -18,6 +18,28 @@ use bb_game::{
 use bb_sim::{Action, PersonId, Spot, World, ids::person::EDRIC};
 use glam::{Vec2, Vec3};
 use std::f32::consts::PI;
+
+const SPOTS: [Spot; 19] = [
+    Spot::Arcade,
+    Spot::Market,
+    Spot::Guildhall,
+    Spot::CouncilChamber,
+    Spot::Cathedral,
+    Spot::RiverStairs,
+    Spot::Lanes,
+    Spot::Mill,
+    Spot::Keep,
+    Spot::Archive,
+    Spot::Tollhouse,
+    Spot::FerryLanding,
+    Spot::Crossing,
+    Spot::Cottages,
+    Spot::GrainStores,
+    Spot::Farms,
+    Spot::Village,
+    Spot::TimberYard,
+    Spot::Chapel,
+];
 
 fn vector(s: &str) -> Vec<f32> {
     s.split(',').map(|v| v.parse().expect("a number")).collect()
@@ -63,18 +85,17 @@ fn main() {
         world.player_spot = *layout.spots.keys().next().expect("a spot");
     }
     let mut walker = Walker::opening();
-    // `SPOT=Mill` looks as the player does on arriving there, `FROM=Lanes` by the way from another place.
-    let named = |name: &str| -> Option<Spot> {
-        let v = std::env::var(name).ok()?;
-        Some(serde_json::from_str(&format!("\"{v}\"")).expect("the name of a spot"))
+    let named = |var: &str| -> Option<Spot> {
+        let name = std::env::var(var).ok()?;
+        let spot = SPOTS.into_iter().find(|s| format!("{s:?}") == name);
+        Some(spot.expect("a spot's name"))
     };
-    if let Some(spot) = named("SPOT") {
+    // `FROM=Farms` arrives by the way from there.
+    if let Some(spot) = named("ARRIVE") {
+        let post = layout.arrival(named("FROM"), spot).expect("an arrival");
         world.player_spot = spot;
-        let post = layout.arrival(named("FROM"), spot).expect("a spot of this place");
-        walker = Walker::arrived(post.at, post.yaw);
-        if let Some(yaw) = people::greeting(&world, &layout, post.at) {
-            walker = Walker::arrived(post.at, yaw);
-        }
+        let turned = people::greeting(&world, &layout, post.at);
+        walker = Walker::arrived(post.at, turned.unwrap_or(post.yaw));
         walker.settle(&place);
         walker.update(&place, Vec2::ZERO, false, 1.0 / 60.0);
     }
