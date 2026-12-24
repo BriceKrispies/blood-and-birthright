@@ -667,8 +667,7 @@ impl App {
         };
         let view = texture.texture.create_view(&Default::default());
         let mut light = match self.sky {
-            Sky::Open if self.season == Season::Winter => Light::winter(),
-            Sky::Open => Light::afternoon(),
+            Sky::Open => Light::outdoors(self.season, self.game.world.now.date().month as u32),
             Sky::Indoors => Light::indoors(),
         };
         light.exposure *= 1.0 - self.veil;

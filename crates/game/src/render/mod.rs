@@ -52,6 +52,7 @@ pub struct Light {
     pub haze: f32,
     pub exposure: f32,
     /// 0 to 1: how much snow lies on what faces the sky. Leaves are bare from the first of it.
+    /// -1 is the green half of the year.
     pub snow: f32,
 }
 impl Light {
@@ -65,6 +66,28 @@ impl Light {
             haze: 0.0042,
             exposure: 0.72,
             snow: 0.0,
+        }
+    }
+
+    /// A higher, whiter sun over green leaves.
+    pub fn spring() -> Self {
+        Light {
+            sun: Vec3::new(-0.58, 0.66, 0.42).normalize(),
+            sun_color: Vec3::new(1.0, 0.86, 0.66) * 7.4,
+            sky: Vec3::new(0.38, 0.48, 0.64) * 1.25,
+            ground: Vec3::new(0.36, 0.36, 0.22),
+            haze: 0.0036,
+            snow: -1.0,
+            ..Light::afternoon()
+        }
+    }
+
+    /// Out of doors in this place and month.
+    pub fn outdoors(season: crate::scene::Season, month: u32) -> Self {
+        match month {
+            _ if season == crate::scene::Season::Winter => Light::winter(),
+            3..=8 => Light::spring(),
+            _ => Light::afternoon(),
         }
     }
 

@@ -619,7 +619,12 @@ pub fn tap(w: &World, action: &Action, then: Vec<Tap>) -> Tap {
             lines.push("This binds the house. It is the last thing you will decide.".into());
             "Set your seal to it?"
         }
-        Action::AdvanceTo { .. } => {
+        Action::AdvanceTo { to } => {
+            lines.push(format!(
+                "It will be {}, {}.",
+                milestone_name(*to),
+                to.time().date()
+            ));
             lines.extend(pending(w));
             "Let the time pass?"
         }
