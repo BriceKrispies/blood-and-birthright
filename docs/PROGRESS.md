@@ -9,14 +9,14 @@ here, with the reason). Record facts, never estimates of duration.
 - **State:** the whole campaign is in the game and online at https://bricekrispies.github.io/blood-and-birthright/.
   A push to `main` publishes it. `main` holds builds that were tested, played in a window and opened in a browser;
   work goes on in the working branch.
-- **Whole playthroughs:** the bot, seeing only the screen and using real keys and mouse, has finished two: the lost vote
-  to The Long Opposition, and the won vote (4 to 3, tolls reopened) to The Holt Charter, chronicle and credits. The
-  winning run was made at `7679456`; the builds after it have not been run through by the bot.
+- **Development has stopped** at the owner's word. What is left is in `docs/KNOWN_PROBLEMS.md`.
+- **Whole playthroughs:** the bot, seeing only the screen and using real keys and mouse, has finished three: the lost
+  vote to The Long Opposition, and the won vote to The Holt Charter twice, at `7679456` and `93a5094`. The last
+  interface changes came after these.
 - **Played by hand in a window, latest builds:** the letter, the council page, Rolf's offers breaking off a wait, Holt's
   claim, all of the seal and one ending, and arrivals at the cathedral, Vale Keep, Oakwood village and its chapel.
-- **Critics:** round two scored 4 to 6 of 10 (`docs/reviews/round-two.md`); its list has been worked through. Round
-  three, five fresh critics on `38a89b0`, is under way.
-- **Known failing tests:** none at the last full run on `38a89b0` (`bb-game` 77, every `bb-sim` suite).
+- **Critics:** round two 4 to 6 of 10. Round three: newcomer 6, interface 5; the other three were stopped unfinished.
+- **Known failing tests:** none at the last full run on `b0e1b81` (`bb-game` 80, every `bb-sim` suite).
 - **Launch command:** desktop `cargo run --release -p bb-game`; web `scripts/build-web.sh release`, then serve `dist/web`.
 - **Evidence:** window pictures, bot videos and saves, kept outside git.
 
@@ -25,10 +25,7 @@ machine, the way back after a lost graphics device, moving scenery as motion, th
 
 ## Next task
 
-1. Merge the findings of round three, check the serious ones, and hand them to fixers.
-2. Run the bot's winning route on the newest build, and write the one command with which the owner can watch it.
-3. Replay the vote on the phone, and every ending from its seal.
-4. Final packages from the final source and the clean-install check.
+None. To take it up again, begin with "Play" in `docs/KNOWN_PROBLEMS.md`, after a person has played it on a phone.
 
 ## Environment
 

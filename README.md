@@ -15,9 +15,9 @@ sideways. It runs on WebGPU, and on WebGL2 where WebGPU is missing.
 
 ## Status
 
-The whole campaign can be played, from the letter in October 1462 to the seal set by Edric's son in 1476. It is still
-being improved. It has not yet been measured on a real phone. [docs/PROGRESS.md](docs/PROGRESS.md) has the current
-state and the next task.
+The whole campaign can be played, from the letter in October 1462 to the seal set by Edric's son in 1476. Active
+development has stopped. It has not been measured on a real phone. [docs/KNOWN_PROBLEMS.md](docs/KNOWN_PROBLEMS.md)
+lists what is wrong or unchecked.
 
 To run it on a desktop: `cargo run --release -p bb-game`. To build the web version: `scripts/build-web.sh release`.
 
@@ -27,6 +27,7 @@ To run it on a desktop: `cargo run --release -p bb-game`. To build the web versi
 | --- | --- |
 | [Blood-and-Birthright.md](Blood-and-Birthright.md) | The production brief. Everything else follows it. |
 | [docs/KICKOFF.md](docs/KICKOFF.md) | The mandate for the implementation session |
+| [docs/KNOWN_PROBLEMS.md](docs/KNOWN_PROBLEMS.md) | What is wrong or was never checked |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | What is implemented, tested and unverified; blockers; next task |
 | [docs/REFERENCES.md](docs/REFERENCES.md) | Visual checklist taken from the six references |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Decisions made and the reasons |

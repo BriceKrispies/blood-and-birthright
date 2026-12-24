@@ -1,15 +1,16 @@
 # Critics, round three
 
-Five fresh critics play build 38a89b0. "Seen" is confirmed by a picture or by the code; "claimed" must be reproduced by
+Five fresh critics played build 38a89b0. The last three were stopped before they finished or gave a score, when the
+owner ended development; their notes are in `docs/KNOWN_PROBLEMS.md`. "Seen" is confirmed by a picture or by the code; "claimed" must be reproduced by
 the fixer first, who may reject it with evidence.
 
 | Critic | Round two | Round three |
 |---|---|---|
 | Newcomer, phone | 4 | 6 |
 | Interface | 6 | 5 |
-| Playability | 4 | still playing |
-| Story | 5 | still playing |
-| Art direction | 6 | still playing |
+| Playability | 4 | stopped, no score |
+| Story | 5 | stopped, no score |
+| Art direction | 6 | stopped, no score |
 
 ## Rejected
 
@@ -17,7 +18,9 @@ the fixer first, who may reject it with evidence.
   words misled, and have been changed: Rolf can still buy them.
 - "No, stay cancels the offer made to Maud." Nothing had been offered yet. The box must say so.
 
-## A. Interface (owner: interface)
+## A. Interface
+
+Done, except: 17 is unconfirmed in its cause, and 22 was rejected, because no text calls the funeral today's.
 
 The three that matter most come first.
 
