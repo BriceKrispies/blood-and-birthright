@@ -264,6 +264,8 @@ pub enum Screen {
     Errands,
     /// The dated entries behind the house's totals.
     Receipts,
+    /// The word had after a sitting.
+    Aftermath,
 }
 
 impl Screen {
@@ -529,6 +531,9 @@ struct Watch {
     influence: i32,
     age: f32,
     spot: Option<bb_sim::Spot>,
+    /// Results of the council the player has heard of, and whether one has yet to be talked over.
+    results: usize,
+    to_tell: bool,
 }
 
 /// How long the name of a spot just entered stays up, in seconds.
@@ -784,6 +789,12 @@ impl Ui {
             self.sel.vote_age = Some(0.0);
         }
         w.votes = votes;
+        let results = world
+            .known_to(world.player)
+            .filter(|e| matches!(e.kind, bb_sim::EventKind::CouncilResult { .. }))
+            .count();
+        w.to_tell |= !w.fresh && results > w.results;
+        w.results = results;
         if let Some(left) = w.spot.filter(|s| *s != world.player_spot) {
             self.sel.spot_age = Some(0.0);
             self.sel.came_from = Some(left);
@@ -883,6 +894,15 @@ impl Ui {
         {
             self.sel.page = 0;
             self.stack = vec![Screen::Hud, Screen::Sitting];
+        }
+        // Talked over once the player is back on the street: after the table, or after the rider.
+        if self.seen.to_tell && self.stack.len() == 1 && self.travelling.is_none() && world.session.is_none()
+        {
+            self.seen.to_tell = false;
+            if bb_sim::world::outlook::aftermath(world).is_some() {
+                self.stack.push(Screen::Aftermath);
+                self.fresh_screen();
+            }
         }
     }
 

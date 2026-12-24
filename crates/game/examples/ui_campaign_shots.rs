@@ -331,11 +331,20 @@ impl Shooter<'_> {
         self.linger();
         self.shot("22-sitting-result");
         self.press("rise");
+        self.shot("22a-after");
+        self.press("leave");
+        self.shot("22b-aim");
+        self.press("hud-journal");
+        self.shot("22c-journal");
+        self.press("journal-close");
         self.skip(Action::AdvanceTo {
             to: Milestone::Winter1462,
         });
         self.errand("affairs");
         self.shot("23-decision");
+        self.press("leave");
+        self.shot("23a-aim-winter");
+        self.errand("affairs");
         self.press("aff-time");
         self.shot("24-time");
         self.act_until_hugh();
@@ -345,7 +354,7 @@ impl Shooter<'_> {
         for (open, name) in [
             ("hud-dynasty", "26a-dynasty-hugh"),
             ("minimap", "26b-estates-hugh"),
-            ("vote-tracker", "26c-council-hugh"),
+            ("aim-tracker", "26c-aim-hugh"),
             ("hud-journal", "26d-journal-hugh"),
         ] {
             self.press(open);
