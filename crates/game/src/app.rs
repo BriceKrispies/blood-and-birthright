@@ -778,17 +778,7 @@ impl App {
             let table = chairs.iter().map(|p| p.at).sum::<Vec3>() / chairs.len().max(1) as f32;
             staging::shot(&marks, house, speaking, table, aspect)
         } else if let Stage::Table = scene_of {
-            let w = &self.game.walker;
-            let house = Mark {
-                who: self.game.world.player,
-                at: w.at,
-                yaw: w.yaw,
-                seated: false,
-                speaking: false,
-                voting: false,
-            };
-            let aspect = g.config.width as f32 / g.config.height.max(1) as f32;
-            staging::shot(&marks, house, None, dressing::TABLE, aspect)
+            dressing::over_the_table(g.config.width as f32 / g.config.height.max(1) as f32)
         } else if let Stage::AtTable(who) = scene_of
             && let Some(m) = marks.iter().find(|m| m.who == who)
         {

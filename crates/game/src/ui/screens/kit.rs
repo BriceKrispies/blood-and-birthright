@@ -560,20 +560,14 @@ pub fn text_styled(cx: &mut Cx<'_>, r: Rect, paras: &[(String, TextStyle)], colo
     if pages.len() > 1 {
         let y = r.max.y - theme::MIN_TARGET_DP;
         let w = 150.0_f32.min((r.w() - 70.0) * 0.5);
-        let back = Btn::tap(Tap::Leaf(page.saturating_sub(1)));
-        let back = if page == 0 {
-            back.disabled("This is the first page.")
-        } else {
-            back
-        };
-        cx.button("text-prev", Rect::new(r.min.x, y, w, 48.0), "Previous", back);
-        let next = Btn::tap(Tap::Leaf(page + 1));
-        let next = if page + 1 == pages.len() {
-            next.disabled("This is the last page.")
-        } else {
-            next
-        };
-        cx.button("text-next", Rect::new(r.max.x - w, y, w, 48.0), "Next", next);
+        if page > 0 {
+            let back = Btn::tap(Tap::Leaf(page - 1));
+            cx.button("text-prev", Rect::new(r.min.x, y, w, 48.0), "Previous", back);
+        }
+        if page + 1 < pages.len() {
+            let next = Btn::tap(Tap::Leaf(page + 1));
+            cx.button("text-next", Rect::new(r.max.x - w, y, w, 48.0), "Next", next);
+        }
         let count = format!("{} of {}", page + 1, pages.len());
         let cs = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Italic, color).align(Align::Center);
         cx.label(Rect::new(r.min.x + w, y, r.w() - 2.0 * w, 48.0), &count, cs);

@@ -116,17 +116,7 @@ fn picture(set: &Set<'_>, game: &mut Campaign, ui: &mut Ui, label: &str) {
         _ => {}
     }
     let camera: Camera = match stage {
-        Stage::Table => {
-            let house = Mark {
-                who: game.world.player,
-                at: game.walker.at,
-                yaw: game.walker.yaw,
-                seated: false,
-                speaking: false,
-                voting: false,
-            };
-            staging::shot(&marks, house, None, dressing::TABLE, aspect)
-        }
+        Stage::Table => dressing::over_the_table(aspect),
         Stage::Bridge(end) => dressing::camera(end, aspect),
         Stage::AtTable(who) => {
             let m = marks.iter().find(|m| m.who == who).expect("at the table");

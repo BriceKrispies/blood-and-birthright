@@ -9,8 +9,8 @@ use std::f32::consts::PI;
 
 /// The middle of the table at which the charter is sealed, in front of the booth.
 pub const TABLE: Vec3 = Vec3::new(0.2, 0.0, 2.6);
-/// Where Hugh sits down to it, facing the bridge.
-pub const HOUSE: (Vec3, f32) = (Vec3::new(0.2, 0.0, 3.9), 0.0);
+/// Where Hugh stands to it: at the near corner, turned to those across, so that the charter lies in view.
+pub const HOUSE: (Vec3, f32) = (Vec3::new(-1.25, 0.0, 3.55), -0.75);
 
 /// The places at the table, all facing Hugh across it: Holt, whoever brought the news, the witnesses behind them.
 fn table_place(n: usize) -> (Vec3, f32) {
@@ -33,6 +33,18 @@ pub fn across(at: Vec3, yaw: f32, aspect: f32) -> Camera {
     let face = at + Vec3::Y * 1.45;
     let eye = face + front * 4.1 + side * 0.5 + Vec3::Y * 1.15;
     crate::staging::aside(eye, face, crate::staging::FOV, aspect, 0.38)
+}
+
+/// The table with the charter on it, while the house weighs which seal to set.
+pub fn over_the_table(aspect: f32) -> Camera {
+    let eye = TABLE + Vec3::new(1.2, 2.65, 4.3);
+    crate::staging::aside(
+        eye,
+        TABLE + Vec3::new(-0.2, 1.0, 0.0),
+        crate::staging::FOV,
+        aspect,
+        0.1,
+    )
 }
 
 /// Where an ending is seen from and what it looks at, and where Hugh stands in it.

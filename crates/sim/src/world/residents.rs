@@ -839,7 +839,7 @@ impl World {
         if age < GROWN {
             let lines = [
                 "I counted nine herons. Nobody believes me.",
-                "I'm to carry this and not run.",
+                "I'm to go straight home. This is nearly straight.",
                 "Mam says bow to the blue coat. Is this it?",
                 "When I'm big I'll work the pole.",
             ];
