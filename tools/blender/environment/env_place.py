@@ -3,6 +3,7 @@ windows, roofs and ceilings, furniture, small buildings and ground.
 
 Coordinates are glTF metres. Yaw in the scene files: 0 faces +Z and turns counter-clockwise seen from above.
 """
+import contextlib
 import json
 import math
 import os
@@ -29,10 +30,14 @@ class Place:
         self.shared = []      # (asset name, position, yaw): tree_a and grove, already built
         self.boxes, self.areas = [], []
         self.spots, self.props, self.seats, self.exits = {}, [], [], []
+        self.when = None      # the dates that what is being built belongs to, or None for always
+        self.seasonal, self.seasonal_instances = {}, []
+        self.movers = []      # (name, builder, position, yaw, extra): parts the game may move
+        self.budget = 35000   # triangles that contact shading may add
 
     def mb(self, name):
         b = MB(f"{self.name}_{name}")
-        self.static.append(b)
+        (self.seasonal.setdefault(self.when, []) if self.when else self.static).append(b)
         return b
 
     def asset(self, name):
@@ -40,13 +45,29 @@ class Place:
         self.assets[b.name] = b
         return b
 
-    def put(self, mb_or_name, pos, deg=0.0):
+    @contextlib.contextmanager
+    def during(self, *seasons):
+        """What is built, placed or blocked inside belongs to these dates only."""
+        before, self.when = self.when, tuple(seasons)
+        try:
+            yield
+        finally:
+            self.when = before
+
+    def dated(self, entries, entry):
+        """Add a scene-file entry, once for each date it belongs to."""
+        entries.extend([dict(entry, when=w) for w in self.when] if self.when else [entry])
+
+    def put(self, mb_or_name, pos, deg=0.0, scale=1.0):
         name = mb_or_name if isinstance(mb_or_name, str) else mb_or_name.name
+        if self.when:
+            self.seasonal_instances.append((name, pos, deg, self.when, scale))
+            return
         (self.shared if name in ("tree_a", "grove") else self.instances).append((name, pos, deg))
 
     # ---- walking -------------------------------------------------------------------------------
     def obb(self, center, size):
-        self.boxes.append({"center": [round(v, 3) for v in center], "size": [round(v, 3) for v in size], "yaw_deg": 0.0})
+        self.dated(self.boxes, {"center": [round(v, 3) for v in center], "size": [round(v, 3) for v in size], "yaw_deg": 0.0})
 
     def block(self, x, z, sx, sz, y=0.0, h=3.0):
         self.obb((x, y + h / 2, z), (sx, h, sz))
@@ -72,8 +93,8 @@ class Place:
                 self.block(a[0] + dx * i / n, a[1] + dz * i / n, thick, thick, y, h)
 
     def walk(self, x0, x1, z0, z1, y=0.0, kind="floor"):
-        self.areas.append({"kind": kind, "min": [round(x0, 3), round(z0, 3)], "max": [round(x1, 3), round(z1, 3)],
-                           "y": round(y, 3)})
+        self.dated(self.areas, {"kind": kind, "min": [round(x0, 3), round(z0, 3)], "max": [round(x1, 3), round(z1, 3)],
+                                "y": round(y, 3)})
 
     # ---- people and things ---------------------------------------------------------------------
     def spot(self, name, arrive, stand):
@@ -88,6 +109,10 @@ class Place:
         """A way out on foot to the spot `to` in another scene."""
         self.exits.append({"to": to, "position": [round(v, 3) for v in pos], "radius": radius})
 
+    def moving(self, name, builder, pos, deg=0.0, **extra):
+        for w in self.when or (None,):
+            self.movers.append((name, builder, pos, deg, dict(extra, when=w) if w else extra))
+
     def prop(self, name, builder, pos, deg=0.0):
         self.props.append((name, builder, pos, deg))
 
@@ -96,18 +121,29 @@ class Place:
 
 def write(place):
     from build_all import share_out  # the same packing as the opening set
+    import env_seasons
+    import env_ao
     import env_props
+    placed = [(place.assets[n], pos, deg) for n, pos, deg in place.instances if n in place.assets]
+    near = lambda p: abs(p[0]) < 36.0 and -58.0 < p[2] < 40.0  # noqa: E731
+    env_ao.bake(place.static, placed=placed, near=near, budget=place.budget)
+    for n, asset in place.assets.items():
+        env_ao.roof_over(asset, [(pos, deg) for m, pos, deg in place.instances if m == n]
+                       + [(pos, deg) for m, pos, deg, _, _ in place.seasonal_instances if m == n], place.static)
     prefix = place.name
     for f in os.listdir(C.ASSET_DIR):
         if f.startswith(prefix + "_") and f.endswith(".glb"):
             os.remove(os.path.join(C.ASSET_DIR, f))
     triangles = share_out(place.static, prefix)
     static = sorted(triangles)
+    extra, dated = env_seasons.pack(place, place.static, placed, near)
+    triangles.update(extra)
     for name, b in place.assets.items():
         triangles[name] = b.export()
     inst = [{"asset": n, "position": [0.0, 0.0, 0.0], "rotation_y_deg": 0.0} for n in static]
     for n, pos, deg in place.instances + place.shared:
         inst.append({"asset": n, "position": [round(v, 3) for v in pos], "rotation_y_deg": round(deg, 2)})
+    inst += dated
     for n, _, _ in place.shared:
         if n not in triangles:
             triangles[n] = glb_triangles(os.path.join(C.ASSET_DIR, n + ".glb"))
@@ -117,10 +153,15 @@ def write(place):
         count[i["asset"]] = count.get(i["asset"], 0) + 1
     props = []
     for name, builder, pos, deg in place.props:
-        tris = env_props.export(name, builder)
+        model = env_props.build(name, builder)
+        env_ao.roof_over(model, [(pos, deg)], place.static)
+        tris = model.export()
         props.append({"name": name, "position": [round(v, 3) for v in pos], "rotation_y_deg": round(deg, 2),
                       "file": f"assets/environment/prop_{name}.glb", "triangles": tris})
     prop_bytes = sum(os.path.getsize(os.path.join(C.ASSET_DIR, f"prop_{p['name']}.glb")) for p in props)
+    import env_moving
+    moving = env_moving.write(prefix, place.movers)
+    most_triangles, most_bytes = env_seasons.heaviest(triangles, inst, props + moving)
     first = next(iter(place.spots.values()))["arrive"]
     doc = {
         "version": 1,
@@ -138,8 +179,8 @@ def write(place):
         "spots": place.spots,
         "exits": place.exits,
         "props": props,
-        "budget": {"instanced_triangles": sum(triangles[k] * count[k] for k in count) + sum(p["triangles"] for p in props),
-                   "limit_triangles": 300000, "total_bytes": sum(sizes.values()) + prop_bytes,
+        "moving": moving,
+        "budget": {"instanced_triangles": most_triangles, "limit_triangles": 300000, "total_bytes": most_bytes,
                    "limit_total_bytes": 8 * 1024 * 1024},
     }
     if place.seats:
@@ -489,13 +530,36 @@ def chandelier(mb, x, y, z, r=0.8, n=10, drop=1.4):
         beam(mb, "iron", (x + r * math.cos(a), y, z + r * math.sin(a)), (x, y + drop, z), 0.01)
 
 
+def tongue(mb, key, x, y, z, h, w, lean, phase):
+    """One round, twisting tongue of fire."""
+    seg = 6
+    rings = [(0.0, 0.55), (0.14, 1.0), (0.32, 0.82), (0.52, 0.55), (0.74, 0.30), (0.9, 0.13)]
+    verts, normals = [], []
+    for t, r in rings:
+        cx = x + lean * t * t + 0.35 * w * math.sin(t * 6.0 + phase)
+        cz = z + 0.2 * w * math.cos(t * 5.0 + phase)
+        for i in range(seg):
+            c, sn = math.cos(2 * math.pi * i / seg + t * 2.0), math.sin(2 * math.pi * i / seg + t * 2.0)
+            verts.append((cx + w * r * c, y + h * t, cz + w * r * sn * 0.6))
+            normals.append(norm((c, 0.3, sn)))
+    top = len(verts)
+    verts.append((x + lean + 0.35 * w * math.sin(6.0 + phase), y + h, z + 0.2 * w * math.cos(5.0 + phase)))
+    normals.append((0.0, 1.0, 0.0))
+    tris = []
+    for k in range(len(rings) - 1):
+        for i in range(seg):
+            p, q = k * seg + i, k * seg + (i + 1) % seg
+            tris += [(p, q + seg, q), (p, p + seg, q + seg)]
+    last = (len(rings) - 1) * seg
+    tris += [(last + i, top, last + (i + 1) % seg) for i in range(seg)]
+    mb.mesh(key, verts, tris, normals=normals, tint=(0.6, 0.6, 0.6))  # a fire gathers no snow
+
+
 def flames(mb, x, y, z, h, rng, w=0.08):
-    """One licking tongue of fire: an orange leaf with a bright heart."""
-    lean = rng.uniform(-0.06, 0.06)
-    for key, k, dz in (("ember", 1.0, 0.0), ("flame", 0.5, 0.012)):
-        mb.face(key, [(x - w * k, y, z + dz), (x + w * k, y, z + dz), (x + w * 0.9 * k + lean * k, y + h * 0.3 * k, z + dz),
-                      (x + lean * 0.2, y + h * 0.55 * k, z + dz), (x + lean * 1.6 * k, y + h * k, z + dz),
-                      (x - w * 0.5 * k + lean * k, y + h * 0.5 * k, z + dz), (x - w * k, y + h * 0.22 * k, z + dz)])
+    """An orange tongue of fire and a shorter bright one licking before it."""
+    lean, phase = rng.uniform(-0.07, 0.07), rng.uniform(0.0, 6.3)
+    tongue(mb, "ember", x, y, z, h, w * 0.8, lean, phase)
+    tongue(mb, "flame", x + w * 0.35, y, z + w * 0.7, h * 0.55, w * 0.5, -lean, phase + 2.0)
 
 
 def hearth(mb, x, y, z, yaw, w=2.2, h=1.5):

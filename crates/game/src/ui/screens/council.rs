@@ -112,7 +112,7 @@ fn header(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
     let [s, u, o, unknown] = tally(cx);
     let secured = match cx.world.warden {
         Some(w) => format!("{} is Warden", common::short_name(cx, w)),
-        None => format!("{s} of {VOTES_NEEDED} votes secured"),
+        None => format!("{s} pledged, {VOTES_NEEDED} needed"),
     };
     let sh = sub.size * 1.3;
     let line = if heir(cx) {
@@ -162,10 +162,24 @@ fn seats_round_table(cx: &mut Cx<'_>, r: Rect) {
     let rx = (ry * 1.35).min(r.w() * 0.5 - pr - 60.0);
     let tr = (ry - pr - name_h - 4.0).min(rx - pr - 26.0).max(30.0);
     ornament::council_table(cx.list, c + Vec2::new(0.0, name_h * 0.4), tr);
-    for (i, who) in people.iter().enumerate() {
-        let a = -std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::TAU / n as f32;
-        let p = c + Vec2::new(a.cos() * rx, a.sin() * ry);
-        seat(cx, *who, p, pr, 180.0, false);
+    let at: Vec<Vec2> = (0..n)
+        .map(|i| {
+            let a = -std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::TAU / n as f32;
+            c + Vec2::new(a.cos() * rx, a.sin() * ry)
+        })
+        .collect();
+    // No seat is so wide that it takes a neighbour's taps.
+    let tall = pr * 2.0 + name_h + 6.0;
+    let mut wide: f32 = 180.0;
+    for (i, a) in at.iter().enumerate() {
+        for b in &at[i + 1..] {
+            if (a.y - b.y).abs() < tall {
+                wide = wide.min((a.x - b.x).abs() - 2.0);
+            }
+        }
+    }
+    for (who, p) in people.iter().zip(at) {
+        seat(cx, *who, p, pr, wide, false);
     }
 }
 

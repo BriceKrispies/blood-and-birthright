@@ -120,10 +120,10 @@ pub fn evidence_text(object: ItemId) -> Option<&'static str> {
             "Notched sticks and a chalked slate from the timber yard. Flood year: three piers, stone cut, carted on the yard's own wagons and set. Paid in three sums by a man who showed a little heron seal and asked for no talk. Beneath, in the mason's square letters: no other carrier. No fourth load."
         }
         item::SEALED_ORDER => {
-            "Your father's hand, under his privy seal of a small heron. 'Let three parts in ten of the bridge money be held back and spent on the piers until the flood is paid for. The council is not to be troubled with it. Holt will keep the count.' Three parts. He writes nothing of a fourth."
+            "Your father's hand, under his privy seal of a small heron. “Let three parts in ten of the bridge money be held back and spent on the piers until the flood is paid for. The council is not to be troubled with it. Holt will keep the count.” Three parts. He writes nothing of a fourth."
         }
         item::GUILD_REGISTER => {
-            "The guild's register of firms. 'Holt & Sons, carriers. Master: Piers Holt, nephew to the Lord Treasurer. Entered in the spring of the flood.' In the margin, a clerk's note: cart licence never taken up. The firm owns no wagon it may lawfully drive."
+            "The guild's register of firms. “Holt & Sons, carriers. Master: Piers Holt, nephew to the Lord Treasurer. Entered in the spring of the flood.” In the margin, a clerk's note: cart licence never taken up. The firm owns no wagon it may lawfully drive."
         }
         _ => return None,
     })
@@ -156,7 +156,7 @@ pub fn link_for(a: ItemId, b: ItemId) -> Option<Link> {
 /// What setting the two side by side shows, in the player's words.
 pub fn link_text(link: Link) -> &'static str {
     match link {
-        Link::BeranDiverted => "the 'H. & S.' who had one in ten are Beran's own nephew",
+        Link::BeranDiverted => "the ‘H. & S.’ who had one in ten are Beran's own nephew",
         Link::AldrenAuthorised => "Father ordered three parts held back, and they went into the piers",
         Link::WorkNeverDone => {
             "the yard carted all its own stone, and Holt had no wagon: that carriage never happened"

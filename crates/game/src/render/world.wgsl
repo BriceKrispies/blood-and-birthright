@@ -190,7 +190,11 @@ fn water(world: vec3f) -> vec3f {
     if fallen(v.uv) { discard; }
     if mat.params.z > 0.5 && mat.params.z < 1.5 { return vec4f(finish(haze(water(v.world), v.world)), 1.0); }
 
-    var albedo = texel.rgb * mat.base.rgb * v.color.rgb;
+    // Shade painted into the set is sky that does not reach a corner. The sun, with shadows of its own, still does.
+    // People carry their colours whole.
+    let painted = max(max(v.color.r, v.color.g), max(v.color.b, 0.01));
+    let shade = mix(1.0, painted, v.color.a);
+    var albedo = texel.rgb * mat.base.rgb * v.color.rgb / shade;
     let view = normalize(frame.eye.xyz - v.world);
     // Hair and leaves carry the normals of the mass they belong to, so the side of the strip does not matter.
     var gn = normalize(v.normal);
@@ -200,8 +204,13 @@ fn water(world: vec3f) -> vec3f {
     // Snow lies on what faces the sky. The painted shade under roofs keeps it out of rooms.
     let open_sky = smoothstep(0.62, 0.85, dot(v.color.rgb, vec3f(0.333)));
     let ragged = noise(v.world.xz * 1.7 + v.world.y) * 0.25;
-    let snow = frame.shadow.w * v.color.a * open_sky * smoothstep(0.45 + ragged, 0.72 + ragged, n.y);
+    let snow = max(frame.shadow.w, 0.0) * v.color.a * open_sky * smoothstep(0.45 + ragged, 0.72 + ragged, n.y);
     if mat.params.z > 1.5 && frame.shadow.w > 0.0 { albedo = vec3f(0.10, 0.075, 0.06); }
+    // The leaves are painted for October. From March to August the same leaf is green, the bright ones youngest.
+    if mat.params.z > 1.5 && frame.shadow.w < 0.0 {
+        let young = clamp(dot(albedo, vec3f(0.45, 0.45, 0.10)) * 2.2, 0.0, 1.0);
+        albedo = mix(vec3f(0.018, 0.045, 0.010), vec3f(0.17, 0.26, 0.045), young);
+    }
     albedo = mix(albedo, vec3f(0.80, 0.84, 0.90), snow);
     let l = frame.sun_dir.xyz;
     let h = normalize(view + l);
@@ -216,10 +225,11 @@ fn water(world: vec3f) -> vec3f {
     let d = a2 / (3.14159 * den * den);
     let k = (rough + 1.0) * (rough + 1.0) / 8.0;
     let g = 1.0 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k) * 4.0);
-    let f = f0 + (1.0 - f0) * pow(1.0 - max(dot(h, view), 0.0), 5.0);
+    // Hair and leaves are loose: no hard shine off their edges.
+    let f = f0 + (1.0 - f0) * pow(1.0 - max(dot(h, view), 0.0), 5.0) * select(1.0, 0.1, cutout);
     var lit = 0.0;
     if nl > 0.0 { lit = nl * sunlight(v.world, gn); }
-    var color = (albedo * (1.0 - metal) / 3.14159 + f * d * g) * frame.sun_color.rgb * lit;
+    var color = (albedo * (1.0 - metal) / 3.14159 + f * d * g) * frame.sun_color.rgb * lit * mix(1.0, shade, 0.25);
 
     // Sky from above, warm stone bounce from below and from the sunny side.
     let sky_part = 0.5 + 0.5 * n.y;
@@ -234,7 +244,7 @@ fn water(world: vec3f) -> vec3f {
     color += albedo * (1.0 - metal * 0.6) * fill + f0 * fill * pow(max(dot(n, normalize(view + fill_l)), 0.0), 24.0) * (1.0 - rough) * 4.0;
     let grazing = pow(1.0 - nv, 5.0) * select(1.0, 0.15, cutout);
     let mirror = mix(ambient, sky(reflect(-view, n)), 1.0 - rough);
-    color += (albedo * (1.0 - metal) * ambient + (f0 + (max(vec3f(1.0 - rough), f0) - f0) * grazing) * mirror) * orm.r;
+    color += (albedo * (1.0 - metal) * ambient + (f0 + (max(vec3f(1.0 - rough), f0) - f0) * grazing) * mirror) * orm.r * mix(0.12, 1.0, shade);
     // Wool and velvet catch light at their edges.
     color += mat.params.w * albedo * pow(1.0 - nv, 3.0) * (ambient * 1.5 + frame.sun_color.rgb * lit * 0.35);
     color += mat.emissive.rgb;

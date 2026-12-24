@@ -6,6 +6,7 @@ use super::super::text::{Align, Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx, Icon};
 use super::super::{Edit, Layout, Screen, StartKind, Tap, UiCommand};
+use super::kit;
 use crate::store::SlotState;
 use glam::Vec2;
 
@@ -197,11 +198,11 @@ pub fn pause(cx: &mut Cx<'_>) {
 }
 
 fn sheet(cx: &mut Cx<'_>, phone: bool) -> Rect {
-    let full = Rect::new(0.0, 0.0, cx.size.x, cx.size.y);
+    let area = kit::safe(cx);
     let r = if phone {
-        full.inset(8.0)
+        area.inset(4.0)
     } else {
-        full.centered(full.w().min(1060.0), full.h().min(580.0))
+        area.centered(area.w().min(1060.0), area.h().min(580.0))
     };
     cx.panel(r);
     r
@@ -222,10 +223,15 @@ pub fn settings(cx: &mut Cx<'_>) {
         26.0,
         Face::Bold,
     );
-    let inner = sheet_r.inset(if phone { 12.0 } else { 32.0 });
+    let inner = sheet_r.inset(if phone { 7.0 } else { 32.0 });
     let col_w = (inner.w() - 20.0) * 0.5;
     let rh = if phone { 48.0 } else { 58.0 };
-    let gap = if phone { 2.0 } else { 4.0 };
+    // A notched phone has no room to spare between six rows.
+    let gap = if phone {
+        ((inner.h() - 52.0 - 6.0 * rh) / 5.0).clamp(0.0, 2.0)
+    } else {
+        4.0
+    };
     let top = inner.min.y + 52.0;
     let rows_l: Vec<(&str, Row)> = vec![
         (

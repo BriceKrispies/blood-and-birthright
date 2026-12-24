@@ -20,26 +20,32 @@
  "assets": {
   "grove": {
    "file": "assets/environment/grove.glb",
-   "triangles": 108,
-   "bytes": 97808,
+   "triangles": 144,
+   "bytes": 96732,
    "instances": 300
   },
   "oakwood_1": {
    "file": "assets/environment/oakwood_1.glb",
-   "triangles": 28130,
-   "bytes": 2230704,
+   "triangles": 62650,
+   "bytes": 3304172,
    "instances": 1
   },
   "oakwood_great_oak": {
    "file": "assets/environment/oakwood_great_oak.glb",
-   "triangles": 1742,
-   "bytes": 222716,
+   "triangles": 2632,
+   "bytes": 219372,
+   "instances": 1
+  },
+  "oakwood_winter_1": {
+   "file": "assets/environment/oakwood_winter_1.glb",
+   "triangles": 7044,
+   "bytes": 400800,
    "instances": 1
   },
   "tree_a": {
    "file": "assets/environment/tree_a.glb",
-   "triangles": 696,
-   "bytes": 141392,
+   "triangles": 884,
+   "bytes": 133648,
    "instances": 46
   }
  },
@@ -3175,6 +3181,16 @@
     33.704
    ],
    "rotation_y_deg": 252.86
+  },
+  {
+   "asset": "oakwood_winter_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "winter"
   }
  ],
  "collision_boxes": [
@@ -4857,6 +4873,174 @@
   },
   {
    "center": [
+    -7.6,
+    0.5,
+    -1.2
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -7.6,
+    0.5,
+    -1.2
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -7.6,
+    0.5,
+    -1.2
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    17.6,
+    0.5,
+    3.0
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    17.6,
+    0.5,
+    3.0
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    17.6,
+    0.5,
+    3.0
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    3.6,
+    0.5,
+    -15.8
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    3.6,
+    0.5,
+    -15.8
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    3.6,
+    0.5,
+    -15.8
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -10.4,
+    0.4,
+    -8.8
+   ],
+   "size": [
+    0.65,
+    0.8,
+    2.0
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -10.2,
+    0.4,
+    9.4
+   ],
+   "size": [
+    1.295,
+    0.8,
+    2.102
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    7.6,
+    0.4,
+    15.4
+   ],
+   "size": [
+    1.655,
+    0.8,
+    1.797
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
     2.2,
     1.0,
     14.0
@@ -5843,10 +6027,46 @@
    "triangles": 248
   }
  ],
+ "moving": [
+  {
+   "name": "chapel_door_west",
+   "file": "assets/environment/mv_oakwood_chapel_door_west.glb",
+   "position": [
+    -0.9,
+    0.02,
+    -19.3
+   ],
+   "rotation_y_deg": 142.0,
+   "triangles": 128,
+   "closed_rotation_y_deg": 0.0,
+   "axis": [
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "name": "chapel_door_east",
+   "file": "assets/environment/mv_oakwood_chapel_door_east.glb",
+   "position": [
+    0.9,
+    0.02,
+    -19.3
+   ],
+   "rotation_y_deg": 38.0,
+   "triangles": 128,
+   "closed_rotation_y_deg": 180.0,
+   "axis": [
+    0,
+    1,
+    0
+   ]
+  }
+ ],
  "budget": {
-  "instanced_triangles": 94536,
+  "instanced_triangles": 156694,
   "limit_triangles": 300000,
-  "total_bytes": 2736876,
+  "total_bytes": 4276476,
   "limit_total_bytes": 8388608
  }
 }

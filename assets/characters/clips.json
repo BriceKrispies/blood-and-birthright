@@ -1,4 +1,88 @@
 {
+ "agnes": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "sit_raise_hand": {
+   "duration": 3.0,
+   "loop": false
+  },
+  "sit_talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1,
+   "loop": true,
+   "speed": 1.0364,
+   "stride": 1.14
+  }
+ },
+ "beran": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "sit_raise_hand": {
+   "duration": 3.0,
+   "loop": false
+  },
+  "sit_talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1,
+   "loop": true,
+   "speed": 1.0364,
+   "stride": 1.14
+  }
+ },
+ "clerk": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "sit_raise_hand": {
+   "duration": 3.0,
+   "loop": false
+  },
+  "sit_talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1,
+   "loop": true,
+   "speed": 1.0364,
+   "stride": 1.14
+  }
+ },
  "edric": {
   "edric_take": {
    "duration": 4.0,
@@ -13,6 +97,108 @@
    "loop": true,
    "speed": 3.2727,
    "stride": 2.4
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "sit_raise_hand": {
+   "duration": 3.0,
+   "loop": false
+  },
+  "sit_talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "edric_old": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "run": {
+   "duration": 0.7333,
+   "loop": true,
+   "speed": 3.2727,
+   "stride": 2.4
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "sit_raise_hand": {
+   "duration": 3.0,
+   "loop": false
+  },
+  "sit_talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "elinor": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "sit_raise_hand": {
+   "duration": 3.0,
+   "loop": false
+  },
+  "sit_talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1,
+   "loop": true,
+   "speed": 1.0364,
+   "stride": 1.14
+  }
+ },
+ "ferryman": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "sit_raise_hand": {
+   "duration": 3.0,
+   "loop": false
+  },
+  "sit_talk": {
+   "duration": 4.0,
+   "loop": true
   },
   "talk": {
    "duration": 4.0,
@@ -30,6 +216,10 @@
    "duration": 4.0,
    "loop": true
   },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
   "walk": {
    "duration": 1.1333,
    "loop": true,
@@ -39,6 +229,10 @@
  },
  "guard_lod1": {
   "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
    "duration": 4.0,
    "loop": true
   },
@@ -89,6 +283,264 @@
    "stride": 1.34
   }
  },
+ "hugh": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "run": {
+   "duration": 0.7333,
+   "loop": true,
+   "speed": 3.2727,
+   "stride": 2.4
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "sit_raise_hand": {
+   "duration": 3.0,
+   "loop": false
+  },
+  "sit_talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "hugh_child": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "sit_raise_hand": {
+   "duration": 3.0,
+   "loop": false
+  },
+  "sit_talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "mason": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "sit_raise_hand": {
+   "duration": 3.0,
+   "loop": false
+  },
+  "sit_talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "maud": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "sit_raise_hand": {
+   "duration": 3.0,
+   "loop": false
+  },
+  "sit_talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1,
+   "loop": true,
+   "speed": 1.0364,
+   "stride": 1.14
+  }
+ },
+ "miller": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "sit_raise_hand": {
+   "duration": 3.0,
+   "loop": false
+  },
+  "sit_talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "oren": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "sit_raise_hand": {
+   "duration": 3.0,
+   "loop": false
+  },
+  "sit_talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1,
+   "loop": true,
+   "speed": 1.0364,
+   "stride": 1.14
+  }
+ },
+ "piers": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "sit_raise_hand": {
+   "duration": 3.0,
+   "loop": false
+  },
+  "sit_talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "rolf": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "sit_raise_hand": {
+   "duration": 3.0,
+   "loop": false
+  },
+  "sit_talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
+ "sir_hugh": {
+  "idle": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "sit_raise_hand": {
+   "duration": 3.0,
+   "loop": false
+  },
+  "sit_talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
+  "walk": {
+   "duration": 1.1333,
+   "loop": true,
+   "speed": 1.1824,
+   "stride": 1.34
+  }
+ },
  "townsman_labourer": {
   "idle": {
    "duration": 4.0,
@@ -96,6 +548,14 @@
   },
   "look_about": {
    "duration": 6.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
    "loop": true
   },
   "walk": {
@@ -114,6 +574,14 @@
    "duration": 6.0,
    "loop": true
   },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
   "walk": {
    "duration": 1.1333,
    "loop": true,
@@ -130,11 +598,19 @@
    "duration": 6.0,
    "loop": true
   },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
   "walk": {
-   "duration": 1.1333,
+   "duration": 1.1,
    "loop": true,
-   "speed": 1.1824,
-   "stride": 1.34
+   "speed": 1.0364,
+   "stride": 1.14
   }
  },
  "townsman_merchant_lod1": {
@@ -146,11 +622,19 @@
    "duration": 6.0,
    "loop": true
   },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
   "walk": {
-   "duration": 1.1333,
+   "duration": 1.1,
    "loop": true,
-   "speed": 1.1824,
-   "stride": 1.34
+   "speed": 1.0364,
+   "stride": 1.14
   }
  },
  "townswoman_matron": {
@@ -160,6 +644,14 @@
   },
   "look_about": {
    "duration": 6.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
    "loop": true
   },
   "walk": {
@@ -178,6 +670,14 @@
    "duration": 6.0,
    "loop": true
   },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
   "walk": {
    "duration": 1.1,
    "loop": true,
@@ -194,6 +694,14 @@
    "duration": 6.0,
    "loop": true
   },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
+   "loop": true
+  },
   "walk": {
    "duration": 1.1,
    "loop": true,
@@ -208,6 +716,14 @@
   },
   "look_about": {
    "duration": 6.0,
+   "loop": true
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "talk": {
+   "duration": 4.0,
    "loop": true
   },
   "walk": {
@@ -227,6 +743,18 @@
    "loop": true,
    "speed": 2.5909,
    "stride": 1.9
+  },
+  "sit_idle": {
+   "duration": 5.0,
+   "loop": true
+  },
+  "sit_raise_hand": {
+   "duration": 3.0,
+   "loop": false
+  },
+  "sit_talk": {
+   "duration": 4.0,
+   "loop": true
   },
   "talk": {
    "duration": 4.0,

@@ -1,6 +1,6 @@
 //! News as a person would tell it: one plain sentence to the player for each change worth knowing.
 use bb_sim::ids::item;
-use bb_sim::world::journal::item_name;
+use bb_sim::world::journal::{item_from, item_name};
 use bb_sim::{Event, EventKind, ItemId, World};
 
 fn thing(object: ItemId) -> &'static str {
@@ -37,7 +37,7 @@ pub fn news_line(w: &World, e: &Event) -> Option<String> {
             } else {
                 String::new()
             };
-            format!("{} let you have {}{price}.", name(*from), item_name(*item))
+            format!("{} gave you {}{price}.", name(*from), item_from(w, *item, *from))
         }
         Concealed { item, by } if *by == me => format!("You put {} away for good.", item_name(*item)),
         Promised { maker, to, .. } if *maker == me => {

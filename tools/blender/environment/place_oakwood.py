@@ -7,7 +7,9 @@ from env_common import MB, add, sub, mul, norm
 import env_city as C
 import env_country as R
 import env_nature as N
+import env_moving
 import env_place as E
+import env_winter as W
 import env_props as PR
 
 SKY = "open"
@@ -29,17 +31,18 @@ def great_oak(P):
         tip = (r * math.cos(a), rng.uniform(5.2, 7.2), r * math.sin(a))
         mid = (tip[0] * 0.45, 4.3 + rng.uniform(-0.2, 0.5), tip[2] * 0.45)
         for p, q, s in (((0, 3.1, 0), mid, 0.2), (mid, tip, 0.11)):
-            mb.sweep("bark", [p, q], [(-s, -s), (s, -s), (s, s), (-s, s)], (0, 0, 1))
+            ring = [(1.3 * s * math.cos(2 * math.pi * k / 9), 1.3 * s * math.sin(2 * math.pi * k / 9)) for k in range(9)]
+            mb.sweep("bark", [p, q], ring, (0, 0, 1), smooth=True)
         crowns.append((tip, rng.uniform(2.0, 2.5)))
     crowns += [((0, 8.0, 0), 2.8), ((1.4, 7.4, -1.2), 2.2), ((-1.6, 7.0, 1.0), 2.2)]
     for centre, r in crowns:
-        for _ in range(74):
+        for _ in range(55):
             v, a, rr = rng.uniform(-0.8, 1), rng.uniform(0, 2 * math.pi), rng.random() ** 0.35
             flat = math.sqrt(1 - v * v)
             d = (flat * math.cos(a), v, flat * math.sin(a))
             p = add(centre, (d[0] * r * rr, d[1] * r * 0.7 * rr, d[2] * r * rr))
             k = 0.6 + 0.4 * (0.5 + 0.5 * v) * rr + rng.uniform(-0.07, 0.07)
-            N.clump(mb, p, 0.62 * rng.uniform(0.75, 1.2), norm(d), (k, k * 0.96, k * 0.8), rng)
+            N.clump(mb, p, 0.66 * rng.uniform(0.75, 1.2), norm(d), (k, k * 0.96, k * 0.8), rng)
     return mb
 
 
@@ -67,8 +70,9 @@ def chapel(P, mb):
             if x > 0 or z < z1 - 4.0:
                 mb.box("stone", (x, 1.4, z), 0.45, 2.8, 0.6, bevel=0.05)
                 mb.box("trim", (x, 2.88, z), 0.55, 0.2, 0.7, bevel=0.05)
-    for sg in (-1, 1):  # the doors stand open, folded back inside
-        E.plank_door(mb, sg * 1.45, 0.02, z1 - 0.72, 0.9, 2.7, yaw=math.radians(sg * 68), key="planks")
+    for sg, name in ((-1, "west"), (1, "east")):  # the doors stand open, folded back inside
+        P.moving(f"chapel_door_{name}", env_moving.door(0.9, 2.18, 0.9, "planks"), (sg * 0.9, 0.02, z1 - 0.3),
+                 90.0 - sg * 52.0, closed_rotation_y_deg=90.0 + sg * 90.0, axis=[0, 1, 0])
     mb.box("stone", (0, 0.03, z1 + 0.55), 2.4, 0.06, 0.6, bevel=0.02)
     # altar, cross and candles
     mb.box("stone", (0, 0.55, -29.9), 2.0, 1.1, 0.8, bevel=0.04)
@@ -123,6 +127,7 @@ def timber_yard(P, mb):
     rng = random.Random(31)
     # the saw pit: a trunk on trestles over the trench, the long saw standing in its cut
     E.floor(mb, "dirt", 8.5, 25.0, -9.5, 9.5, 0.006, 3.0)
+    R.verge_round(mb, 8.5, 25.0, -9.5, 9.5, 0.006, 1.1)
     mb.box("paint", (14.5, 0.012, -3.5), 3.6, 0.006, 1.0, tint=(0.07, 0.05, 0.03))
     for z in (-4.12, -2.88):
         mb.box("oak", (14.5, 0.09, z), 4.0, 0.18, 0.22, bevel=0.03)
@@ -130,7 +135,7 @@ def timber_yard(P, mb):
         mb.box("oak", (x, 0.86, -3.5), 0.22, 0.14, 1.7, bevel=0.03)
         for sg in (-1, 1):
             E.beam(mb, "oak", (x, 0.82, -3.5 + sg * 0.62), (x, 0.0, -3.5 + sg * 0.85), 0.07)
-    R.log(mb, (11.6, 1.27, -3.5), (17.4, 1.27, -3.5), 0.34, 12)
+    R.log(mb, (11.6, 1.27, -3.5), (17.4, 1.27, -3.5), 0.34, 16)
     mb.box("iron", (15.4, 1.3, -3.5), 0.14, 1.5, 0.012)
     for y, w in ((2.08, 0.5), (0.52, 0.34)):
         E.beam(mb, "oak", (15.4 - w / 2, y, -3.5), (15.4 + w / 2, y, -3.5), 0.022, caps=True)
@@ -166,7 +171,7 @@ def timber_yard(P, mb):
             for i in range(n):
                 z = z0 + 0.73 * i + 0.365 * row
                 R.log(mb, (17.5 + rng.uniform(-0.3, 0.3), r + 0.63 * row, z),
-                      (23.0 + rng.uniform(-0.3, 0.3), r + 0.63 * row, z), r, 10)
+                      (23.0 + rng.uniform(-0.3, 0.3), r + 0.63 * row, z), r, 14)
         for x in (18.3, 22.2):
             for z in (z0 - 0.45, z0 + 2.65):
                 mb.box("oak", (x, 0.18, z), 0.2, 0.36, 0.2, bevel=0.05)
@@ -179,7 +184,7 @@ def timber_yard(P, mb):
     E.beam(mb, "bark", apex, (11.0, 1.9, 4.5), 0.018)
     for sg in (-1, 1):
         E.beam(mb, "bark", (11.0, 1.9, 4.5), (11.0 + sg * 0.9, 1.0, 4.5), 0.014)
-    R.log(mb, (9.6, 0.75, 4.5), (12.4, 0.75, 4.5), 0.27, 10)
+    R.log(mb, (9.6, 0.75, 4.5), (12.4, 0.75, 4.5), 0.27, 14)
     P.block(11.0, 4.5, 2.9, 0.6, 0.0, 1.3)
     # the mason's corner: dressed blocks, his bench, mallet, and the tally of loads
     bx, bz = 10.2, -7.0
@@ -192,7 +197,7 @@ def timber_yard(P, mb):
     mb.lathe("oak", (bx - 0.57, 0.86, bz - 0.17), [(0.0, 0.0), (0.08, 0.02), (0.085, 0.12), (0.0, 0.14)], seg=10)
     P.block(bx, bz, 1.55, 0.75, 0.0, 0.9)
     P.prop("mason_tally", PR.mason_tally, (bx, 0.862, bz + 0.2), 14.0)
-    E.cart(mb, 10.0, 0.0, 7.6, math.radians(100), "empty")
+    W.cart(P, mb, 10.0, 0.0, 7.6, math.radians(100), "empty", 3)
     P.block(10.0, 7.6, 3.0, 1.6, 0.0, 1.2)
 
 
@@ -223,7 +228,7 @@ def village(P, mb):
     for x, z in ((-10.6, -1.2), (-10.4, 9.6)):
         for i in range(6):
             R.log(mb, (x - 0.5, 0.13 + 0.22 * (i // 3), z + 0.26 * (i % 3)),
-                  (x + 0.5, 0.13 + 0.22 * (i // 3), z + 0.26 * (i % 3)), 0.12, 7)
+                  (x + 0.5, 0.13 + 0.22 * (i // 3), z + 0.26 * (i % 3)), 0.12, 10)
         P.block(x, z + 0.26, 1.1, 0.85, 0.0, 0.7)
     E.lantern(mb, 1.75, 3.0, -18.55)
 
@@ -263,13 +268,26 @@ def wood(P, mb):
             n += 1
 
 
+def winter(P):
+    with P.during("winter"):
+        mb = P.mb("winter_things")
+        for i, (x, z) in enumerate(((-7.6, -1.2), (17.6, 3.0), (3.6, -15.8))):
+            W.brazier(P, mb, x, z, 0.0, i)
+        W.woodpile(P, mb, -10.4, -8.8, 90.0, 0.0, 1.8)
+        W.woodpile(P, mb, -10.2, 9.4, 70.0, 0.0, 1.8)
+        W.woodpile(P, mb, 7.6, 15.4, 50.0, 0.0, 1.6)
+        W.shuttered(mb, lambda at: at[1] < 2.4)
+
+
 def build(P):
+    P.budget = 35000
     mb = P.mb("chapel")
     chapel(P, mb)
     timber_yard(P, P.mb("yard"))
     village(P, P.mb("village"))
     mb = P.mb("wood")
     wood(P, mb)
+    winter(P)
     P.walk(-22.0, 27.5, -34.0, 24.0, 0.0, "clearing")
     E.fingerpost(P, mb, 2.2, 14.0, (0.0,))
     for sg in (-1, 1):  # the field gate on the road to Goldacre, standing open

@@ -71,13 +71,16 @@ pub fn frame(cx: &mut Cx<'_>, title: &str, leave: Option<(&str, Tap)>) -> Rect {
             Screen::Sitting
                 | Screen::News
                 | Screen::Heir
+                | Screen::Meanwhile
                 | Screen::Ending
                 | Screen::Credits
                 | Screen::Saves
                 | Screen::Confirm
         )
     );
-    if !cx.sel.news.is_empty() && !tells {
+    // A phone has no height for old news over the house's business: the Journal keeps it.
+    let crowded = phone && cx.stack.last() == Some(&Screen::Affairs);
+    if !cx.sel.news.is_empty() && !tells && !crowded {
         let h = if phone { 48.0 } else { 52.0 };
         news(cx, Rect::new(body.min.x, body.max.y - h, body.w(), h));
         body = Rect::new(body.min.x, body.min.y, body.w(), body.h() - h - 6.0);
@@ -107,12 +110,13 @@ pub fn news(cx: &mut Cx<'_>, r: Rect) {
     if alpha <= 0.0 {
         return;
     }
-    cx.list.rect(r, theme::PANEL_LO.alpha(0.9 * alpha));
+    // Solid while it is up, and the whole plate goes together.
+    cx.list.rect(r, theme::PANEL_LO.alpha(alpha));
     ornament::gold_frame(cx.list, r, 7.0, theme::GOLD.alpha(alpha));
     let more = cx.sel.news.len() - 1;
     let tail = if more > 0 { 44.0 } else { 0.0 };
     let room = Rect::new(r.min.x + 12.0, r.min.y + 2.0, r.w() - 24.0 - tail, r.h() - 4.0);
-    let mut st = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Italic, theme::IVORY.alpha(alpha))
+    let mut st = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Medium, theme::IVORY.alpha(alpha))
         .align(Align::Center);
     // Two lines if need be; smaller only when even that will not do.
     while cx.layout(&line, &st, Some(room.w())).height > room.h() && st.size > 14.0 {
@@ -185,6 +189,91 @@ fn height_of(cx: &mut Cx<'_>, o: &Opt, w: f32) -> f32 {
     (h + 8.0).max(theme::MIN_TARGET_DP)
 }
 
+/// Whether a choice is one that cannot be taken back, or asks before it is done: Enter is never offered it
+/// unasked.
+pub fn binding(tap: &Tap) -> bool {
+    match tap {
+        Tap::Ask(_) => true,
+        Tap::Seq(all) => all.iter().any(binding),
+        Tap::Cmd(UiCommand::ToTitle) => true,
+        Tap::Cmd(UiCommand::Act { action, .. }) => matches!(
+            action,
+            Action::Accuse { .. }
+                | Action::Appoint { .. }
+                | Action::Conceal { .. }
+                | Action::Decide { .. }
+                | Action::DeclineOffer { .. }
+                | Action::Present { .. }
+                | Action::Promise { .. }
+                | Action::SettleCharter { .. }
+        ),
+        _ => false,
+    }
+}
+
+/// The height the choices take in one column of width `w`.
+pub fn options_height(cx: &mut Cx<'_>, opts: &[Opt], w: f32) -> f32 {
+    let all: f32 = opts.iter().map(|o| height_of(cx, o, w) + GAP).sum();
+    (all - GAP).max(0.0)
+}
+
+/// The height paragraphs take at width `w`.
+pub fn text_height(cx: &mut Cx<'_>, paras: &[(String, TextStyle)], w: f32) -> f32 {
+    paras
+        .iter()
+        .map(|(s, st)| cx.layout(s, st, Some(w)).height + 8.0)
+        .sum()
+}
+
+/// For a page that is read before it is left: Enter turns it while there is more, then takes `then`.
+pub fn prefer_reading(cx: &mut Cx<'_>, then: &str) {
+    let next = super::super::id("text-next");
+    let more = cx.hits.iter().any(|h| h.id == next && h.enabled);
+    cx.prefer(if more { "text-next" } else { then });
+}
+
+/// The narrow panel at the lower right for a page with little on it, so that the street stays in view.
+/// `tall` is what the content needs; the room returned is that, or all there is.
+pub fn side(cx: &mut Cx<'_>, title: &str, leave: Option<(&str, Tap)>, w: f32, tall: f32) -> Rect {
+    let phone = cx.layout == Layout::Phone;
+    let area = safe(cx);
+    let inset = 9.0;
+    let head = 54.0;
+    // A phone has no height to spare for old news: the street told it, and the Journal keeps it.
+    // Nor does it belong under a question, where a tap meant for an answer would land on it.
+    let strip = if cx.sel.news.is_empty() || phone || leave.is_none() {
+        0.0
+    } else {
+        54.0
+    };
+    let h = (tall + head + strip + 2.0 * inset).min(area.h() - 8.0);
+    let w = w.min(area.w() - 8.0);
+    let foot = if phone { 4.0 } else { 12.0 };
+    let r = Rect::new(area.max.x - w - 8.0, area.max.y - h - foot, w, h);
+    cx.panel(r);
+    let inner = r.inset(inset);
+    let mut room = inner.w();
+    if let Some((label, tap)) = leave {
+        let deeper = tap == Tap::Home && cx.stack.len() > 2;
+        let tap = if deeper { Tap::Pop } else { tap };
+        let label = if deeper { "Back" } else { label };
+        let b = Rect::new(inner.max.x - 128.0, inner.min.y, 128.0, 48.0);
+        cx.button("leave", b, label, Btn::tap(tap).key("Esc"));
+        room -= 136.0;
+    }
+    heading(cx, Rect::new(inner.min.x, inner.min.y + 4.0, room, 40.0), title);
+    let body = Rect::new(
+        inner.min.x,
+        inner.min.y + head,
+        inner.w(),
+        inner.h() - head - strip,
+    );
+    if strip > 0.0 {
+        news(cx, Rect::new(inner.min.x, inner.max.y - 48.0, inner.w(), 48.0));
+    }
+    body
+}
+
 /// Draws the choices in `columns`, as many as fit, with a button for the rest. Nothing scrolls, so every
 /// choice is reached the same way by finger, mouse and keys.
 pub fn options(cx: &mut Cx<'_>, r: Rect, opts: Vec<Opt>, columns: usize) {
@@ -222,6 +311,10 @@ pub fn options(cx: &mut Cx<'_>, r: Rect, opts: Vec<Opt>, columns: usize) {
     let page = cx.sel.page.min(laid.len() - 1);
     for (i, rect) in &laid[page] {
         option(cx, *rect, &opts[*i]);
+        // Enter takes the first that can be taken back.
+        if opts[*i].enabled && !binding(&opts[*i].tap) {
+            cx.prefer(&opts[*i].key);
+        }
     }
     if laid.len() > 1 {
         let next = (page + 1) % laid.len();
@@ -266,6 +359,9 @@ fn option(cx: &mut Cx<'_>, r: Rect, o: &Opt) {
     }
 }
 
+/// A page of text: each piece with its height and lettering.
+type Page = Vec<(String, f32, TextStyle)>;
+
 /// Fills pages with paragraphs, breaking a long one between sentences so that no page is left mostly empty.
 pub(super) fn paginate(
     cx: &mut Cx<'_>,
@@ -274,9 +370,17 @@ pub(super) fn paginate(
     w: f32,
     room: f32,
 ) -> Vec<Vec<(String, f32)>> {
-    let mut pages: Vec<Vec<(String, f32)>> = vec![Vec::new()];
+    let styled: Vec<_> = paras.iter().map(|p| (p.clone(), *st)).collect();
+    paginate_styled(cx, &styled, w, room)
+        .into_iter()
+        .map(|page| page.into_iter().map(|(s, h, _)| (s, h)).collect())
+        .collect()
+}
+
+fn paginate_styled(cx: &mut Cx<'_>, paras: &[(String, TextStyle)], w: f32, room: f32) -> Vec<Page> {
+    let mut pages: Vec<Page> = vec![Vec::new()];
     let mut used = 0.0;
-    for para in paras {
+    for (para, st) in paras {
         let mut piece = String::new();
         let mut height = 0.0;
         for sentence in para.split_inclusive(". ") {
@@ -287,7 +391,7 @@ pub(super) fn paginate(
                     pages
                         .last_mut()
                         .expect("one page")
-                        .push((std::mem::take(&mut piece), height));
+                        .push((std::mem::take(&mut piece), height, *st));
                 }
                 pages.push(Vec::new());
                 used = 0.0;
@@ -300,7 +404,7 @@ pub(super) fn paginate(
         }
         if !piece.is_empty() {
             used += height;
-            pages.last_mut().expect("one page").push((piece, height));
+            pages.last_mut().expect("one page").push((piece, height, *st));
         }
     }
     pages
@@ -309,16 +413,22 @@ pub(super) fn paginate(
 /// Paragraphs, as many to a page as fit, with buttons to turn.
 pub fn text(cx: &mut Cx<'_>, r: Rect, paras: &[String], color: super::super::UiColor) {
     let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Regular, color);
-    let mut pages = paginate(cx, paras, &st, r.w(), r.h());
+    let styled: Vec<_> = paras.iter().map(|p| (p.clone(), st)).collect();
+    text_styled(cx, r, &styled, color);
+}
+
+/// As [`text`], each paragraph in its own lettering. `color` is for the page count.
+pub fn text_styled(cx: &mut Cx<'_>, r: Rect, paras: &[(String, TextStyle)], color: super::super::UiColor) {
+    let mut pages = paginate_styled(cx, paras, r.w(), r.h());
     let turner = theme::MIN_TARGET_DP + GAP;
     if pages.len() > 1 {
-        pages = paginate(cx, paras, &st, r.w(), r.h() - turner);
+        pages = paginate_styled(cx, paras, r.w(), r.h() - turner);
     }
     let page = cx.sel.leaf.min(pages.len() - 1);
     let mut y = r.min.y;
     cx.list.push_clip(r);
-    for (piece, h) in &pages[page] {
-        cx.paragraph(Rect::new(r.min.x, y, r.w(), *h), piece, st);
+    for (piece, h, st) in &pages[page] {
+        cx.paragraph(Rect::new(r.min.x, y, r.w(), *h), piece, *st);
         y += h;
     }
     cx.list.pop_clip();
@@ -510,7 +620,8 @@ pub fn tap(w: &World, action: &Action, then: Vec<Tap>) -> Tap {
             lines.push("This binds the house. It is the last thing you will decide.".into());
             "Set your seal to it?"
         }
-        Action::AdvanceTo { .. } => {
+        Action::AdvanceTo { to } => {
+            lines.push(format!("It will be {}.", to.time().date()));
             lines.extend(pending(w));
             "Let the time pass?"
         }

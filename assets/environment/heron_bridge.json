@@ -20,21 +20,51 @@
  "assets": {
   "grove": {
    "file": "assets/environment/grove.glb",
-   "triangles": 108,
-   "bytes": 97808,
+   "triangles": 144,
+   "bytes": 96732,
    "instances": 206
   },
   "heron_bridge_1": {
    "file": "assets/environment/heron_bridge_1.glb",
-   "triangles": 45863,
-   "bytes": 3537912,
+   "triangles": 72193,
+   "bytes": 3402520,
+   "instances": 1
+  },
+  "heron_bridge_2": {
+   "file": "assets/environment/heron_bridge_2.glb",
+   "triangles": 10940,
+   "bytes": 1153252,
+   "instances": 1
+  },
+  "heron_bridge_autumn_1": {
+   "file": "assets/environment/heron_bridge_autumn_1.glb",
+   "triangles": 970,
+   "bytes": 60300,
+   "instances": 1
+  },
+  "heron_bridge_autumn_winter_1": {
+   "file": "assets/environment/heron_bridge_autumn_winter_1.glb",
+   "triangles": 5400,
+   "bytes": 306940,
+   "instances": 2
+  },
+  "heron_bridge_later_1": {
+   "file": "assets/environment/heron_bridge_later_1.glb",
+   "triangles": 21856,
+   "bytes": 1768048,
+   "instances": 1
+  },
+  "heron_bridge_winter_1": {
+   "file": "assets/environment/heron_bridge_winter_1.glb",
+   "triangles": 7013,
+   "bytes": 365504,
    "instances": 1
   },
   "tree_a": {
    "file": "assets/environment/tree_a.glb",
-   "triangles": 696,
-   "bytes": 141392,
-   "instances": 23
+   "triangles": 884,
+   "bytes": 133648,
+   "instances": 72
   }
  },
  "instances": [
@@ -48,211 +78,13 @@
    "rotation_y_deg": 0.0
   },
   {
-   "asset": "tree_a",
+   "asset": "heron_bridge_2",
    "position": [
-    -44.102,
-    -0.1,
-    30.575
+    0.0,
+    0.0,
+    0.0
    ],
-   "rotation_y_deg": 239.91
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    -37.23,
-    -0.1,
-    24.109
-   ],
-   "rotation_y_deg": 134.91
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    -28.504,
-    -0.1,
-    32.103
-   ],
-   "rotation_y_deg": 248.61
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    -18.994,
-    -0.1,
-    29.582
-   ],
-   "rotation_y_deg": 238.08
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    -12.619,
-    -0.1,
-    28.401
-   ],
-   "rotation_y_deg": 58.42
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    -1.376,
-    -0.1,
-    24.588
-   ],
-   "rotation_y_deg": 294.78
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    3.498,
-    -0.1,
-    30.869
-   ],
-   "rotation_y_deg": 121.32
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    13.018,
-    -0.1,
-    32.424
-   ],
-   "rotation_y_deg": 6.7
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    19.843,
-    -0.1,
-    33.15
-   ],
-   "rotation_y_deg": 183.21
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    28.164,
-    -0.1,
-    33.871
-   ],
-   "rotation_y_deg": 340.82
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    36.45,
-    -0.1,
-    28.232
-   ],
-   "rotation_y_deg": 48.63
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    -28.0,
-    -0.1,
-    4.0
-   ],
-   "rotation_y_deg": 112.51
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    -30.0,
-    -0.1,
-    15.0
-   ],
-   "rotation_y_deg": 223.72
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    -6.5,
-    -0.1,
-    22.0
-   ],
-   "rotation_y_deg": 58.87
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    8.0,
-    -0.1,
-    19.0
-   ],
-   "rotation_y_deg": 250.86
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    22.0,
-    -0.1,
-    3.0
-   ],
-   "rotation_y_deg": 18.49
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    27.0,
-    -0.1,
-    11.0
-   ],
-   "rotation_y_deg": 61.64
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    -9.0,
-    -0.1,
-    -50.0
-   ],
-   "rotation_y_deg": 293.65
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    9.0,
-    -0.1,
-    -49.0
-   ],
-   "rotation_y_deg": 144.19
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    -31.0,
-    -0.1,
-    -48.0
-   ],
-   "rotation_y_deg": 150.78
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    30.0,
-    -0.1,
-    -50.0
-   ],
-   "rotation_y_deg": 214.55
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    -7.0,
-    -0.1,
-    -62.0
-   ],
-   "rotation_y_deg": 171.64
-  },
-  {
-   "asset": "tree_a",
-   "position": [
-    8.0,
-    -0.1,
-    -68.0
-   ],
-   "rotation_y_deg": 138.45
+   "rotation_y_deg": 0.0
   },
   {
    "asset": "grove",
@@ -2107,6 +1939,906 @@
     5.117
    ],
    "rotation_y_deg": 30.63
+  },
+  {
+   "asset": "heron_bridge_autumn_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "asset": "heron_bridge_autumn_winter_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "autumn"
+  },
+  {
+   "asset": "heron_bridge_autumn_winter_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "asset": "heron_bridge_later_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "later"
+  },
+  {
+   "asset": "heron_bridge_winter_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -44.102,
+    -0.1,
+    30.575
+   ],
+   "rotation_y_deg": 239.91,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -44.102,
+    -0.1,
+    30.575
+   ],
+   "rotation_y_deg": 239.91,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -44.102,
+    -0.1,
+    30.575
+   ],
+   "rotation_y_deg": 239.91,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -37.23,
+    -0.1,
+    24.109
+   ],
+   "rotation_y_deg": 134.91,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -37.23,
+    -0.1,
+    24.109
+   ],
+   "rotation_y_deg": 134.91,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -37.23,
+    -0.1,
+    24.109
+   ],
+   "rotation_y_deg": 134.91,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -28.504,
+    -0.1,
+    32.103
+   ],
+   "rotation_y_deg": 248.61,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -28.504,
+    -0.1,
+    32.103
+   ],
+   "rotation_y_deg": 248.61,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -28.504,
+    -0.1,
+    32.103
+   ],
+   "rotation_y_deg": 248.61,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -18.994,
+    -0.1,
+    29.582
+   ],
+   "rotation_y_deg": 238.08,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -18.994,
+    -0.1,
+    29.582
+   ],
+   "rotation_y_deg": 238.08,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -18.994,
+    -0.1,
+    29.582
+   ],
+   "rotation_y_deg": 238.08,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -12.619,
+    -0.1,
+    28.401
+   ],
+   "rotation_y_deg": 58.42,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -12.619,
+    -0.1,
+    28.401
+   ],
+   "rotation_y_deg": 58.42,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -12.619,
+    -0.1,
+    28.401
+   ],
+   "rotation_y_deg": 58.42,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -1.376,
+    -0.1,
+    24.588
+   ],
+   "rotation_y_deg": 294.78,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -1.376,
+    -0.1,
+    24.588
+   ],
+   "rotation_y_deg": 294.78,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -1.376,
+    -0.1,
+    24.588
+   ],
+   "rotation_y_deg": 294.78,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    3.498,
+    -0.1,
+    30.869
+   ],
+   "rotation_y_deg": 121.32,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    3.498,
+    -0.1,
+    30.869
+   ],
+   "rotation_y_deg": 121.32,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    3.498,
+    -0.1,
+    30.869
+   ],
+   "rotation_y_deg": 121.32,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    13.018,
+    -0.1,
+    32.424
+   ],
+   "rotation_y_deg": 6.7,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    13.018,
+    -0.1,
+    32.424
+   ],
+   "rotation_y_deg": 6.7,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    13.018,
+    -0.1,
+    32.424
+   ],
+   "rotation_y_deg": 6.7,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    19.843,
+    -0.1,
+    33.15
+   ],
+   "rotation_y_deg": 183.21,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    19.843,
+    -0.1,
+    33.15
+   ],
+   "rotation_y_deg": 183.21,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    19.843,
+    -0.1,
+    33.15
+   ],
+   "rotation_y_deg": 183.21,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    28.164,
+    -0.1,
+    33.871
+   ],
+   "rotation_y_deg": 340.82,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    28.164,
+    -0.1,
+    33.871
+   ],
+   "rotation_y_deg": 340.82,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    28.164,
+    -0.1,
+    33.871
+   ],
+   "rotation_y_deg": 340.82,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    36.45,
+    -0.1,
+    28.232
+   ],
+   "rotation_y_deg": 48.63,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    36.45,
+    -0.1,
+    28.232
+   ],
+   "rotation_y_deg": 48.63,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    36.45,
+    -0.1,
+    28.232
+   ],
+   "rotation_y_deg": 48.63,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -28.0,
+    -0.1,
+    4.0
+   ],
+   "rotation_y_deg": 112.51,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -28.0,
+    -0.1,
+    4.0
+   ],
+   "rotation_y_deg": 112.51,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -28.0,
+    -0.1,
+    4.0
+   ],
+   "rotation_y_deg": 112.51,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -30.0,
+    -0.1,
+    15.0
+   ],
+   "rotation_y_deg": 223.72,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -30.0,
+    -0.1,
+    15.0
+   ],
+   "rotation_y_deg": 223.72,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -30.0,
+    -0.1,
+    15.0
+   ],
+   "rotation_y_deg": 223.72,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -6.5,
+    -0.1,
+    22.0
+   ],
+   "rotation_y_deg": 58.87,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -6.5,
+    -0.1,
+    22.0
+   ],
+   "rotation_y_deg": 58.87,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -6.5,
+    -0.1,
+    22.0
+   ],
+   "rotation_y_deg": 58.87,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    8.0,
+    -0.1,
+    19.0
+   ],
+   "rotation_y_deg": 250.86,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    8.0,
+    -0.1,
+    19.0
+   ],
+   "rotation_y_deg": 250.86,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    8.0,
+    -0.1,
+    19.0
+   ],
+   "rotation_y_deg": 250.86,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    22.0,
+    -0.1,
+    3.0
+   ],
+   "rotation_y_deg": 18.49,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    22.0,
+    -0.1,
+    3.0
+   ],
+   "rotation_y_deg": 18.49,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    22.0,
+    -0.1,
+    3.0
+   ],
+   "rotation_y_deg": 18.49,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    27.0,
+    -0.1,
+    11.0
+   ],
+   "rotation_y_deg": 61.64,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    27.0,
+    -0.1,
+    11.0
+   ],
+   "rotation_y_deg": 61.64,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    27.0,
+    -0.1,
+    11.0
+   ],
+   "rotation_y_deg": 61.64,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -9.0,
+    -0.1,
+    -50.0
+   ],
+   "rotation_y_deg": 293.65,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -9.0,
+    -0.1,
+    -50.0
+   ],
+   "rotation_y_deg": 293.65,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -9.0,
+    -0.1,
+    -50.0
+   ],
+   "rotation_y_deg": 293.65,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    9.0,
+    -0.1,
+    -49.0
+   ],
+   "rotation_y_deg": 144.19,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    9.0,
+    -0.1,
+    -49.0
+   ],
+   "rotation_y_deg": 144.19,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    9.0,
+    -0.1,
+    -49.0
+   ],
+   "rotation_y_deg": 144.19,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -31.0,
+    -0.1,
+    -48.0
+   ],
+   "rotation_y_deg": 150.78,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -31.0,
+    -0.1,
+    -48.0
+   ],
+   "rotation_y_deg": 150.78,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -31.0,
+    -0.1,
+    -48.0
+   ],
+   "rotation_y_deg": 150.78,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    30.0,
+    -0.1,
+    -50.0
+   ],
+   "rotation_y_deg": 214.55,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    30.0,
+    -0.1,
+    -50.0
+   ],
+   "rotation_y_deg": 214.55,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    30.0,
+    -0.1,
+    -50.0
+   ],
+   "rotation_y_deg": 214.55,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -7.0,
+    -0.1,
+    -62.0
+   ],
+   "rotation_y_deg": 171.64,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -7.0,
+    -0.1,
+    -62.0
+   ],
+   "rotation_y_deg": 171.64,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -7.0,
+    -0.1,
+    -62.0
+   ],
+   "rotation_y_deg": 171.64,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    8.0,
+    -0.1,
+    -68.0
+   ],
+   "rotation_y_deg": 138.45,
+   "when": "autumn"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    8.0,
+    -0.1,
+    -68.0
+   ],
+   "rotation_y_deg": 138.45,
+   "when": "winter"
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    8.0,
+    -0.1,
+    -68.0
+   ],
+   "rotation_y_deg": 138.45,
+   "when": "later",
+   "scale": [
+    1.32,
+    1.32,
+    1.32
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -21.0,
+    -0.05,
+    12.4
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "later",
+   "scale": [
+    0.34,
+    0.34,
+    0.34
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -19.6,
+    -0.05,
+    13.6
+   ],
+   "rotation_y_deg": 77.0,
+   "when": "later",
+   "scale": [
+    0.37,
+    0.37,
+    0.37
+   ]
+  },
+  {
+   "asset": "tree_a",
+   "position": [
+    -20.6,
+    -0.05,
+    15.0
+   ],
+   "rotation_y_deg": 154.0,
+   "when": "later",
+   "scale": [
+    0.4,
+    0.4,
+    0.4
+   ]
   }
  ],
  "collision_boxes": [
@@ -3500,6 +4232,230 @@
     0.8
    ],
    "yaw_deg": 0.0
+  },
+  {
+   "center": [
+    -4.0,
+    0.5,
+    6.2
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -4.0,
+    0.5,
+    6.2
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -4.0,
+    0.5,
+    6.2
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    8.8,
+    0.5,
+    6.4
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    8.8,
+    0.5,
+    6.4
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    8.8,
+    0.5,
+    6.4
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -9.0,
+    0.5,
+    6.0
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -9.0,
+    0.5,
+    6.0
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -9.0,
+    0.5,
+    6.0
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -12.0,
+    0.4,
+    6.4
+   ],
+   "size": [
+    1.8,
+    0.8,
+    0.65
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    16.6,
+    0.4,
+    7.4
+   ],
+   "size": [
+    0.65,
+    0.8,
+    2.0
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -23.2,
+    0.4,
+    7.4
+   ],
+   "size": [
+    0.65,
+    0.8,
+    2.0
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    13.2,
+    2.0,
+    12.8
+   ],
+   "size": [
+    6.2,
+    4.0,
+    5.4
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
+  },
+  {
+   "center": [
+    6.6,
+    0.8,
+    11.8
+   ],
+   "size": [
+    5.491,
+    1.6,
+    5.059
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
+  },
+  {
+   "center": [
+    -3.75,
+    1.0,
+    1.3
+   ],
+   "size": [
+    0.4,
+    2.0,
+    0.4
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
+  },
+  {
+   "center": [
+    3.75,
+    1.0,
+    1.3
+   ],
+   "size": [
+    0.4,
+    2.0,
+    0.4
+   ],
+   "yaw_deg": 0.0,
+   "when": "later"
   }
  ],
  "walkable_areas": [
@@ -3817,6 +4773,30 @@
    "stand": [
     {
      "position": [
+      9.0,
+      0.0,
+      2.9
+     ],
+     "yaw_deg": 235.7
+    },
+    {
+     "position": [
+      12.4,
+      0.0,
+      3.4
+     ],
+     "yaw_deg": 309.8
+    },
+    {
+     "position": [
+      11.2,
+      0.0,
+      1.9
+     ],
+     "yaw_deg": 294.4
+    },
+    {
+     "position": [
       14.3,
       -3.6,
       -1.5
@@ -3846,30 +4826,6 @@
       -3.1
      ],
      "yaw_deg": 285.4
-    },
-    {
-     "position": [
-      10.0,
-      0.0,
-      3.9
-     ],
-     "yaw_deg": 67.4
-    },
-    {
-     "position": [
-      12.4,
-      0.0,
-      3.4
-     ],
-     "yaw_deg": 309.8
-    },
-    {
-     "position": [
-      8.0,
-      0.0,
-      2.6
-     ],
-     "yaw_deg": 117.0
     }
    ]
   },
@@ -4018,10 +4974,28 @@
    "triangles": 455
   }
  ],
+ "moving": [
+  {
+   "name": "ferry",
+   "file": "assets/environment/mv_heron_bridge_ferry.glb",
+   "position": [
+    21.27,
+    -3.6,
+    -3.1
+   ],
+   "rotation_y_deg": 0.0,
+   "triangles": 472,
+   "end": [
+    21.27,
+    -3.6,
+    -42.1
+   ]
+  }
+ ],
  "budget": {
-  "instanced_triangles": 84574,
+  "instanced_triangles": 158564,
   "limit_triangles": 300000,
-  "total_bytes": 3798752,
+  "total_bytes": 6647352,
   "limit_total_bytes": 8388608
  }
 }

@@ -11,9 +11,10 @@ use super::super::widgets::{Btn, Cx, Icon};
 use super::super::{Layout, Screen, Tap};
 use super::common::{self, known};
 use super::kit;
-use super::words;
-use bb_sim::Stance;
+use super::{satchel, words};
 use bb_sim::world::council::VOTES_NEEDED;
+use bb_sim::world::outlook::{Goto, lead};
+use bb_sim::{Spot, Stance};
 use glam::Vec2;
 use std::f32::consts::{PI, TAU};
 
@@ -48,21 +49,41 @@ pub fn draw(cx: &mut Cx<'_>) {
     let phone = cx.layout == Layout::Phone;
     let safe = common::safe_rect(cx);
 
+    if let Some(to) = cx.travelling {
+        return journey(cx, safe, to);
+    }
+
     // Identity and resources, top left.
     let id_right = common::identity(cx, safe.min + Vec2::new(8.0, 6.0), phone);
 
     // Menu (on touch and phones) and the date, top right.
     let menu = phone.then(|| Rect::new(safe.max.x - 92.0, safe.min.y + 4.0, 86.0, 48.0));
-    let date_right = menu.map_or(safe.max.x - 14.0, |m| m.min.x - 10.0);
-    let date_left = common::date_plate(cx, date_right, safe.min.y + if phone { 10.0 } else { 8.0 }, phone);
+    // A phone has the date and what is at stake on one slim plate, so that the town stays open under it.
+    let date_left = if phone {
+        tracker_rect(cx, safe, phone).min.x
+    } else {
+        let right = safe.max.x - 14.0;
+        let left = common::date_plate(cx, right, safe.min.y + 8.0, phone);
+        // The calendar opens on the passing of time.
+        let tall = theme::MIN_TARGET_DP;
+        let card = Rect::new(left, safe.min.y + 2.0, right - left, tall);
+        cx.hot("calendar", card);
+        let taps = super::after::open(cx, Goto::Time);
+        cx.hit("calendar", card, Tap::Seq(taps), true);
+        left
+    };
     if let Some(r) = menu {
         cx.button("hud-menu", r, "Menu", Btn::tap(Tap::Push(Screen::Pause)));
     }
 
     compass(cx, safe, id_right, date_left, phone);
 
-    // Election tracker: seven shields. Tapping it opens the Council.
-    election_tracker(cx, safe, phone);
+    // What is at stake: the vote's seven shields until the council has risen, then the next thing.
+    if vote_ahead(cx.world) {
+        election_tracker(cx, safe, phone);
+    } else {
+        aim_tracker(cx, safe, phone);
+    }
 
     // Minimap: upper left beneath the portrait on phones, bottom left on desktop.
     let mm = if phone { 46.0 } else { 86.0 };
@@ -88,10 +109,61 @@ pub fn draw(cx: &mut Cx<'_>) {
     } else {
         Rect::new(0.0, 0.0, 0.0, 0.0)
     };
-    if let Some(card) = card {
+    // A narrow panel over the street has the card's place.
+    let aside = matches!(
+        cx.top(),
+        Screen::Errands
+            | Screen::Travel
+            | Screen::Wait
+            | Screen::People
+            | Screen::Confirm
+            | Screen::News
+            | Screen::Heir
+            | Screen::Meanwhile
+            | Screen::Aftermath
+    );
+    if let Some(card) = card.filter(|_| !aside) {
         interaction_card(cx, safe, phone, card, above);
     }
     shortcuts(cx, safe, phone);
+}
+
+/// Between places: where the player is bound and how long the way is, alone in the middle of the dark.
+fn journey(cx: &mut Cx<'_>, safe: Rect, to: Spot) {
+    let from = cx.sel.came_from.filter(|from| *from != to);
+    let abroad = from.is_none_or(|f| f.place() != to.place());
+    let head = if abroad {
+        format!("On the road to {}", data::place_name(to.place()))
+    } else {
+        format!("To {}", to.name())
+    };
+    let w = safe.w().min(640.0) - 24.0;
+    let size = cx.t(30.0);
+    let at = Rect::new(
+        safe.center().x - w * 0.5,
+        safe.center().y - size * 1.4,
+        w,
+        size * 1.4,
+    );
+    let st = TextStyle::new(size, Face::Medium, theme::IVORY).align(Align::Center);
+    cx.label(at, &head, st);
+    ornament::divider(
+        cx.list,
+        at.min.x + w * 0.25,
+        at.max.x - w * 0.25,
+        at.max.y + 8.0,
+        theme::GOLD,
+    );
+    let Some(from) = from else { return };
+    let minutes = bb_sim::geo::travel_minutes(from, to);
+    let how = match minutes {
+        60 => "an hour's ride".to_string(),
+        m if abroad && m % 60 == 0 => format!("{} hours' ride", m / 60),
+        m if abroad => format!("{m} minutes' ride"),
+        m => format!("a walk of {}", kit::span(m)),
+    };
+    let st = TextStyle::new(cx.t(20.0), Face::Italic, theme::GOLD_LIGHT).align(Align::Center);
+    cx.label(Rect::new(at.min.x, at.max.y + 18.0, w, size), &how, st);
 }
 
 /// A line with the bearings and the landmarks, turning with the player, and the place name beneath.
@@ -176,18 +248,20 @@ fn card_left(head: Vec2, chest: Vec2) -> f32 {
 }
 
 fn card_width(cx: &mut Cx<'_>, card: &Card) -> f32 {
-    let name = TextStyle::new(cx.t(19.0), Face::Medium, theme::IVORY);
+    let phone = cx.layout == Layout::Phone;
+    let name = TextStyle::new(cx.t(if phone { 17.0 } else { 19.0 }), Face::Medium, theme::IVORY);
     let sub = TextStyle::new(cx.t(16.0), Face::Regular, theme::IVORY);
     let nw = cx.text.measure(&card.title, &name, None).x;
     let sw = cx.text.measure(&card.sub, &sub, None).x + if card.opinion { 70.0 } else { 0.0 };
-    (nw.max(sw) + 92.0).max(cx.t(250.0))
+    (nw.max(sw) + 80.0).max(cx.t(if phone { 196.0 } else { 250.0 }))
 }
 
 fn interaction_card(cx: &mut Cx<'_>, safe: Rect, phone: bool, card: Card, above: Rect) {
-    let name_st = TextStyle::new(cx.t(19.0), Face::Medium, theme::IVORY);
+    let big = cx.t(if phone { 17.0 } else { 19.0 });
+    let name_st = TextStyle::new(big, Face::Medium, theme::IVORY);
     let sub = TextStyle::new(cx.t(16.0), Face::Regular, theme::IVORY);
     let w = card_width(cx, &card);
-    let row1 = cx.t(19.0) * 1.35 + cx.t(16.0) * 1.35 + 14.0;
+    let row1 = big * 1.35 + cx.t(16.0) * 1.35 + 14.0;
     let act_h = theme::MIN_TARGET_DP.max(cx.t(if phone { 36.0 } else { 44.0 }));
     let h = row1 + (act_h + 4.0) * card.acts.len() as f32 + 8.0;
     // To the right of them at chest height, so that neither their face nor the player's own body is covered;
@@ -197,8 +271,12 @@ fn interaction_card(cx: &mut Cx<'_>, safe: Rect, phone: bool, card: Card, above:
         Some([head, chest]) => {
             // Half the width of their shoulders, judged from how far the chest is below the face.
             let x = card_left(head, chest).min(safe.max.x - w - 8.0);
-            // Lifted only where the shortcuts lie under it.
-            let y = chest.y - row1 * 0.5;
+            // Lifted only where the shortcuts lie under it. A phone has it low, under the town.
+            let y = if phone {
+                (shortcuts_top - h - 6.0).max(chest.y - row1 * 0.5)
+            } else {
+                chest.y - row1 * 0.5
+            };
             let y = if x + w > shortcuts_left {
                 y.min(shortcuts_top - h - 4.0)
             } else {
@@ -243,13 +321,23 @@ fn interaction_card(cx: &mut Cx<'_>, safe: Rect, phone: bool, card: Card, above:
     let family = card
         .who
         .is_none_or(|p| cx.world.people[&p].house == cx.world.people[&me].house);
+    let at = Vec2::new(x + 30.0, y + row1 * 0.5);
+    let arms = Rect::new(x + 14.0, y + 11.0, 36.0, row1 - 20.0);
     match card.who {
-        Some(p) if !family => cx.portrait(p, Vec2::new(x + 32.0, y + row1 * 0.5), 19.0),
-        _ => ornament::heron_shield(cx.list, Rect::new(x + 14.0, y + 11.0, 36.0, row1 - 20.0)),
+        // Anyone painted is shown; the house's own wear its arms on the rim.
+        Some(p) if cx.has_likeness(p, 20.0) => {
+            cx.portrait(p, at, 20.0);
+            if family {
+                let small = Rect::new(at.x + 6.0, at.y + 5.0, 18.0, 21.0);
+                ornament::heron_shield(cx.list, small);
+            }
+        }
+        Some(p) if !family => cx.portrait(p, at, 20.0),
+        _ => ornament::heron_shield(cx.list, arms),
     }
-    let tx = x + 66.0;
+    let tx = x + 62.0;
     cx.text(Vec2::new(tx, y + 7.0), &card.title, name_st);
-    let y2 = y + 7.0 + cx.t(19.0) * 1.35;
+    let y2 = y + 7.0 + big * 1.35;
     let rw = cx.text(Vec2::new(tx, y2), &card.sub, sub).x;
     if let Some(p) = card.who.filter(|_| card.opinion) {
         let mid = y2 + cx.t(16.0) * 0.68;
@@ -310,6 +398,15 @@ fn signs(cx: &mut Cx<'_>, safe: Rect, phone: bool, card: Option<f32>) -> Rect {
     let x = safe.center().x - w * 0.5;
     let x = beside.map_or(x, |b| x.min(b - 8.0 - w).max(least));
     let w = beside.map_or(w, |b| w.min((b - 8.0 - x).max(260.0)));
+    // Nothing told lies over the tracker.
+    let tracker = tracker_rect(cx, safe, phone);
+    let right = tracker.min.x - 8.0;
+    let (x, w) = if top < tracker.max.y && x + w > right {
+        let w = w.min(right - least);
+        (x.min(right - w), w)
+    } else {
+        (x, w)
+    };
     let mid = x + w * 0.5;
     let mut y = top;
     // What the player has just done takes the herald's room; he cries on behind it.
@@ -344,12 +441,12 @@ fn signs(cx: &mut Cx<'_>, safe: Rect, phone: bool, card: Option<f32>) -> Rect {
 /// A short caption with the speaker's name. It takes no input. Returns its height.
 fn caption(cx: &mut Cx<'_>, r: Rect, speaker: &str, line: &str) -> f32 {
     let name = TextStyle::new(cx.t(16.0), Face::Bold, theme::GOLD_LIGHT).align(Align::Center);
-    let st = TextStyle::new(cx.t(16.0), Face::Italic, theme::IVORY).align(Align::Center);
+    let st = TextStyle::new(cx.t(16.0), Face::Regular, theme::IVORY).align(Align::Center);
     let name_h = cx.t(16.0) * 1.3;
     let line_h = cx.layout(line, &st, Some(r.w() - 20.0)).height;
     let h = name_h + line_h + 8.0;
     cx.list
-        .rect(Rect::new(r.min.x, r.min.y, r.w(), h), theme::PANEL_LO.alpha(0.86));
+        .rect(Rect::new(r.min.x, r.min.y, r.w(), h), theme::PANEL_LO);
     cx.label(Rect::new(r.min.x, r.min.y + 3.0, r.w(), name_h), speaker, name);
     cx.paragraph(
         Rect::new(r.min.x + 10.0, r.min.y + 3.0 + name_h, r.w() - 20.0, line_h),
@@ -393,7 +490,7 @@ fn shortcuts_room(cx: &Cx<'_>, safe: Rect, phone: bool) -> (f32, f32) {
     } else {
         let w = cx.t(178.0).min(178.0);
         let tall = 4.0 * (cx.t(44.0).max(48.0) + 5.0) + 12.0;
-        (safe.max.x - w - 14.0, safe.max.y - tall)
+        (safe.max.x - w - 14.0, safe.max.y - tall - 4.0)
     }
 }
 
@@ -413,7 +510,7 @@ fn shortcuts(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
         rows.push(("hud-menu", "Menu", "Esc", Icon::Heron, Screen::Pause));
     }
     // On a phone they lie in one row along the foot, so that the card has the room beside the person.
-    let h = if phone { 48.0 } else { cx.t(44.0).max(48.0) };
+    let h = if phone { 52.0 } else { cx.t(44.0).max(48.0) };
     let gap = if phone { 8.0 } else { 5.0 };
     let w = cx.t(if phone { 118.0 } else { 178.0 }).min(178.0);
     let n = rows.len() as f32;
@@ -422,10 +519,12 @@ fn shortcuts(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
             let x = safe.max.x - n * w - (n - 1.0) * gap - 10.0 + i as f32 * (w + gap);
             Rect::new(x, safe.max.y - h - 10.0, w, h)
         } else {
-            let y = safe.max.y - (n - i as f32) * (h + gap) - 8.0;
+            let y = safe.max.y - (n - i as f32) * (h + gap) - 12.0;
             Rect::new(safe.max.x - w - 10.0, y, w, h)
         };
         let (x, y) = (r.min.x, r.min.y);
+        // A letter still sealed waits in the Journal.
+        let sealed = screen == Screen::Journal && satchel::unread(cx.world);
         let tap = Tap::Push(screen);
         if cx.keys() {
             cx.plate(r);
@@ -445,18 +544,173 @@ fn shortcuts(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
             let b = if icon == Icon::Heron { b } else { b.icon(icon) };
             cx.button(key, r, label, b);
         }
+        if sealed {
+            let at = Vec2::new(r.max.x - 10.0, r.min.y + 8.0);
+            ornament::wax_seal(cx.list, at, 10.0, theme::SEAL_RED, ornament::Sym::Heron);
+        }
     }
 }
 
-/// Where the vote tracker stands.
-fn tracker_rect(cx: &Cx<'_>, safe: Rect, phone: bool) -> Rect {
-    let (w, h) = if phone {
-        (232.0, 50.0 + cx.t(14.0) * 1.35)
+fn vote_ahead(w: &bb_sim::World) -> bool {
+    !w.council_done && w.player == bb_sim::ids::person::EDRIC
+}
+
+/// The most pressing thing, as the tracker words it: title, line and date.
+fn aim_words(cx: &Cx<'_>) -> Option<(bb_sim::world::outlook::Aim, [(String, TextStyle); 3])> {
+    let aim = bb_sim::world::outlook::aims(cx.world).into_iter().next()?;
+    let date = aim.date.map_or(String::new(), |t| {
+        let d = t.date();
+        let month = bb_sim::calendar::MONTHS[(d.month - 1) as usize];
+        format!("{} {month} {}", d.day, d.year)
+    });
+    let size = cx.t(16.0);
+    let words = [
+        (
+            aim.title.clone(),
+            TextStyle::new(cx.t(17.0), Face::Medium, theme::GOLD_LIGHT),
+        ),
+        (
+            aim.line.clone(),
+            TextStyle::new(size, Face::Regular, theme::IVORY),
+        ),
+        (date, TextStyle::new(size, Face::Italic, theme::IVORY)),
+    ];
+    Some((aim, words))
+}
+
+/// Where the tracker stands.
+fn tracker_rect(cx: &mut Cx<'_>, safe: Rect, phone: bool) -> Rect {
+    if phone {
+        // Beside the menu, in the one row along the top.
+        let lines = slim_lines(cx);
+        let mut wide: f32 = 0.0;
+        for (s, st) in &lines {
+            wide = wide.max(cx.text.measure(s, st, None).x);
+        }
+        // A dp to spare, so the line that was measured does not wrap by a rounding.
+        let w = (wide + 21.0).clamp(150.0, cx.t(186.0).min(200.0));
+        let mut tall = 0.0;
+        for (s, st) in &lines {
+            tall += cx.layout(s, st, Some(w - 20.0)).height;
+        }
+        let shields = if vote_ahead(cx.world) { 20.0 } else { 0.0 };
+        let h = (tall + shields + 8.0).max(theme::MIN_TARGET_DP);
+        return Rect::new(safe.max.x - 92.0 - 6.0 - w, safe.min.y + 4.0, w, h);
+    }
+    let (w, h) = if !vote_ahead(cx.world) {
+        let w = cx.t(300.0);
+        let tall: f32 = aim_words(cx).map_or(0.0, |(_, words)| {
+            words
+                .iter()
+                .filter(|(s, _)| !s.is_empty())
+                .map(|(s, st)| cx.layout(s, st, Some(w - 20.0)).height + 2.0)
+                .sum()
+        });
+        (w, (tall + 14.0).max(52.0))
     } else {
-        (cx.t(290.0), cx.t(18.0) * 1.35 + cx.t(16.0) * 1.35 + 56.0)
+        let w = cx.t(310.0);
+        let more = lead(cx.world).map_or(0.0, |a| {
+            let st = lead_style(cx);
+            cx.layout(&a.title, &st, Some(w - 24.0)).height + 6.0
+        });
+        (w, cx.t(18.0) * 1.35 + cx.t(16.0) * 1.35 + 56.0 + more)
     };
-    let top = safe.min.y + if phone { 58.0 } else { cx.t(18.0) * 1.32 + 28.0 };
-    Rect::new(safe.max.x - w - if phone { 6.0 } else { 14.0 }, top, w, h)
+    let top = safe.min.y + cx.t(18.0) * 1.32 + 28.0;
+    Rect::new(safe.max.x - w - 14.0, top, w, h)
+}
+
+fn lead_style(cx: &Cx<'_>) -> TextStyle {
+    TextStyle::new(cx.t(16.0), Face::Medium, theme::GOLD_LIGHT).align(Align::Center)
+}
+
+/// Where the vote tracker leads: to the council, or to the letter while it is still sealed.
+fn tracker_taps(cx: &Cx<'_>) -> Tap {
+    match lead(cx.world) {
+        Some(a) if a.goto == Goto::Letter => Tap::Seq(super::after::open(cx, a.goto)),
+        _ => Tap::Push(Screen::Council),
+    }
+}
+
+/// How many of the seven are known to be for the house, and how many there are.
+fn pledged(cx: &Cx<'_>) -> (usize, usize) {
+    let had = cx
+        .world
+        .council
+        .keys()
+        .filter(|p| known(cx, **p) == Some(Stance::Supports))
+        .count();
+    (had, cx.world.council.len())
+}
+
+/// What the house has and what it needs.
+fn standing_words(cx: &Cx<'_>) -> String {
+    format!("{} pledged, {VOTES_NEEDED} needed", pledged(cx).0)
+}
+
+/// The words of the phone's slim plate: what is at stake, and the day.
+fn slim_lines(cx: &Cx<'_>) -> Vec<(String, TextStyle)> {
+    let short = |t: bb_sim::Time| {
+        let d = t.date();
+        format!(
+            "{} {}",
+            d.day,
+            &bb_sim::calendar::MONTHS[(d.month - 1) as usize][..3]
+        )
+    };
+    let now = cx.world.now;
+    let small = TextStyle::new(cx.t(14.0), Face::Regular, theme::IVORY).align(Align::Center);
+    let title = TextStyle::new(cx.t(16.0), Face::Medium, theme::GOLD_LIGHT).align(Align::Center);
+    if vote_ahead(cx.world) {
+        let vote = cx.world.vote_at;
+        let by = if vote.date() == now.date() {
+            "noon today".to_string()
+        } else {
+            short(vote)
+        };
+        let day = format!("{} \u{b7} vote {by}", short(now));
+        let mut lines = vec![(standing_words(cx), small), (day, small)];
+        if let Some(aim) = lead(cx.world) {
+            lines.push((aim.title, title));
+        }
+        return lines;
+    }
+    let Some(aim) = bb_sim::world::outlook::aims(cx.world).into_iter().next() else {
+        return vec![(common::date_text(cx), small)];
+    };
+    let day = match aim.date {
+        Some(due) => format!("{} \u{b7} due {} {}", short(now), short(due), due.date().year),
+        None => common::date_text(cx),
+    };
+    vec![(aim.title, title), (day, small)]
+}
+
+/// Draws the phone's plate's words from `y` down.
+fn slim_words(cx: &mut Cx<'_>, r: Rect, mut y: f32) {
+    for (s, st) in slim_lines(cx) {
+        let at = Rect::new(r.min.x + 10.0, y, r.w() - 20.0, r.max.y - y);
+        y += cx.paragraph(at, &s, st);
+    }
+}
+
+fn aim_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
+    let r = tracker_rect(cx, safe, phone);
+    let Some((aim, words)) = aim_words(cx) else {
+        return;
+    };
+    cx.plate(r);
+    if phone {
+        slim_words(cx, r, r.min.y + 4.0);
+    } else {
+        let mut y = r.min.y + 7.0;
+        for (s, st) in &words {
+            if !s.is_empty() {
+                let at = Rect::new(r.min.x + 10.0, y, r.w() - 20.0, r.max.y - y);
+                y += cx.paragraph(at, s, *st) + 2.0;
+            }
+        }
+    }
+    let taps = super::after::open(cx, aim.goto);
+    cx.hit("aim-tracker", r, Tap::Seq(taps), true);
 }
 
 fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
@@ -468,28 +722,42 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
         .collect();
     people.sort_by_key(|won| !won);
     let count = people.len().max(1);
-    let line = match cx.world.warden {
-        Some(w) if cx.world.council_done => format!("{} is Warden", common::short_name(cx, w)),
-        _ if cx.world.council_done => "The council has sat".to_string(),
-        _ => {
-            let d = cx.world.vote_at.date();
-            let month = &bb_sim::calendar::MONTHS[(d.month - 1) as usize][..3];
-            let when = if d == cx.world.now.date() {
-                "noon today".to_string()
-            } else {
-                format!("noon {} {month}", d.day)
-            };
-            format!("Secure {VOTES_NEEDED} of {count} by {when}")
-        }
+    let d = cx.world.vote_at.date();
+    let month = &bb_sim::calendar::MONTHS[(d.month - 1) as usize][..3];
+    let when = if d == cx.world.now.date() {
+        "noon today".to_string()
+    } else {
+        format!("{} {month}", d.day)
     };
+    let line = format!("{} by {when}", standing_words(cx));
     let title_size = cx.t(18.0);
     let line_size = cx.t(16.0);
     let r = tracker_rect(cx, safe, phone);
-    let (w, h) = (r.w(), r.h());
     cx.plate(r);
-    let shields_x = if phone {
-        r.min.x + 10.0
-    } else {
+    // What the evidence calls for lies along the foot of the desktop's plate.
+    let more = lead(cx.world).filter(|_| !phone);
+    let mut h = r.h();
+    if let Some(a) = &more {
+        let st = lead_style(cx);
+        let tall = cx.layout(&a.title, &st, Some(r.w() - 24.0)).height;
+        let at = Rect::new(r.min.x + 12.0, r.max.y - tall - 7.0, r.w() - 24.0, tall);
+        cx.paragraph(at, &a.title, st);
+        h -= tall + 6.0;
+    }
+    if phone {
+        // Seven small shields over what is had and needed.
+        let (sw, sh, step) = (13.0, 16.0, 18.0);
+        let left = r.center().x - step * count as f32 * 0.5;
+        for (i, won) in people.into_iter().enumerate() {
+            let x = left + step * i as f32 + (step - sw) * 0.5;
+            ornament::lion_shield(cx.list, Rect::new(x, r.min.y + 6.0, sw, sh), won);
+        }
+        slim_words(cx, r, r.min.y + 24.0);
+        let tap = tracker_taps(cx);
+        cx.hit("vote-tracker", r, tap, true);
+        return;
+    }
+    let shields_x = {
         // The Crown's banner down the left side.
         let banner = Rect::new(r.min.x + 8.0, r.min.y + 8.0, 44.0, h - 16.0);
         cx.list.rect(banner, Color::hex(0x1f3c6b));
@@ -542,23 +810,15 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
         x
     };
     let gap = (r.max.x - 8.0 - shields_x) / count as f32;
-    let sw = (gap - 4.0).min(if phone { 26.0 } else { 24.0 });
+    let sw = (gap - 4.0).min(24.0);
     let sh = sw * 1.25;
-    if phone {
-        let st = TextStyle::new(cx.t(14.0), Face::Regular, theme::IVORY).align(Align::Center);
-        let lh = cx.t(14.0) * 1.35;
-        cx.label(
-            Rect::new(r.min.x + 4.0, r.max.y - lh - 3.0, w - 8.0, lh),
-            &line,
-            st,
-        );
-    }
-    let y = if phone { r.min.y + 9.0 } else { r.max.y - sh - 9.0 };
+    let y = r.min.y + h - sh - 9.0;
     for (i, won) in people.into_iter().enumerate() {
         let c = shields_x + gap * (i as f32 + 0.5);
         ornament::lion_shield(cx.list, Rect::new(c - sw * 0.5, y, sw, sh), won);
     }
-    cx.hit("vote-tracker", r, Tap::Push(Screen::Council), true);
+    let tap = tracker_taps(cx);
+    cx.hit("vote-tracker", r, tap, true);
 }
 
 /// The centre of a scene's ground and the scale that fits all of it into a disc of radius `r`.

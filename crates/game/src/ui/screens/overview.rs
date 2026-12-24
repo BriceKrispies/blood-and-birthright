@@ -152,11 +152,11 @@ fn row(cx: &mut Cx<'_>, r: Rect, title: &str, screen: Screen, key: &str, phone: 
                 Rect::new(b.min.x, b.min.y, tw, b.h()),
                 &match (cx.world.warden, phone) {
                     (Some(w), _) => format!("{} is Warden", common::short_name(cx, w)),
-                    (None, true) => format!("{secured} of {needed} votes secured"),
+                    (None, true) => format!("{secured} pledged, {needed} needed"),
                     (None, false) => {
                         let d = cx.world.vote_at.date();
                         format!(
-                            "{secured} of {needed} votes secured  \u{2022}  sits {} {}",
+                            "{secured} pledged, {needed} needed  \u{2022}  sits {} {}",
                             d.day,
                             bb_sim::calendar::MONTHS[(d.month - 1) as usize]
                         )

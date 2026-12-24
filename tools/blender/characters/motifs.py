@@ -1,4 +1,5 @@
 """Embroidery and weave patterns, drawn as vector shapes and sampled in metres."""
+import os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 import paint
@@ -103,6 +104,51 @@ def heron(cx=0.0, cy=0.0, s=1.0, sprays=True):
                 side = 1 if (i // 7) % 2 else -1
                 c.leaf(pts[i], a + side * (0.75 + rng.rand() * 0.3), (0.056 + rng.rand() * 0.02) * s, 0.030 * s)
             c.leaf(pts[-1], np.arctan2(*(pts[-1] - pts[-3])[::-1]), 0.055 * s, 0.028 * s)
+    return c
+
+def lion(cx=0.0, cy=0.0, s=1.0, ppm=1400):
+    """A lion rampant facing its own right: reared, forepaws out, tail curled over its back. About s high."""
+    c = Canvas(cx - 0.55 * s, cx + 0.55 * s, cy - 0.55 * s, cy + 0.55 * s, ppm)
+    P = lambda x, y: (cx + x * s, cy + y * s)
+    def limb(pts, w0, w1):
+        c.stroke([P(*p) for p in pts], w0 * s, w1 * s)
+    def B(a, b_, d, e, w0, w1):
+        c.stroke(bez(P(*a), P(*b_), P(*d), P(*e)), w0 * s, w1 * s)
+    B((0.10, -0.16), (0.04, -0.02), (-0.02, 0.06), (-0.10, 0.16), 0.17, 0.19)          # trunk, haunch to chest
+    for k in range(11):                                                                 # mane
+        a = -0.4 + k * 0.52
+        c.leaf(np.array(P(-0.13, 0.22)), a, 0.17 * s, 0.075 * s, vein=False)
+    c.poly([P(*p) for p in ((-0.10, 0.34), (-0.20, 0.40), (-0.31, 0.35), (-0.33, 0.30), (-0.25, 0.29), (-0.31, 0.24), (-0.22, 0.20), (-0.10, 0.24))])
+    c.poly([P(*p) for p in ((-0.12, 0.38), (-0.10, 0.46), (-0.05, 0.38))])                 # ear
+    limb([(-0.12, 0.12), (-0.24, 0.10), (-0.36, 0.20), (-0.42, 0.26)], 0.085, 0.050)    # forelegs
+    limb([(-0.10, 0.04), (-0.24, -0.04), (-0.34, 0.02), (-0.43, 0.02)], 0.085, 0.050)
+    limb([(0.08, -0.15), (-0.04, -0.24), (0.00, -0.36), (-0.14, -0.42)], 0.11, 0.052)   # hind legs
+    limb([(0.14, -0.17), (0.20, -0.30), (0.17, -0.38), (0.26, -0.45)], 0.11, 0.052)
+    for x, y, a in ((-0.42, 0.26, 2.4), (-0.43, 0.02, 3.1), (-0.14, -0.42, 3.4), (0.26, -0.45, -0.3)):
+        for d in (-0.6, 0.0, 0.6):                                                     # claws
+            c.leaf(np.array(P(x, y)), a + d, 0.075 * s, 0.028 * s, vein=False)
+    B((0.14, -0.14), (0.50, -0.14), (0.20, 0.18), (0.30, 0.34), 0.045, 0.035)            # tail
+    B((0.30, 0.34), (0.36, 0.46), (0.18, 0.50), (0.18, 0.38), 0.035, 0.030)
+    for a in (-2.2, -1.6, -1.0):
+        c.leaf(np.array(P(0.18, 0.39)), a, 0.13 * s, 0.045 * s, vein=False)
+    return c
+
+def banner_lion(cx, cy, width, details=False, px=1024):
+    """The lion of the town exactly as it flies on the banners: the environment's own drawing, `width` metres
+    across, facing the viewer's left. With `details`, the lines drawn over it (eye, mane, muscle)."""
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../environment")
+    if here not in sys.path:
+        sys.path.append(here)
+    import env_textures as E
+    art = E.Art(px, px * 7 // 5)
+    E.lion(art)
+    c = Canvas(cx - width / 2, cx + width / 2, cy - width * 0.7, cy + width * 0.7, px / width)
+    body = art.mask(c.size)
+    if details:
+        lines = E.Art(px, px * 7 // 5)
+        E.lion_details(lines)
+        body = body * lines.mask(c.size)
+    c.gold = Image.fromarray((body * 255).astype(np.uint8))
     return c
 
 def vine_tile(period=0.09, width=0.06, ppm=2400):

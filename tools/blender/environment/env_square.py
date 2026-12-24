@@ -2,6 +2,8 @@
 two ochre lion banners."""
 import math
 
+import env_winter
+
 from env_common import MB, rot_y, add, sub, mul, norm, length
 from env_arcade import hang
 from env_city import QUAY_LEFT, QUAY_RIGHT, QUAY_STEP_X
@@ -67,78 +69,70 @@ def platform(mb):
     for px in (-W / 2, 0.0, W / 2):
         for pz in (-D / 2, D / 2):
             top = DECK + (1.12 if px else 0.0)
-            mb.box("timber", (px, top / 2, pz), 0.17, top, 0.17, bevel=0.02)
+            mb.box("oak", (px, top / 2, pz), 0.17, top, 0.17, bevel=0.02)
     for pz in (-D / 2, D / 2):
         for y in (0.14, DECK - 0.22):
-            mb.box("timber", (0, y, pz), W, 0.13, 0.11, bevel=0.015)
+            mb.box("oak", (0, y, pz), W, 0.13, 0.11, bevel=0.015)
         for half in (-1, 1):
             for sg in (-1, 1):
-                mb.box("timber", (half * W / 4, DECK / 2 - 0.04, pz), math.hypot(W / 2, DECK - 0.4), 0.08, 0.06,
+                mb.box("oak", (half * W / 4, DECK / 2 - 0.04, pz), math.hypot(W / 2, DECK - 0.4), 0.08, 0.06,
                        rz=sg * math.atan2(DECK - 0.4, W / 2))
     for px in (-W / 2, W / 2):
         for y in (0.14, DECK - 0.22):
-            mb.box("timber", (px, y, 0), 0.11, 0.13, D, bevel=0.015)
+            mb.box("oak", (px, y, 0), 0.11, 0.13, D, bevel=0.015)
         for sg in (-1, 1):
-            mb.box("timber", (px, DECK / 2 - 0.04, 0), 0.06, 0.08, math.hypot(D, DECK - 0.4),
+            mb.box("oak", (px, DECK / 2 - 0.04, 0), 0.06, 0.08, math.hypot(D, DECK - 0.4),
                    rx=sg * math.atan2(DECK - 0.4, D))
     for i in range(11):
         bz = -D / 2 - 0.02 + (D + 0.04) * (i + 0.5) / 11
         k = 0.8 + 0.3 * mb.rng.random()
-        mb.box("timber", (0, DECK - 0.04, bz), W + 0.34, 0.08, (D + 0.04) / 11 - 0.012, bevel=0.01, tint=(k, k, k))
+        mb.box("oak", (0, DECK - 0.04, bz), W + 0.34, 0.08, (D + 0.04) / 11 - 0.012, bevel=0.01, tint=(k, k, k))
     # rails: top and middle rail with turned uprights on three sides and the front
     for ax, fixed, lo, hi in (("x", -D / 2, -W / 2, W / 2), ("x", D / 2, -W / 2, W / 2), ("z", W / 2, -D / 2, D / 2),
                               ("z", -W / 2, -D / 2, -0.2)):
         mid, ln = (lo + hi) / 2, hi - lo
         for y, t in ((DECK + 1.05, 0.11), (DECK + 0.28, 0.07)):
-            mb.box("timber", (mid, y, fixed) if ax == "x" else (fixed, y, mid), ln if ax == "x" else 0.10, t,
+            mb.box("oak", (mid, y, fixed) if ax == "x" else (fixed, y, mid), ln if ax == "x" else 0.10, t,
                    0.10 if ax == "x" else ln, bevel=0.015)
         n = int(ln / 0.33)
         for i in range(1, n):
             u = lo + ln * i / n
-            mb.box("timber", (u, DECK + 0.66, fixed) if ax == "x" else (fixed, DECK + 0.66, u), 0.06, 0.72, 0.06)
+            mb.box("oak", (u, DECK + 0.66, fixed) if ax == "x" else (fixed, DECK + 0.66, u), 0.06, 0.72, 0.06)
     # stair on the left
     for i in range(7):
         sx = -W / 2 - 0.16 - 0.26 * (6 - i)
         h = DECK * (i + 1) / 8
-        mb.box("timber", (sx, h - 0.03, 0.55), 0.30, 0.06, 0.95, bevel=0.01)
+        mb.box("oak", (sx, h - 0.03, 0.55), 0.30, 0.06, 0.95, bevel=0.01)
     for pz in (0.07, 1.03):
-        post(mb, "timber", (-W / 2 - 1.85, 0.05, pz), (-W / 2 - 0.05, DECK - 0.1, pz), 0.05)
-        post(mb, "timber", (-W / 2 - 1.85, 1.0, pz), (-W / 2 - 0.05, DECK + 1.0, pz), 0.04)
-        post(mb, "timber", (-W / 2 - 1.80, 0.0, pz), (-W / 2 - 1.80, 1.0, pz), 0.05)
+        post(mb, "oak", (-W / 2 - 1.85, 0.05, pz), (-W / 2 - 0.05, DECK - 0.1, pz), 0.05)
+        post(mb, "oak", (-W / 2 - 1.85, 1.0, pz), (-W / 2 - 0.05, DECK + 1.0, pz), 0.04)
+        post(mb, "oak", (-W / 2 - 1.80, 0.0, pz), (-W / 2 - 1.80, 1.0, pz), 0.05)
     mb.pop()
 
 
-_PHI = (1 + 5 ** 0.5) / 2
-_ICO = [norm(v) for v in [(-1, _PHI, 0), (1, _PHI, 0), (-1, -_PHI, 0), (1, -_PHI, 0), (0, -1, _PHI), (0, 1, _PHI),
-                          (0, -1, -_PHI), (0, 1, -_PHI), (_PHI, 0, -1), (_PHI, 0, 1), (-_PHI, 0, -1), (-_PHI, 0, 1)]]
-_ICO_TRIS = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2),
-             (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11),
-             (6, 2, 10), (8, 6, 7), (9, 8, 1)]
-
-
-def _subdivided():
-    verts, mids, tris = list(_ICO), {}, []
-
-    def mid(a, b):
-        k = (min(a, b), max(a, b))
-        if k not in mids:
-            mids[k] = len(verts)
-            verts.append(norm(add(verts[a], verts[b])))
-        return mids[k]
-
-    for a, b, c in _ICO_TRIS:
-        ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
-        tris += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
+def _dome(seg, lats):
+    """A ball without its underside, which a heap hides: an apex and rings of `seg` down to below the middle."""
+    verts = [(0.0, 1.0, 0.0)]
+    for k, lat in enumerate(lats):
+        c, s = math.cos(math.radians(lat)), math.sin(math.radians(lat))
+        verts += [(c * math.cos(2 * math.pi * (i + 0.5 * k) / seg), s, c * math.sin(2 * math.pi * (i + 0.5 * k) / seg))
+                  for i in range(seg)]
+    tris = [(0, 1 + (i + 1) % seg, 1 + i) for i in range(seg)]
+    for k in range(len(lats) - 1):
+        a, b = 1 + k * seg, 1 + (k + 1) * seg
+        for i in range(seg):
+            tris += [(a + i, a + (i + 1) % seg, b + i), (b + i, a + (i + 1) % seg, b + (i + 1) % seg)]
     return verts, tris
 
 
-_ROUND = _subdivided()
+_DOME = _dome(8, (44.0, -18.0))
+_DOME_FAR = _dome(6, (38.0, -25.0))
 
 
 def fruit(mb, c, r, colour):
     """A small round fruit, smoothly lit; rounder in outline where the opening camera is close."""
     at = mb._xf(c)
-    verts, tris = _ROUND if math.hypot(at[0] - 0.8, at[2] - 2.3) < 14.0 else (_ICO, _ICO_TRIS)
+    verts, tris = _DOME if math.hypot(at[0] - 0.8, at[2] - 2.3) < 14.0 else _DOME_FAR
     mb.mesh("paint", [add(c, mul(d, r * 1.05)) for d in verts], tris, normals=verts, tint=colour)
 
 
@@ -178,19 +172,43 @@ def basket(mb, x, y, z, w, d, h, kind):
         yy = y + h * (i + 0.5) / 3
         g = 1.0 + 0.08 * i / 3
         for sg in (-1, 1):
-            mb.box("timber", (x, yy, z + sg * d / 2 * g), w * g, h / 3 - 0.02, 0.025, tint=(1.0, 0.95, 0.85))
-            mb.box("timber", (x + sg * w / 2 * g, yy, z), 0.025, h / 3 - 0.02, d * g)
+            mb.box("bark", (x, yy, z + sg * d / 2 * g), w * g, h / 3 - 0.02, 0.025, tint=(1.0, 0.95, 0.85))
+            mb.box("bark", (x + sg * w / 2 * g, yy, z), 0.025, h / 3 - 0.02, d * g)
     for sx in (-1, 1):
         for sz in (-1, 1):
-            mb.box("timber", (x + sx * w / 2 * 1.04, y + h / 2, z + sz * d / 2 * 1.04), 0.05, h + 0.02, 0.05)
-    mb.box("cloth", (x, y + h - 0.06, z), w * 0.96, 0.02, d * 0.96)
+            mb.box("bark", (x + sx * w / 2 * 1.04, y + h / 2, z + sz * d / 2 * 1.04), 0.05, h + 0.02, 0.05)
+    mb.box("paint", (x, y + h - 0.06, z), w * 0.96, 0.02, d * 0.96, tint=(0.1, 0.06, 0.03))
     heap(mb, x, y + h - 0.01, z, w * 0.94, d * 0.94, kind, 0.2)
 
 
-def stall(mb, x, z, yaw, W, kinds):
+def pot(mb, x, y, z, h, tint):
+    mb.lathe("paint", (x, y, z), [(0.0, 0.0), (h * 0.24, 0.01), (h * 0.4, h * 0.34), (h * 0.3, h * 0.66),
+                                  (h * 0.14, h * 0.82), (h * 0.19, h), (0.0, h * 0.93)], seg=8, tint=tint)
+
+
+def wares(mb, x, y, z, w, kind):
+    """What a later year sells: crocks and jugs, or bolts of dyed cloth."""
+    if kind % 2:
+        for i in range(int(w / 0.24)):
+            pot(mb, x - w / 2 + 0.14 + 0.24 * i, y, z + 0.14 * (i % 2) - 0.07, 0.24 + 0.08 * (i % 3),
+                ((0.42, 0.17, 0.08), (0.5, 0.3, 0.14), (0.2, 0.24, 0.22))[i % 3])
+    else:
+        dyes = ((0.16, 0.24, 0.45), (0.5, 0.12, 0.08), (0.6, 0.45, 0.14), (0.2, 0.34, 0.2), (0.72, 0.68, 0.56))
+        for row in range(2):
+            for i in range(int(w / 0.2) - row):
+                px = x - w / 2 + 0.11 + 0.1 * row + 0.2 * i
+                mb.sweep("paint", [(px, y + 0.09 + 0.16 * row, z - 0.34), (px, y + 0.09 + 0.16 * row, z + 0.34)],
+                         [(0.09 * math.cos(a * math.pi / 4), 0.09 * math.sin(a * math.pi / 4)) for a in range(8)],
+                         (0, 1, 0), smooth=True, tint=dyes[(i + 2 * row + kind) % 5])
+
+
+def stall(mb, goods, shut, later, x, z, yaw, W, kinds, trade=0):
     D = 1.9
     front, back = 2.55, 2.95
-    mb.push((x, SQUARE_Y, z), yaw)
+    for part in (mb, goods, later):
+        part.push((x, SQUARE_Y, z), yaw)
+    at = mb._xf((0.0, 1.03, 0.35))
+    env_winter.cover(shut, at[0], at[1], at[2], math.degrees(yaw), W - 0.05, 1.04, 0.42, seed=trade)
     for sx in (-W / 2, W / 2):
         mb.box("timber", (sx, front / 2, D / 2), 0.09, front, 0.09, bevel=0.012)
         mb.box("timber", (sx, back / 2, -D / 2), 0.09, back, 0.09, bevel=0.012)
@@ -201,14 +219,15 @@ def stall(mb, x, z, yaw, W, kinds):
     mb.box("cloth", (0, 0.46, 0.83), W - 0.1, 0.84, 0.03, tint=(0.8, 0.7, 0.62))
     for i, kind in enumerate(kinds):
         bw = (W - 0.15) / len(kinds)
-        basket(mb, -W / 2 + 0.08 + bw * (i + 0.5), 0.96, 0.4, bw - 0.08, 0.62, 0.2, kind)
+        basket(goods, -W / 2 + 0.08 + bw * (i + 0.5), 0.96, 0.4, bw - 0.08, 0.62, 0.2, kind)
+    wares(later, 0.0, 0.96, 0.35, W - 0.4, trade)
     # goods hanging from the front beam
     for i in range(int(W / 0.22)):
         px = -W / 2 + 0.15 + 0.22 * i
         drop = 0.065 * (2 + i % 3) + 0.07
-        mb.box("bark", (px + 0.005, front - 0.07 - drop / 2, D / 2 - 0.04), 0.008, drop, 0.008, skip=("y-", "y+"))
+        goods.box("bark", (px + 0.005, front - 0.07 - drop / 2, D / 2 - 0.04), 0.008, drop, 0.008, skip=("y-", "y+"))
         for j in range(3 + i % 3):
-            fruit(mb, (px + 0.01 * (j % 2), front - 0.12 - 0.065 * j, D / 2 - 0.04), 0.042,
+            fruit(goods, (px + 0.01 * (j % 2), front - 0.12 - 0.065 * j, D / 2 - 0.04), 0.042,
                   (0.62, 0.45, 0.12) if i % 2 else (0.45, 0.12, 0.06))
     # sagging striped awning with a scalloped valance
     cols, rows = 14, 6
@@ -237,7 +256,8 @@ def stall(mb, x, z, yaw, W, kinds):
         pts = [a, (a[0], a[1] - 0.17, a[2] + 0.01), (m[0], m[1] - 0.29, m[2] + 0.015),
                (b[0], b[1] - 0.17, b[2] + 0.01), b]
         mb.mesh("stripe", pts, [(0, 1, 2), (0, 2, 3), (0, 3, 4)], uvs=[(p[0] / 1.6, p[1] / 1.6) for p in pts])
-    mb.pop()
+    for part in (mb, goods, later):
+        part.pop()
 
 
 def cask(mb, x, z):
@@ -270,21 +290,32 @@ def lion_banner(mb, x, z):
          wave_scale=0.6)
 
 
+SEASONAL = {}  # filled by build_all: what of the square changes with the date
+
+
 def build_all():
     ground_mb = MB("square_ground")
     ground(ground_mb)
     mb = MB("square_furniture")
+    goods, shut, later = MB("square_goods"), MB("square_covers"), MB("square_wares")
+    SEASONAL.update({("autumn",): [goods], ("winter",): [shut], ("later",): [later]})
     platform(mb)
     kinds = [[RED, GRAPE, ORANGE], [GREEN, RED, ORANGE], [ORANGE, GREEN], [RED, GRAPE, GREEN], [WHITE_GRAPE, RED],
              [ORANGE, RED, GREEN], [GREEN, GRAPE]]
-    for (x, z, yaw, w), k in zip(STALLS, kinds):
-        stall(mb, x, z, yaw, w, k)
+    for n, ((x, z, yaw, w), k) in enumerate(zip(STALLS, kinds)):
+        stall(mb, goods, shut, later, x, z, yaw, w, k, n)
     for i, (x, z, yaw) in enumerate(CRATES):
         mb.push((x, SQUARE_Y, z), yaw)
         high = (1.48, 1.36, 1.2)[i] if i < 3 else 0.0
         if high:
             mb.box("timber", (0, high / 2, 0), 0.8, high, 0.56, bevel=0.03)
-        basket(mb, 0, high, 0, 0.82, 0.6, 0.36, [RED, GRAPE, WHITE_GRAPE, ORANGE, GREEN, RED][i])
+        goods.push((x, SQUARE_Y, z), yaw)
+        basket(goods, 0, high, 0, 0.82, 0.6, 0.36, [RED, GRAPE, WHITE_GRAPE, ORANGE, GREEN, RED][i])
+        goods.pop()
+        env_winter.cover(shut, x, SQUARE_Y + high + 0.3, z, math.degrees(yaw), 0.86, 0.62, 0.34, seed=20 + i)
+        later.push((x, SQUARE_Y, z), yaw)
+        wares(later, 0.0, high, 0.0, 0.74, i + 1)
+        later.pop()
         mb.pop()
     for x, z in CASKS:
         cask(mb, x, z)

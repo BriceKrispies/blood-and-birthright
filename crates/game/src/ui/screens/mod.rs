@@ -1,6 +1,7 @@
 //! The screens. Each has a phone layout (landscape, 16:9 to 21:9 and 4:3) and a desktop layout as in
 //! the references. [`draw`] chooses by the stack's top screen and the viewport's [`Layout`].
 pub mod affairs;
+pub mod after;
 pub mod common;
 pub mod council;
 pub mod dynasty;
@@ -55,17 +56,20 @@ pub fn draw(cx: &mut Cx<'_>) {
         // A conversation leaves the street and its people in view.
         Screen::Dialogue => talk::draw(cx),
         Screen::Errands => over(cx, errands::draw),
+        Screen::Aftermath => over(cx, after::draw),
         Screen::Receipts => over(cx, receipts::draw),
         Screen::People => over(cx, people::draw),
         Screen::Satchel => over(cx, satchel::draw),
         Screen::Letter => over(cx, satchel::letter),
-        Screen::Sitting => over(cx, sitting::draw),
+        // The council is watched: nothing is laid over the room but the sitting's own strip and panel.
+        Screen::Sitting => sitting::draw(cx),
         Screen::Travel => over(cx, wait::travel),
         Screen::Wait => over(cx, wait::wait),
         Screen::Confirm => over(cx, wait::confirm),
         Screen::Affairs => over(cx, affairs::draw),
         Screen::News => over(cx, ending::news),
         Screen::Heir => over(cx, ending::heir),
+        Screen::Meanwhile => over(cx, ending::meanwhile),
         Screen::Ending => ending::ending(cx),
         Screen::Credits if from_title => ending::credits(cx),
         Screen::Credits => over(cx, ending::credits),

@@ -185,4 +185,4 @@ def export(path, objects):
         export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True,
         export_morph=True, export_morph_normal=True, export_try_sparse_sk=True, export_try_omit_sparse_sk=False,
         export_tangents=False, export_image_format="AUTO", export_skins=True,
-        export_optimize_animation_size=True, export_optimize_animation_keep_anim_armature=False, export_def_bones=False)
+        export_optimize_animation_size=True, export_optimize_animation_keep_anim_armature=True, export_def_bones=False)

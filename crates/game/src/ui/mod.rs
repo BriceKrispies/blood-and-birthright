@@ -22,6 +22,7 @@ pub mod widgets;
 mod tests;
 
 use crate::store::{Slot, SlotInfo};
+use bb_sim::world::succession::Milestone;
 use bb_sim::{Action, EventId, EventKind, ItemId, PersonId, PlaceId, World};
 use draw::{DrawList, Rect};
 use glam::Vec2;
@@ -264,6 +265,10 @@ pub enum Screen {
     Errands,
     /// The dated entries behind the house's totals.
     Receipts,
+    /// The word had after a sitting.
+    Aftermath,
+    /// What happened while the months passed.
+    Meanwhile,
 }
 
 impl Screen {
@@ -347,6 +352,8 @@ pub enum Tap {
     Later,
     /// Puts away the news banner.
     Dismiss,
+    /// Opens what is known of one of the seven at the council table, or closes it.
+    Seat(Option<PersonId>),
 }
 
 /// A question asked before an act.
@@ -360,6 +367,10 @@ pub struct Ask {
 /// Selections the screens show.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Selection {
+    /// What happened over the months just passed.
+    pub meanwhile: Vec<String>,
+    /// How many new years fell in that time.
+    pub meanwhile_years: i32,
     pub person: Option<PersonId>,
     pub place: Option<PlaceId>,
     pub entry: Option<EventId>,
@@ -378,10 +389,18 @@ pub struct Selection {
     /// Writing a save rather than reading one.
     pub saving: bool,
     pub letter_later: bool,
+    /// The elector whose particulars are open at the council table.
+    pub seat: Option<PersonId>,
+    /// Seconds since a vote was heard at the table, while its seal is not yet set.
+    pub vote_age: Option<f32>,
     /// Seconds since the herald began to cry, while he has not finished.
     pub herald: Option<f32>,
     /// Seconds since the player entered the spot they are at, while its name is shown.
     pub spot_age: Option<f32>,
+    /// The spot last left, from which the journey now being made is measured.
+    pub came_from: Option<bb_sim::Spot>,
+    /// The herald was still crying when the player walked out of earshot.
+    pub herald_cut: bool,
     /// What has just changed, the weightiest first.
     pub news: Vec<String>,
     /// How strongly the street still shows it.
@@ -409,8 +428,14 @@ impl Default for Selection {
             saves: Vec::new(),
             saving: false,
             letter_later: false,
+            meanwhile: Vec::new(),
+            meanwhile_years: 0,
+            seat: None,
+            vote_age: None,
             herald: None,
             spot_age: None,
+            came_from: None,
+            herald_cut: false,
             news: Vec::new(),
             news_alpha: 0.0,
             rider: None,
@@ -468,6 +493,9 @@ pub struct Ui {
     pub text: TextSystem,
     /// The person close enough to deal with, set by the shell each frame.
     pub reach: Option<PersonId>,
+    /// Where the player is bound while the picture is dark between places, and `None` otherwise. Set by the
+    /// shell; while it is set the street shows the journey and offers nothing.
+    pub travelling: Option<bb_sim::Spot>,
     /// Compass bearing the player faces, radians clockwise from north (0). Set by the shell each frame.
     pub heading: f32,
     /// The player's feet in the opening set's metres (x, z), for the minimap arrow. Set by the shell.
@@ -483,12 +511,14 @@ pub struct Ui {
     pub settings: Settings,
     pub sel: Selection,
     hits: Vec<Hit>,
+    /// What Enter takes on the screen last drawn while no arrow has chosen otherwise.
+    preferred: Option<(Screen, u64)>,
     focus: Option<u64>,
     pointers: input::Pointers,
     views: HashMap<u64, View>,
     momentum: HashMap<u64, Vec2>,
     notice: Option<(String, f32)>,
-    portraits: HashMap<PersonId, u32>,
+    likenesses: Option<portrait::Likenesses>,
     hover: Option<Vec2>,
     time: f32,
     layout: Layout,
@@ -503,18 +533,25 @@ struct Watch {
     /// Set when a campaign starts or is loaded: what is in it already is not news.
     fresh: bool,
     events: Vec<bool>,
+    /// Votes heard so far, to know when a new one is.
+    votes: usize,
     player: Option<PersonId>,
     treasury: i64,
+    /// Goldacre's stores, to tell what was eaten over a long wait.
+    grain: i32,
     influence: i32,
     age: f32,
     spot: Option<bb_sim::Spot>,
+    /// Results of the council the player has heard of, and whether one has yet to be talked over.
+    results: usize,
+    to_tell: bool,
 }
 
 /// How long the name of a spot just entered stays up, in seconds.
 const SPOT_SECONDS: f32 = 3.0;
 
 /// How long the news stays on screen, in seconds.
-const NEWS_SECONDS: f32 = 9.0;
+const NEWS_SECONDS: f32 = 6.0;
 
 impl Default for Ui {
     fn default() -> Self {
@@ -537,15 +574,17 @@ impl Ui {
             sel: Selection::default(),
             hits: Vec::new(),
             focus: None,
+            preferred: None,
             pointers: input::Pointers::default(),
             views: HashMap::new(),
             momentum: HashMap::new(),
             notice: None,
-            portraits: HashMap::new(),
+            likenesses: None,
             hover: None,
             time: 0.0,
             layout: Layout::Desktop,
             ppdp: 1.0,
+            travelling: None,
             seen: Watch {
                 fresh: true,
                 ..Watch::default()
@@ -593,7 +632,7 @@ impl Ui {
 
     fn card_act(&mut self, world: &World, n: usize) -> Vec<UiCommand> {
         let mut commands = Vec::new();
-        if !self.on_street() {
+        if !self.on_street() || self.travelling.is_some() {
             return commands;
         }
         let card = cards::card(world, self.reach, self.near_prop, self.sel.letter_later);
@@ -619,9 +658,12 @@ impl Ui {
         self.notice = Some((what, 4.0));
     }
 
-    /// Registers the image for a person's portrait. Until one is registered the interface draws a silhouette.
-    pub fn set_portrait(&mut self, who: PersonId, texture: u32) {
-        self.portraits.insert(who, texture);
+    /// Takes the sheet of faces. Until it comes, and for anyone not on it, portraits are drawn by hand.
+    pub fn set_likenesses(&mut self, png: &[u8]) -> Result<(), String> {
+        let mut sheet = portrait::Likenesses::read(png)?;
+        sheet.enter(&mut self.text.atlas);
+        self.likenesses = Some(sheet);
+        Ok(())
     }
 
     pub fn view(&self, key: u64) -> View {
@@ -657,6 +699,10 @@ impl Ui {
         // Sizes met over a long session fill the glyph atlas in the end. It then starts afresh and the
         // frame is drawn again, so that no letter is ever missing.
         let mut redrawn = false;
+        // With keys in hand the choice Enter would take is shown as chosen.
+        let keys = input.device == Device::Keyboard;
+        let ringed = self.focus.or_else(|| self.chosen_for_enter().filter(|_| keys));
+        let mut preferred;
         let (list, hits) = loop {
             let mut list = DrawList::new(vp.px_per_dp, self.text.atlas.white_uv());
             let hover_id = self.hover.and_then(|p| self.hit_at(p).map(|h| h.id));
@@ -672,16 +718,19 @@ impl Ui {
                     text_scale: input.text_scale.max(0.5),
                     hits: Vec::new(),
                     inked: Vec::new(),
-                    focus: self.focus,
+                    // With keys in hand the choice Enter would take is shown as chosen.
+                    focus: ringed,
+                    preferred: None,
                     hover: hover_id,
                     pressed,
                     sel: &self.sel,
                     settings: &self.settings,
                     views: &self.views,
-                    portraits: &self.portraits,
+                    likenesses: self.likenesses.as_ref(),
                     notice: self.notice.as_ref().map(|(s, _)| s.as_str()),
                     plan: &self.plan,
                     near_prop: self.near_prop,
+                    travelling: self.travelling,
                     device: input.device,
                     time: self.time,
                     stack: &self.stack,
@@ -691,12 +740,16 @@ impl Ui {
                     person_at: self.person_at,
                 };
                 screens::draw(&mut cx);
+                preferred = cx.preferred;
                 std::mem::take(&mut cx.hits)
             };
             let fresh = self.text.atlas.full;
             if fresh {
                 let side = self.text.atlas.size;
                 self.text.atlas = Atlas::new(side);
+                if let Some(sheet) = &mut self.likenesses {
+                    sheet.enter(&mut self.text.atlas);
+                }
                 if !redrawn {
                     redrawn = true;
                     continue;
@@ -705,6 +758,7 @@ impl Ui {
             break (list, hits);
         };
         self.hits = hits;
+        self.preferred = self.default_choice(preferred).map(|c| (self.top(), c));
         if let Some(f) = self.focus
             && !self.hits.iter().any(|h| h.id == f)
         {
@@ -732,8 +786,42 @@ impl Ui {
             self.sel.spot_age = self.sel.spot_age.map(|t| t + dt).filter(|t| *t < SPOT_SECONDS);
         }
         let w = &mut self.seen;
-        if w.spot.is_some_and(|s| s != world.player_spot) {
+        let votes = world
+            .history
+            .iter()
+            .filter(|e| matches!(e.kind, bb_sim::EventKind::VoteCast { .. }))
+            .count();
+        self.sel.vote_age = self
+            .sel
+            .vote_age
+            .map(|t| t + dt)
+            .filter(|t| *t < screens::sitting::REVEAL_SECONDS);
+        if !w.fresh && votes > w.votes {
+            self.sel.vote_age = Some(0.0);
+        }
+        w.votes = votes;
+        let results = world
+            .known_to(world.player)
+            .filter(|e| matches!(e.kind, bb_sim::EventKind::CouncilResult { .. }))
+            .count();
+        w.to_tell |= !w.fresh && results > w.results;
+        w.results = results;
+        if let Some(left) = w.spot.filter(|s| *s != world.player_spot) {
             self.sel.spot_age = Some(0.0);
+            self.sel.came_from = Some(left);
+            // Notices belong to the place they came in.
+            self.sel.news.clear();
+        }
+        // The herald is heard in the streets of Crownmarket and no further.
+        use bb_sim::Spot::{CouncilChamber, Guildhall};
+        let earshot = world.player_spot.place() == bb_sim::ids::place::CROWNMARKET
+            && !matches!(world.player_spot, CouncilChamber | Guildhall);
+        if !earshot {
+            self.sel.herald_cut |= self.sel.herald.take().is_some();
+        } else if std::mem::take(&mut self.sel.herald_cut)
+            && world.now.date() == bb_sim::Time::at(1462, 10, 14, 0, 0).date()
+        {
+            self.sel.herald = Some(0.0);
         }
         w.spot = Some(world.player_spot);
         // He cries as the campaign opens, while the letter is held out.
@@ -747,8 +835,9 @@ impl Ui {
         if w.age > NEWS_SECONDS {
             self.sel.news.clear();
         }
-        self.sel.news_alpha = ((NEWS_SECONDS - w.age) / 2.0).clamp(0.0, 1.0);
+        self.sel.news_alpha = ((NEWS_SECONDS - w.age) / 0.6).clamp(0.0, 1.0);
         let player = world.player;
+        let seen = w.events.len();
         w.events.resize(world.history.len(), false);
         let mut fresh_news = Vec::new();
         let mut rider = None;
@@ -782,6 +871,20 @@ impl Ui {
                 fresh_news.push(format!("You {way} {} influence.", influence.abs()));
             }
         }
+        // Months let pass are shown, not only dated.
+        let passed = !w.fresh
+            && world.history.iter().skip(seen).any(|e| {
+                let EventKind::Waited { until } = e.kind else {
+                    return false;
+                };
+                Milestone::ALL.iter().any(|m| m.time() == until)
+            });
+        if passed {
+            let treasury = bb_sim::Money::gold(w.treasury);
+            self.sel.meanwhile = bb_sim::world::outlook::meanwhile(world, seen, w.grain, treasury);
+            let counted = |e: &&bb_sim::Event| matches!(e.kind, EventKind::Census { .. });
+            self.sel.meanwhile_years = world.history.iter().skip(seen).filter(counted).count() as i32 - 1;
+        }
         let inherited = !w.fresh && w.player.is_some_and(|p| p != player);
         if w.fresh {
             self.sel.news.clear();
@@ -789,6 +892,7 @@ impl Ui {
         w.fresh = false;
         w.player = Some(player);
         w.treasury = world.treasury.whole_gold();
+        w.grain = world.grain.stock;
         w.influence = world.influence;
         if !fresh_news.is_empty() {
             w.age = 0.0;
@@ -807,6 +911,12 @@ impl Ui {
             self.sel.news.clear();
             self.stack = vec![Screen::Hud, Screen::Heir];
         }
+        if passed {
+            self.sel.news.clear();
+            self.sel.leaf = 0;
+            self.stack.retain(|s| matches!(s, Screen::Hud | Screen::Heir));
+            self.stack.push(Screen::Meanwhile);
+        }
         let shows = |s: &[Screen]| self.stack.iter().any(|x| s.contains(x));
         if world.ending.is_some() {
             if !shows(&[Screen::Ending]) {
@@ -819,6 +929,15 @@ impl Ui {
         {
             self.sel.page = 0;
             self.stack = vec![Screen::Hud, Screen::Sitting];
+        }
+        // Talked over once the player is back on the street: after the table, or after the rider.
+        if self.seen.to_tell && self.stack.len() == 1 && self.travelling.is_none() && world.session.is_none()
+        {
+            self.seen.to_tell = false;
+            if bb_sim::world::outlook::aftermath(world).is_some() {
+                self.stack.push(Screen::Aftermath);
+                self.fresh_screen();
+            }
         }
     }
 
@@ -874,6 +993,32 @@ impl Ui {
         &self.sel
     }
 
+    /// The choice to offer Enter: what the screen named, else the way out of a page. Menus take their first.
+    fn default_choice(&self, named: Option<u64>) -> Option<u64> {
+        let usable = |c: u64| {
+            self.hits
+                .iter()
+                .any(|h| h.id == c && h.enabled && h.kind == HitKind::Button)
+        };
+        match self.top() {
+            Screen::Hud => None,
+            Screen::Title | Screen::Pause => self
+                .hits
+                .iter()
+                .find(|h| h.enabled && h.kind == HitKind::Button)
+                .map(|h| h.id),
+            // In a conversation Enter would rather do nothing than take what was not read.
+            Screen::Dialogue => named.filter(|c| usable(*c)),
+            _ => named
+                .filter(|c| usable(*c))
+                .or_else(|| Some(id("leave")).filter(|c| usable(*c))),
+        }
+    }
+
+    fn chosen_for_enter(&self) -> Option<u64> {
+        self.preferred.filter(|(s, _)| *s == self.top()).map(|(_, c)| c)
+    }
+
     fn hit_at(&self, p: Vec2) -> Option<&Hit> {
         self.hits
             .iter()
@@ -894,12 +1039,9 @@ impl Ui {
             Nav::Down | Nav::Right => self.move_focus(1),
             Nav::Up | Nav::Left => self.move_focus(-1),
             Nav::Confirm => {
-                // Menus show their first choice as chosen, so Enter takes it before any arrow key.
-                if self.focus.is_none() && matches!(self.top(), Screen::Title | Screen::Pause) {
-                    self.move_focus(1);
-                }
                 if let Some(h) = self
                     .focus
+                    .or_else(|| self.chosen_for_enter())
                     .and_then(|f| self.hits.iter().find(|h| h.id == f).cloned())
                     && h.kind == HitKind::Button
                 {
@@ -912,6 +1054,8 @@ impl Ui {
                 } else if self.top() == Screen::Pause {
                     self.accepted(&UiCommand::Resume);
                     commands.push(UiCommand::Resume);
+                } else if self.top() == Screen::Sitting && self.sel.seat.is_some() {
+                    self.sel.seat = None;
                 } else if matches!(self.top(), Screen::Sitting | Screen::Ending) {
                     // The table and the last page are left by their own buttons.
                     self.stack.push(Screen::Pause);
@@ -954,14 +1098,17 @@ impl Ui {
         let buttons: Vec<u64> = self
             .hits
             .iter()
-            .filter(|h| h.kind == HitKind::Button)
+            // The strip of news is for a finger or a mouse: the Journal has its own key, and stepping
+            // off a page's way out must not open something else.
+            .filter(|h| h.kind == HitKind::Button && h.id != id("news"))
             .map(|h| h.id)
             .collect();
         if buttons.is_empty() {
             self.focus = None;
             return;
         }
-        let cur = self.focus.and_then(|f| buttons.iter().position(|&b| b == f));
+        let from = self.focus.or_else(|| self.chosen_for_enter());
+        let cur = from.and_then(|f| buttons.iter().position(|&b| b == f));
         let n = buttons.len() as i32;
         let next = match cur {
             Some(i) => (i as i32 + step).rem_euclid(n),
@@ -991,6 +1138,8 @@ impl Ui {
         match tap {
             Tap::None => {}
             Tap::Cmd(c) => {
+                // What was chosen is done: the next step offers its own first choice.
+                self.focus = None;
                 self.accepted(&c);
                 commands.push(c);
             }
@@ -1001,6 +1150,7 @@ impl Ui {
                     // Opened from elsewhere, a conversation is with whoever holds something out or is near.
                     if s == Screen::Dialogue {
                         self.sel.talk = None;
+                        self.sel.news.clear();
                     }
                 }
             }
@@ -1050,6 +1200,7 @@ impl Ui {
                 }
             }
             Tap::Talk(who) => {
+                self.sel.news.clear();
                 self.sel.talk = Some(who);
                 self.sel.person = Some(who);
                 if self.stack.last() != Some(&Screen::Dialogue) {
@@ -1058,6 +1209,7 @@ impl Ui {
                 self.fresh_screen();
             }
             Tap::Answer { said, answer } => {
+                self.sel.news.clear();
                 self.sel.answer = Some((said, answer));
                 self.sel.page = 0;
             }
@@ -1093,6 +1245,10 @@ impl Ui {
                 self.sel.saving = writing;
                 self.stack.push(Screen::Saves);
                 self.fresh_screen();
+            }
+            Tap::Seat(who) => {
+                self.sel.seat = who;
+                self.sel.leaf = 0;
             }
             Tap::Later => self.sel.letter_later = true,
             Tap::Dismiss => self.sel.news.clear(),

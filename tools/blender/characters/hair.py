@@ -6,7 +6,7 @@ import paint, scene, skin, cloth
 TAU = 2 * np.pi
 from body import BASE
 
-def texture(out, name, colour, seed=2, size=512, strands=150, sheen=0.22):
+def texture(out, name, colour, seed=2, size=512, strands=150, sheen=0.22, tips=0.0):
     """Four locks side by side: roots at the top, ragged tips at the bottom."""
     rng = np.random.RandomState(seed)
     W = size * 2
@@ -35,6 +35,9 @@ def texture(out, name, colour, seed=2, size=512, strands=150, sheen=0.22):
     y = np.linspace(0, 1, size)[:, None]
     base = np.array(colour, np.float32)
     rgb = base * (0.45 + 1.2 * g)[..., None] * (1 - sheen / 2 + sheen * np.exp(-((y - 0.35) / 0.22) ** 2))[..., None]
+    if tips:        # sun and age: the ends and here and there a whole strand are paler
+        pale = paint.smooth(0.30, 0.95, np.broadcast_to(y, g.shape)) * paint.smooth(0.25, 0.75, g) + 0.6 * paint.smooth(0.70, 0.85, g)
+        rgb = rgb + (np.array((0.52, 0.48, 0.44), np.float32) - rgb) * np.clip(pale * tips, 0, 1)[..., None]
     rgba = np.concatenate([np.clip(rgb, 0, 1), np.clip(a * 1.4, 0, 1)[..., None]], -1)
     c = paint.save(f"{out}/{name}_hair.png", rgba)
     n = paint.save(f"{out}/{name}_hair_n.jpg", paint.normal_from_height(g, 1.5))
@@ -217,6 +220,35 @@ class Strips:
             self.f.append(face)
             self.uv.append(uv)
 
+    def whiskers(self, b, length):
+        """The body of a beard: a shell lying on the jaw, lips left clear, its edges fraying into strands."""
+        mouth, chin, eye = b.L["mouth"], b.L["chin"], b.L["eyes"]
+        V, N = b.v, b.normals
+        x, y, z = V[:, 0], V[:, 1], V[:, 2]
+        line = mouth[2] + 0.002 + 0.044 * paint.smooth(0.030, 0.066, np.abs(x))     # up the cheek to the ear
+        deep = np.minimum(np.minimum(line - z, z - (chin[2] - 0.022)), (eye[1] + 0.092 - y) * 0.6)
+        lips = np.hypot(x / 0.031, (z - mouth[2] + 0.001) / 0.012)
+        deep = np.minimum(deep, (lips - 1.0) * 0.012)
+        index = {}
+        def vertex(i):
+            if i not in index:
+                t = paint.smooth(-0.004, 0.016, deep[i])
+                low = paint.smooth(mouth[2] - 0.008, chin[2], z[i]) * paint.smooth(0.055, 0.015, abs(x[i]))
+                p = V[i] + N[i] * (0.0008 + t * (0.0055 + 0.006 * low)) + np.array([0, -0.004, -length * 0.55]) * low * t
+                index[i] = len(self.v)
+                self.v.append(p)
+                self.n.append(N[i])
+            return index[i]
+        for f, _ in BASE.faces["body"]:
+            if b.dom[f[0]] not in ("head", "jaw") or max(deep[i] for i in f) <= -0.001 or min(y[i] for i in f) > eye[1] + 0.10:
+                continue
+            self.f.append([vertex(i) for i in f])
+            uv = []
+            for i in f:
+                u = abs(((x[i] * 22 + 0.6 * np.sin(z[i] * 90)) % 2.0) - 1.0)
+                uv.append((0.04 + 0.17 * u, float(0.34 + 0.58 * paint.smooth(-0.002, 0.014, deep[i]) - 0.30 * paint.smooth(mouth[2], chin[2], z[i]))))
+            self.uv.append(uv)
+
     def surface(self):
         from mathutils.bvhtree import BVHTree
         return BVHTree.FromPolygons([Vector(p) for p in self.v], self.f)
@@ -394,7 +426,50 @@ def ysabel(b, colour, out, name):
     pearls = scene.obj(f"{name}_pearls", pv, pf, [[(0.5, 0.5)] * len(f) for f in pf], pearl, head_weights(np.array(pv)))
     return [obj, pearls]
 
-def folk(b, colour, out, name, style="short"):
+def hugh(b, colour, out, name):
+    """Straight, brushed back from the brow and tied at the nape, the tail falling over the collar."""
+    rng = np.random.RandomState(31)
+    mat = texture(out, name, colour, seed=8, sheen=0.34)
+    sc = Scalp(b)
+    eye = b.L["eyes"]
+    tie = sc.near(np.array([0.0, eye[1] + 0.22, eye[2] - 0.055]))[0] + np.array([0, 0.016, 0])
+    s = Strips()
+    s.cap(b, lambda p: 0.006 + 0.006 * paint.smooth(0.02, 0.09, p[2] - eye[2]), 0.3)
+    def comb(p):
+        front = paint.smooth(0.08, 0.02, p[1] - eye[1]) * paint.smooth(0.02, 0.07, p[2] - eye[2])
+        back = norm(tie - p + np.array([0, 0.02, 0]))
+        up = np.array([0.35 if p[0] > 0.01 else -0.35, 0.8, 0.45])
+        return norm(back * (1 - front) + norm(up) * front)
+    for count, width, high, length in ((70, 0.040, 0.010, 0.085), (60, 0.030, 0.016, 0.075)):
+        for root in sc.sample(count, rng):
+            near = min(1.0, np.linalg.norm(root - tie) / length)
+            lift = lambda t, root=root, high=high: 0.004 + high * np.sin(np.pi * (0.12 + 0.7 * t)) * (1.0 + 0.5 * paint.smooth(0.06, 0.10, root[2] - eye[2]))
+            pts, nr = sculpted(sc, root, length * max(0.4, near), 6, comb, lift, rng, gravity=0.04, wave=0.10)
+            s.clump(pts, nr, width, 0.005, rng, taper=0.45)
+    for k in range(18):         # the tail
+        a = TAU * k / 18
+        spread = np.array([np.cos(a) * 0.020, 0.010 * np.sin(a), 0.0])
+        pts = np.array([tie + spread * np.sin(np.pi * (0.15 + 0.7 * t)) + np.array([0.008 * np.sin(k + t * 5), 0.028 * np.sin(np.pi * t * 0.7), -(0.13 + 0.035 * (k % 3) / 2) * t]) for t in np.linspace(0, 1, 8)])
+        nr = np.array([norm(np.array([np.cos(a), 1.0, 0.1]))] * len(pts))
+        s.clump(pts, nr, 0.022, 0.004, rng, taper=0.7)
+    for side in (-1, 1):        # a loose lock at each temple
+        start = sc.near(np.array([side * 0.045, eye[1] - 0.005, eye[2] + 0.07]))[0]
+        for k in range(3):
+            pts = np.array([sc.near(start + np.array([side * (0.030 * t + 0.003 * k), 0.045 * t, -0.085 * t ** 1.5]))[0] for t in np.linspace(0, 1, 8)])
+            nr = np.array([sc.near(p)[1] for p in pts])
+            s.clump(pts + nr * 0.009, nr, 0.014, 0.003, rng, taper=0.7)
+    obj = s.object(f"{name}_hair", mat, head_weights)
+    ring = [tie + np.array([np.cos(a) * 0.021, 0.004, np.sin(a) * 0.011]) for a in np.linspace(0, TAU, 17)]
+    pv, pf = [], []
+    ico = icosphere()
+    for c in ring:
+        base = len(pv)
+        pv += [c + v * 0.0075 for v in ico[0]]
+        pf += [[base + i for i in f] for f in ico[1]]
+    ribbon = scene.material(f"{name}_ribbon_velvet", color=(0.05, 0.13, 0.35), rough=0.7)
+    return [obj, scene.obj(f"{name}_ribbon", pv, pf, [[(0.5, 0.5)] * len(f) for f in pf], ribbon, head_weights(np.array(pv)))]
+
+def folk(b, colour, out, name, style="short", beard=0.0):
     """Lighter hair for townsfolk: a textured cap, a few clumps, and a bun for women."""
     rng = np.random.RandomState(7)
     mat = texture(out, name, colour, seed=6, size=256, strands=90)
@@ -402,26 +477,82 @@ def folk(b, colour, out, name, style="short"):
     eye = b.L["eyes"]
     crown = np.array([0.0, eye[1] + 0.13, eye[2] + 0.11])
     s = Strips()
-    s.cap(b, lambda p: 0.004 if style in ("bun", "under") else 0.008, 0.2, parted=style in ("bun", "under"))
+    s.cap(b, lambda p: 0.004 if style in ("bun", "under") else 0.011 if style == "crown" else 0.008, 0.2, parted=style in ("bun", "under", "crown"))
     def comb(p):
         d = norm(p - crown)
         front = paint.smooth(0.08, 0.02, p[1] - eye[1]) * paint.smooth(0.02, 0.07, p[2] - eye[2])
         side = np.array([1.0 if p[0] > -0.02 else -1.0, 0.25, -0.25])
         return norm((d + np.array([0, 0.25, -0.5])) * (1 - front) + side * front)
     if style in ("short", "long"):
-        length = 0.06 if style == "short" else 0.11
-        for root in sc.sample(46, rng):
+        length = 0.06 if style == "short" else 0.085
+        for root in sc.sample(46 if style == "short" else 26 if beard else 76, rng):
             ht = lambda t: 0.004 + 0.008 * np.sin(np.pi * (0.15 + 0.7 * t))
             pts, nr = sculpted(sc, root, length * (0.8 + 0.4 * rng.rand()), 4, comb, ht, rng, gravity=0.3, wave=0.2)
-            s.clump(pts, nr, 0.040, 0.005, rng, taper=0.7)
-    if style == "bun":
+            s.clump(pts, nr, 0.040 if style == "short" else 0.050, 0.005, rng, taper=0.7 if style == "short" else 0.55)
+    beard_obj = []
+    if beard:       # many narrow strands of its own paler-tipped hair, short and close on the cheeks
+        mouth, chin = b.L["mouth"], b.L["chin"]
+        ids = np.where(np.array([d in ("head", "jaw") for d in b.dom]))[0]
+        P = b.v[ids]
+        low = (P[:, 2] < mouth[2] - 0.010) & (P[:, 2] > chin[2] - 0.014) & (P[:, 1] < eye[1] + 0.068)
+        side = np.abs(P[:, 0]) > 0.038
+        cheeks = side & (P[:, 2] < mouth[2] + 0.030) & (P[:, 2] >= mouth[2] - 0.010) & (P[:, 1] < eye[1] + 0.090) & (P[:, 1] > eye[1] + 0.02)
+        tache = (np.abs(P[:, 0]) < 0.027) & (P[:, 2] > mouth[2] + 0.008) & (P[:, 2] < mouth[2] + 0.018) & (P[:, 1] < mouth[1] + 0.022)
+        bs = Strips()
+        bmat = texture(out, f"{name}_beard", tuple(np.array(colour) * 1.5 + 0.02), seed=9, size=192, strands=110, sheen=0.12, tips=1.2)
+        bs.whiskers(b, beard)
+        for mask, count, ln, w, hang in ((low, 56, beard * 0.80, 0.019, 1.0), (tache, 24, 0.022, 0.008, 0.5)):
+            pool = P[mask]
+            if not len(pool):
+                continue
+            for root in pool[rng.choice(len(pool), count, replace=len(pool) < count)]:
+                root = root + (rng.rand(3) - 0.5) * 0.006
+                _, n, _ = sc.near(root)
+                if mask is tache:
+                    d = norm(np.array([np.sign(root[0] + 1e-4), -0.1, -0.55]))
+                else:
+                    d = norm(np.array([-root[0] * 2.0 + (rng.rand() - 0.5) * 0.7, -0.12, -1.0]))
+                length_ = ln * (0.6 + 0.8 * rng.rand())
+                stand = (0.004 + 0.006 * rng.rand()) * hang
+                pts = np.array([root + n * (0.0012 + stand * np.sin(np.pi * min(t, 0.75))) + d * length_ * (t - 0.15) for t in np.linspace(0, 1, 3)])
+                bs.add(pts, np.array([n] * 3), w, rng, twist=0.5, taper=0.55)
+        beard_obj = [bs.object(f"{name}_beard", bmat, head_weights)]
+    if style in ("bun", "crown"):
         centre = np.array([0.0, eye[1] + 0.10, eye[2] - 0.02])
         _, n, _ = sc.near(centre + [0, 0.12, -0.04])
         base = sc.near(centre + [0, 0.12, -0.04])[0]
         for k in range(2):
             path = [base + n * (0.012 + 0.012 * k) + np.array([np.cos(a), 0, np.sin(a)]) * (0.040 - 0.014 * k) for a in np.linspace(0, TAU, 20)]
             braid(s, path, base, 0.012, rng, 3)
-    return s.object(f"{name}_hair", mat, head_weights)
+    if style != "crown":
+        hair_ = s.object(f"{name}_hair", mat, head_weights)
+        return [hair_] + beard_obj if beard_obj else hair_
+    # a plait laid round the head as a coronet, with pearls set along its front
+    centre = np.array([0.0, eye[1] + 0.092, eye[2] + 0.015])
+    def round_head(a, lift_):
+        d = norm(np.array([np.sin(a) * 0.93, -np.cos(a) * 0.93, 0.80 - 0.42 * (1 - np.cos(a))]))
+        hit = sc.bvh.ray_cast(Vector(centre + d * 0.3), Vector(-d), 0.3)
+        return centre + d * ((0.3 - hit[3] if hit[0] is not None else 0.09) + lift_)
+    braid(s, [round_head(a, 0.016) for a in np.linspace(0.0, TAU, 46)], centre, 0.0115, rng, 11)
+    for side in (-1, 1):       # soft locks over the temples
+        for k in range(7):
+            pts = np.array([round_head(side * (0.25 + 1.45 * t), 0.012 - 0.006 * t) - [0, 0, (0.020 + 0.006 * k) * t ** 0.7] for t in np.linspace(0.02 + 0.05 * k, 1, 9)])
+            s.clump(pts, np.array([sc.near(p)[1] for p in pts]), 0.024, 0.004, rng, taper=0.45)
+    obj = s.object(f"{name}_hair", mat, head_weights)
+    surface = s.surface()
+    pv, pf = [], []
+    ico = icosphere()
+    for a in np.linspace(-1.9, 1.9, 34):
+        c = round_head(a, 0.030)
+        d = norm(c - centre)
+        hit = surface.ray_cast(Vector(centre + d * 0.3), Vector(-d), 0.3)
+        if hit[0] is not None:
+            c = centre + d * (0.3 - hit[3] + 0.002)
+        base = len(pv)
+        pv += [c + v * 0.0042 for v in ico[0]]
+        pf += [[base + i for i in f] for f in ico[1]]
+    pearl = scene.material(f"{name}_pearl", color=(0.68, 0.63, 0.53), rough=0.3)
+    return [obj, scene.obj(f"{name}_pearls", pv, pf, [[(0.5, 0.5)] * len(f) for f in pf], pearl, head_weights(np.array(pv)))]
 
 def icosphere():
     t = (1 + 5 ** 0.5) / 2

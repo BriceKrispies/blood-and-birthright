@@ -49,6 +49,7 @@ def trim(ground, width, inset, edges, base=None, pearls=False):
 
 def outfit(b, out):
     fit = F.Fit(b)
+    bones = gown_bones(fit)     # also tells the skirt weights where this wearer's knees are
     A = cloth.Atlas("ysabel_cloth_velvet", out, 2048, rough=0.85)
     L = cloth.Atlas("ysabel_linen", out, 1024, rough=0.8)
     G = cloth.Atlas("ysabel_jewels", out, 512, rough=0.35)
@@ -129,8 +130,11 @@ def outfit(b, out):
         inward = np.array([-0.018 * sgn, 0, -0.004])
         upper = np.concatenate([cloth.along([sho + inward + [0, 0, 0.0], sho + [0, 0, 0.006], elb], 9), cloth.along([elb, elb + (wri - elb) * 0.25], 3)[1:]])
         radii = np.interp(np.linspace(0, 1, len(upper)), [0, 0.15, 0.3, 1.0], [0.030, 0.050, 0.044, 0.034])
-        A.add(f"sleeve_{s}", cloth.tube(fit.arms[s], upper, radii, 16, 0.005), (1536 + i * 256, 0, 256, 320),
-              trim(RED, 0.022, 0.003, ("DB",), velvet(RED, cell=0.09)), arm_w)
+        sleeve = cloth.tube(fit.arms[s], upper, radii, 16, 0.005)
+        ring = F.shoulder_join(b, s, next(V for n_, V, *_ in A.pieces if n_ == "bodice"), sleeve)
+        from folk import creased
+        A.add(f"sleeve_{s}", sleeve, (1536 + i * 256, 0, 256, 320), creased(trim(RED, 0.022, 0.003, ("DB",), velvet(RED, cell=0.09))), arm_w)
+        A.add(f"roll_{s}", F.sweep(ring, 0.010, 6, 0.8), (i * 256, 1536, 256, 64), trim(RED, 0.012, 0.004, ("DB",), velvet(RED, cell=0.09)), arm_w)
         lower = cloth.along([elb - (elb - sho) * 0.05, elb, elb + (wri - elb) * 0.98], 11)
         rr = np.interp(np.linspace(0, 1, 11), [0, 0.3, 0.9, 1], [0.038, 0.034, 0.027, 0.026])
         L.add(f"under_{s}", cloth.tube(fit.arms[s], lower, rr, 14, 0.005), (i * 256, 64, 256, 256), linen(CREAM), arm_w)
@@ -145,13 +149,6 @@ def outfit(b, out):
     girdle(G, A, fit, b, waist, skirt)
     jewels(G, b, fit)
 
-    bones = {}
-    for d, t in (("f", 0.0), ("b", np.pi), ("l", np.pi / 2), ("r", -np.pi / 2)):
-        p0 = fit.axis(hip)[:] * [1, 1, 0] + [0, 0, waist - 0.05] + cloth.direction(t) * 0.14
-        p1 = p0 * [1, 1, 0] + [0, 0, 0.55] + cloth.direction(t) * 0.09
-        p2 = p1 * [1, 1, 0] + [0, 0, 0.05] + cloth.direction(t) * 0.09
-        bones[f"skirt_{d}1"] = (p0, p1, "pelvis")
-        bones[f"skirt_{d}2"] = (p1, p2, f"skirt_{d}1")
     for s in "lr":
         elb, wri = b.bones[f"forearm_{s}"][0], b.bones[f"hand_{s}"][0]
         a_ = elb + (wri - elb) * 0.55
@@ -168,15 +165,29 @@ def outfit(b, out):
     objs = A.build(scale=0.5) + L.build(scale=0.5) + G.build()
     return objs, bones, {}, F.keep_skin(b, fit, neck_open)
 
+KNEE = 0.50
+
+def gown_bones(fit):
+    global KNEE
+    KNEE = fit.knee
+    """Two bones to each side of a long skirt, turning at the hip and the knee so that it can sit."""
+    bones = {}
+    for d in "fblr":
+        top = fit.axis(fit.hip)
+        knee = np.array([0.0, top[1], fit.knee])
+        bones[f"skirt_{d}1"] = (top, knee, "pelvis")
+        bones[f"skirt_{d}2"] = (knee, np.array([0.0, top[1], fit.ankle]), f"skirt_{d}1")
+    return bones
+
 def skirt_weights(V, waist, hip):
     d = paint.smooth(hip + 0.06, 0.55, V[:, 2])
-    low = paint.smooth(0.62, 0.30, V[:, 2])
+    low = paint.smooth(KNEE + 0.09, KNEE - 0.07, V[:, 2])
     rel = V[:, :2] - [0.0, 0.0]
     ang = np.arctan2(rel[:, 0], -rel[:, 1])
     W = {}
     lobes = {"f": np.maximum(0, np.cos(ang)) ** 2, "b": np.maximum(0, -np.cos(ang)) ** 2,
              "l": np.maximum(0, np.sin(ang)) ** 2, "r": np.maximum(0, -np.sin(ang)) ** 2}
-    top = paint.smooth(waist - 0.02, hip - 0.12, V[:, 2])
+    top = paint.smooth(hip + 0.07, hip - 0.07, V[:, 2])
     W["pelvis"] = 1 - top * 0.9
     for k, w in lobes.items():
         W[f"skirt_{k}1"] = top * 0.9 * w * (1 - low)

@@ -7,7 +7,7 @@ use super::electors::Candidate;
 use super::promises::Term;
 use super::succession::{CharterOption, Ending, Inheritance, Milestone};
 use super::toll::{Claim, Fact, Response, Subject, link_text};
-use crate::ids::item;
+use crate::ids::{item, person};
 use crate::{Event, EventId, EventKind, ItemId, PersonId, Time};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,6 +26,17 @@ pub fn item_name(object: ItemId) -> &'static str {
         item::GUILD_REGISTER => "the guild register",
         _ => "an object",
     }
+}
+
+/// A thing as it is named beside the one it came from: "his duplicate book", not the ferryman's from the ferryman.
+pub fn item_from(w: &World, object: ItemId, from: PersonId) -> String {
+    let own = match (object, from) {
+        (item::FERRY_BOOK, person::FERRYMAN) => "duplicate book",
+        (item::MASON_TALLY, person::MASON) => "tally",
+        (item::YSABEL_LETTER, person::YSABEL) => "letter",
+        _ => return item_name(object).to_string(),
+    };
+    format!("{} {own}", w.people[&from].pronoun.possessive())
 }
 
 fn fact_text(fact: Fact) -> &'static str {
@@ -66,6 +77,12 @@ fn within(name: &str) -> String {
 }
 
 /// "a", "a and b", "a, b and c".
+fn capital(s: String) -> String {
+    let mut c = s.chars();
+    c.next()
+        .map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
+}
+
 fn listed(parts: &[&str]) -> String {
     match parts {
         [] => String::new(),
@@ -213,9 +230,9 @@ impl World {
                 self.name(*who)
             ),
             Obtained { item, from, fee, .. } => format!(
-                "Had {} from {}{}.",
-                item_name(*item),
-                within(self.name(*from)),
+                "{} gave up {}{}.",
+                capital(within(self.name(*from))),
+                item_from(self, *item, *from),
                 if fee.0 > 0 {
                     format!(", for {} gold", fee.whole_gold())
                 } else {

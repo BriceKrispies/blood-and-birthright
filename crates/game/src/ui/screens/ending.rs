@@ -8,28 +8,23 @@ use super::super::{Layout, Screen, Tap, UiCommand};
 use super::{journal, kit};
 use bb_sim::EventKind;
 
-/// A page of paragraphs with the given buttons under it.
-fn page(
-    cx: &mut Cx<'_>,
-    title: &str,
-    leave: Option<(&str, Tap)>,
-    paras: &[String],
-    under: Vec<(&str, &str, Tap)>,
-) {
-    let body = kit::frame(cx, title, leave);
-    let foot = if under.is_empty() { 0.0 } else { 58.0 };
+/// A few paragraphs and the one thing to do about them, in the narrow panel with the street in view.
+fn aside(cx: &mut Cx<'_>, title: &str, paras: &[String], key: &str, label: &str) {
+    let wide = cx.t(440.0).min(560.0);
+    let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Regular, theme::INK);
+    let styled: Vec<_> = paras.iter().map(|p| (p.clone(), st)).collect();
+    let tall = kit::text_height(cx, &styled, wide - 18.0);
+    let body = kit::side(cx, title, None, wide, tall + 58.0);
     kit::text(
         cx,
-        Rect::new(body.min.x, body.min.y, body.w(), body.h() - foot),
+        Rect::new(body.min.x, body.min.y, body.w(), body.h() - 58.0),
         paras,
         theme::INK,
     );
-    let n = under.len().max(1) as f32;
-    let w = (body.w() - 8.0 * (n - 1.0)) / n;
-    for (i, (key, label, tap)) in under.into_iter().enumerate() {
-        let r = Rect::new(body.min.x + i as f32 * (w + 8.0), body.max.y - 52.0, w, 52.0);
-        cx.button(key, r, label, Btn::tap(tap).primary_if(i == 0));
-    }
+    let r = Rect::new(body.min.x, body.max.y - 52.0, body.w(), 52.0);
+    // Whatever lies under this page, the house's passing above all, is shown next.
+    cx.button(key, r, label, Btn::tap(Tap::Pop).primary());
+    kit::prefer_reading(cx, key);
 }
 
 pub fn news(cx: &mut Cx<'_>) {
@@ -46,8 +41,22 @@ pub fn news(cx: &mut Cx<'_>) {
         paras = order.into_iter().map(|e| w.describe(e)).collect();
     }
     paras.insert(0, "A rider from town, muddy to the knees.".to_string());
-    let under = vec![("news-done", "Send the rider to be fed", Tap::Home)];
-    page(cx, "News from the council", None, &paras, under);
+    let label = "Send the rider to be fed";
+    aside(cx, "News from the council", &paras, "news-done", label);
+}
+
+/// The months that passed, on one short page before the new season's street.
+pub fn meanwhile(cx: &mut Cx<'_>) {
+    let w = cx.world;
+    let month = bb_sim::calendar::MONTHS[(w.now.date().month - 1) as usize];
+    let mut paras = vec![format!("It is {}.", w.now.date())];
+    paras.extend(cx.sel.meanwhile.iter().cloned());
+    let title = match cx.sel.meanwhile_years {
+        ..=0 => "The weeks between",
+        _ => "The years between",
+    };
+    let label = format!("Go out into {month}");
+    aside(cx, title, &paras, "meanwhile-done", &label);
 }
 
 pub fn heir(cx: &mut Cx<'_>) {
@@ -71,8 +80,7 @@ pub fn heir(cx: &mut Cx<'_>) {
     );
     paras.push("The wardenship is not yours: it was never anyone's by blood.".to_string());
     paras.push("Holt & Sons claim Heron Bridge. Piers Holt is at the tollhouse to be heard.".to_string());
-    let under = vec![("heir-go", "Take up the house", Tap::Home)];
-    page(cx, "The house passes", None, &paras, under);
+    aside(cx, "The house passes", &paras, "heir-go", "Take up the house");
 }
 
 /// The family chronicle, written into the same bound book as the Journal.
@@ -147,7 +155,7 @@ pub fn ending(cx: &mut Cx<'_>) {
         "end-title",
         Rect::new(mid - 214.0, y, 210.0, 48.0),
         "Return to title",
-        Btn::tap(Tap::Cmd(UiCommand::ToTitle)).primary(),
+        Btn::tap(Tap::Cmd(UiCommand::ToTitle)),
     );
     cx.button(
         "end-credits",
@@ -155,6 +163,8 @@ pub fn ending(cx: &mut Cx<'_>) {
         "Credits",
         Btn::tap(Tap::Push(Screen::Credits)),
     );
+    // Leaving the chronicle is never offered unasked.
+    kit::prefer_reading(cx, "end-credits");
 }
 
 /// Taken from docs/ASSETS.md.
@@ -166,5 +176,6 @@ pub fn credits(cx: &mut Cx<'_>) {
         "The concept pictures used as visual targets are not part of the game.",
     ]
     .map(String::from);
-    page(cx, "Credits", Some(("Close", Tap::Pop)), &paras, Vec::new());
+    let body = kit::frame(cx, "Credits", Some(("Close", Tap::Pop)));
+    kit::text(cx, body, &paras, theme::INK);
 }

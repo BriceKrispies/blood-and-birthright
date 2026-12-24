@@ -114,8 +114,13 @@ PROPS = {"ferry_book": ferry_book, "mason_tally": mason_tally, "sealed_order": s
          "guild_register": guild_register}
 
 
-def export(name, builder=None):
+def build(name, builder=None):
     mb = MB("prop_" + name)
     (builder or PROPS[name])(mb)
+    return mb
+
+
+def export(name, builder=None):
+    mb = build(name, builder)
     mb.export()
     return mb.triangles()

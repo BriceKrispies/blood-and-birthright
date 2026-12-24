@@ -14,6 +14,8 @@ use glam::Vec3;
 
 /// How near a person must be to deal with them, in metres.
 pub const REACH: f32 = 2.2;
+/// How far off someone in front of the player can be hailed; speaking then walks up to them.
+const HAIL: f32 = 7.0;
 /// The nearest person turns a little toward the player's side, which keeps what they hand over in sight.
 const OFFERING_TURN: f32 = 0.25;
 /// Townspeople shown at one spot.
@@ -27,6 +29,8 @@ pub struct Standing {
     pub at: Vec3,
     /// Facing, as the walker's: 0 toward -Z.
     pub yaw: f32,
+    /// In a chair at the council's table.
+    pub seated: bool,
 }
 
 /// The living people at a spot: the principals first, then townspeople. The player is not listed.
@@ -75,16 +79,34 @@ fn slot(n: usize) -> Vec3 {
 }
 
 /// The post of the `n`th person at a spot, where the place gives one. In the arcade the first two posts belong to the
-/// opening, which is staged by hand. At the council, seats come before the floor.
+/// opening, which is staged by hand.
 fn post(l: &Layout, spot: Spot, n: usize) -> Option<(Vec3, f32)> {
     let stand = &l.spots.get(&spot)?.stand;
     let post = match spot {
         Spot::Arcade if n == 0 => None,
         Spot::Arcade => stand.get(n - 1),
-        Spot::CouncilChamber => l.seats.iter().take(7).chain(stand).nth(n),
         _ => stand.get(n),
     }?;
     Some((post.at, post.yaw))
+}
+
+/// The chair of an elector, or of one who speaks for an elector who stayed away.
+fn chair(w: &World, l: &Layout, who: PersonId) -> Option<(Vec3, f32)> {
+    use bb_sim::world::{council::Seat, electors::ELECTORS};
+    let proxy = || {
+        let seats = &w.session.as_ref()?.seats;
+        seats
+            .iter()
+            .find(|(_, s)| *s == Seat::ByProxy(who))
+            .map(|(elector, _)| *elector)
+    };
+    let elector = ELECTORS
+        .contains(&who)
+        .then_some(who)
+        .or_else(proxy)
+        .filter(|_| w.player != who)?;
+    let n = ELECTORS.iter().position(|e| *e == elector)?;
+    l.seats.get(n).map(|p| (p.at, p.yaw))
 }
 
 /// Everyone to be seen: those at the player's spot, and those at the other spots of the same place.
@@ -92,7 +114,39 @@ pub fn standing(w: &World, l: &Layout) -> Vec<Standing> {
     if l.spots.contains_key(&w.player_spot) {
         let mut out = Vec::new();
         for &spot in l.spots.keys() {
-            for (n, who) in at_spot(w, spot).into_iter().enumerate() {
+            let mut floor = 0;
+            // The herald leaves his platform to call the names.
+            let calls = spot == Spot::CouncilChamber && w.session.is_some() && w.locate(HERALD) != spot;
+            if calls && let Some((at, yaw)) = post(l, spot, 7) {
+                let (who, seated) = (HERALD, false);
+                out.push(Standing {
+                    who,
+                    spot,
+                    at,
+                    yaw,
+                    seated,
+                });
+            }
+            if w.session.is_some() {
+                // The first post is where the house stands.
+                floor = 1;
+            }
+            for who in at_spot(w, spot) {
+                if spot == Spot::CouncilChamber
+                    && let Some((at, yaw)) = chair(w, l, who)
+                {
+                    let seated = true;
+                    out.push(Standing {
+                        who,
+                        spot,
+                        at,
+                        yaw,
+                        seated,
+                    });
+                    continue;
+                }
+                let n = floor;
+                floor += 1;
                 let first = spot == Spot::Arcade && n == 0;
                 let by_hand = first.then(|| (slot(0), std::f32::consts::PI + OFFERING_TURN));
                 // Without a post there is no room; the People screen still lists them.
@@ -100,7 +154,14 @@ pub fn standing(w: &World, l: &Layout) -> Vec<Standing> {
                 let heard = (who == HERALD && spot == Spot::Market)
                     .then_some((crate::cast::PLATFORM, std::f32::consts::PI + 0.4));
                 if let Some((at, yaw)) = by_hand.or(heard).or_else(|| post(l, spot, n)) {
-                    out.push(Standing { who, spot, at, yaw });
+                    let seated = false;
+                    out.push(Standing {
+                        who,
+                        spot,
+                        at,
+                        yaw,
+                        seated,
+                    });
                 }
             }
         }
@@ -114,6 +175,7 @@ pub fn standing(w: &World, l: &Layout) -> Vec<Standing> {
             spot: w.player_spot,
             at: slot(n),
             yaw: std::f32::consts::PI + if n == 0 { OFFERING_TURN } else { 0.0 },
+            seated: false,
         })
         .collect();
     if w.player_spot.place() == place::CROWNMARKET && w.player_spot != Spot::Market {
@@ -126,6 +188,7 @@ pub fn standing(w: &World, l: &Layout) -> Vec<Standing> {
                     spot: Spot::Market,
                     at: Vec3::new(-7.0 + 1.9 * (n % 8) as f32, -1.2, -5.0 - 2.2 * (n / 8) as f32),
                     yaw: 0.0,
+                    seated: false,
                 }),
         );
     }
@@ -140,11 +203,32 @@ pub fn in_reach(w: &World, l: &Layout, at: Vec3, facing: Vec3) -> Option<PersonI
         .filter_map(|s| {
             let to = s.at - at;
             let flat = Vec3::new(to.x, 0.0, to.z);
-            let near = to.length() < REACH && flat.normalize_or_zero().dot(facing) > 0.3;
-            near.then_some((to.length(), s.who))
+            let ahead = flat.normalize_or_zero().dot(facing);
+            // In the arcade a letter changes hands, so there the player must stand close.
+            let hailed = to.length() < HAIL && ahead > 0.75 && w.player_spot != Spot::Arcade;
+            let near = to.length() < REACH && ahead > 0.3;
+            (near || hailed).then_some((to.length(), s.who))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, who)| who)
+}
+
+/// Which way to look on arriving: toward the nearest person there, who then stands clear of the player's own back.
+pub fn greeting(w: &World, l: &Layout, at: Vec3) -> Option<f32> {
+    const CLEAR: f32 = 0.26;
+    let flat = |s: &Standing| Vec3::new(s.at.x - at.x, 0.0, s.at.z - at.z);
+    let all = standing(w, l);
+    let here = || all.iter().filter(|s| s.spot == w.player_spot);
+    // A council that has gathered is seen as a whole.
+    if here().filter(|s| s.seated).count() > 2 {
+        return None;
+    }
+    here()
+        .filter(|s| (s.at.y - at.y).abs() < 1.0)
+        .map(flat)
+        .filter(|d| d.length() < 2.0 * HAIL)
+        .min_by(|a, b| a.length().total_cmp(&b.length()))
+        .map(|d| (-d.x).atan2(-d.z) + CLEAR)
 }
 
 /// Where the player steps to in order to face someone at their spot, and which way they then look.
@@ -154,7 +238,8 @@ pub fn beside(w: &World, l: &Layout, who: PersonId) -> Option<(Vec3, f32)> {
         .find(|s| s.who == who && s.spot == w.player_spot)?;
     let (sin, cos) = s.yaw.sin_cos();
     Some((
-        s.at + Vec3::new(-sin, 0.0, -cos) * 1.2,
+        // A little to the left, so that the player's back does not hide them.
+        s.at + Vec3::new(-sin, 0.0, -cos) * 1.35 + Vec3::new(cos, 0.0, -sin) * 0.6,
         s.yaw + std::f32::consts::PI,
     ))
 }
@@ -177,22 +262,7 @@ pub fn usually(w: &World, who: PersonId) -> Spot {
 pub fn draw(cx: &mut Cx<'_>) {
     let w = cx.world;
     let title = format!("People \u{b7} {}", w.player_spot.name());
-    let body = kit::frame(cx, &title, Some(("Leave", Tap::Home)));
     let elsewhere = cx.sel.section == 1;
-    let half = (body.w() - 6.0) * 0.5;
-    for (i, (key, label)) in [("people-here", "Here"), ("people-away", "Elsewhere")]
-        .iter()
-        .enumerate()
-    {
-        let r = Rect::new(body.min.x + i as f32 * (half + 6.0), body.min.y, half, 48.0);
-        cx.button(
-            key,
-            r,
-            label,
-            Btn::tap(Tap::Section(i)).primary_if((i == 1) == elsewhere),
-        );
-    }
-    let list = Rect::new(body.min.x, body.min.y + 54.0, body.w(), body.h() - 54.0);
     let mut opts = Vec::new();
     if elsewhere {
         for (&id, p) in &w.people {
@@ -215,11 +285,35 @@ pub fn draw(cx: &mut Cx<'_>) {
             opts.push(Opt::new(format!("person-{}", id.0), name, note, speak(id)));
         }
     }
+    // A handful stand in the narrow panel with the street in view; a long list has the whole page.
+    let leave = Some(("Leave", Tap::Home));
+    let wide = cx.t(420.0).min(520.0);
+    let few = opts.len() <= 5;
+    let body = if few {
+        let tall = kit::options_height(cx, &opts, wide - 18.0).max(48.0);
+        kit::side(cx, &title, leave, wide, tall + 54.0)
+    } else {
+        kit::frame(cx, &title, leave)
+    };
+    let half = (body.w() - 6.0) * 0.5;
+    for (i, (key, label)) in [("people-here", "Here"), ("people-away", "Elsewhere")]
+        .iter()
+        .enumerate()
+    {
+        let r = Rect::new(body.min.x + i as f32 * (half + 6.0), body.min.y, half, 48.0);
+        cx.button(
+            key,
+            r,
+            label,
+            Btn::tap(Tap::Section(i)).tab((i == 1) == elsewhere),
+        );
+    }
+    let list = Rect::new(body.min.x, body.min.y + 54.0, body.w(), body.h() - 54.0);
     if opts.is_empty() {
         let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Italic, theme::INK);
         cx.paragraph(list, "There is nobody here to speak to.", st);
     }
-    kit::options(cx, list, opts, 2);
+    kit::options(cx, list, opts, if few { 1 } else { 2 });
 }
 
 /// What can be done about someone who is not here: go to them, or send a rider.
@@ -249,4 +343,61 @@ pub fn away(cx: &Cx<'_>, who: PersonId) -> Vec<Opt> {
         opts.push(kit::act(cx, "Send a rider for the letter", send(Topic::Letter)));
     }
     opts
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scene::{Scene, Season};
+
+    #[test]
+    fn at_the_hour_of_the_vote_each_elector_in_town_has_a_chair_of_their_own() {
+        let file = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/environment/council.json"
+        );
+        let scene = Scene::parse(&std::fs::read(file).unwrap(), Season::Autumn).unwrap();
+        let mut w = World::new(1);
+        w.player_spot = Spot::CouncilChamber;
+        w.now = w.vote_at.plus_minutes(-30);
+        let all = standing(&w, &scene.layout);
+        let sat: Vec<_> = all.iter().filter(|s| s.seated).collect();
+        assert!(sat.len() >= 5, "only {} sit", sat.len());
+        for (i, a) in all.iter().enumerate() {
+            for b in &all[i + 1..] {
+                assert!(
+                    a.at.distance(b.at) > 0.6,
+                    "{:?} and {:?} share a place",
+                    a.who,
+                    b.who
+                );
+            }
+        }
+        assert!(sat.iter().all(|s| s.who != w.player));
+    }
+
+    #[test]
+    fn whoever_the_town_says_is_somewhere_can_be_spoken_to_on_arrival() {
+        use bb_sim::ids::person::{FERRYMAN, OREN, ROLF};
+        for (who, spot) in [
+            (FERRYMAN, Spot::FerryLanding),
+            (OREN, Spot::Cathedral),
+            (ROLF, Spot::CouncilChamber),
+        ] {
+            let file = format!(
+                "{}/../../assets/{}",
+                env!("CARGO_MANIFEST_DIR"),
+                crate::scene::file(spot)
+            );
+            let scene = Scene::parse(&std::fs::read(file).unwrap(), Season::Autumn).unwrap();
+            let mut w = World::new(1);
+            w.player_spot = spot;
+            assert!(at_spot(&w, spot).contains(&who), "{who:?} is not at {spot:?}");
+            let post = scene.layout.arrival(None, spot).unwrap();
+            let yaw = greeting(&w, &scene.layout, post.at).expect("someone to greet");
+            let player = crate::street::Walker::arriving(post.at, yaw);
+            let faced = in_reach(&w, &scene.layout, player.at, player.ahead());
+            assert_eq!(faced, Some(who), "arriving at {spot:?}");
+        }
+    }
 }

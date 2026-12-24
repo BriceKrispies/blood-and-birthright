@@ -96,7 +96,7 @@ class Skin:
         col, nrm, orm = self.paint(verts, floc, ouv, nuv, faces, look, size)
         half = lambda a: np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).resize((size // 2, size // 2), Image.LANCZOS), np.float32) / 255
         cp = paint.save(f"{out}/{name}_skin.jpg", col, 86)
-        np_ = paint.save(f"{out}/{name}_skin_n.jpg", half(nrm), 85)
+        np_ = paint.save(f"{out}/{name}_skin_n.jpg", half(nrm), 80)
         op = paint.save(f"{out}/{name}_skin_orm.jpg", half(orm), 82)
         mat = scene.material(f"{name}_skin", image=cp, normal=np_, orm=op, rough=1.0, metal=1.0)
         W = {n: body.W[n][used] for n in body.names}
@@ -116,7 +116,7 @@ class Skin:
                           [nuv[k] for k in chosen], mat, weights, keys=keys)
             if not keyed:
                 m = o.modifiers.new("less", "DECIMATE")
-                m.ratio = look.get("hand_detail", 0.72)
+                m.ratio = look.get("hand_detail", 0.55)
                 bpy.context.view_layer.objects.active = o
                 bpy.ops.object.modifier_apply(modifier=m.name)
             self.objs.append(o)
@@ -136,7 +136,10 @@ class Skin:
         N = A[cov][:, 3:6]
         U = A[cov][:, 6:8]
         n = len(P)
-        col = np.tile(np.array(look["skin"], np.float32), (n, 1))
+        # drawn toward grey: under the warm lamps a full-coloured skin turns brick red
+        base = np.array(look["skin"], np.float32)
+        lum = float(base @ np.array((0.30, 0.59, 0.11), np.float32))
+        col = np.tile((lum + (base - lum) * 0.62) * np.array((0.965, 1.0, 1.02), np.float32), (n, 1)).astype(np.float32)
         def blob(c, r):
             return np.exp(-(((P - c) / np.asarray(r)) ** 2).sum(1))
         def tint(rgb, w):
@@ -149,13 +152,13 @@ class Skin:
         m3 = paint.noise3(P, 800, 3) - 0.5
         col *= (1 + m1 * 0.09 + m2 * 0.06 + m3 * 0.07)[:, None]
         col[:, 0] *= 1 + (paint.noise3(P, 130, 4) - 0.5) * 0.07
-        red = look.get("red", (0.66, 0.30, 0.25))
-        tint(red, blob(nose + [0, 0.006, 0], 0.014) * 0.34)
+        red = look.get("red", (0.57, 0.37, 0.33))
+        tint(red, blob(nose + [0, 0.006, 0], 0.014) * 0.20)
         for s in (-1, 1):
-            tint(red, blob(np.array([s * 0.047, nose[1] + 0.035, nose[2] + 0.006]), (0.024, 0.03, 0.018)) * look.get("cheek", 0.3))
+            tint(red, blob(np.array([s * 0.047, nose[1] + 0.035, nose[2] + 0.006]), (0.024, 0.03, 0.018)) * look.get("cheek", 0.3) * 0.75)
             tint((0.55, 0.36, 0.34), blob(np.array([s * 0.032, eye[1] - 0.012, eye[2] - 0.016]), (0.016, 0.02, 0.006)) * 0.22)
             tint(look.get("lid", (0.52, 0.31, 0.28)), blob(np.array([s * 0.032, eye[1] - 0.012, eye[2] + 0.010]), (0.017, 0.02, 0.007)) * 0.35)
-        tint(red, mask("ears", U) * 0.28)
+        tint(red, mask("ears", U) * 0.18)
         hand = np.zeros(n)
         for s in ("l", "r"):
             for f in ("index", "middle", "ring", "little", "thumb"):
@@ -166,6 +169,17 @@ class Skin:
                 tint(red, blob(tip, 0.012) * 0.2)
         nails = mask("fingernails", U)
         tint((0.72, 0.47, 0.43), nails * 0.7)
+        sun = look.get("weather", 0.0)
+        if sun:     # years out of doors: brown where the light falls, blotched, pale in the folds
+            high = np.clip(blob(np.array([0, eye[1], eye[2] + 0.055]), (0.06, 0.05, 0.035)) + blob(nose + [0, 0.012, 0.006], (0.022, 0.03, 0.022))
+                           + sum(blob(np.array([s * 0.048, eye[1] + 0.02, eye[2] - 0.022]), (0.025, 0.035, 0.016)) for s in (-1, 1)), 0, 1)
+            tint((0.46, 0.29, 0.19), high * sun * (0.30 + 0.35 * paint.noise3(P, 110, 61)))
+            spots = paint.smooth(0.70, 0.82, paint.noise3(P, 230, 62)) * paint.smooth(eye[2] - 0.04, eye[2] + 0.02, P[:, 2])
+            tint((0.36, 0.22, 0.15), spots * sun * 0.45)
+            col *= (1 + (paint.noise3(P, 420, 63) - 0.5) * 0.22 * sun)[:, None]
+            for s in (-1, 1):      # hollows under the cheekbone and round the eye
+                col *= (1 - 0.13 * sun * blob(np.array([s * 0.050, eye[1] + 0.028, mouth[2] + 0.012]), (0.016, 0.03, 0.020)))[:, None]
+                col *= (1 - 0.14 * sun * blob(np.array([s * 0.033, eye[1] - 0.008, eye[2] - 0.017]), (0.015, 0.018, 0.005)))[:, None]
         # stubble
         st = look.get("stubble", 0.0)
         if st:
@@ -176,9 +190,10 @@ class Skin:
             for s in (-1, 1):
                 jaw = jaw + blob(np.array([s * 0.062, eye[1] + 0.06, mouth[2] - 0.004]), (0.018, 0.03, 0.03))
             region = np.clip(region + tache + jaw * 0.6, 0, 1) * (1 - mask("lips", U))
-            tint((0.30, 0.25, 0.23), region * st * 0.55)
+            grey = np.array(look["hair"]).mean() > 0.25
+            tint((0.50, 0.47, 0.44) if grey else (0.30, 0.25, 0.23), region * st * 0.55)
             dots = paint.smooth(0.55, 0.8, paint.noise3(P, 1500, 11))
-            tint((0.14, 0.10, 0.08), region * dots * st)
+            tint((0.66, 0.63, 0.59) if grey else (0.14, 0.10, 0.08), region * dots * st)
         # lips
         lips = mask("lips", U)
         lc = np.array(look.get("lips", (0.60, 0.33, 0.30)))
@@ -197,6 +212,32 @@ class Skin:
             tint((0.50, 0.27, 0.15), region * d * fr)
             d = paint.smooth(0.66, 0.78, paint.noise3(P, 800, 23))
             tint((0.55, 0.30, 0.18), region * d * fr * 0.6)
+        # the lines of age: beside the nose and mouth, across the brow, at the corners of the eyes
+        creases = np.zeros(n)
+        old = look.get("age", 0.0)
+        if old:
+            seg = []
+            for s_ in (-1, 1):
+                seg.append(((s_ * 0.018, mouth[1] + 0.004, nose[2] + 0.004), (s_ * 0.031, mouth[1] + 0.012, mouth[2] - 0.004), 1.0))
+                seg.append(((s_ * 0.027, mouth[1] + 0.012, mouth[2] - 0.008), (s_ * 0.026, mouth[1] + 0.012, mouth[2] - 0.022), 0.6))
+                for dz in (0.006, -0.001, -0.008):
+                    seg.append(((s_ * 0.050, eye[1] + 0.010, eye[2] + dz * 0.4), (s_ * 0.064, eye[1] + 0.026, eye[2] + dz), 0.6))
+                seg.append(((s_ * 0.014, eye[1] - 0.008, eye[2] - 0.014), (s_ * 0.046, eye[1] + 0.000, eye[2] - 0.012), 0.55))
+            for k_, z_ in enumerate((0.040, 0.052, 0.063)):
+                seg.append(((-0.040 + 0.006 * k_, eye[1] - 0.004, eye[2] + z_), (0.040 - 0.004 * k_, eye[1] - 0.004, eye[2] + z_ + 0.002), 0.7))
+            for a_, b_, w_ in seg:
+                d_, t_ = paint.seg_dist(P, np.array(a_), np.array(b_))
+                # the face is curved, so measure mostly in its own plane
+                d_ = np.hypot(np.hypot(*(P - np.array(a_) - t_[:, None] * (np.array(b_) - np.array(a_)))[:, [0, 2]].T), 0)
+                near = np.abs(P[:, 1] - (a_[1] + (b_[1] - a_[1]) * t_)) < 0.03
+                creases = np.maximum(creases, paint.smooth(0.0031, 0.0004, d_) * near * w_ * np.sin(np.pi * np.clip(t_ * 0.9 + 0.05, 0, 1)) ** 0.5)
+            creases *= old * (1 - lips)
+            col *= (1 - 0.42 * creases)[:, None]
+        scar = np.zeros(n)
+        if look.get("scar"):
+            d_, t_ = paint.seg_dist(P, np.array((0.030, eye[1] + 0.012, eye[2] - 0.020)), np.array((0.055, eye[1] + 0.035, mouth[2] + 0.006)))
+            scar = paint.smooth(0.0030, 0.0006, d_) * np.sin(np.pi * np.clip(t_ * 0.9 + 0.05, 0, 1)) ** 0.5
+            tint((0.80, 0.55, 0.50), scar * 0.8)
         # brows, drawn hair by hair
         hair = np.array(look["hair"], np.float32)
         rng = np.random.RandomState(5)
@@ -240,17 +281,17 @@ class Skin:
 
         C = np.zeros((size, size, 3), np.float32)
         C[cov] = col
-        rough = np.full(n, 0.56, np.float32) + m2 * 0.1
-        rough -= blob(nose, 0.02) * 0.12
-        rough -= blob(np.array([0, eye[1], eye[2] + 0.05]), (0.04, 0.04, 0.03)) * 0.08
-        rough = rough * (1 - lips) + 0.50 * lips
+        rough = np.full(n, 0.76, np.float32) + m2 * 0.08
+        rough -= blob(nose, 0.02) * 0.07
+        rough -= blob(np.array([0, eye[1], eye[2] + 0.05]), (0.04, 0.04, 0.03)) * 0.04
+        rough = rough * (1 - lips) + 0.58 * lips
         rough = rough * (1 - scalp) + 0.75 * scalp
         rough -= nails * 0.25
         seam = np.clip(paint.smooth(0.0022, 0.0008, np.abs(P[:, 2] - mouth[2] + 0.0005)) * lips + inside, 0, 1)
         rough = rough * (1 - seam) + 1.0 * seam
         O = np.zeros((size, size, 3), np.float32)
         O[cov] = np.stack([1 - 0.25 * seam, rough, np.zeros(n)], 1)
-        height = m3 * 0.5 + (paint.noise3(P, 1700, 41) - 0.5) * 0.35 + lips * paint.noise3(P * [3, 1, 0.3], 700, 42) * 1.2 + nails * 1.0
+        height = -creases * 4.5 - scar * 2.0 + m3 * 0.5 + (paint.noise3(P, 1700, 41) - 0.5) * 0.35 + lips * paint.noise3(P * [3, 1, 0.3], 700, 42) * 1.2 + nails * 1.0
         H = np.zeros((size, size), np.float32)
         H[cov] = height
         H = paint.dilate(H, cov, 6)

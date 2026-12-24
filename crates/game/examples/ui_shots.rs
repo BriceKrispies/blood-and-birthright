@@ -96,6 +96,9 @@ async fn run(out: &str, only: &str) {
                 };
                 let world = story(letter);
                 let mut ui = Ui::new();
+                if let Ok(faces) = std::fs::read("assets/portraits.png") {
+                    ui.set_likenesses(&faces).expect("the sheet of faces");
+                }
                 // Build the stack as the game would reach it.
                 ui.accepted(&UiCommand::Start(bb_game::ui::StartKind::NewGame));
                 if stack[0] == Screen::Title {

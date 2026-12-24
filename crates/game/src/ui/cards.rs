@@ -1,6 +1,6 @@
 //! The street's one card: who or what is before the player, and what can be done about it. The card draws it
 //! and the interact keys carry it out, so both always agree.
-use super::screens::{kit, people, satchel};
+use super::screens::{affairs, kit, people, satchel};
 use super::{Screen, Tap, UiCommand, widgets::Icon};
 use bb_sim::ids::{item, person::YSABEL};
 use bb_sim::world::council::CouncilMove;
@@ -34,33 +34,30 @@ fn act(key: &'static str, label: &'static str, icon: Option<Icon>, tap: Tap) -> 
     }
 }
 
-/// Looking at an object close by: taking it up if its keeper will part with it, or reading it once held.
-/// Nothing is offered that the simulation would refuse.
+/// Taking up an object close by, which shows it at once. Nothing is offered that the simulation would refuse,
+/// and nothing once the object is gone from its place.
 fn look(w: &World, object: ItemId) -> Option<(CardAct, String)> {
     let me = w.player;
     let run = |action: Action| Tap::Cmd(UiCommand::Act { actor: me, action });
-    let inspect = Action::Inspect { item: object };
     let obtain = Action::Obtain { item: object };
-    if w.check(me, &inspect).is_ok() && !w.toll.inspected.contains(&object) {
-        // Its place among the things carried, so that the page opens on it.
-        let held = std::iter::once(item::YSABEL_LETTER)
-            .chain(item::EVIDENCE)
-            .filter(|i| w.holder.get(i) == Some(&me))
-            .position(|i| i == object)?;
-        let tap = Tap::Seq(vec![run(inspect), Tap::Push(Screen::Satchel), Tap::Pick(held)]);
-        Some((
-            act("interact", "Look at it", Some(Icon::Journal), tap),
-            "You have it.".into(),
-        ))
-    } else if w.check(me, &obtain).is_ok() {
-        let keeper = w.people[w.holder.get(&object)?].name.clone();
-        Some((
-            act("interact", "Take it up", Some(Icon::Journal), run(obtain)),
-            format!("{keeper} will let you."),
-        ))
-    } else {
-        None
-    }
+    w.check(me, &obtain).ok()?;
+    // Its place among the things carried once taken, so that the page opens on it.
+    let held = std::iter::once(item::YSABEL_LETTER)
+        .chain(item::EVIDENCE)
+        .filter(|i| *i == object || w.holder.get(i) == Some(&me))
+        .position(|i| i == object)?;
+    let keeper = w.people[w.holder.get(&object)?].name.clone();
+    let sub = match w.obtain_fee(me, object) {
+        Some(fee) if fee.0 > 0 => format!("{keeper} will let you, for {} gold.", fee.whole_gold()),
+        _ => format!("{keeper} will let you."),
+    };
+    let tap = Tap::Seq(vec![
+        run(obtain),
+        run(Action::Inspect { item: object }),
+        Tap::Push(Screen::Satchel),
+        Tap::Pick(held),
+    ]);
+    Some((act("interact", "Take it up", Some(Icon::Journal), tap), sub))
 }
 
 pub fn card(w: &World, reach: Option<PersonId>, near: Option<ItemId>, letter_later: bool) -> Option<Card> {
@@ -111,22 +108,62 @@ pub fn card(w: &World, reach: Option<PersonId>, near: Option<ItemId>, letter_lat
             ..person(from, role(from), acts)
         });
     }
-    if satchel::unread(w) && !letter_later {
+    // The unread letter is spoken of beside her. Elsewhere it is a mark on the Journal, and whoever stands in
+    // front of the player has the card.
+    if satchel::unread(w) && reach == Some(YSABEL) {
         let open = Action::ReadItem {
             item: item::YSABEL_LETTER,
         };
-        let acts = vec![
-            act(
-                "interact",
+        // Kept for later, it stays on her card until it is read.
+        let (first, sub, second) = if letter_later {
+            (
+                "Read the letter",
+                "Her letter is unread.",
+                act("card-second", "Speak", None, people::speak(YSABEL)),
+            )
+        } else {
+            (
                 "Break the seal",
-                Some(Icon::Envelope),
-                Tap::Seq(vec![Tap::Push(Screen::Letter), run(open)]),
-            ),
-            act("card-second", "Keep it for later", None, Tap::Later),
-        ];
-        return Some(person(YSABEL, "Her letter is in your hand.".into(), acts));
+                "Her letter is in your hand.",
+                act("card-second", "Keep it for later", None, Tap::Later),
+            )
+        };
+        let tap = Tap::Seq(vec![Tap::Push(Screen::Letter), run(open)]);
+        let acts = vec![act("interact", first, Some(Icon::Envelope), tap), second];
+        return Some(person(YSABEL, sub.into(), acts));
     }
     let who = reach.filter(|_| w.session.is_none());
+    // A matter that can be settled where the player stands is put to them there.
+    let waiting = w
+        .decisions
+        .values()
+        .filter(|d| d.answer.is_none())
+        .enumerate()
+        .find(|(_, d)| d.at == w.player_spot);
+    if let Some((n, d)) = waiting.filter(|_| w.session.is_none()) {
+        // Whoever the question itself names puts it.
+        let named = w
+            .people
+            .iter()
+            .find(|(id, p)| **id != me && p.alive && d.prompt.contains(&p.name))
+            .map(|(id, _)| *id);
+        let open = Tap::Seq(vec![
+            Tap::Push(Screen::Affairs),
+            Tap::Section(affairs::WAITING),
+            Tap::Pick(n),
+        ]);
+        let mut acts = vec![act("interact", "Hear it", Some(Icon::Book), open)];
+        if let Some(who) = who {
+            acts.push(act("card-second", "Speak", None, people::speak(who)));
+        }
+        return Some(Card {
+            who: named,
+            title: d.title.clone(),
+            sub: "It waits for your answer.".into(),
+            opinion: false,
+            acts,
+        });
+    }
     if let Some((object, (first, sub))) = near.and_then(|o| Some((o, look(w, o)?))) {
         let mut acts = vec![first];
         if let Some(who) = who {

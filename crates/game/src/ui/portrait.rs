@@ -331,21 +331,128 @@ impl Painter<'_> {
     }
 }
 
-/// A round portrait of radius `r` centred at `c`. `has_texture` says a rendered likeness is registered;
-/// it is drawn once the renderer binds per-person textures, and the illustration stands in until then.
-pub fn portrait(list: &mut DrawList, c: Vec2, r: f32, has_texture: bool, sitter: Sitter) {
-    let _ = has_texture;
+/// Who has a likeness, by the name of their model, in the order of the sheet. `examples/likeness.rs` makes it.
+pub const FACES: [&str; 23] = [
+    "edric",
+    "edric_old",
+    "ysabel",
+    "maud",
+    "elinor",
+    "hugh_child",
+    "hugh",
+    "beran",
+    "rolf",
+    "agnes",
+    "oren",
+    "sir_hugh",
+    "herald",
+    "guard",
+    "townsman_labourer",
+    "townsman_merchant",
+    "townswoman_matron",
+    "townswoman_young",
+    "ferryman",
+    "mason",
+    "clerk",
+    "miller",
+    "piers",
+];
+/// The side of one face on the sheet, and faces to a row.
+pub const CELL: u32 = 128;
+pub const ROW: u32 = 5;
+
+/// The faces rendered from the models, whole and at a third for small portraits.
+pub struct Likenesses {
+    sizes: [image::RgbaImage; 2],
+    /// Where each size lies in the atlas, normalised: corner and extent.
+    at: [Option<(Vec2, Vec2)>; 2],
+}
+
+impl Likenesses {
+    pub fn read(png: &[u8]) -> Result<Self, String> {
+        let whole = image::load_from_memory(png)
+            .map_err(|e| e.to_string())?
+            .to_rgba8();
+        let (w, h) = whole.dimensions();
+        if w != CELL * ROW {
+            return Err(format!("the sheet of faces is {w} wide"));
+        }
+        let small = image::imageops::resize(
+            &whole,
+            w * 3 / 8,
+            h * 3 / 8,
+            image::imageops::FilterType::Triangle,
+        );
+        Ok(Likenesses {
+            sizes: [whole, small],
+            at: [None; 2],
+        })
+    }
+
+    pub fn enter(&mut self, atlas: &mut super::text::Atlas) {
+        for (img, at) in self.sizes.iter().zip(&mut self.at) {
+            let (w, h) = img.dimensions();
+            let side = atlas.size as f32;
+            *at = atlas.insert(img, w, h).map(|(x, y)| {
+                (
+                    Vec2::new(x as f32, y as f32) / side,
+                    Vec2::new(w as f32, h as f32) / side,
+                )
+            });
+        }
+    }
+
+    /// The middle and half extent of a face in the atlas, for a portrait `across` pixels wide.
+    pub(super) fn find(&self, name: &str, across: f32) -> Option<(Vec2, Vec2)> {
+        let n = FACES.iter().position(|f| *f == name)? as u32;
+        let rows = self.sizes[0].height() / CELL;
+        if n / ROW >= rows {
+            return None;
+        }
+        // An empty cell is a face not made yet.
+        let (x, y) = (n % ROW * CELL + CELL / 2, n / ROW * CELL + CELL / 2);
+        if self.sizes[0].get_pixel(x, y).0[3] == 0 {
+            return None;
+        }
+        let (corner, extent) = self.at[usize::from(across < CELL as f32 * 0.5)]?;
+        let cell = extent / Vec2::new(ROW as f32, rows as f32);
+        let at = Vec2::new((n % ROW) as f32 + 0.5, (n / ROW) as f32 + 0.5);
+        Some((corner + cell * at, cell * 0.48))
+    }
+}
+
+/// A round portrait of radius `r` centred at `c`: the likeness of the model called `face`, else the illustration.
+pub fn portrait(
+    list: &mut DrawList,
+    c: Vec2,
+    r: f32,
+    likenesses: Option<&Likenesses>,
+    face: &str,
+    sitter: Sitter,
+) {
+    let across = r * 2.0 * list.px_per_dp;
+    let likeness = likenesses.and_then(|l| l.find(face, across));
     list.circle(c + Vec2::new(0.0, r * 0.06), r + 3.0, Color::rgba(0, 0, 0, 110));
     list.circle(c, r + (r * 0.07).clamp(2.0, 3.5), theme::GOLD_DARK);
     let ring = ornament::ring_points(c, r);
-    let mut p = Painter {
-        list,
-        c,
-        r,
-        grey: !sitter.alive,
-        ring,
-    };
-    bust(&mut p, sitter);
+    if let Some((middle, half)) = likeness {
+        let uvs: Vec<Vec2> = ring.iter().map(|p| middle + (*p - c) / r * half).collect();
+        let tone = if sitter.alive {
+            Color::rgba(255, 255, 255, 255)
+        } else {
+            Color::rgba(120, 126, 138, 255)
+        };
+        list.picture(&ring, &uvs, tone);
+    } else {
+        let mut p = Painter {
+            list,
+            c,
+            r,
+            grey: !sitter.alive,
+            ring,
+        };
+        bust(&mut p, sitter);
+    }
     list.ring(c, r + 0.4, (r * 0.045).clamp(1.0, 2.2), theme::GOLD);
     list.ring(
         c,

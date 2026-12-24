@@ -14,12 +14,13 @@ def clump(mb, c, size, outward, tint, rng, lean=0.0):
     r, u = mul(right, size), mul(up, size)
     if sum(n[k] * outward[k] for k in range(3)) < 0:
         u = mul(u, -1)  # wind it so that the front, which keeps the outward light, faces out of the crown
-    pts = [sub(sub(c, r), u), sub(add(c, r), u), add(add(c, r), u), add(sub(c, r), u)]
-    lit = [norm(add(outward, (0, 0.7, 0)))] * 4
-    uv = [(0, 1), (1, 1), (1, 0), (0, 0)]
+    heart = add(c, mul(n if sum(n[k] * outward[k] for k in range(3)) >= 0 else mul(n, -1), size * 0.55))
+    pts = [sub(sub(c, r), u), sub(add(c, r), u), add(add(c, r), u), add(sub(c, r), u), heart]
+    lit = [norm(add(outward, (0, 0.7, 0)))] * 5
+    uv = [(0, 1), (1, 1), (1, 0), (0, 0), (0.5, 0.5)]
     if rng.random() < 0.5:
-        uv = [(1, 1), (0, 1), (0, 0), (1, 0)]
-    mb.mesh("canopy", pts, [(0, 1, 2), (0, 2, 3)], normals=lit, uvs=uv, tint=tint)
+        uv = [(1, 1), (0, 1), (0, 0), (1, 0), (0.5, 0.5)]
+    mb.mesh("canopy", pts, [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], normals=lit, uvs=uv, tint=tint)
 
 
 def tree(name, seed, radius, crown_h, trunk_h, count, card):
@@ -56,17 +57,15 @@ def grove(name):
         h = rng.uniform(3.8, 6.4)
         r = h * 0.42
         col = colours[rng.randrange(len(colours))]
-        for i in range(4):
-            a = math.pi * i / 4 + rng.uniform(-0.3, 0.3)
+        for i in range(3):
+            a = 2 * math.pi * i / 3 + rng.uniform(-0.3, 0.3)
             d = (math.cos(a), 0.0, math.sin(a))
             p = (x + rng.uniform(-0.4, 0.4), h * 0.55 + rng.uniform(-0.3, 0.5), z + rng.uniform(-0.4, 0.4))
             clump(mb, p, r * rng.uniform(0.8, 1.1), d, col, rng, 2.5)
-        for i in range(2):  # the crown's head: a level card would show edge-on as a splinter
-            a = math.pi * (i + 0.3) / 2
-            clump(mb, (x, h * 0.8, z), r * 0.62, (math.cos(a), 0.25, math.sin(a)), col, rng, 2.5)
+        clump(mb, (x, h * 0.78, z), r * 0.75, (0.1, 1.0, 0.1), col, rng, 2.5)  # the crown's head
     mb.export()
     return mb.triangles()
 
 
 def build_all():
-    return {"tree_a": tree("tree_a", 7, 3.0, 4.6, 2.4, 270, 0.6), "grove": grove("grove")}
+    return {"tree_a": tree("tree_a", 7, 3.0, 4.6, 2.4, 170, 0.62), "grove": grove("grove")}

@@ -6,6 +6,8 @@ import random
 
 from env_common import MB, add, sub, mul, norm
 import env_place as E
+import env_winter as W
+import env_country as R
 from env_arcade import hang
 
 SKY = "open"
@@ -121,6 +123,9 @@ def curtain(P, mb):
     E.lantern(mb, -14.25, 2.55, 8.15)
     for sg in (-1, 1):
         hang(mb, "banner_heron", (sg * 2.45, 5.6, 17.42), (-1, 0, 0), 0.9, 2.3, point=0.25, back=0.12, wave_scale=0.5)
+
+
+FRONT_WINDOWS = (1.9, 9.5, 13.1, 20.1)  # casements on the court front, metres from its west end
 
 
 def range_shell(P, mb):
@@ -307,6 +312,10 @@ def court(P, mb):
     mb.shade = None
     E.floor(mb, "dirt", -1.8, 1.8, 17.8, 60.0, 0.006, 3.0)
     E.floor(mb, "dirt", -60.0, -15.4, 5.9, 7.5, 0.006, 3.0)
+    for x, side in ((-1.8, -1), (1.8, 1)):
+        R.verge(mb, [(x, 17.8 + 1.4 * k) for k in range(31)], [(side, 0)] * 31, 0.006)
+    for z, side in ((5.9, -1), (7.5, 1)):
+        R.verge(mb, [(-15.4 - 1.5 * k, z) for k in range(31)], [(0, side)] * 31, 0.006)
     E.fingerpost(P, mb, -12.9, 4.4, (-90.0,))
     # well
     wx, wz = -6.5, 4.5
@@ -336,7 +345,7 @@ def court(P, mb):
         mb.box("thatch", (13.9, 0.74, z), 0.4, 0.16, 1.6, bevel=0.07)
         P.block(13.6, z - 1.45, 1.9, 0.2, 0.0, 1.1)
         P.block(13.9, z, 0.6, 1.9, 0.0, 0.8)
-    E.cart(mb, 8.6, 0.0, 12.5, -2.4, "sacks")
+    W.cart(P, mb, 8.6, 0.0, 12.5, -2.4)
     P.block(8.6, 12.5, 2.4, 2.4, 0.0, 1.2)
     for x, z in ((-13.3, 10.6), (-12.5, 11.1), (-13.2, 11.7), (10.0, -3.4)):
         E.barrel(mb, x, 0.0, z)
@@ -364,7 +373,21 @@ def court(P, mb):
         P.put("grove", (r * math.cos(a), -1.0, r * math.sin(a)), rng.uniform(0, 360))
 
 
+def winter(P):
+    """Braziers in the court and the archive, wood along the walls, the range's ground-floor windows shuttered."""
+    with P.during("winter"):
+        mb = P.mb("winter_things")
+        for i, (x, z, y) in enumerate(((-3.4, 6.2, 0.0), (3.6, 13.4, 0.0), (-6.5, -3.0, 0.0), (9.6, -7.2, 0.02))):
+            W.brazier(P, mb, x, z, y, i)
+        W.woodpile(P, mb, -13.7, -2.6, 90.0, 0.0, 2.2)
+        W.woodpile(P, mb, 13.6, 4.2, 90.0, 0.0, 2.0)
+        W.woodpile(P, mb, -8.4, -5.3, 0.0, 0.0, 1.8, 2)
+        W.shutters(mb, [((-11.3 + s, 2.0, -5.75), 0.0, 1.3, 1.6) for s in FRONT_WINDOWS])
+
+
 def build(P):
+    winter(P)
+    P.budget = 40000
     great_tower(P, P.mb("tower"))
     curtain(P, P.mb("curtain"))
     mb = P.mb("range")

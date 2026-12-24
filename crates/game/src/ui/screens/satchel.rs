@@ -114,10 +114,10 @@ pub fn draw(cx: &mut Cx<'_>) {
     for (i, object) in held.iter().enumerate() {
         let mut name = item_name(*object).to_string();
         name[..1].make_ascii_uppercase();
-        let b = Btn::tap(Tap::Pick(i)).primary_if(i == pick);
+        let b = Btn::tap(Tap::Pick(i)).tab(i == pick);
         cx.button(&format!("thing-{}", object.0), cell(i), &name, b);
     }
-    let b = Btn::tap(Tap::Pick(held.len())).primary_if(pick == held.len());
+    let b = Btn::tap(Tap::Pick(held.len())).tab(pick == held.len());
     cx.button("thing-case", cell(held.len()), "What you can show", b);
 
     match held.get(pick) {

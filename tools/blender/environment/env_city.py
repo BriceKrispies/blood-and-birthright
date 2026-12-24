@@ -26,15 +26,19 @@ HOUSES = [
     (-22.0, -21.2, 0.4, 5.4, 5.4, 2, True, "roof"),
     (18.4, -15.4, -0.45, 5.6, 5.4, 2, True, "roof"),
     (19.8, -8.6, -1.25, 5.4, 5.2, 3, False, "slate"),
-    (20.4, -1.8, -1.57, 6.0, 5.4, 2, True, "roof"),
     (20.2, 5.0, -1.57, 5.8, 5.2, 3, True, "roof"),
     (13.8, 9.2, -2.9, 5.6, 5.0, 2, False, "slate"),
     (26.4, -14.6, -0.2, 5.2, 5.2, 3, True, "roof"),
 ]
 
 
+WINDOWS = []  # (position, yaw in degrees, width, height) of every casement built, for winter shutters
+
+
 def window(mb, x, y, z, w=0.6, h=0.9, shutters=False):
     """A casement set proud of a wall that faces +z."""
+    at, ahead = mb._xf((x, y, z)), mb._xf((x, y, z + 1.0))
+    WINDOWS.append((at, math.degrees(math.atan2(ahead[0] - at[0], ahead[2] - at[2])), w, h))
     mb.box("window", (x, y, z + 0.015), w, h, 0.03, skip=("z-",))
     for dy in (-h / 2 - 0.04, h / 2 + 0.04):
         mb.box("timber", (x, y + dy, z + 0.05), w + 0.2, 0.08, 0.10, skip=("z-", "x-", "x+"))
@@ -187,8 +191,8 @@ def small_house(mb, x, y, z, w, d, h, yaw, rng):
         pts = [(-w / 2, h, zz), (w / 2, h, zz), (0, ridge, zz)]
         mb.face(key, pts if face > 0 else pts[::-1], tint=wall)
     for level in range(int(h // 2)):
-        for i in range(int(w // 1.3)):
-            px = -w / 2 + w * (i + 0.5) / int(w // 1.3)
+        for i in range(int(w // 1.8)):
+            px = -w / 2 + w * (i + 0.5) / int(w // 1.8)
             py = 1.1 + level * 2.0
             mb.face("window", [(px - 0.25, py - 0.4, d / 2 + 0.03), (px + 0.25, py - 0.4, d / 2 + 0.03),
                                (px + 0.25, py + 0.4, d / 2 + 0.03), (px - 0.25, py + 0.4, d / 2 + 0.03)])

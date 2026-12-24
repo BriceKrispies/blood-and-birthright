@@ -1,5 +1,6 @@
 """Edric's clothes: hose and boots, a patterned doublet, two belts, a sword and the heron cloak."""
 import numpy as np
+from mathutils import Vector
 import cloth, motifs, paint, fit as F
 from body import is_torso, is_arm, is_leg
 
@@ -40,7 +41,7 @@ def mitred(q, edges):
     a = np.stack([along[e] for e in edges])
     return d.min(0), np.take_along_axis(a, win[None], 0)[0]
 
-def bordered(ground, width=0.055, inset=0.012, edges=("DB",), base=None, period=0.07):
+def bordered(ground, width=0.055, inset=0.012, edges=("DB",), base=None, period=0.07, colour=None):
     """A gold leaf border running parallel to the named edges."""
     tile = motifs.vine_tile(period, width)
     base = base or motifs.fabric(ground)
@@ -50,10 +51,21 @@ def bordered(ground, width=0.055, inset=0.012, edges=("DB",), base=None, period=
         d, along = mitred(q, edges)
         across = d - inset - width / 2
         m = tile.sample(np.mod(along, period), across) * (np.abs(across) < width / 2)
-        return motifs.embroider(col, r, met, h, m, q)
+        return motifs.embroider(col, r, met, h, m, q, motifs.GOLD if colour is None else np.array(colour, np.float32))
     return f
 
-def outfit(b, out):
+# Edric's colours, and those his son wears when he has grown: brighter Vale blue, a white heron without
+# leaves, a mantle of pale fur, leather over the doublet and a cloak cut short at the knee.
+EDRIC_STYLE = dict(cloak=NAVY, thread=motifs.GOLD, heron=(0.80, 0.68, 0.43), heron_size=0.98, sprays=True, hem=0.52, half=1.98,
+                   mantle=None, jerkin=None, hose=(0.030, 0.032, 0.045), heron_drop=0.47)
+HUGH_STYLE = dict(EDRIC_STYLE, cloak=(0.055, 0.150, 0.390), thread=(0.80, 0.80, 0.76), heron=(0.90, 0.88, 0.80), heron_size=0.66,
+                  sprays=False, hem=0.80, half=1.75, mantle=(0.62, 0.58, 0.50), jerkin=(0.20, 0.105, 0.045), hose=(0.085, 0.058, 0.040),
+                  heron_drop=0.34)
+S = EDRIC_STYLE
+
+def outfit(b, out, P=None):
+    global S
+    S = HUGH_STYLE if (P or {}).get("style") == "hugh" else EDRIC_STYLE
     fit = F.Fit(b)
     A = cloth.Atlas("edric_cloth_wool", out, 1024, rough=0.9)
     K = cloth.Atlas("edric_cloak_velvet", out, 1024, rough=0.9)
@@ -81,7 +93,9 @@ def outfit(b, out):
             ring.append(cen + d * (min(r, 0.068) + extra) + [0, 0, -dip])
         collar.append(ring)
     G_ = np.concatenate([low, top, np.array(collar)])[::-1]
-    A.add("doublet", G_, (0, 0, 640, 512), motifs.patterned(BLUEGREY, FIGURE, 0.06, tile_=motifs.lattice_tile(0.06)), fit.torso_weights)
+    A.add("doublet", G_, (0, 0, 640, 512),
+          bordered(S["jerkin"], 0.026, 0.006, ("DB",), base=leather_cloth(S["jerkin"])) if S["jerkin"] else
+          motifs.patterned(BLUEGREY, FIGURE, 0.06, tile_=motifs.lattice_tile(0.06)), fit.torso_weights)
 
     # --- pleated skirt of the doublet
     nt2 = 56
@@ -96,7 +110,8 @@ def outfit(b, out):
         prev = r
         pleat = np.cos(th2 * 14) * 0.011 * k ** 0.8 + np.cos(th2 * 5 + 1.3) * 0.005 * k
         rows.append([fit.axis(z) + cloth.direction(t) * (r[i] + 0.016 + 0.030 * k + pleat[i]) for i, t in enumerate(th2)])
-    A.add("tunic_skirt", np.array(rows), (0, 512, 1024, 224), bordered(NAVY, 0.032, 0.008, base=motifs.patterned(BLUEGREY, FIGURE, 0.06, tile_=motifs.lattice_tile(0.06)), period=0.045),
+    A.add("tunic_skirt", np.array(rows), (0, 512, 1024, 224), bordered(NAVY, 0.032, 0.008,
+          base=leather_cloth(S["jerkin"]) if S["jerkin"] else motifs.patterned(BLUEGREY, FIGURE, 0.06, tile_=motifs.lattice_tile(0.06)), period=0.045),
           lambda V: fit.skirt_weights(V, hip + 0.06, hip - 0.17, 0.8))
 
     # --- sleeves
@@ -129,7 +144,7 @@ def outfit(b, out):
         # keep each leg on its own side of the middle
         P[..., 0] = np.maximum(P[..., 0], 0.004) if s == "l" else np.minimum(P[..., 0], -0.004)
         legw = fit.near_weights(lambda d, s=s: (is_leg(d) and str(d).endswith("_" + s)) or d == "pelvis")
-        A.add(f"hose_{s}", P, (i * 256, 736, 256, 288), motifs.fabric((0.030, 0.032, 0.045)), legw)
+        A.add(f"hose_{s}", P, (i * 256, 736, 256, 288), motifs.fabric(S["hose"]), legw)
         shaft_path = cloth.along([kn + (an - kn) * 0.18, an + [0, 0.005, -0.015]], 11)
         rr = np.interp(np.linspace(0, 1, 11), [0, 0.3, 0.8, 1], [0.055, 0.055, 0.038, 0.045])
         shaft = cloth.tube(fit.leg[s], shaft_path, rr, 14, 0.010)
@@ -189,6 +204,14 @@ def outfit(b, out):
     objs = A.build(scale=0.5) + K.build() + G.build(scale=0.5)
     return objs, bones, sockets, F.keep_skin(b, fit)
 
+def leather_cloth(colour):
+    def f(q):
+        col, r, met, h = motifs.fabric(colour, 0.6, 0.4)(q)
+        grain = paint.noise3(q["P"].reshape(-1, 3), 260, 91).reshape(q["X"].shape)
+        seam = np.exp(-((np.abs(np.mod(q["Xu"], 0.11) - 0.055) - 0.052) / 0.0022) ** 2)
+        return col * (0.80 + 0.42 * grain - 0.25 * seam)[..., None], r, met, h + grain * 0.6 - seam * 1.5
+    return f
+
 def grip_wrap():
     def f(q):
         band = 0.5 + 0.5 * np.sin((q["Y"] * 260 + q["X"] * 60) * TAU / 1.6)
@@ -229,7 +252,7 @@ def cloak(K, G, b, fit, under):
     from body import BASE
     hip, sh, neck = fit.hip, fit.sh, fit.neck
     nt = 49
-    half = 1.98
+    half = S["half"]
     th = np.linspace(np.pi - half, np.pi + half, nt)
     u = (th - np.pi) / half        # -1 .. 1, back centre at 0
     centre = fit.axis(sh - 0.10)
@@ -245,7 +268,7 @@ def cloak(K, G, b, fit, under):
     last = rows[-1]
     r0 = np.hypot(last[:, 0], last[:, 1] - centre[1])
     z0 = last[:, 2]
-    hem = 0.52 + 0.03 * u ** 2
+    hem = S["hem"] + 0.03 * u ** 2
     hang = 20
     for j in range(1, hang + 1):
         k = j / hang
@@ -273,15 +296,15 @@ def cloak(K, G, b, fit, under):
     shade = np.clip(1.0 + (flat - mean) * 14, 0.55, 1.4)
     shade[:pinned] = 1.0
 
-    heron = motifs.heron(0.0, 0.0, 0.98)
-    base = bordered(NAVY, 0.050, 0.014, ("DB", "DL", "DR"))
-    zc = sh - 0.47
+    heron = motifs.heron(0.0, 0.0, S["heron_size"], sprays=S["sprays"])
+    base = bordered(S["cloak"], 0.050, 0.014, ("DB", "DL", "DR"), colour=S["thread"])
+    zc = sh - S["heron_drop"]
     def painted(q):
         col, r, met, h = base(q)
         m = heron.sample(-q["X"], q["P"][..., 2] - zc) * (q["P"][..., 1] > centre[1])
-        return motifs.embroider(col, r, met, h, m, q, np.array((0.80, 0.68, 0.43), np.float32))
+        return motifs.embroider(col, r, met, h, m, q, np.array(S["heron"], np.float32))
     bone_x = (0.17, 0.0, -0.17)
-    joints = [sh - 0.04, sh - 0.33, sh - 0.62, 0.50]
+    joints = [sh - 0.04, sh - 0.33, sh - 0.62, min(S["hem"] - 0.02, sh - 0.75)]
     def weights(V):
         z = V[:, 2]
         hang_w = paint.smooth(sh + 0.01, sh - 0.14, z)
@@ -301,7 +324,7 @@ def cloak(K, G, b, fit, under):
 
     # capelet: a second layer over the shoulders, ending in a point between the blades
     cap = [rows[j] + cloth.norm(rows[j] - centre) * (0.009 + 0.001 * j) + [0, 0, 0.003] for j in range(5)]
-    drop = sh - 0.075 - 0.17 * np.maximum(0, 1 - np.abs(u) / 0.75) ** 1.3 - 0.02 * np.abs(u)
+    drop = sh - 0.075 - (0.07 if S["mantle"] else 0.17) * np.maximum(0, 1 - np.abs(u) / 0.75) ** 1.3 - 0.02 * np.abs(u)
     last = cap[-1]
     for k in (0.25, 0.5, 0.75, 1.0):
         row = []
@@ -317,14 +340,28 @@ def cloak(K, G, b, fit, under):
             row.append(p + out * (0.016 + 0.004 * k))
         cap.append(np.array(row))
     cap = np.array(cap)
-    K.add("capelet", cap, (0, 768, 1024, 256), bordered(NAVY, 0.042, 0.010, ("DB", "DL", "DR"), period=0.06), weights)
+    if S["mantle"]:     # pale fur over the shoulders, ragged at its edge
+        from folk import fur_paint
+        thick = cap + cloth.norm(cap - centre) * 0.012
+        K.add("capelet", thick, (0, 768, 1024, 256), fur_paint(S["mantle"]), weights)
+    else:
+        K.add("capelet", cap, (0, 768, 1024, 256), bordered(NAVY, 0.042, 0.010, ("DB", "DL", "DR"), period=0.06), weights)
 
-    # one small brooch on the left edge
-    p = cap[3][-1]
-    p = p + [-0.004, -0.014, 0]
+    # a chain across the chest holds the two sides, with a boss at each end
     chest_w = lambda V: {"chest": np.ones(len(V))}
-    G.add("brooch", F.sweep(cloth.along([p + [0, 0.006, 0], p - [0, 0.010, 0]], 4), [0.020, 0.022, 0.015, 0.002], 12, 1.0, ref=(0, 0, 1)),
-          (0, 736, 128, 128), steel((0.80, 0.62, 0.28), 0.35), chest_w)
+    ends = [cap[3][0] + [0.004, -0.010, 0], cap[3][-1] + [-0.004, -0.010, 0]]
+    pts = []
+    for k in np.linspace(0, 1, 27):
+        p = ends[0] * (1 - k) + ends[1] * k
+        p = p + [0, 0, -0.045 * np.sin(np.pi * k)]
+        hit = fit.shoulders.ray_cast(Vector((p[0], -0.6, p[2])), Vector((0, 1, 0)), 1.2)
+        if hit[0] is not None:
+            p[1] = min(p[1], hit[0][1] - 0.026)
+        pts.append(p)
+    G.add("chain", F.sweep(np.array(pts), 0.0052 * (1 + 0.4 * np.cos(np.arange(27) * np.pi)), 6, 0.6), (0, 640, 512, 32), steel((0.80, 0.62, 0.28), 0.35), chest_w)
+    for i_, p in enumerate(ends):
+        G.add(f"brooch_{i_}", F.sweep(cloth.along([p + [0, 0.006, 0], p - [0, 0.012, 0]], 4), [0.020, 0.022, 0.015, 0.002], 12, 1.0, ref=(0, 0, 1)),
+              (i_ * 128, 896, 128, 64), steel((0.80, 0.62, 0.28), 0.35), chest_w)
 
     bones = {}
     for c, x in zip("lcr", bone_x):

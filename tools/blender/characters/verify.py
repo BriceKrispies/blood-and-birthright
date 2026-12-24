@@ -6,6 +6,8 @@ import os, sys, json, struct
 import numpy as np
 import bpy
 from mathutils import Vector
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import glbpose
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
 ASSETS = f"{ROOT}/assets/characters"
@@ -21,6 +23,35 @@ def check(ok, text):
     failed += not ok
     print(("ok   " if ok else "FAIL ") + text)
 
+def torso_holes(arm, meshes):
+    """Rays at the chest from four sides must meet the body before its middle. Arms are left out of the target,
+    so that a hand in front cannot hide a hole."""
+    from mathutils.bvhtree import BVHTree
+    graph = bpy.context.evaluated_depsgraph_get()
+    V, F = [], []
+    for o in meshes:
+        limb = {g.index for g in o.vertex_groups if g.name.startswith(("upperarm", "forearm", "hand", "thumb", "index", "middle", "ring", "little"))}
+        arm_v = [sum(g.weight for g in v.groups if g.group in limb) > 0.5 for v in o.data.vertices]
+        e = o.evaluated_get(graph)
+        me = e.to_mesh()
+        base = len(V)
+        V += [e.matrix_world @ v.co for v in me.vertices]
+        F += [[base + i for i in p.vertices] for p in me.polygons if not all(arm_v[i] for i in p.vertices)]
+        e.to_mesh_clear()
+    tree = BVHTree.FromPolygons(V, F)
+    at = lambda b: arm.matrix_world @ arm.pose.bones[b].head
+    low, high = at("spine2"), at("neck")
+    holes = []
+    for k in (0.0, 0.2, 0.4, 0.6, 0.75):
+        for side in (-0.05, -0.017, 0.017, 0.05):
+            p = low.lerp(high, k)
+            for name_, d, off in (("front", Vector((0, 1.0, 0)), Vector((side, 0, 0))), ("back", Vector((0, -1.0, 0)), Vector((side, 0, 0))),
+                                  ("left", Vector((-1.0, 0, 0)), Vector((0, side * 0.6, 0))), ("right", Vector((1.0, 0, 0)), Vector((0, side * 0.6, 0)))):
+                hit = tree.ray_cast(p + off - d, d, 1.0)
+                if hit[0] is None:
+                    holes.append(f"{name_} {k:.2f} {side:+.3f}")
+    return holes
+
 def verify(name):
     path = f"{ASSETS}/{name}.glb"
     raw = open(path, "rb").read()
@@ -33,7 +64,7 @@ def verify(name):
     tris = sum(len(p.vertices) - 2 for o in meshes for p in o.data.polygons)
     prop = name == "letter"
     lod = name.endswith("_lod1")
-    lead = name.split("_")[0] in ("edric", "ysabel")
+    lead = name in ("edric", "ysabel", "edric_old", "hugh")
     limit = 4000 if lod else (35000 if lead else 12000)
     check(tris <= limit, f"{name}: {tris} triangles (limit {limit})")
     check(all(im.get("mimeType") in ("image/jpeg", "image/png") for im in j.get("images", [])), f"{name}: images are jpeg/png")
@@ -60,13 +91,25 @@ def verify(name):
     bpy.context.view_layer.update()
     pts = np.array([(o.matrix_world @ v.co)[:] for o in meshes for v in o.data.vertices])
     lo, hi = pts.min(0), pts.max(0)
-    check(abs(lo[2]) < 0.012 and 1.45 < hi[2] < 2.1, f"{name}: feet at {lo[2]:.3f}, top at {hi[2]:.3f} m")
+    check(abs(lo[2]) < 0.012 and (1.2 if name == "hugh_child" else 1.45) < hi[2] < 2.1, f"{name}: feet at {lo[2]:.3f}, top at {hi[2]:.3f} m")
     at = lambda b: arm.matrix_world @ bones[b].head_local
     check(at("toe_l").y < at("foot_l").y and at("hand_l").x > at("hand_r").x, f"{name}: faces glTF +Z, left hand on +X")
     arm.data.pose_position = "POSE"
     names = [a["name"] for a in j["animations"]]
     want = set(TABLE[name])
     check(want <= set(names), f"{name}: clips {names}")
+    base = name.replace("_lod1", "")
+    if not lod and base in ("ysabel", "sir_hugh", "oren", "maud", "beran", "rolf", "agnes", "elinor", "piers", "clerk"):
+        check({"sit_idle", "sit_talk", "sit_raise_hand", "talk"} <= set(names), f"{name}: the council's clips")
+    if not lod and base.startswith("town"):
+        check({"sit_idle", "talk"} <= set(names), f"{name}: sits and speaks")
+    # read from the file itself: the exporter has dropped unchanging poses before, leaving people standing
+    for clip in names:
+        if clip.startswith("sit_"):
+            faults = glbpose.seated_faults(path, clip)
+            check(not faults, f"{name}: {clip} seated in the file {faults[:3]}")
+    if not lod:
+        check("talk" in names, f"{name}: can speak")
     for clip, info in TABLE[name].items():
         tracks = arm.animation_data.nla_tracks
         for t in tracks:
@@ -82,6 +125,10 @@ def verify(name):
         for f in range(frames + 1):
             bpy.context.scene.frame_set(int(tr.strips[0].frame_start) + f)
             P.append({b: np.array((arm.matrix_world @ arm.pose.bones[b].head)[:]) for b in ["pelvis"] + [f"{n}_{s}" for n in ("foot", "toe", "hand", "forearm", "upperarm", "shin", "thigh") for s in "lr"]})
+        if clip in ("idle", "sit_idle", "sit_talk", "walk", "ysabel_offer"):
+            bpy.context.scene.frame_set(int(tr.strips[0].frame_start) + frames // 3)
+            holes = torso_holes(arm, meshes)
+            check(not holes, f"{name} {clip}: the chest has no holes ({len(holes)} rays through: {holes[:4]})")
         if info["loop"]:
             gap = max(np.linalg.norm(P[0][b] - P[-1][b]) for b in P[0])
             worst_b = max(P[0], key=lambda b: np.linalg.norm(P[0][b] - P[-1][b]))
@@ -111,6 +158,10 @@ def verify(name):
             else:
                 print(f"note {name} {clip}: no frame pair with a flat foot")
 
-for n in sys.argv[1:]:
+# no names means every file: checking nothing must never pass
+names = sys.argv[1:] or sorted(f[:-4] for f in os.listdir(ASSETS) if f.endswith(".glb"))
+assert names, "nothing to check"
+for n in names:
     verify(n)
+print("checked", len(names), "files")
 print("failed checks:", failed)

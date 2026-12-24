@@ -5,9 +5,11 @@ use crate::{
     cast::{self, Cast, Mark},
     files,
     input::{Command, Device, Input},
+    moving::Moving,
     render::{Instance, Light, Quality, Renderer},
     scene::{self, Layout, Scene, Season, Sky},
     soundscape::Soundscape,
+    staging,
     store::Store,
     street::{Place, Walker},
     ui::{self, StartKind, Ui, UiCommand, UiInput, Viewport, gpu::UiRenderer, screens::people},
@@ -156,7 +158,7 @@ impl Campaign {
 
     /// What the interface needs to know from outside the world: who is faced, and what is saved.
     pub fn tell(&self, ui: &mut Ui) {
-        ui.reach = people::in_reach(&self.world, &self.layout, self.walker.at, self.walker.facing());
+        ui.reach = people::in_reach(&self.world, &self.layout, self.walker.at, self.walker.ahead());
         // The compass runs clockwise from north, which lies 25 degrees right of -Z; yaw grows to the left.
         ui.heading = -25f32.to_radians() - self.walker.look_yaw;
         ui.position = Some(Vec2::new(self.walker.at.x, self.walker.at.z));
@@ -227,14 +229,24 @@ impl Campaign {
             Some(post) if from.is_some() || spot != Spot::Arcade => Walker::arriving(post.at, post.yaw),
             _ => Walker::opening(),
         };
+        if spot != Spot::Arcade {
+            let turned = people::greeting(&self.world, &self.layout, self.walker.at);
+            if let Some(yaw) = turned {
+                self.walker = Walker::arriving(self.walker.at, yaw);
+            }
+        }
     }
 
     /// Notices when the player has walked to another spot, or out of this place toward the next.
     fn walk_on(&mut self, ui: &mut Ui) {
         let here = self.world.player_spot;
-        let Some(to) = self.layout.walked_to(here, self.walker.at) else {
-            return;
-        };
+        if let Some(to) = self.layout.walked_to(here, self.walker.at) {
+            self.leave_for(ui, to);
+        }
+    }
+
+    fn leave_for(&mut self, ui: &mut Ui, to: Spot) {
+        let here = self.world.player_spot;
         let player = self.world.player;
         match self.world.apply(player, Action::Travel { to }) {
             Ok(_) => {
@@ -349,6 +361,10 @@ struct App {
     scenery: Vec<usize>,
     /// Evidence lying in this scene: its model file, and its batch once loaded.
     evidence: Vec<(String, ItemId, Option<usize>)>,
+    /// Doors, sails and the ferry here, each with its batch once loaded.
+    moving: Vec<(Moving, Option<usize>)>,
+    /// The two states of Goldacre's store in winter: whether this one is the full store, and its batch.
+    stores: Vec<(bool, usize)>,
     /// The next scene, read but not yet shown.
     next: Option<Scene>,
     /// The player came in on foot and has not let go of the stick or keys since.
@@ -360,6 +376,8 @@ struct App {
     /// Where to put models that are still on their way.
     expected: Vec<(String, Vec<Instance>)>,
     cast: Cast,
+    /// Everyone in the picture before the player left for the next place.
+    seen: Vec<Mark>,
     sound: Soundscape,
     started: Instant,
     last: Instant,
@@ -374,6 +392,8 @@ struct App {
     mouse_held: bool,
 }
 
+/// The sheet of faces for the interface's portraits.
+const LIKENESSES: &str = "portraits.png";
 /// Heights of a standing adult's face and chest, in metres.
 const HEAD: f32 = 1.62;
 const CHEST: f32 = 1.25;
@@ -400,7 +420,9 @@ impl App {
         let Some(g) = &mut self.graphics else {
             return Ok(());
         };
-        if cast::FILES.contains(&path) {
+        if path == LIKENESSES {
+            self.ui.set_likenesses(&data)?;
+        } else if cast::owns(path) {
             self.cast.add(&mut g.renderer, path, Model::parse(&data)?);
         } else if path == self.scene {
             self.next = Some(Scene::parse(&data, self.season)?);
@@ -411,6 +433,12 @@ impl App {
             self.scenery.push(batch);
             if let Some(e) = self.evidence.iter_mut().find(|(f, ..)| f == path) {
                 e.2 = Some(batch);
+            }
+            if let Some(m) = self.moving.iter_mut().find(|(m, _)| m.file == path) {
+                m.1 = Some(batch);
+            }
+            if path.contains("_store_") {
+                self.stores.push((path.contains("full"), batch));
             }
         }
         Ok(())
@@ -442,6 +470,8 @@ impl App {
                     .filter_map(|p| Some((p.file.trim_start_matches("assets/").into(), p.item()?, None)))
                     .collect();
                 self.game.layout = scene.layout;
+                self.moving = scene.moving.into_iter().map(|m| (m, None)).collect();
+                self.stores.clear();
                 self.game.arrive();
                 scene.models.iter().for_each(|(file, _)| self.request(file));
                 self.expected = scene.models;
@@ -480,6 +510,7 @@ impl App {
             self.sky,
         );
         let waiting = self.change_place(dt);
+        self.ui.travelling = waiting.then_some(self.game.world.player_spot);
         let look = self.input.take_look();
         self.game.walker.look(look);
         self.game.tell(&mut self.ui);
@@ -516,6 +547,18 @@ impl App {
             return;
         }
         self.game.pass(&self.ui, dt);
+        for (m, _) in &mut self.moving {
+            let ride = m.update(&mut self.place, self.game.walker.at, dt);
+            self.game.walker.at += ride.carried;
+            if ride.crossed {
+                self.game.leave_for(&mut self.ui, Spot::RiverStairs);
+                if scene::file(self.game.world.player_spot) == self.scene {
+                    // Not let across: the place is set out afresh, with the ferry at its mooring.
+                    self.scene = "";
+                }
+                return;
+            }
+        }
         let (mut want, run) = self.input.movement();
         if want == Vec2::ZERO {
             self.through_door = false;
@@ -541,21 +584,63 @@ impl App {
             ui::Device::Keyboard
         };
         let Some(g) = &mut self.graphics else { return };
+        let sitting = self.ui.top() == ui::Screen::Sitting && self.sky == Sky::Indoors;
+        // After the vote someone of the house comes up to the player.
+        let comes = (self.ui.top() == ui::Screen::Aftermath && !self.waiting)
+            .then(|| bb_sim::world::outlook::aftermath(&self.game.world))
+            .flatten()
+            .map(|a| a.speaker);
+        let (speaking, voting) = if let Some(who) = comes {
+            (Some(who), None)
+        } else if sitting {
+            staging::floor(&self.game.world).unzip()
+        } else {
+            let talk = self.ui.sel.talk;
+            (talk.filter(|_| self.ui.top() == ui::Screen::Dialogue), None)
+        };
+        if sitting && let Some(p) = self.game.layout.seats.get(7) {
+            // The house stands to be heard, before the table.
+            self.game.walker = Walker::arriving(p.at, p.yaw);
+        }
         let mut marks: Vec<Mark> = ui::screens::people::standing(&self.game.world, &self.game.layout)
             .into_iter()
             .map(|s| Mark {
                 who: s.who,
                 at: s.at,
                 yaw: s.yaw,
+                seated: s.seated,
+                speaking: speaking == Some(s.who),
+                voting: speaking == Some(s.who) && voting == Some(true),
             })
             .collect();
         marks.extend(cast::watch(self.scene));
+        if let Some(who) = comes
+            && !marks.iter().any(|m| m.who == who)
+        {
+            marks.push(staging::beside(who, self.game.walker.at, self.game.walker.yaw));
+        }
+        // The council stays seated until the player has read the result and risen.
+        let risen = sitting && self.game.world.session.is_none();
+        if self.waiting || risen {
+            // The clock is already at the next place, the picture not yet.
+            marks.clone_from(&self.seen);
+        } else {
+            self.seen.clone_from(&marks);
+        }
         for (_, item, batch) in &self.evidence {
             if let Some(b) = batch {
                 // What the player carries no longer lies there.
                 let world = &self.game.world;
                 g.renderer.batches[*b].visible = world.holder.get(item) != Some(&world.player);
             }
+        }
+        for (m, batch) in &self.moving {
+            if let Some(b) = batch {
+                g.renderer.place(*b, &[m.instance()]);
+            }
+        }
+        for (full, batch) in &self.stores {
+            g.renderer.batches[*batch].visible = *full == (self.game.world.grain.reserve > 0);
         }
         self.cast.draw(
             &mut g.renderer,
@@ -564,6 +649,9 @@ impl App {
             &marks,
             seconds,
         );
+        let wanted = std::mem::take(&mut self.cast.wanted);
+        wanted.iter().for_each(|f| self.request(f));
+        let Some(g) = &mut self.graphics else { return };
         use wgpu::CurrentSurfaceTexture as T;
         let texture = match g.surface.get_current_texture() {
             T::Success(t) => t,
@@ -579,13 +667,33 @@ impl App {
         };
         let view = texture.texture.create_view(&Default::default());
         let mut light = match self.sky {
-            Sky::Open if self.season == Season::Winter => Light::winter(),
-            Sky::Open => Light::afternoon(),
+            Sky::Open => Light::outdoors(self.season, self.game.world.now.date().month as u32),
             Sky::Indoors => Light::indoors(),
         };
         light.exposure *= 1.0 - self.veil;
-        g.renderer
-            .render(&view, &self.game.walker.camera(), &light, seconds);
+        let camera = if sitting {
+            let w = &self.game.walker;
+            let house = Mark {
+                who: self.game.world.player,
+                at: w.at,
+                yaw: w.yaw,
+                seated: false,
+                speaking: false,
+                voting: false,
+            };
+            let chairs = &self.game.layout.seats[..self.game.layout.seats.len().min(7)];
+            let table = chairs.iter().map(|p| p.at).sum::<Vec3>() / chairs.len().max(1) as f32;
+            let aspect = g.config.width as f32 / g.config.height.max(1) as f32;
+            staging::shot(&marks, house, speaking, table, aspect)
+        } else {
+            let aspect = g.config.width as f32 / g.config.height.max(1) as f32;
+            marks
+                .iter()
+                .find(|m| m.speaking && !self.waiting)
+                .and_then(|m| staging::talk(*m, aspect, |at, dir, far| self.place.clear(at, dir, far)))
+                .unwrap_or_else(|| self.game.walker.camera())
+        };
+        g.renderer.render(&view, &camera, &light, seconds);
         let size = (g.config.width, g.config.height);
         self.game.point(&mut self.ui, viewport);
         let out = self.ui.frame(&self.ui_input, &self.game.world, viewport);
@@ -708,6 +816,7 @@ impl ApplicationHandler<Arrived> for App {
                     w.request_redraw();
                 }
                 cast::FILES.iter().for_each(|f| self.request(f));
+                self.request(LIKENESSES);
                 let proxy = self.proxy.clone();
                 let decode = async move {
                     let _ = proxy.send_event(Arrived::Sound(audio::load_clips().await));
@@ -867,12 +976,15 @@ pub fn run() {
         sky: Sky::Open,
         scenery: vec![],
         evidence: vec![],
+        moving: vec![],
+        stores: vec![],
         next: None,
         veil: 1.0,
         through_door: false,
         waiting: false,
         expected: vec![],
         cast: Cast::default(),
+        seen: vec![],
         sound: Soundscape::default(),
         started: Instant::now(),
         last: Instant::now(),

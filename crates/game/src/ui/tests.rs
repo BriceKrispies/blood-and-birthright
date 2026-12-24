@@ -1,7 +1,7 @@
 //! Behaviour tests: what a player would notice. Each test drives the public frame loop.
 use super::draw::Rect;
 use super::input::{Phase, PointerEvent};
-use super::{Device, HitKind, Layout, Screen, Ui, UiInput, Viewport};
+use super::{Device, HitKind, Layout, Nav, Screen, Ui, UiCommand, UiInput, Viewport};
 use bb_sim::World;
 use glam::Vec2;
 
@@ -376,7 +376,7 @@ fn an_object_is_offered_only_when_the_simulation_allows_it() {
         item: item::FERRY_BOOK,
     };
     world.apply(world.player, obtain).unwrap();
-    assert_eq!(first(&world), Some("Look at it"));
+    assert_eq!(first(&world), None, "nothing is offered at an empty place");
 }
 
 #[test]
@@ -390,4 +390,320 @@ fn the_herald_cries_the_whole_announcement_and_then_stops() {
     ui.enter_game();
     ui.frame(&input(vec![]), &world, phone());
     assert!(ui.sel.herald.is_some(), "he is heard as the campaign opens");
+}
+
+/// A campaign with Ysabel's letter in hand and unread.
+fn with_the_letter(world: &mut World) {
+    let letter = bb_sim::ids::item::YSABEL_LETTER;
+    let from = world.holder[&letter];
+    let take = bb_sim::Action::TakeOfferedItem { item: letter, from };
+    world.apply(world.player, take).unwrap();
+}
+
+#[test]
+fn the_unread_letter_does_not_take_the_card_from_whoever_is_in_front() {
+    use bb_sim::ids::person::{SIR_HUGH, YSABEL};
+    let mut world = World::new(1);
+    with_the_letter(&mut world);
+    let card = |reach| super::cards::card(&world, reach, None, false).and_then(|c| c.who);
+    assert_eq!(card(Some(YSABEL)), Some(YSABEL));
+    assert_eq!(card(Some(SIR_HUGH)), Some(SIR_HUGH));
+    assert_eq!(card(None), None);
+}
+
+#[test]
+fn the_herald_is_not_heard_away_from_the_streets_of_crownmarket() {
+    use bb_sim::Spot;
+    let mut world = World::new(1);
+    let mut ui = Ui::new();
+    ui.enter_game();
+    ui.frame(&input(vec![]), &world, phone());
+    for away in [Spot::Keep, Spot::Guildhall] {
+        world.player_spot = away;
+        ui.frame(&input(vec![]), &world, phone());
+        assert_eq!(ui.sel.herald, None, "{away:?}");
+        world.player_spot = Spot::Market;
+        ui.frame(&input(vec![]), &world, phone());
+        assert_eq!(ui.sel.herald, Some(0.0), "he begins again from the first line");
+    }
+}
+
+#[test]
+fn between_places_the_street_offers_nothing() {
+    let mut world = World::new(1);
+    let mut ui = Ui::new();
+    ui.enter_game();
+    ui.reach = Some(bb_sim::ids::person::YSABEL);
+    ui.frame(&input(vec![]), &world, phone());
+    assert!(ui.hits().iter().any(|h| h.id == super::id("interact")));
+    let to = bb_sim::Spot::Village;
+    world.player_spot = to;
+    ui.travelling = Some(to);
+    ui.frame(&input(vec![]), &world, phone());
+    assert!(ui.hits().is_empty(), "no card and no buttons in the dark");
+    assert!(ui.interact(&world).is_empty());
+}
+
+/// Puts the player at the table with the council sitting.
+fn sitting() -> World {
+    use bb_sim::{Action, Spot, world::council::CouncilMove};
+    let mut world = World::new(1);
+    let me = world.player;
+    let to = Spot::CouncilChamber;
+    world.apply(me, Action::Travel { to }).unwrap();
+    let at = world.vote_at;
+    world.apply(me, Action::WaitUntil { at }).unwrap();
+    let step = CouncilMove::Enter;
+    let _ = world.apply(me, Action::Council { step });
+    assert!(world.session.is_some());
+    world
+}
+
+#[test]
+fn a_vote_is_heard_before_its_seal_is_set() {
+    use bb_sim::{
+        Action,
+        world::council::{Answer, CouncilMove, Theme},
+    };
+    let mut world = sitting();
+    let me = world.player;
+    let mut ui = Ui::new();
+    ui.enter_game();
+    ui.frame(&input(vec![]), &world, phone());
+    for step in [
+        CouncilMove::Open,
+        CouncilMove::Speak(Theme::Candour),
+        CouncilMove::Answer(Answer::Silence),
+        CouncilMove::Rest,
+        CouncilMove::Call,
+    ] {
+        world.apply(me, Action::Council { step }).unwrap();
+    }
+    ui.frame(&input(vec![]), &world, phone());
+    assert!(ui.sel.vote_age.is_some(), "the words are up and the seal waits");
+    let later = UiInput {
+        dt: super::screens::sitting::REVEAL_SECONDS + 0.1,
+        ..input(vec![])
+    };
+    ui.frame(&later, &world, phone());
+    assert_eq!(ui.sel.vote_age, None);
+}
+
+#[test]
+fn every_button_lies_within_the_safe_area_on_every_screen() {
+    let notched = |mut v: Viewport| {
+        v.safe = super::Insets {
+            top: 0.0,
+            right: 47.0,
+            bottom: 21.0,
+            left: 47.0,
+        };
+        v
+    };
+    // The sizes asked for in dp, the two a native window makes of its height, and a phone with a notch.
+    let viewports = [
+        Viewport::new(1280, 720, 1.0),
+        Viewport::new(1280, 800, 1.0),
+        Viewport::new(1024, 768, 1.0),
+        Viewport::new(1280, 800, 800.0 / 720.0),
+        Viewport::new(1024, 768, 768.0 / 720.0),
+        phone(),
+        notched(phone()),
+    ];
+    let mut read = World::new(1);
+    with_the_letter(&mut read);
+    let letter = bb_sim::Action::ReadItem {
+        item: bb_sim::ids::item::YSABEL_LETTER,
+    };
+    read.apply(read.player, letter).unwrap();
+    read.advance(60 * 24 * 60);
+    let worlds = [World::new(1), read, sitting()];
+    use Screen::*;
+    let screens = [
+        Title, Controls, Hud, Overview, Dynasty, Council, Estates, Journal, Dialogue, Pause, Settings,
+        Satchel, Letter, Sitting, Travel, Wait, Confirm, Affairs, News, Heir, Ending, Credits, Saves, People,
+        Errands, Receipts,
+    ];
+    let mut out = Vec::new();
+    for (w, world) in worlds.iter().enumerate() {
+        for vp in viewports {
+            // Large text is a matter for the phone. A new game and the sitting differ only on a few screens.
+            let scales: &[f32] = if vp.layout() == Layout::Phone {
+                &[1.0, 1.3]
+            } else {
+                &[1.0]
+            };
+            for &scale in scales {
+                let drawn: &[Screen] = match w {
+                    0 => &[Hud, Journal],
+                    1 => &screens,
+                    _ => &[Hud, Sitting],
+                };
+                for &screen in drawn {
+                    let mut ui = Ui::new();
+                    ui.enter_game();
+                    ui.settings.text_scale = scale;
+                    ui.sel.talk = Some(bb_sim::ids::person::YSABEL);
+                    ui.sel.ask = Some(super::Ask {
+                        title: "Go on?".into(),
+                        lines: vec!["A warning.".into()],
+                        yes: super::Tap::Home,
+                    });
+                    ui.stack = match screen {
+                        Title => vec![Title],
+                        Hud => vec![Hud],
+                        s => vec![Hud, s],
+                    };
+                    ui.frame(&input(vec![]), world, vp);
+                    // The frame may move to where the campaign stands; draw the screen asked for.
+                    ui.stack = match screen {
+                        Title => vec![Title],
+                        Hud => vec![Hud],
+                        s => vec![Hud, s],
+                    };
+                    ui.frame(&input(vec![]), world, vp);
+                    let area = vp.content_rect();
+                    for h in ui.hits().iter().filter(|h| h.kind == HitKind::Button) {
+                        let mut r = h.rect;
+                        if let Some(c) = h.clip {
+                            r = Rect::new(
+                                r.min.x.max(c.min.x),
+                                r.min.y.max(c.min.y),
+                                (r.max.x.min(c.max.x) - r.min.x.max(c.min.x)).max(0.0),
+                                (r.max.y.min(c.max.y) - r.min.y.max(c.min.y)).max(0.0),
+                            );
+                        }
+                        let over = (area.min - r.min).max(r.max - area.max);
+                        if r.w() > 0.0 && r.h() > 0.0 && over.max_element() > 0.5 {
+                            out.push(format!(
+                                "world {w}, {screen:?} at {} x{scale}: {r:?} is {over} out",
+                                vp.size_dp()
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(out.is_empty(), "{} buttons out:\n{}", out.len(), out.join("\n"));
+}
+
+/// One frame with keys in hand.
+fn keys(ui: &mut Ui, world: &World, nav: Vec<Nav>) -> Vec<UiCommand> {
+    let input = UiInput {
+        nav,
+        device: Device::Keyboard,
+        dt: 0.1,
+        ..UiInput::default()
+    };
+    ui.frame(&input, world, desktop()).commands
+}
+
+/// What Enter would take on the frame just drawn.
+fn offered(ui: &Ui) -> &super::Hit {
+    let (_, key) = ui
+        .preferred
+        .unwrap_or_else(|| panic!("Enter does nothing on {:?}", ui.top()));
+    ui.hits().iter().find(|h| h.id == key).expect("on the screen")
+}
+
+#[test]
+fn enter_takes_a_first_choice_on_every_screen_that_offers_one_and_never_a_binding_one() {
+    use Screen::*;
+    let mut read = World::new(1);
+    with_the_letter(&mut read);
+    let letter = bb_sim::Action::ReadItem {
+        item: bb_sim::ids::item::YSABEL_LETTER,
+    };
+    read.apply(read.player, letter).unwrap();
+    for screen in [
+        Title, Pause, Dialogue, Wait, Confirm, Travel, Letter, News, Heir, Ending, Credits, Errands, Saves,
+        People, Satchel, Affairs,
+    ] {
+        for section in 0..if screen == Affairs { 5 } else { 1 } {
+            let mut ui = Ui::new();
+            ui.enter_game();
+            ui.sel.talk = Some(bb_sim::ids::person::YSABEL);
+            ui.sel.section = section;
+            ui.sel.ask = Some(super::Ask {
+                title: "Go on?".into(),
+                lines: vec!["A warning.".into()],
+                yes: super::Tap::Home,
+            });
+            let stack = match screen {
+                Title => vec![Title],
+                s => vec![Hud, s],
+            };
+            for _ in 0..2 {
+                ui.stack = stack.clone();
+                keys(&mut ui, &read, vec![]);
+            }
+            let hit = offered(&ui);
+            assert!(hit.enabled, "{screen:?} offers a refused choice");
+            assert!(
+                !super::screens::kit::binding(&hit.tap),
+                "{screen:?} {section} offers {:?}",
+                hit.tap
+            );
+            if screen == Confirm {
+                assert_eq!(hit.id, super::id("confirm-no"));
+            }
+            if screen == Ending {
+                assert_ne!(hit.id, super::id("end-title"));
+            }
+        }
+    }
+}
+
+#[test]
+fn a_whole_sitting_is_heard_with_enter_alone_and_the_call_does_not_move() {
+    use bb_sim::{Action, world::council::CouncilMove};
+    let mut world = sitting();
+    let mut ui = Ui::new();
+    ui.enter_game();
+    keys(&mut ui, &world, vec![]);
+    let mut calls = Vec::new();
+    for _ in 0..40 {
+        if world.session.is_none() {
+            break;
+        }
+        keys(&mut ui, &world, vec![]);
+        let call = super::id(&format!(
+            "act-{:?}",
+            Action::Council {
+                step: CouncilMove::Call
+            }
+        ));
+        if offered(&ui).id == call {
+            calls.push(offered(&ui).rect);
+        }
+        let done = keys(&mut ui, &world, vec![Nav::Confirm]);
+        for command in done {
+            if let UiCommand::Act { actor, action } = command {
+                world.apply(actor, action).unwrap();
+            }
+        }
+    }
+    assert!(world.session.is_none(), "Enter alone reaches the result");
+    assert_eq!(calls.len(), 7);
+    assert!(calls.iter().all(|r| *r == calls[0]), "{calls:?}");
+}
+
+#[test]
+fn enter_in_a_conversation_never_takes_a_thing_unread() {
+    let mut world = World::new(1);
+    let to = bb_sim::Spot::FerryLanding;
+    world.apply(world.player, bb_sim::Action::Travel { to }).unwrap();
+    let mut ui = Ui::new();
+    ui.enter_game();
+    ui.sel.talk = Some(bb_sim::ids::person::FERRYMAN);
+    for _ in 0..2 {
+        ui.stack = vec![Screen::Hud, Screen::Dialogue];
+        keys(&mut ui, &world, vec![]);
+    }
+    for command in keys(&mut ui, &world, vec![Nav::Confirm]) {
+        if let UiCommand::Act { action, .. } = command {
+            assert!(matches!(action, bb_sim::Action::Talk { .. }), "{action:?}");
+        }
+    }
 }

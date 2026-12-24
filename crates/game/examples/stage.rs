@@ -1,16 +1,18 @@
 //! Pictures of the opening at exact moments, drawn by the game's own cast and set.
 //! `stage ASSETS OUT WIDTHxHEIGHT SECONDS[,SECONDS...] [eyeX,Y,Z targetX,Y,Z fov]`: seconds count from taking the letter, and
 //! negative ones come before it. Without a camera the player's own is used.
+//! `SCENE=council SIT=8` shows the council in the hour of the vote with person 8 speaking (0: nobody).
 mod offscreen;
 use bb_game::{
     asset::Model,
     cast::{self, *},
     render::*,
     scene::{Scene, Season},
+    staging,
     street::Walker,
     ui::screens::people,
 };
-use bb_sim::{Action, World, ids::person::EDRIC};
+use bb_sim::{Action, PersonId, World, ids::person::EDRIC};
 use glam::Vec3;
 
 fn vector(s: &str) -> Vec<f32> {
@@ -46,7 +48,14 @@ fn main() {
     if !layout.spots.contains_key(&world.player_spot) {
         world.player_spot = *layout.spots.keys().next().expect("a spot");
     }
-    let walker = Walker::opening();
+    let mut walker = Walker::opening();
+    let speaker = std::env::var("SIT")
+        .ok()
+        .map(|s| PersonId(s.parse().expect("a person's number")));
+    if speaker.is_some() {
+        world.now = world.vote_at.plus_minutes(-30);
+        walker = Walker::arriving(layout.seats[7].at, layout.seats[7].yaw);
+    }
     let camera = args.get(4).map_or_else(
         || walker.camera(),
         |eye| Camera {
@@ -63,10 +72,33 @@ fn main() {
                 who: s.who,
                 at: s.at,
                 yaw: s.yaw,
+                seated: s.seated,
+                speaking: speaker == Some(s.who),
+                voting: false,
             })
             .chain(cast::watch(&scene_file))
             .collect()
     };
+    let camera = match speaker {
+        Some(who) if args.len() < 5 => {
+            let house = Mark {
+                who: world.player,
+                at: walker.at,
+                yaw: walker.yaw,
+                seated: false,
+                speaking: false,
+                voting: false,
+            };
+            let table = layout.seats[..7].iter().map(|p| p.at).sum::<Vec3>() / 7.0;
+            let who = Some(who).filter(|w| w.0 > 0);
+            staging::shot(&marks(&world), house, who, table, size.0 as f32 / size.1 as f32)
+        }
+        _ => camera,
+    };
+    cast.draw(&mut r, &world, &walker, &marks(&world), 0.0);
+    for f in std::mem::take(&mut cast.wanted) {
+        cast.add(&mut r, &f, Model::parse(&read(&f)).unwrap());
+    }
     let mut given = false;
     for (n, t) in vector(&args[3]).into_iter().enumerate() {
         if t >= 0.0 && !given {

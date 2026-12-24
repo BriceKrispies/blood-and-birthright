@@ -7,9 +7,12 @@ use super::super::text::{Align, Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx, Icon};
 use super::super::{JournalFilter, Layout, Screen, Tap, UiCommand};
-use super::{common, receipts};
+use super::{common, kit, receipts};
 use bb_sim::action::Action;
 use bb_sim::ids::{item, person::*};
+use bb_sim::world::electors::Candidate;
+use bb_sim::world::journal::item_name;
+use bb_sim::world::toll::{Claim, Subject};
 use bb_sim::{Event, EventId, EventKind, PersonId, PlaceId, Stance, Time, World};
 use glam::Vec2;
 
@@ -73,7 +76,21 @@ fn rows(world: &World) -> Vec<Row<'_>> {
     let seven = opening_stances(world);
     let count = |s: Stance| seven.iter().filter(|(_, to, _)| *to == s).count();
     let mut out: Vec<Row<'_>> = Vec::new();
-    let name = |p| world.people[&p].name.clone();
+    let name = |p: PersonId| world.people[&p].name.clone();
+    let matter = |id| {
+        world
+            .decisions
+            .get(&id)
+            .map_or_else(|| "A matter".to_string(), |d| d.title.clone())
+    };
+    let promise = |id, fate: &str| match world.promises.get(&id) {
+        Some(p) => format!("Your word to {} {fate}", name(p.to)),
+        None => format!("A promise {fate}"),
+    };
+    let accused = |s| match s {
+        Subject::Beran => "Beran",
+        Subject::Aldren => "your father",
+    };
     for e in world.known_to(world.player) {
         use EventKind::*;
         let (title, sub, art) = match &e.kind {
@@ -94,7 +111,14 @@ fn rows(world: &World) -> Vec<Row<'_>> {
             DemandMade { by } => ("Beran's Price".to_string(), name(*by), Art::Bridge),
             Funeral { of } => ("Father's Funeral".to_string(), name(*of), Art::House),
             Promised { to, .. } => ("A promise".to_string(), name(*to), Art::Note),
-            CouncilResult { .. } => ("The council's choice".to_string(), String::new(), Art::Vote),
+            CouncilResult { elected, .. } => {
+                let title = match elected {
+                    Some(Candidate::Edric) => "Edric is made Warden",
+                    Some(Candidate::Rolf) => "Rolf is made Warden",
+                    None => "No Warden is chosen",
+                };
+                (title.to_string(), "The council's choice".to_string(), Art::Vote)
+            }
             Married { a, .. } => ("A marriage".to_string(), name(*a), Art::House),
             Death { of } => ("A death".to_string(), name(*of), Art::House),
             // What one heir receives at one time is one entry, under the last of its events.
@@ -121,6 +145,7 @@ fn rows(world: &World) -> Vec<Row<'_>> {
             // Offers are not in the Journal until the letter is received, and comings and goings are not
             // worth a page.
             LetterOffered { .. }
+            | LetterDeclined { .. }
             | ItemGiven { .. }
             | LetterRead { .. }
             | Travelled { .. }
@@ -154,17 +179,94 @@ fn rows(world: &World) -> Vec<Row<'_>> {
                 };
                 (title, "A declared vote".to_string(), Art::Vote)
             }
-            DecisionOpened { .. } => ("A matter waiting".to_string(), String::new(), Art::Note),
-            DecisionMade { .. } => ("Your decision".to_string(), String::new(), Art::House),
-            DecisionLapsed { .. } => ("Left unanswered".to_string(), String::new(), Art::House),
-            Milestone { .. } => ("The years".to_string(), String::new(), Art::House),
+            DecisionOpened { id } => (matter(*id), "A matter waiting".to_string(), Art::Note),
+            DecisionMade { id, .. } => (matter(*id), "Your decision".to_string(), Art::House),
+            DecisionLapsed { id } => (matter(*id), "Left unanswered".to_string(), Art::House),
+            Milestone { which } => (
+                kit::milestone_name(*which).to_string(),
+                "The months pass".to_string(),
+                Art::House,
+            ),
             Census { .. } => ("The census".to_string(), String::new(), Art::House),
-            Appointed { to, .. } => ("An office".to_string(), name(*to), Art::Note),
-            PromiseKept { .. } | PromiseBroken { .. } | PromiseDue { .. } => {
-                ("A promise".to_string(), String::new(), Art::Note)
+            Appointed { by, to, office } => {
+                let title = if *by == ROLF {
+                    format!("Rolf pledges the office of {}", office.title())
+                } else {
+                    format!("{} is made {}", name(*to), office.title())
+                };
+                (title, name(*to), Art::Note)
             }
+            PromiseKept { id } => (promise(*id, "is kept"), String::new(), Art::Note),
+            PromiseBroken { id } => (promise(*id, "is broken"), String::new(), Art::Note),
+            PromiseDue { id } => (promise(*id, "falls due"), String::new(), Art::Note),
+            PromiseRevisited { by, .. } => (
+                format!("{} asks after a promise", name(*by)),
+                String::new(),
+                Art::Note,
+            ),
             InnocentHarmed { who } => ("An injustice".to_string(), name(*who), Art::Note),
-            _ => ("News".to_string(), String::new(), Art::Note),
+            Suspected { subject } => (
+                format!("You suspect {}", accused(*subject)),
+                "Said to nobody".to_string(),
+                Art::Note,
+            ),
+            ClaimChanged { subject, claim } => {
+                let title = match claim {
+                    Claim::Proven => format!("The case against {} is proved", accused(*subject)),
+                    Claim::Accused => format!("{} stands charged", accused(*subject)),
+                    Claim::Suspected => format!("{} is suspected", accused(*subject)),
+                    Claim::None => format!("Nothing is held against {}", accused(*subject)),
+                };
+                (title, String::new(), Art::Note)
+            }
+            Responded { by, .. } => (
+                format!("{} answers the charge", name(*by)),
+                String::new(),
+                Art::Note,
+            ),
+            Challenged { by } => (
+                format!("{} challenges the house", name(*by)),
+                String::new(),
+                Art::Vote,
+            ),
+            Persuaded { who, .. } => (format!("{} is won round", name(*who)), String::new(), Art::House),
+            Presented { item, to, .. } => (
+                format!("{} sees {}", name(*to), item_name(*item)),
+                String::new(),
+                Art::Note,
+            ),
+            Concealed { item, .. } => (format!("You hide {}", item_name(*item)), String::new(), Art::Note),
+            Endowed { .. } => (
+                "The house pays what it pledged".to_string(),
+                String::new(),
+                Art::House,
+            ),
+            ShipmentDelayed { .. } => ("Carts held at the bridge".to_string(), String::new(), Art::Bridge),
+            MillerComplained { .. } => ("The miller complains".to_string(), String::new(), Art::Note),
+            ProxyGiven { by, to } => (
+                format!("{} will speak for {}", name(*to), name(*by)),
+                "A proxy".to_string(),
+                Art::Vote,
+            ),
+            Absent { who } => (format!("{} does not come", name(*who)), String::new(), Art::Vote),
+            OfficeLapsed { .. } => ("The wardenship lapses".to_string(), String::new(), Art::Vote),
+            CharterSettled { .. } => ("The bridge is settled".to_string(), String::new(), Art::Bridge),
+            Ended { .. } => ("The story of the house".to_string(), String::new(), Art::House),
+            MessengerSent { to, .. } => ("A rider goes out".to_string(), name(*to), Art::Note),
+            Testimony { by } => (
+                format!("{} remembers the bridge", name(*by)),
+                String::new(),
+                Art::Bridge,
+            ),
+            TermsAnswered { accepted, .. } => {
+                let title = if *accepted {
+                    "Holt would take the terms"
+                } else {
+                    "Holt refuses the terms"
+                };
+                (title.to_string(), String::new(), Art::Bridge)
+            }
+            ItemLost { item } => (format!("{} is lost", item_name(*item)), String::new(), Art::Note),
         };
         out.push(Row {
             id: e.id,
@@ -207,7 +309,7 @@ pub fn draw(cx: &mut Cx<'_>, _full: Rect) {
     if phone {
         cx.button("journal-close", close, "Close", Btn::tap(Tap::Pop));
     } else {
-        let r = Rect::new(safe.max.x - 214.0, safe.max.y - 42.0, 200.0, 38.0);
+        let r = Rect::new(safe.max.x - 214.0, safe.max.y - 60.0, 200.0, 48.0);
         cx.button("journal-close", r, "Close journal", Btn::tap(Tap::Pop).key("J"));
     }
     let title_w = cx.t(if phone { 130.0 } else { 230.0 });
@@ -465,12 +567,15 @@ fn list_leaf(cx: &mut Cx<'_>, leaf: Rect, all: &[Row<'_>], shown_id: Option<Even
     ];
     // The fourth opens the household book, where the dated entries are.
     let fw = inner.w() / 4.0;
-    let fh = if phone { 48.0 } else { 40.0 };
+    let fh = 48.0;
     for (i, (label, f, key)) in filters.into_iter().enumerate() {
         let r = Rect::new(inner.min.x + fw * i as f32, inner.min.y, fw - 6.0, fh);
         let on = cx.sel.filter == f;
         if on {
-            ornament::pointed_plaque(cx.list, r.inset(2.0), theme::PLAQUE_HI, theme::GOLD_LIGHT);
+            // Open, as tabs are everywhere: raised and underlined, not the gold of a deed.
+            cx.list.rect(r.inset(2.0), theme::PANEL_HI);
+            let bar = Rect::new(r.min.x + 8.0, r.max.y - 5.0, r.w() - 16.0, 4.0);
+            cx.list.rect(bar, theme::GOLD_LIGHT);
         } else if i > 0 {
             cx.list.stroke(
                 &[
@@ -484,7 +589,7 @@ fn list_leaf(cx: &mut Cx<'_>, leaf: Rect, all: &[Row<'_>], shown_id: Option<Even
         }
         let key_s = format!("jf-{key}");
         cx.hot(&key_s, r);
-        let ink = if on { theme::INK_DARK } else { theme::IVORY };
+        let ink = if on { theme::GOLD_LIGHT } else { theme::IVORY };
         let size = cx.t(if phone { 15.0 } else { 18.0 });
         let st = TextStyle::new(size, Face::Italic, ink).align(Align::Center);
         let st = cx.fit(label, st, r.w() - 8.0);
@@ -761,6 +866,14 @@ fn page(cx: &mut Cx<'_>, r: Rect, row: &Row<'_>, phone: bool) {
             paragraphs.extend(opening_stances(cx.world).into_iter().map(|(who, to, because)| {
                 format!("{}, {}. {because}", cx.world.people[&who].name, side(to))
             }));
+        }
+        EventKind::DecisionMade { id, option } => {
+            if let Some(d) = cx.world.decisions.get(id) {
+                let c = &d.choices[usize::from(*option)];
+                paragraphs.push(d.prompt.clone());
+                paragraphs.push(format!("Your answer: {}", c.label));
+                paragraphs.push(c.cost.clone());
+            }
         }
         _ => paragraphs.push(cx.world.describe(row.ev)),
     }

@@ -1,6 +1,6 @@
 //! The saved games: five of the player's own and the autosaves. A damaged one is named, and the others still open.
 use super::super::widgets::Cx;
-use super::super::{Ask, Tap, UiCommand};
+use super::super::{Ask, Screen, Tap, UiCommand};
 use super::kit::{self, Opt};
 use crate::store::{Slot, SlotState};
 
@@ -39,6 +39,10 @@ pub fn draw(cx: &mut Cx<'_>) {
         };
         let o = Opt::new(key, slot.title(), note.clone(), tap);
         opts.push(if writing || sound { o } else { o.refused(note) });
+    }
+    // Loading in the middle of a game throws away what has not been saved.
+    if !writing && cx.stack.first() != Some(&Screen::Title) {
+        cx.prefer("leave");
     }
     kit::options(cx, body, opts, 2);
 }

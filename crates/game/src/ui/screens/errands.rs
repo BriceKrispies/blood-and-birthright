@@ -5,7 +5,7 @@ use super::super::text::{Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx, Icon, draw_icon};
 use super::super::{Layout, Screen, Tap};
-use super::{kit, wait};
+use super::{affairs, kit, wait};
 
 pub fn draw(cx: &mut Cx<'_>) {
     let phone = cx.layout == Layout::Phone;
@@ -52,7 +52,11 @@ pub fn draw(cx: &mut Cx<'_>) {
             "Affairs",
             affairs,
             Icon::Book,
-            go(Screen::Affairs),
+            Tap::Seq(vec![
+                Tap::Home,
+                Tap::Push(Screen::Affairs),
+                Tap::Section(affairs::first_full(w)),
+            ]),
         ),
     ];
     let row = theme::MIN_TARGET_DP
@@ -86,6 +90,7 @@ pub fn draw(cx: &mut Cx<'_>) {
         r.min.y + 56.0,
         theme::GOLD,
     );
+    cx.prefer("errand-people");
     let mut y = r.min.y + 60.0;
     for (key, label, note, icon, tap) in rows {
         let at = Rect::new(r.min.x + 8.0, y, r.w() - 16.0, row);

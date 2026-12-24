@@ -154,6 +154,19 @@ class Atlas:
         W = weights(V)
         self.pieces.append((name, V, faces, uvs, W))
 
+    def add_cards(self, name, quads, rect, weights):
+        """Loose quads sharing one patch of the sheet already painted."""
+        x, y, w, h = rect
+        s = self.size
+        V, faces, uvs = [], [], []
+        for k, q in enumerate(quads):
+            u0 = (x + 6 + (k * 37) % (w - 30)) / s
+            faces.append([len(V) + i for i in range(4)])
+            uvs.append([(u0, 1 - (y + 6) / s), (u0 + 16 / s, 1 - (y + 6) / s), (u0 + 16 / s, 1 - (y + h - 6) / s), (u0, 1 - (y + h - 6) / s)])
+            V += list(q)
+        V = np.array(V)
+        self.pieces.append((name, V, faces, uvs, weights(V)))
+
     def build(self, double=True, normal_strength=1.0, color_quality=85, scale=1.0):
         base = f"{self.out}/{self.name}"
         from PIL import Image
@@ -162,7 +175,7 @@ class Atlas:
             Image.open(c).resize((int(self.size * scale),) * 2, Image.LANCZOS).save(c, quality=color_quality)
         small = int(self.size * scale) // 2
         n = paint.normal_from_height(self.h, normal_strength)
-        np_ = paint.save(base + "_n.jpg", n)
+        np_ = paint.save(base + "_n.jpg", n, 88)
         o = paint.save(base + "_orm.jpg", self.orm)
         for p in (np_, o):
             Image.open(p).resize((small, small), Image.LANCZOS).save(p, quality=82)

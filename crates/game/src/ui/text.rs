@@ -59,6 +59,17 @@ impl Atlas {
         a
     }
 
+    /// Puts a picture in, straight-alpha RGBA, and gives the corner it lies at. None when there is no room.
+    pub fn insert(&mut self, pixels: &[u8], w: u32, h: u32) -> Option<(u32, u32)> {
+        let (x, y) = self.pack(w, h)?;
+        for (row, line) in pixels.chunks_exact(w as usize * 4).enumerate() {
+            let at = ((y as usize + row) * self.size as usize + x as usize) * 4;
+            self.pixels[at..at + line.len()].copy_from_slice(line);
+        }
+        self.dirty = true;
+        Some((x, y))
+    }
+
     /// Centre of the white texel, in normalised texture coordinates.
     pub fn white_uv(&self) -> [f32; 2] {
         let s = self.size as f32;
