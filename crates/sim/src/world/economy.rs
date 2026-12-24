@@ -32,6 +32,9 @@ pub struct Entry {
     pub amount: Money,
     pub memo: String,
     pub cause: Option<EventId>,
+    /// The holding that paid or was paid for, where one did.
+    #[serde(default)]
+    pub place: Option<PlaceId>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -126,7 +129,16 @@ impl World {
             amount,
             memo: memo.into(),
             cause,
+            place: None,
         });
+    }
+
+    /// Completes the latest entry with what only becomes known after it: the event it belongs to, or the holding.
+    pub(crate) fn note_entry(&mut self, cause: Option<EventId>, place: Option<PlaceId>) {
+        if let Some(e) = self.ledger.entries.last_mut() {
+            e.cause = e.cause.or(cause);
+            e.place = e.place.or(place);
+        }
     }
 
     /// The treasury agrees with the ledger, and the toll booth holds nothing between cycles.
@@ -208,7 +220,10 @@ fn collect_days(w: &mut World, days: i64) {
 /// paid its upkeep.
 pub(crate) fn monthly_accounts(w: &mut World) {
     let incomes: Vec<(PlaceId, Money)> = w.income.iter().map(|(p, m)| (*p, *m)).collect();
-    for (_, amount) in incomes {
+    for (place, amount) in incomes {
+        if amount == Money(0) {
+            continue;
+        }
         w.post(
             Account::Outside,
             Account::Treasury,
@@ -216,6 +231,7 @@ pub(crate) fn monthly_accounts(w: &mut World) {
             "holding income",
             None,
         );
+        w.note_entry(None, Some(place));
     }
     w.post(
         Account::Treasury,
@@ -231,17 +247,21 @@ pub(crate) fn monthly_accounts(w: &mut World) {
 pub(crate) fn yearly_accounts(w: &mut World) {
     let surplus = w.monthly_income() - UPKEEP_MONTH;
     let kept = Money(surplus.0 / 4);
-    if kept.0 > 0 {
-        w.post(Account::Outside, Account::Treasury, kept, "year's surplus", None);
-    } else {
-        w.post(
-            Account::Treasury,
-            Account::Outside,
-            -kept,
-            "year's shortfall",
-            None,
-        );
-    }
+    let income = Money(w.monthly_income().0 * 12);
+    w.post(
+        Account::Outside,
+        Account::Treasury,
+        income,
+        "the year's rents and receipts",
+        None,
+    );
+    w.post(
+        Account::Treasury,
+        Account::Outside,
+        income - kept,
+        "the year's household, harvest and repairs",
+        None,
+    );
     collect_days(w, 30);
 }
 

@@ -338,8 +338,20 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
 fn apply_effects(w: &mut World, effects: &[Effect], cause: EventId) {
     for effect in effects {
         match effect {
-            Effect::Spend(amount) => w.post(Account::Treasury, Account::Outside, *amount, "decision", None),
-            Effect::Earn(amount) => w.post(Account::Outside, Account::Treasury, *amount, "decision", None),
+            Effect::Spend(amount) => w.post(
+                Account::Treasury,
+                Account::Outside,
+                *amount,
+                "decision",
+                Some(cause),
+            ),
+            Effect::Earn(amount) => w.post(
+                Account::Outside,
+                Account::Treasury,
+                *amount,
+                "decision",
+                Some(cause),
+            ),
             Effect::Influence(delta) => w.influence += delta,
             Effect::Opinion { who, delta } => {
                 if let Some(p) = w.people.get_mut(who) {
