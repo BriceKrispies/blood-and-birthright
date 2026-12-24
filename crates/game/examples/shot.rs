@@ -1,4 +1,5 @@
-//! Renders GLB files offscreen: `shot out.png WIDTHxHEIGHT eyeX,eyeY,eyeZ targetX,Y,Z fov [clip@time] file.glb[@x,y,z,yaw]...`
+//! Renders GLB files offscreen: `shot out.png WIDTHxHEIGHT eyeX,eyeY,eyeZ targetX,Y,Z fov [clip@time[+clip@time]] file.glb[@x,y,z,yaw]...`
+//! Two clips are shown half-way between them.
 mod offscreen;
 use bb_game::{anim::Pose, asset::Model, render::*};
 use glam::{Mat4, Vec3};
@@ -20,11 +21,14 @@ fn main() {
 
     let mut r = offscreen::renderer(size);
 
-    let mut clip: Option<(String, f32)> = None;
+    let mut clips: Vec<(String, f32)> = Vec::new();
     for a in &args[5..] {
         if !a.contains(".glb") {
-            let (name, t) = a.split_once('@').expect("clip@time");
-            clip = Some((name.into(), t.parse().unwrap()));
+            clips = a
+                .split('+')
+                .map(|c| c.split_once('@').expect("clip@time"))
+                .map(|(name, t)| (name.into(), t.parse().unwrap()))
+                .collect();
             continue;
         }
         let (path, at) = a.split_once('@').unwrap_or((a, "0,0,0,0"));
@@ -45,8 +49,10 @@ fn main() {
         let place = Mat4::from_translation(Vec3::from_slice(&v)) * Mat4::from_rotation_y(v[3].to_radians());
         let b = r.add_batch(id, vec![Instance::at(place)], !m.joints.is_empty());
         let mut pose = Pose::rest(&m);
-        if let Some((c, t)) = clip.as_ref().and_then(|(n, t)| Some((m.clip(n)?, *t))) {
-            pose.blend(c, t, true, 1.0);
+        for (i, (name, t)) in clips.iter().enumerate() {
+            if let Some(c) = m.clip(name) {
+                pose.blend(c, *t, true, if i == 0 { 1.0 } else { 0.5 });
+            }
         }
         r.pose(b, &pose.palette(&m));
     }

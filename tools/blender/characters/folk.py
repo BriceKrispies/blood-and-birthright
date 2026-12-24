@@ -223,7 +223,7 @@ def outfit(b, out, P):
     skirt = np.array(rows)
     cinch(skirt, th2)
     robe = gown or spec.get("length") in ("floor", "calf")
-    sw = (lambda V: skirt_weights(V, waist, hip)) if robe else (lambda V: fit.skirt_weights(V, hip + 0.06, hip - 0.2, 0.8))
+    sw = (lambda V: skirt_weights(V, waist, hip)) if robe else (lambda V: fit.skirt_weights(V, hip + 0.09, hip - 0.10, 0.95))
     A.add("skirt", skirt, (0, 384, 1024, 320), hanging(cloth_of(spec, "skirt", spec.get("edge")), waist, hem, hip), sw)
 
     # --- arms, legs, feet
@@ -251,7 +251,7 @@ def outfit(b, out, P):
         h, kn, an = (b.bones[f"{n}_{s}"][0] for n in ("thigh", "shin", "foot"))
         legw = fit.near_weights(lambda d, s=s: (is_leg(d) and str(d).endswith("_" + s)) or d == "pelvis")
         if spec.get("length") != "floor":
-            path = np.concatenate([cloth.along([h + [0, 0, 0.05], kn], 6), cloth.along([kn, an], 6)[1:]])
+            path = np.concatenate([cloth.along([h - [0, 0, 0.005], kn], 6), cloth.along([kn, an], 6)[1:]])
             radii = np.interp(np.linspace(0, 1, len(path)), [0, 0.25, 0.5, 0.7, 1], [0.07, 0.065, 0.048, 0.045, 0.032])
             T_ = cloth.tube(fit.leg[s], path, radii, 10, 0.004)
             T_[..., 0] = np.maximum(T_[..., 0], 0.004) if s == "l" else np.minimum(T_[..., 0], -0.004)
@@ -353,39 +353,26 @@ def outfit(b, out, P):
             centre = np.stack([np.zeros(nt + 1), np.full(nt + 1, fit.axis(sh)[1]), ring[:, 2] - 0.03], -1)
             row = ring + cloth.norm(ring - centre) * (out_ + rng.rand(nt + 1)[:, None] * 0.008)
             row[:, 2] += (rng.rand(nt + 1) - 0.5) * (0.022 if j == 5 else 0.006)
-            if spec.get("lapels"):      # a shawl collar: it dips to the breast, where the facings begin
-                row[:, 2] -= {4: 0.030, 5: 0.075}.get(j, 0.0) * np.clip(np.cos(th), 0, 1) ** 3
             row[-1] = row[0]
-            rows.append(row)
+            rows.append(row[2:-2])      # open at the throat, so that cloth and not fur lies under the chin
         A.add("fur_collar", np.array(rows), (896, 752, 128, 96), finery.fur(spec["fur"]), fit.torso_weights)
         cover.append(cloth.grid_mesh(np.array(rows)))
         outward = lambda p: (p - [0, fit.axis(sh)[1], p[2] - 0.06])
         pelt = cards.Locks()
         P["fur_locks"] = (pelt, fit.torso_weights)
-        finery.pelt(pelt, np.array(rows)[:, :-1], spec["fur"], rng, 560, closed=True)
+        finery.pelt(pelt, np.array(rows), spec["fur"], rng, 500)
         if spec.get("lapels"):      # the pelt turned back down the front of the gown
-            grid = np.concatenate([garment[4:], skirt[1:, :1].repeat(nt + 1, 1)]) if False else None
             for k_, side_ in enumerate((-1, 1)):
-                zs = np.linspace(sh - 0.075, hip - 0.04, 10)
                 band = []
-                for z in zs:
-                    inner = 0.14 if z > waist else 0.12
-                    width = 0.44
-                    row = []
-                    for t in (inner, inner + width * 0.5, inner + width):
-                        th_ = side_ * t
-                        if z > hip:
-                            r = fit.ring(fit.torso, min(z, sh - 0.1), th_ % TAU) + thick + 0.022
-                        else:
-                            r = np.hypot(*(skirt[int(np.argmin(np.abs(skirt[:, 0, 2] - z))), int(round((th_ % TAU) / TAU * nt2))] - fit.axis(z))[:2]) + 0.014
-                        row.append(fit.axis(z) + cloth.direction(th_) * r)
-                    band.append(row[::side_])
+                for k in np.linspace(0, 1, 7):      # short, narrowing to a point on the breast
+                    z = sh - 0.015 - 0.185 * k
+                    inner, width = 0.50 - 0.06 * k, 0.46 * (1 - 0.78 * k ** 1.8)
+                    r = [fit.ring(fit.torso, min(z, sh - 0.1), (side_ * t) % TAU) + thick + 0.020 for t in (inner, inner + width / 2, inner + width)]
+                    band.append([fit.axis(z) + cloth.direction(side_ * t) * q for t, q in zip((inner, inner + width / 2, inner + width), r)][::side_])
                 band = np.array(band)
                 cover.append(cloth.grid_mesh(band))
-                finery.pelt(pelt, band, spec["fur"], rng, 120)
-                lap_w = lambda V: _blend(fit, V, hip) if not robe else skirt_weights(V, waist, hip)
-                A.add(f"lapel_{k_}", band, (896 + k_ * 64, 704 - 320, 64, 320), finery.fur(spec["fur"]), lap_w) if False else \
-                    A.add(f"lapel_{k_}", band, (320 - 64 * (k_ + 1) + 704, 0, 64, 384), finery.fur(spec["fur"]), lap_w)
+                finery.pelt(pelt, band, spec["fur"], rng, 110, length=0.036)
+                A.add(f"lapel_{k_}", band, (320 - 64 * (k_ + 1) + 704, 0, 64, 384), finery.fur(spec["fur"]), fit.torso_weights)
     if spec.get("chain"):
         verts, faces = [], []
         for v_, f_ in cover:
@@ -591,7 +578,7 @@ def net_paint(hair_colour):
 
 def _blend(fit, V, hip):
     """Torso weights above the hips, the skirt's below, so the panel moves with what it lies on."""
-    up, down = fit.torso_weights(V), fit.skirt_weights(V, hip + 0.06, hip - 0.2, 0.8)
+    up, down = fit.torso_weights(V), fit.skirt_weights(V, hip + 0.09, hip - 0.10, 0.95)
     k = paint.smooth(hip + 0.02, hip + 0.14, V[:, 2])
     out = {n: w * k for n, w in up.items()}
     for n, w in down.items():

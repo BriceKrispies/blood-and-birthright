@@ -36,18 +36,17 @@ def stuff(name, edge=None, edges=("DB",), width=0.038):
     return f
 
 def fur(colour):
-    """Pelt: dark underfur with pale tips lying in tufts."""
+    """Pelt: short hairs combed down, a little darker between the tufts."""
     def f(q):
         P = q["P"].reshape(-1, 3)
         tuft = paint.noise3(P, 70, 101).reshape(q["X"].shape)
-        hair = paint.noise3(P * [1.0, 1.0, 0.22], 420, 102).reshape(q["X"].shape)
-        tone = 0.30 + 1.35 * paint.smooth(0.35, 0.75, hair) + 0.9 * (tuft - 0.5)
+        hair = paint.noise3(P * [1.0, 1.0, 0.16], 900, 102).reshape(q["X"].shape)
+        tone = 0.95 + 1.10 * paint.smooth(0.30, 0.75, hair) + 0.8 * (tuft - 0.5)
         col = np.array(colour, np.float32) * tone[..., None]
-        col = col + np.array((0.16, 0.12, 0.08), np.float32) * (paint.smooth(0.62, 0.8, hair) * paint.smooth(0.4, 0.7, tuft))[..., None]
-        return col, 0.96, 0.0, hair * 6 + tuft * 4
+        return col, 0.96, 0.0, hair * 3 + tuft * 3
     return f
 
-def pelt(K, grid, colour, rng, n, closed=False, length=0.034):
+def pelt(K, grid, colour, rng, n, closed=False, length=0.046):
     """Overlapping locks of fur lying down a grid of cloth, rows running from the top edge to the lower one."""
     rows, cols = grid.shape[:2]
     base = cards.linear(colour) * 2.6 + 0.004
@@ -63,10 +62,10 @@ def pelt(K, grid, colour, rng, n, closed=False, length=0.034):
         down, side = cloth.norm(at(r + 0.5, c) - at(r - 0.5, c)), cloth.norm(at(r, c + 0.5) - at(r, c - 0.5))
         out = cloth.norm(np.cross(down, side))
         out = out if out @ (p - centre * [1, 1, 1] + [0, 0, 0.12]) > 0 else -out
-        go = cloth.norm(down + side * 0.45 * (rng.rand() - 0.5) * 2 + out * 0.10)
+        go = cloth.norm(down + side * 0.20 * (rng.rand() - 0.5) * 2 + out * 0.10)
         ln = length * (0.7 + 0.6 * rng.rand())
         pts = [p + out * 0.0005, p + go * ln + out * (0.003 + 0.006 * rng.rand()) - np.array([0, 0, 0.003])]
-        K.add(pts, [out, cloth.norm(out + go * 0.4)], 0.021 * (0.8 + 0.5 * rng.rand()), base * (0.8 + 0.9 * rng.rand()), rng, kind=cards.FULL + cards.SPLIT, taper=0.4, root=0.55, tip=1.7, flat=True)
+        K.add(pts, [out, cloth.norm(out + go * 0.4)], 0.029 * (0.8 + 0.5 * rng.rand()), base * (0.85 + 0.45 * rng.rand()), rng, kind=cards.FULL + cards.SPLIT, taper=0.5, root=0.60, tip=1.5, flat=True)
 
 def links(A, path, normals, weights, rect, painter, pitch=0.036):
     """A chain of separate links along a path, lying turn and turn about."""

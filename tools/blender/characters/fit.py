@@ -46,7 +46,7 @@ class Fit:
         """Hips at the top; each side follows its thigh lower down."""
         d = paint.smooth(top, low, V[:, 2])
         t = d * amount
-        left = paint.smooth(-0.09, 0.09, V[:, 0])
+        left = paint.smooth(-0.06, 0.06, V[:, 0])
         return {"pelvis": 1 - t, "thigh_l": t * left, "thigh_r": t * (1 - left)}
 
 def keep_skin(b, fit, neckline=None):

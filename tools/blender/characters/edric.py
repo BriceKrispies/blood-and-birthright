@@ -113,7 +113,7 @@ def outfit(b, out, P=None):
         rows.append([fit.axis(z) + cloth.direction(t) * (r[i] + 0.016 + 0.030 * k + pleat[i]) for i, t in enumerate(th2)])
     A.add("tunic_skirt", np.array(rows), (0, 512, 1024, 224), bordered(NAVY, 0.032, 0.008,
           base=leather_cloth(S["jerkin"]) if S["jerkin"] else motifs.patterned(BLUEGREY, FIGURE, 0.06, tile_=motifs.lattice_tile(0.06)), period=0.045),
-          lambda V: fit.skirt_weights(V, hip + 0.06, hip - 0.17, 0.8))
+          lambda V: fit.skirt_weights(V, hip + 0.09, hip - 0.08, 0.97))
 
     # --- sleeves
     for i, s in enumerate("lr"):
@@ -139,7 +139,7 @@ def outfit(b, out, P=None):
     # --- hose and boots
     for i, s in enumerate("lr"):
         h, kn, an = (b.bones[f"{n}_{s}"][0] for n in ("thigh", "shin", "foot"))
-        path = np.concatenate([cloth.along([h + [0, 0, 0.05], kn], 9), cloth.along([kn, an], 9)[1:]])
+        path = np.concatenate([cloth.along([h - [0, 0, 0.005], kn], 9), cloth.along([kn, an], 9)[1:]])
         radii = np.interp(np.linspace(0, 1, len(path)), [0, 0.25, 0.5, 0.7, 1], [0.07, 0.065, 0.048, 0.045, 0.032])
         P = cloth.tube(fit.leg[s], path, radii, 14, 0.004)
         # keep each leg on its own side of the middle
