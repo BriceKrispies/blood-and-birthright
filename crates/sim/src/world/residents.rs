@@ -1,10 +1,11 @@
 //! Persistent people: the authored principal cast and about two hundred residents generated from the seed.
 //! Residents have homes, work, hours and an evening place, so their whereabouts follow from the time of day.
-use super::{Person, Trade, World};
+use super::{Person, Pronoun, Trade, World};
 use crate::geo::{Spot, home_spot};
 use crate::ids::{person, place};
 use crate::rng::Stream;
-use crate::{EventKind, PersonId, PlaceId, Time};
+use crate::{EventId, EventKind, PersonId, PlaceId, Time};
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const RESIDENTS: usize = 200;
@@ -44,7 +45,7 @@ pub fn principals() -> BTreeMap<PersonId, Person> {
         i32,
         u32,
     );
-    let rows: [Row; 16] = [
+    let rows: [Row; 17] = [
         (
             EDRIC,
             "Lord Edric Vale",
@@ -226,6 +227,18 @@ pub fn principals() -> BTreeMap<PersonId, Person> {
             10,
         ),
         (
+            PIERS,
+            "Master Piers Holt",
+            1436,
+            Merchant,
+            Lanes,
+            Tollhouse,
+            (8, 17),
+            None,
+            -10,
+            2,
+        ),
+        (
             MILLER,
             "Wat Brand",
             1418,
@@ -246,7 +259,12 @@ pub fn principals() -> BTreeMap<PersonId, Person> {
                     ELINOR => Some(EDRIC),
                     _ => None,
                 };
+                let pronoun = match id {
+                    YSABEL | MAUD | ELINOR | AGNES => Pronoun::She,
+                    _ => Pronoun::He,
+                };
                 let person = Person {
+                    pronoun,
                     name: name.into(),
                     born,
                     alive: id != ALDREN,
@@ -362,9 +380,12 @@ pub(crate) fn generate(seed: u64, people: &mut BTreeMap<PersonId, Person>) -> St
             };
             let id = PersonId(next);
             let spouse = (index == 1 && !child).then_some(head);
+            let first = name.split(' ').next().unwrap_or_default();
+            let pronoun = pronoun_of(first);
             people.insert(
                 id,
                 Person {
+                    pronoun,
                     name,
                     born: 1462 - age,
                     alive: true,
@@ -429,6 +450,7 @@ impl World {
 
 /// Once a year: residents age, children of fourteen take up work, and the old die by chance.
 pub(crate) fn census(w: &mut World, year: i32) {
+    mortality(w, year);
     let living: Vec<PersonId> = w
         .residents()
         .filter(|(_, p)| p.alive)
@@ -451,5 +473,305 @@ pub(crate) fn census(w: &mut World, year: i32) {
             deaths += 1;
         }
     }
-    w.record(EventKind::Census { year, deaths }, &[], &[], &[person::EDRIC]);
+    births(w, year, deaths);
+    let player = w.player;
+    w.record(EventKind::Census { year, deaths }, &[], &[], &[player]);
+}
+
+fn pronoun_of(first: &str) -> Pronoun {
+    match first {
+        "Agata" | "Cecily" | "Elka" | "Gisela" | "Isolde" | "Lenna" | "Nell" | "Rosamund" | "Tamsin"
+        | "Vesna" | "Yvette" => Pronoun::She,
+        "Kit" | "Quill" | "Merrit" => Pronoun::They,
+        _ => Pronoun::He,
+    }
+}
+
+/// The principals who can die of age in the later years. A cared-for witness has better odds.
+fn mortality(w: &mut World, year: i32) {
+    use super::dialogue::Flag;
+    use person::*;
+    for who in [
+        MAUD, BERAN, ROLF, AGNES, OREN, SIR_HUGH, FERRYMAN, MASON, HERALD, CLERK, MILLER,
+    ] {
+        let p = &w.people[&who];
+        if !p.alive {
+            continue;
+        }
+        let age = year - p.born;
+        let mut risk = if age > 58 { (age - 58) as u32 } else { 0 };
+        if who == FERRYMAN && w.flags.contains(&Flag::FerrymanPensioned) {
+            risk /= 3;
+        }
+        if w.census.below(100) >= risk {
+            continue;
+        }
+        if let Some(p) = w.people.get_mut(&who) {
+            p.alive = false;
+        }
+        let place = w.people[&who].home.place();
+        let player = w.player;
+        w.record_in(place, EventKind::Death { of: who }, &[who], &[], &[player]);
+        // What a dead witness held and never gave up is lost with them.
+        let held: Vec<crate::ItemId> = w
+            .holder
+            .iter()
+            .filter(|(_, h)| **h == who)
+            .map(|(i, _)| *i)
+            .collect();
+        for object in held {
+            // The guild does not lose its register with its clerk; the auditor, or failing her the Keep, takes it.
+            if object == crate::ids::item::GUILD_REGISTER {
+                let keeper = if w.people[&AGNES].alive { AGNES } else { ELINOR };
+                w.holder.insert(object, keeper);
+                continue;
+            }
+            w.holder.remove(&object);
+            w.record_in(place, EventKind::ItemLost { item: object }, &[], &[], &[]);
+        }
+    }
+}
+
+/// A child is born for each resident lost, into a living household, so the town stays the size it was.
+fn births(w: &mut World, year: i32, count: u16) {
+    let parents: Vec<PersonId> = w
+        .residents()
+        .filter(|(_, p)| p.alive && p.trade != Trade::Child && year - p.born < 40)
+        .map(|(id, _)| *id)
+        .collect();
+    if parents.is_empty() {
+        return;
+    }
+    let first_free = w
+        .people
+        .keys()
+        .next_back()
+        .map_or(person::FIRST_RESIDENT, |p| p.0 + 1);
+    for next in (first_free..).take(usize::from(count)) {
+        let parent = w.people[&parents[w.census.below(parents.len() as u32) as usize]].clone();
+        let first = FIRST[w.census.below(FIRST.len() as u32) as usize];
+        let surname = parent.name.split(' ').next_back().unwrap_or("Ashby");
+        let child = Person {
+            name: format!("{first} {surname}"),
+            pronoun: pronoun_of(first),
+            born: year,
+            alive: true,
+            trade: Trade::Child,
+            work: parent.home,
+            hours: (0, 0),
+            evening: None,
+            spouse: None,
+            ..parent
+        };
+        w.people.insert(PersonId(next), child);
+    }
+}
+
+/// What a household cannot do without.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Need {
+    /// Cheap bread.
+    Bread,
+    /// An open road for their goods.
+    Road,
+    /// Building work.
+    Work,
+    /// Order and safety.
+    Order,
+}
+
+/// A small thing a household holds to be true. It colours how they take the news.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Belief {
+    /// The Vales keep their word.
+    ValesKeepFaith,
+    /// A road should be free to walk.
+    FreeRoads,
+    /// Old Aldren was an honest man.
+    AldrenWasHonest,
+    /// Great houses all help themselves.
+    GreatOnesTake,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Household {
+    pub need: Need,
+    pub belief: Belief,
+    /// How the household feels toward House Vale's doings, -100 to 100.
+    pub mood: i32,
+}
+
+/// One household for every house number the residents have, with a need that follows from the head's work.
+pub(crate) fn households(seed: u64, people: &BTreeMap<PersonId, Person>) -> BTreeMap<u32, Household> {
+    let mut rng = Stream::new(seed, "households");
+    let mut out = BTreeMap::new();
+    for (id, p) in people {
+        if id.0 < person::FIRST_RESIDENT || p.trade == Trade::Child {
+            continue;
+        }
+        out.entry(p.house).or_insert_with(|| {
+            let need = match p.trade {
+                Trade::Carter | Trade::Merchant | Trade::Weaver => Need::Road,
+                Trade::Mason => Need::Work,
+                Trade::Guard | Trade::Clerk | Trade::Tollkeeper => Need::Order,
+                _ => Need::Bread,
+            };
+            let belief = [
+                Belief::ValesKeepFaith,
+                Belief::FreeRoads,
+                Belief::AldrenWasHonest,
+                Belief::GreatOnesTake,
+            ][rng.below(4) as usize];
+            Household {
+                need,
+                belief,
+                mood: rng.below(21) as i32 - 10,
+            }
+        });
+    }
+    out
+}
+
+/// Something the households react to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trigger {
+    Tolls { honest: bool },
+    Famine,
+    Reserve,
+    Election,
+    Scandal,
+}
+
+fn reaction(w: &World, h: &Household, holding: PlaceId, trigger: Trigger) -> i32 {
+    use Belief::*;
+    match trigger {
+        Trigger::Tolls { honest } => {
+            let need = match h.need {
+                Need::Road => -20,
+                Need::Bread => -8,
+                Need::Work => 6,
+                Need::Order => 4,
+            };
+            let belief = match h.belief {
+                FreeRoads => -10,
+                GreatOnesTake if !honest => -10,
+                ValesKeepFaith if honest => 8,
+                _ => 0,
+            };
+            need + belief
+        }
+        Trigger::Famine if h.need == Need::Bread || holding == place::GOLDACRE => -30,
+        Trigger::Famine => -10,
+        Trigger::Reserve if holding == place::GOLDACRE => 25,
+        Trigger::Reserve if h.need == Need::Bread => 10,
+        Trigger::Reserve => 0,
+        Trigger::Election => match (w.warden, h.belief) {
+            (Some(person::EDRIC), ValesKeepFaith | AldrenWasHonest) => 15,
+            (Some(person::EDRIC), GreatOnesTake) => -5,
+            (Some(person::ROLF), GreatOnesTake | FreeRoads) => -4,
+            (Some(person::ROLF), _) => -10,
+            _ => -5,
+        },
+        Trigger::Scandal => match h.belief {
+            AldrenWasHonest => -15,
+            GreatOnesTake => 5,
+            _ => -5,
+        },
+    }
+}
+
+/// Every household takes the news by its own need and belief; each holding's shift is recorded.
+pub(crate) fn react_town(w: &mut World, trigger: Trigger, cause: EventId) {
+    let mut shift: BTreeMap<PlaceId, (i32, i32)> = BTreeMap::new();
+    let houses: BTreeMap<u32, PlaceId> = w
+        .residents()
+        .filter(|(_, p)| p.alive)
+        .map(|(_, p)| (p.house, p.home.place()))
+        .collect();
+    let deltas: Vec<(u32, PlaceId, i32)> = houses
+        .iter()
+        .filter_map(|(house, holding)| {
+            let h = w.households.get(house)?;
+            Some((*house, *holding, reaction(w, h, *holding, trigger)))
+        })
+        .collect();
+    for (house, holding, delta) in deltas {
+        if let Some(h) = w.households.get_mut(&house) {
+            h.mood = (h.mood + delta).clamp(-100, 100);
+        }
+        let total = shift.entry(holding).or_default();
+        total.0 += delta;
+        total.1 += 1;
+    }
+    let why = match trigger {
+        Trigger::Tolls { .. } => "the tolls",
+        Trigger::Famine => "the hungry winter",
+        Trigger::Reserve => "the grain set by",
+        Trigger::Election => "the election",
+        Trigger::Scandal => "the talk about the bridge money",
+    };
+    for (holding, (sum, n)) in shift {
+        let delta = sum / n.max(1);
+        if delta != 0 {
+            w.record_in(
+                holding,
+                EventKind::TownMood {
+                    holding,
+                    delta,
+                    why: why.into(),
+                },
+                &[],
+                &[cause],
+                &[],
+            );
+        }
+    }
+}
+
+impl World {
+    /// The average feeling of a holding's households toward the house.
+    pub fn mood_of(&self, holding: PlaceId) -> i32 {
+        let moods: Vec<i32> = self
+            .residents()
+            .filter(|(_, p)| p.alive && p.home.place() == holding && p.trade != Trade::Child)
+            .filter_map(|(_, p)| self.households.get(&p.house))
+            .map(|h| h.mood)
+            .collect();
+        moods.iter().sum::<i32>() / (moods.len() as i32).max(1)
+    }
+
+    /// What a townsperson says in passing now: their need, their belief and what they have actually heard.
+    pub fn resident_line(&self, who: PersonId) -> String {
+        let Some(h) = self
+            .people
+            .get(&who)
+            .filter(|p| p.alive)
+            .and_then(|p| self.households.get(&p.house))
+        else {
+            return String::new();
+        };
+        let tolls = self.tolls_active && self.knows(who, |k| matches!(k, EventKind::TollsEnacted { .. }));
+        let elected = self.knows(who, |k| {
+            matches!(k, EventKind::CouncilResult { elected: Some(_), .. })
+        });
+        let line = match (h.need, self.warden) {
+            (Need::Road, _) if tolls => "A penny out, a penny back. I have stopped taking the small loads.",
+            (Need::Bread, _) if tolls => "Bread's up again. They say it is the bridge.",
+            (Need::Work, _) if tolls => "Tolls mean repairs, and repairs mean me. I'll not grumble loudly.",
+            (_, Some(person::ROLF)) if elected => "New Warden. Same mud.",
+            (_, Some(person::EDRIC)) if elected && h.mood >= 0 => {
+                "The young lord has it. His father would be pleased."
+            }
+            (_, Some(person::EDRIC)) if elected => "So it stays with the Vales. Naturally.",
+            _ => match h.belief {
+                Belief::ValesKeepFaith => "The Vales have never let us starve. Not yet.",
+                Belief::FreeRoads => "God made rivers. Who said a man should pay to cross one?",
+                Belief::AldrenWasHonest => {
+                    "I saw old Aldren up to his knees in the flood, shouting at masons."
+                }
+                Belief::GreatOnesTake => "Vale or Rolf, somebody's hand is in the box.",
+            },
+        };
+        line.into()
+    }
 }

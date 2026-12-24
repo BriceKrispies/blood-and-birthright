@@ -1,34 +1,42 @@
 //! Winter, the years between, and inheritance. Time moves to milestones only when the player advances to them, and
-//! decisions due before a milestone must be answered first. At Edric's death his rights, property, debts, records
-//! and evidence pass to Hugh, but not the office. Hugh settles the charter of Heron Bridge in person, and that choice
-//! ends the campaign with one of four endings built from what happened.
+//! decisions due before a milestone must be answered first. Winter as Warden and winter out of office put
+//! different questions. What is chosen is remembered, and much of it decides what Hugh can do later. At Edric's
+//! death his rights, property, debts, records and evidence pass to Hugh, but not the office.
+use super::dialogue::Flag;
 use super::economy::{self, Account};
-use super::schedule::Happening;
-use super::toll::Link;
 use super::{Spot, World};
 use crate::action::{Action, Refusal};
 use crate::event::EventId;
-use crate::ids::{person, place};
-use crate::{EventKind, Money, PersonId, Time};
+use crate::ids::{item, person, place};
+use crate::{EventKind, ItemId, Money, PersonId, PlaceId, Time};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Milestone {
-    /// The first of December: the winter stores are eaten and the first decision is put.
+    /// The first of December: the winter stores are eaten and winter's questions are put.
     Winter1462,
     /// Lady Day in March.
     Lent1463,
+    /// The ferryman grows old.
+    Years1465,
+    /// Holt & Sons grow.
+    Years1468,
     /// Hugh Vale comes of age at eighteen.
     HughAdult,
+    /// Another wet spring tries the piers.
+    Years1473,
     /// Edric dies, and Hugh takes the house.
     EdricDies,
 }
 
 impl Milestone {
-    pub const ALL: [Milestone; 4] = [
+    pub const ALL: [Milestone; 7] = [
         Milestone::Winter1462,
         Milestone::Lent1463,
+        Milestone::Years1465,
+        Milestone::Years1468,
         Milestone::HughAdult,
+        Milestone::Years1473,
         Milestone::EdricDies,
     ];
 
@@ -36,13 +44,16 @@ impl Milestone {
         match self {
             Milestone::Winter1462 => Time::at(1462, 12, 1, 0, 0),
             Milestone::Lent1463 => Time::at(1463, 3, 25, 0, 0),
+            Milestone::Years1465 => Time::at(1465, 6, 24, 0, 0),
+            Milestone::Years1468 => Time::at(1468, 9, 29, 0, 0),
             Milestone::HughAdult => Time::at(1471, 9, 9, 0, 0),
+            Milestone::Years1473 => Time::at(1473, 4, 1, 0, 0),
             Milestone::EdricDies => Time::at(1476, 3, 2, 9, 0),
         }
     }
 }
 
-/// What the house is doing. Winter as Warden and winter in opposition have different decisions.
+/// What the house is doing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Phase {
     /// Before the sitting.
@@ -85,19 +96,54 @@ pub enum Effect {
         who: PersonId,
         delta: i32,
     },
+    /// Grain put into (or taken from) the Goldacre stores.
+    Grain(i32),
     /// The reserve is released into free grain.
     ReleaseReserve,
+    /// A holding's monthly receipts change for good.
+    Income {
+        holding: PlaceId,
+        delta: Money,
+    },
+    Mood {
+        holding: PlaceId,
+        delta: i32,
+    },
+    Remember(Flag),
+    /// The bridge starts taking tolls honestly, or stops.
+    Tolls(bool),
+    /// A piece the house holds or can still get is put safely in the keep archive.
+    Archive(ItemId),
+}
+
+/// What a choice cannot be made without.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Need {
+    Funds(Money),
+    Influence(i32),
+    Reserve(i32),
+    Holds(ItemId),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Choice {
+    /// What the player decides, in the player's words.
     pub label: String,
+    /// What it costs and risks, shown before confirming.
+    pub cost: String,
+    /// How the family chronicle remembers it.
+    pub tale: String,
+    pub needs: Vec<Need>,
     pub effects: Vec<Effect>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Decision {
     pub title: String,
+    /// Who is asking, and what for.
+    pub prompt: String,
+    /// Where it has to be settled.
+    pub at: Spot,
     pub choices: Vec<Choice>,
     pub deadline: Time,
     pub answer: Option<u8>,
@@ -109,12 +155,16 @@ pub struct Decision {
 pub enum CharterStatus {
     /// The Crown's charter, held by the house.
     Crown,
-    /// Holt & Sons claim the bridge's renewal after Edric's death.
+    /// Holt & Sons claim the bridge after Edric's death.
     Disputed,
     /// The bridge is leased to Holt & Sons.
     Holt,
     /// Hugh bought the company out.
     Bought,
+    /// The guild and the house hold it between them.
+    Shared,
+    /// Nobody pays to cross.
+    Free,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -136,8 +186,12 @@ pub enum CharterOption {
     RenewToHolt,
     /// Take the bridge back for the Crown, on proof of the diversion.
     ReturnToCrown,
-    /// Pay the company two hundred gold and be done with it.
+    /// Pay the company to be gone.
     BuyOut,
+    /// Hold the bridge with the guild, which keeps the accounts.
+    SharedLease,
+    /// Abolish the toll and keep the piers from the house's own purse.
+    FreeBridge,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -152,18 +206,29 @@ pub enum Inheritance {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Ending {
-    /// The ledger was proven and the Crown took the bridge back.
+    /// The diversion was proved and the Crown took the bridge back.
     LedgerKept,
-    /// The company was bought out, and the house pays for the bridge.
+    /// The company was bought out.
     BridgeBought,
     /// The bridge stays with Holt & Sons, and the skim with it.
     HoltCharter,
-    /// Rolf holds the wardenship, and the Vale lives in opposition.
+    /// Rolf holds the wardenship, and the company holds the bridge.
     LongOpposition,
+    /// The guild and the house hold the bridge together.
+    SharedBridge,
+    /// The bridge is free.
+    FreeBridge,
 }
 
-/// The price of the charter when Hugh buys it out.
-const BUYOUT: Money = Money::gold(200);
+/// Whether the house can meet what a choice asks for, and if not, why.
+pub fn unmet(w: &World, need: &Need) -> Option<&'static str> {
+    match need {
+        Need::Funds(m) => (w.treasury < *m).then_some("The treasury cannot bear it."),
+        Need::Influence(n) => (w.influence < *n).then_some("The house has not the influence."),
+        Need::Reserve(n) => (w.grain.reserve < *n).then_some("No reserve was ever set aside."),
+        Need::Holds(i) => (w.holder.get(i) != Some(&w.player)).then_some("You do not have the paper for it."),
+    }
+}
 
 pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), Refusal> {
     match action {
@@ -174,12 +239,15 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
             if to.time() <= w.now {
                 return Err(Refusal::Requires("That milestone has already passed."));
             }
+            if w.player == person::HUGH_VALE {
+                return Err(Refusal::Requires("Settle the bridge first."));
+            }
             let blocked = w
                 .decisions
                 .values()
                 .any(|d| d.answer.is_none() && d.deadline <= to.time());
             if blocked {
-                Err(Refusal::Requires("Answer the decision waiting for you first."))
+                Err(Refusal::Requires("Answer what is waiting for you first."))
             } else {
                 Ok(())
             }
@@ -193,11 +261,20 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
                 .get(id)
                 .ok_or(Refusal::Requires("No such decision."))?;
             if decision.answer.is_some() {
-                Err(Refusal::Requires("Already decided."))
-            } else if usize::from(*option) >= decision.choices.len() {
-                Err(Refusal::Requires("No such choice."))
-            } else {
-                Ok(())
+                return Err(Refusal::Requires("Already decided."));
+            }
+            let choice = decision
+                .choices
+                .get(usize::from(*option))
+                .ok_or(Refusal::Requires("No such choice."))?;
+            if w.player_spot != decision.at {
+                return Err(Refusal::Requires(
+                    "This has to be settled in person, where it is.",
+                ));
+            }
+            match choice.needs.iter().find_map(|n| unmet(w, n)) {
+                Some(why) => Err(Refusal::Requires(why)),
+                None => Ok(()),
             }
         }
         Action::ArrangeMarriage { a, b } => {
@@ -210,7 +287,9 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
             if ![person::YSABEL, person::HUGH_VALE].contains(a) {
                 return Err(Refusal::Requires("Only the children of the house are arranged."));
             }
-            let (pa, pb) = (&w.people[a], &w.people[b]);
+            let (Some(pa), Some(pb)) = (w.people.get(a), w.people.get(b)) else {
+                return Err(Refusal::Requires("No such person."));
+            };
             let age = |p: &super::Person| w.now.year() - p.born;
             if !pa.alive || !pb.alive || pa.spouse.is_some() || pb.spouse.is_some() {
                 Err(Refusal::Requires("One of them is dead or already married."))
@@ -224,56 +303,26 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
                 Ok(())
             }
         }
-        Action::SettleCharter { option } => {
-            if actor != w.player {
-                return Err(Refusal::Requires("Only the house can settle the charter."));
-            }
-            if w.charter.status != CharterStatus::Disputed {
-                return Err(Refusal::Requires("There is no charter dispute to settle."));
-            }
-            if w.player_spot != Spot::Tollhouse {
-                return Err(Refusal::Requires("The charter is settled at the tollhouse."));
-            }
-            match option {
-                CharterOption::ReturnToCrown => {
-                    // The proof is the two inherited pieces, and it has to have been put to the auditor.
-                    let proven = w.toll.audited.contains(&Link::BeranDiverted);
-                    let held = [crate::ids::item::FERRY_BOOK, crate::ids::item::GUILD_REGISTER]
-                        .iter()
-                        .all(|i| w.holder.get(i) == Some(&actor));
-                    if !proven || !held {
-                        Err(Refusal::Requires(
-                            "Without the book and the register, proven to the auditor, the Crown will not take the bridge back.",
-                        ))
-                    } else {
-                        Ok(())
-                    }
-                }
-                CharterOption::BuyOut => {
-                    if w.treasury < BUYOUT {
-                        Err(Refusal::Requires("The treasury cannot buy the company out."))
-                    } else {
-                        Ok(())
-                    }
-                }
-                CharterOption::RenewToHolt => Ok(()),
-            }
-        }
         _ => Ok(()),
     }
 }
 
 pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId {
     match action {
-        Action::AdvanceTo { to } => w.record(EventKind::Waited { until: to.time() }, &[actor], &[], &[actor]),
+        // Time has already passed. Edric may have died on the way, so the record is the new head's.
+        Action::AdvanceTo { to } => {
+            let who = w.player;
+            w.record(EventKind::Waited { until: to.time() }, &[who], &[], &[who])
+        }
         Action::Decide { id, option } => {
             let effects = w.decisions[&id].choices[option as usize].effects.clone();
             w.decisions
                 .get_mut(&id)
                 .expect("checked before performing")
                 .answer = Some(option);
-            apply_effects(w, &effects);
-            w.record(EventKind::DecisionMade { id, option }, &[actor], &[], &[actor])
+            let event = w.record(EventKind::DecisionMade { id, option }, &[actor], &[], &[actor]);
+            apply_effects(w, &effects, event);
+            event
         }
         Action::ArrangeMarriage { a, b } => {
             w.people.get_mut(&a).expect("listed").spouse = Some(b);
@@ -282,53 +331,11 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
             w.post(Account::Treasury, Account::Outside, dowry, "dowry", None);
             w.record(EventKind::Married { a, b, dowry }, &[a, b], &[], &[actor, a, b])
         }
-        Action::SettleCharter { option } => {
-            let id = match option {
-                CharterOption::RenewToHolt => {
-                    w.charter.status = CharterStatus::Holt;
-                    w.tolls_active = true;
-                    w.skimmed = true;
-                    w.record(
-                        EventKind::CharterSettled { by: actor, option },
-                        &[actor],
-                        &[],
-                        &[actor],
-                    )
-                }
-                CharterOption::ReturnToCrown => {
-                    w.charter.status = CharterStatus::Crown;
-                    w.tolls_active = true;
-                    w.skimmed = false;
-                    w.record(
-                        EventKind::CharterSettled { by: actor, option },
-                        &[actor],
-                        &[],
-                        &[actor],
-                    )
-                }
-                CharterOption::BuyOut => {
-                    w.post(Account::Treasury, Account::Holt, BUYOUT, "charter buy-out", None);
-                    w.charter.status = CharterStatus::Bought;
-                    w.tolls_active = true;
-                    w.skimmed = false;
-                    w.record(
-                        EventKind::CharterSettled { by: actor, option },
-                        &[actor],
-                        &[],
-                        &[actor],
-                    )
-                }
-            };
-            let ending = choose_ending(w, option);
-            w.ending = Some(ending);
-            w.record(EventKind::Ended { ending }, &[actor], &[id], &[actor]);
-            id
-        }
-        _ => unreachable!("succession performs only milestones, decisions, marriages and the charter"),
+        _ => unreachable!("succession performs only milestones, decisions and marriages"),
     }
 }
 
-fn apply_effects(w: &mut World, effects: &[Effect]) {
+fn apply_effects(w: &mut World, effects: &[Effect], cause: EventId) {
     for effect in effects {
         match effect {
             Effect::Spend(amount) => w.post(Account::Treasury, Account::Outside, *amount, "decision", None),
@@ -336,148 +343,610 @@ fn apply_effects(w: &mut World, effects: &[Effect]) {
             Effect::Influence(delta) => w.influence += delta,
             Effect::Opinion { who, delta } => {
                 if let Some(p) = w.people.get_mut(who) {
-                    p.opinion += delta;
+                    p.opinion = (p.opinion + delta).clamp(-100, 100);
                 }
             }
-            Effect::ReleaseReserve => {
-                w.grain.reserve = 0;
+            Effect::Grain(n) => w.grain.stock = (w.grain.stock + n).max(w.grain.reserve),
+            Effect::ReleaseReserve => w.grain.reserve = 0,
+            Effect::Income { holding, delta } => {
+                if let Some(income) = w.income.get_mut(holding) {
+                    *income += *delta;
+                }
+            }
+            Effect::Mood { holding, delta } => {
+                let houses: Vec<u32> = w
+                    .residents()
+                    .filter(|(_, p)| p.home.place() == *holding)
+                    .map(|(_, p)| p.house)
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .into_iter()
+                    .collect();
+                for house in houses {
+                    if let Some(h) = w.households.get_mut(&house) {
+                        h.mood = (h.mood + delta).clamp(-100, 100);
+                    }
+                }
+            }
+            Effect::Remember(flag) => {
+                w.flags.insert(*flag);
+            }
+            Effect::Tolls(on) => {
+                w.tolls_active = *on;
+                w.skimmed = false;
+                if *on {
+                    w.last_enacted = Some(cause);
+                    super::promises::fulfil(w, super::promises::Pledge::Tolls, Some(cause));
+                }
+            }
+            Effect::Archive(object) => {
+                if w.holder.get(object).is_some_and(|h| w.people[h].alive) {
+                    w.holder.insert(*object, w.player);
+                }
             }
         }
     }
 }
 
-fn open_decision(w: &mut World, title: &str, choices: Vec<Choice>, deadline: Time, lapse_to: u8) {
+struct Put {
+    title: &'static str,
+    prompt: &'static str,
+    at: Spot,
+    weeks: i64,
+    choices: Vec<Choice>,
+}
+
+fn open_decision(w: &mut World, put: Put) {
     let id = DecisionId(w.next_decision);
     w.next_decision += 1;
+    let deadline = w.now.plus_days(7 * put.weeks);
+    let lapse_to = put.choices.len() as u8 - 1;
     w.decisions.insert(
         id,
         Decision {
-            title: title.into(),
-            choices,
+            title: put.title.into(),
+            prompt: put.prompt.into(),
+            at: put.at,
+            choices: put.choices,
             deadline,
             answer: None,
             lapse_to,
         },
     );
-    w.record(EventKind::DecisionOpened { id }, &[], &[], &[person::EDRIC]);
-    w.schedule_at(deadline, Happening::DecisionLapse { id });
+    let player = w.player;
+    w.record(EventKind::DecisionOpened { id }, &[], &[], &[player]);
+    w.schedule_at(deadline, super::schedule::Happening::DecisionLapse { id });
 }
 
-fn choice(label: &str, effects: Vec<Effect>) -> Choice {
+fn choice(label: &str, cost: &str, tale: &str, needs: Vec<Need>, effects: Vec<Effect>) -> Choice {
     Choice {
         label: label.into(),
+        cost: cost.into(),
+        tale: tale.into(),
+        needs,
         effects,
     }
 }
 
-/// A milestone arrives. Winter eats the stores, the decisions are put, and at Edric's death the house passes.
-pub(crate) fn milestone(w: &mut World, m: Milestone) {
-    w.record_in(
-        place::CROWNMARKET,
-        EventKind::Milestone { which: m },
-        &[],
-        &[],
-        &[person::EDRIC],
+fn likes(who: PersonId, delta: i32) -> Effect {
+    Effect::Opinion { who, delta }
+}
+fn mood(holding: PlaceId, delta: i32) -> Effect {
+    Effect::Mood { holding, delta }
+}
+fn gold(n: i64) -> Money {
+    Money::gold(n)
+}
+
+/// Winter for a Warden: the bridge, the masons' old debt, and bread.
+fn warden_winter(w: &mut World) {
+    use person::*;
+    use place::*;
+    open_decision(
+        w,
+        Put {
+            title: "The settlement of Heron Bridge",
+            prompt: "The carters want an answer before the thaw. So does the man who counted the takings.",
+            at: Spot::Tollhouse,
+            weeks: 2,
+            choices: vec![
+                choice(
+                    "Tolls again, counted in the open by two clerks.",
+                    "Fifteen gold to set up. Carters and the guild will grumble; Beran loses his share.",
+                    "He reopened the bridge with two clerks counting and the door left open.",
+                    vec![Need::Funds(gold(15))],
+                    vec![
+                        Effect::Spend(gold(15)),
+                        Effect::Tolls(true),
+                        likes(AGNES, 15),
+                        likes(BERAN, -20),
+                        likes(FERRYMAN, 20),
+                        mood(HERON_BRIDGE, -5),
+                    ],
+                ),
+                choice(
+                    "Keep the bridge free and carry the piers ourselves.",
+                    "Forty gold now and three a month from the Keep's receipts. The town will remember it.",
+                    "He left the bridge free and paid for its piers out of his own rents.",
+                    vec![Need::Funds(gold(40))],
+                    vec![
+                        Effect::Spend(gold(40)),
+                        Effect::Tolls(false),
+                        Effect::Income {
+                            holding: VALE_KEEP,
+                            delta: Money(-720),
+                        },
+                        Effect::Remember(Flag::BridgeKeptUp),
+                        mood(HERON_BRIDGE, 20),
+                        mood(CROWNMARKET, 10),
+                        likes(SIR_HUGH, 15),
+                    ],
+                ),
+                choice(
+                    "Put it off until spring.",
+                    "Nothing now. Everyone concerned takes it as an answer.",
+                    "He put off the question of the bridge, and it stayed put off.",
+                    vec![],
+                    vec![Effect::Influence(-8), likes(BERAN, -10)],
+                ),
+            ],
+        },
     );
+    open_decision(
+        w,
+        Put {
+            title: "The masons' account",
+            prompt: "The yard is still owed for the last pointing of your father's piers. No paper says so but yours.",
+            at: Spot::TimberYard,
+            weeks: 3,
+            choices: vec![
+                choice(
+                    "Pay it, and thank them in daylight.",
+                    "Fifty gold. It admits your father's private works.",
+                    "He paid the masons what his father owed them, and said whose debt it was.",
+                    vec![Need::Funds(gold(50))],
+                    vec![
+                        Effect::Spend(gold(50)),
+                        Effect::Remember(Flag::MasonsPaid),
+                        likes(MASON, 40),
+                        mood(OAKWOOD, 15),
+                    ],
+                ),
+                choice(
+                    "No paper, no debt.",
+                    "Costs nothing today. The mason will not forget it.",
+                    "He would not pay the masons for work no paper showed.",
+                    vec![],
+                    vec![
+                        Effect::Remember(Flag::MasonsRefused),
+                        likes(MASON, -60),
+                        mood(OAKWOOD, -15),
+                    ],
+                ),
+                choice(
+                    "Say you will look into it.",
+                    "Costs a little standing in Oakwood.",
+                    "The masons were told their account was being looked into.",
+                    vec![],
+                    vec![likes(MASON, -20), mood(OAKWOOD, -5)],
+                ),
+            ],
+        },
+    );
+    open_decision(
+        w,
+        Put {
+            title: "Bread for the town",
+            prompt: "Lanes families are at the guildhall door by seven. Goldacre has what there is.",
+            at: Spot::GrainStores,
+            weeks: 2,
+            choices: vec![
+                choice(
+                    "Open the reserve.",
+                    "Spends the grain you locked away. There will be none for another bad year.",
+                    "In the hard weeks he broke open the reserve and fed the lanes.",
+                    vec![Need::Reserve(1)],
+                    vec![
+                        Effect::ReleaseReserve,
+                        mood(CROWNMARKET, 20),
+                        mood(GOLDACRE, 10),
+                        likes(OREN, 15),
+                    ],
+                ),
+                choice(
+                    "Buy grain from downriver.",
+                    "Thirty-five gold at winter prices.",
+                    "He bought grain from downriver at winter prices and did not complain of it.",
+                    vec![Need::Funds(gold(35))],
+                    vec![
+                        Effect::Spend(gold(35)),
+                        Effect::Grain(150),
+                        mood(CROWNMARKET, 12),
+                        likes(MAUD, 10),
+                    ],
+                ),
+                choice(
+                    "Take the Goldacre share for the town.",
+                    "Twenty gold to the treasury. Your mother's tenants go short.",
+                    "He took Goldacre's share for the town, and Goldacre ate turnips.",
+                    vec![],
+                    vec![Effect::Earn(gold(20)), mood(GOLDACRE, -25), likes(MAUD, -30)],
+                ),
+            ],
+        },
+    );
+}
+
+/// Winter out of office: Rolf's levy on the tenants, building an opposition, and a creditor.
+fn opposition_winter(w: &mut World) {
+    use person::*;
+    use place::*;
+    open_decision(
+        w,
+        Put {
+            title: "The Warden's levy",
+            prompt: "Rolf's collectors want grain for the watch from every Vale farm, by Twelfth Night.",
+            at: Spot::Farms,
+            weeks: 2,
+            choices: vec![
+                choice(
+                    "Pay the levy for the tenants.",
+                    "Forty gold. Goldacre keeps its grain.",
+                    "Out of office, he paid his tenants' levy from his own chest.",
+                    vec![Need::Funds(gold(40))],
+                    vec![Effect::Spend(gold(40)), mood(GOLDACRE, 25), likes(MAUD, 20)],
+                ),
+                choice(
+                    "Hide the grain in the old malt cellars.",
+                    "No coin. If it is talked of, Rolf will have the law of it.",
+                    "He hid his tenants' grain under the malt house and met the collectors smiling.",
+                    vec![],
+                    vec![
+                        Effect::Remember(Flag::GrainHidden),
+                        Effect::Influence(-10),
+                        mood(GOLDACRE, 10),
+                        likes(AGNES, -15),
+                    ],
+                ),
+                choice(
+                    "Let the farms pay.",
+                    "Nothing from the house. A great deal from the farms.",
+                    "He let the farms pay Rolf's levy.",
+                    vec![],
+                    vec![Effect::Grain(-120), mood(GOLDACRE, -25), likes(MAUD, -25)],
+                ),
+            ],
+        },
+    );
+    open_decision(
+        w,
+        Put {
+            title: "An opposition",
+            prompt: "Three councillors will dine with you if you ask. Asking is noticed.",
+            at: Spot::Guildhall,
+            weeks: 4,
+            choices: vec![
+                choice(
+                    "Host them, and keep hosting them.",
+                    "Twenty gold and fifteen influence.",
+                    "He kept a table for Rolf's opponents all that winter.",
+                    vec![Need::Funds(gold(20)), Need::Influence(15)],
+                    vec![
+                        Effect::Spend(gold(20)),
+                        Effect::Influence(-15),
+                        Effect::Remember(Flag::AlliesGathered),
+                        likes(SIR_HUGH, 20),
+                        likes(OREN, 10),
+                        likes(CLERK, 20),
+                    ],
+                ),
+                choice(
+                    "Send the toll figures to the Crown.",
+                    "Ten gold for a lawyer. Needs the ferryman's book.",
+                    "He sent the ferryman's figures to the Crown and waited.",
+                    vec![Need::Funds(gold(10)), Need::Holds(item::FERRY_BOOK)],
+                    vec![
+                        Effect::Spend(gold(10)),
+                        Effect::Remember(Flag::CrownPetitioned),
+                        likes(ROLF, -20),
+                        likes(AGNES, 15),
+                        mood(HERON_BRIDGE, 10),
+                    ],
+                ),
+                choice(
+                    "Bide, and be seen to bide.",
+                    "Costs standing while others move.",
+                    "He kept his head down and let Rolf have the town.",
+                    vec![],
+                    vec![Effect::Influence(-5)],
+                ),
+            ],
+        },
+    );
+    open_decision(
+        w,
+        Put {
+            title: "A creditor at the Keep",
+            prompt: "Holt & Sons present your father's note for flood carriage, now that no chain protects you.",
+            at: Spot::Keep,
+            weeks: 3,
+            choices: vec![
+                choice(
+                    "Pay it and take their receipt.",
+                    "Sixty gold, and it reads as an admission that they carried.",
+                    "He paid Holt & Sons for carriage and kept their receipt.",
+                    vec![Need::Funds(gold(60))],
+                    vec![
+                        Effect::Spend(gold(60)),
+                        Effect::Remember(Flag::HoltLeased),
+                        likes(BERAN, 15),
+                    ],
+                ),
+                choice(
+                    "Sell standing timber to hold them off.",
+                    "Oakwood earns four gold less each month from now on.",
+                    "He sold the Oakwood timber sooner than sign anything of Holt's.",
+                    vec![],
+                    vec![
+                        Effect::Earn(gold(30)),
+                        Effect::Income {
+                            holding: OAKWOOD,
+                            delta: gold(-4),
+                        },
+                        mood(OAKWOOD, -10),
+                    ],
+                ),
+                choice(
+                    "Refuse the note to their faces.",
+                    "Costs standing in town. They will keep the note.",
+                    "He told Holt & Sons to their faces that he owed them nothing.",
+                    vec![],
+                    vec![Effect::Influence(-12), likes(BERAN, -15), likes(FERRYMAN, 15)],
+                ),
+            ],
+        },
+    );
+}
+
+/// A milestone arrives: the winter eats, questions are put, and at Edric's death the house passes.
+pub(crate) fn milestone(w: &mut World, m: Milestone) {
+    use person::*;
+    use place::*;
+    if w.ending.is_some() || !w.people[&EDRIC].alive {
+        return;
+    }
+    w.record_in(CROWNMARKET, EventKind::Milestone { which: m }, &[], &[], &[EDRIC]);
     match m {
         Milestone::Winter1462 => {
             economy::winter_stores(w);
-            let deadline = Time::at(1462, 12, 15, 0, 0);
-            let choices = if w.warden == Some(person::ROLF) {
-                vec![
-                    choice(
-                        "Petition the Crown for tenant relief.",
-                        vec![
-                            Effect::Influence(-10),
-                            Effect::Opinion {
-                                who: person::MAUD,
-                                delta: 10,
-                            },
-                        ],
-                    ),
-                    choice(
-                        "Hold a feast for the Goldacre tenants.",
-                        vec![
-                            Effect::Spend(Money::gold(40)),
-                            Effect::Opinion {
-                                who: person::MAUD,
-                                delta: 15,
-                            },
-                        ],
-                    ),
-                    choice("Wait and see.", vec![]),
-                ]
+            if w.warden == Some(EDRIC) {
+                warden_winter(w);
             } else {
-                vec![
+                opposition_winter(w);
+            }
+        }
+        Milestone::Lent1463 => open_decision(
+            w,
+            Put {
+                title: "Spring sowing",
+                prompt: "The reeve wants to know what goes in the ground, and who pays for it.",
+                at: Spot::Farms,
+                weeks: 2,
+                choices: vec![
                     choice(
-                        "Take the Goldacre surplus for the town.",
+                        "Lend the tenants seed.",
+                        "Thirty gold, repaid in loyalty and slowly in rents.",
+                        "He lent seed that spring and never pressed for it.",
+                        vec![Need::Funds(gold(30))],
                         vec![
-                            Effect::Earn(Money::gold(20)),
-                            Effect::Opinion {
-                                who: person::MAUD,
-                                delta: -20,
+                            Effect::Spend(gold(30)),
+                            Effect::Income {
+                                holding: GOLDACRE,
+                                delta: gold(3),
                             },
+                            mood(GOLDACRE, 20),
+                            likes(MAUD, 15),
                         ],
                     ),
                     choice(
-                        "Open the stores to the tenants.",
+                        "Sell the seed corn while the price is high.",
+                        "Thirty gold in hand; thinner farms after.",
+                        "He sold the seed corn at a good price, once.",
+                        vec![],
                         vec![
-                            Effect::Spend(Money::gold(10)),
-                            Effect::Opinion {
-                                who: person::MAUD,
-                                delta: 20,
+                            Effect::Earn(gold(30)),
+                            Effect::Income {
+                                holding: GOLDACRE,
+                                delta: gold(-5),
                             },
+                            mood(GOLDACRE, -20),
+                            likes(MAUD, -20),
                         ],
                     ),
-                    choice("Leave the stores as they are.", vec![]),
-                ]
-            };
-            open_decision(w, "Winter at Goldacre", choices, deadline, 2);
-        }
-        Milestone::Lent1463 => {
-            let deadline = Time::at(1463, 4, 10, 0, 0);
-            let choices = vec![
-                choice(
-                    "Lend seed to the Goldacre farms.",
-                    vec![
-                        Effect::Spend(Money::gold(30)),
-                        Effect::Opinion {
-                            who: person::MAUD,
-                            delta: 20,
-                        },
-                    ],
-                ),
-                choice(
-                    "Sell the spring grain.",
-                    vec![
-                        Effect::Earn(Money::gold(30)),
-                        Effect::Opinion {
-                            who: person::MAUD,
-                            delta: -20,
-                        },
-                    ],
-                ),
-                choice("Leave the spring as it is.", vec![]),
-            ];
-            open_decision(w, "Spring sowing", choices, deadline, 2);
-        }
-        Milestone::HughAdult => {
-            let deadline = Time::at(1471, 10, 9, 0, 0);
-            let choices = vec![
-                choice(
-                    "Let Hugh manage the Goldacre rents.",
-                    vec![Effect::Opinion {
-                        who: person::MAUD,
-                        delta: 10,
-                    }],
-                ),
-                choice(
-                    "Keep Hugh at the Keep with his tutor.",
-                    vec![Effect::Spend(Money::gold(20))],
-                ),
-            ];
-            open_decision(w, "Hugh comes of age", choices, deadline, 1);
-        }
+                    choice(
+                        "Sow as last year.",
+                        "Nothing changes.",
+                        "The farms were sown as they had always been.",
+                        vec![],
+                        vec![],
+                    ),
+                ],
+            },
+        ),
+        Milestone::Years1465 => open_decision(
+            w,
+            Put {
+                title: "The old ferryman",
+                prompt: "His legs are gone and his grandson works the pole. He still has things in his head nobody else has.",
+                at: Spot::FerryLanding,
+                weeks: 8,
+                choices: vec![
+                    choice(
+                        "Settle a pension on him for life.",
+                        "Twenty-four gold. He lives warm, and remembers.",
+                        "He pensioned the ferryman, who sat by a fire and went on remembering.",
+                        vec![Need::Funds(gold(24))],
+                        vec![
+                            Effect::Spend(gold(24)),
+                            Effect::Remember(Flag::FerrymanPensioned),
+                            likes(FERRYMAN, 50),
+                            mood(HERON_BRIDGE, 10),
+                        ],
+                    ),
+                    choice(
+                        "Ask him for his book, to keep safe at the Keep.",
+                        "Six gold. The paper survives, whatever becomes of him.",
+                        "He brought the ferryman's book to the archive before the damp had it.",
+                        vec![Need::Funds(gold(6))],
+                        vec![
+                            Effect::Spend(gold(6)),
+                            Effect::Remember(Flag::BookArchived),
+                            Effect::Archive(item::FERRY_BOOK),
+                        ],
+                    ),
+                    choice(
+                        "Leave him to his grandson.",
+                        "Nothing from the house.",
+                        "The ferryman was left to his grandson.",
+                        vec![],
+                        vec![likes(FERRYMAN, -10)],
+                    ),
+                ],
+            },
+        ),
+        Milestone::Years1468 => open_decision(
+            w,
+            Put {
+                title: "Holt & Sons grow",
+                prompt: "Piers Holt has six wagons now and offers to carry all the Vale's goods on a long contract.",
+                at: Spot::Guildhall,
+                weeks: 6,
+                choices: vec![
+                    choice(
+                        "Build our own carriers instead.",
+                        "Forty-five gold. Three a month more in receipts, and no need of him.",
+                        "He put the house's own wagons on the road rather than hire Holt's.",
+                        vec![Need::Funds(gold(45))],
+                        vec![
+                            Effect::Spend(gold(45)),
+                            Effect::Income {
+                                holding: CROWNMARKET,
+                                delta: gold(3),
+                            },
+                            Effect::Remember(Flag::OwnCarriers),
+                            likes(PIERS, -20),
+                        ],
+                    ),
+                    choice(
+                        "Sign the contract.",
+                        "Thirty gold on signing. His claim on the bridge will read better for it.",
+                        "He signed a carriage contract with Piers Holt for ready money.",
+                        vec![],
+                        vec![
+                            Effect::Earn(gold(30)),
+                            Effect::Remember(Flag::HoltLeased),
+                            likes(PIERS, 25),
+                        ],
+                    ),
+                    choice(
+                        "Hire by the load, as before.",
+                        "Nothing changes.",
+                        "He went on hiring carts by the load.",
+                        vec![],
+                        vec![],
+                    ),
+                ],
+            },
+        ),
+        Milestone::HughAdult => open_decision(
+            w,
+            Put {
+                title: "What Hugh is to learn",
+                prompt: "He is eighteen. He will hold all this, and you will not always be there to tell him what it is.",
+                at: Spot::Keep,
+                weeks: 6,
+                choices: vec![
+                    choice(
+                        "The archive: every paper, and what it means.",
+                        "Twelve gold for a tutor in law.",
+                        "Hugh spent his nineteenth year in the archive with a lawyer and bad candles.",
+                        vec![Need::Funds(gold(12))],
+                        vec![
+                            Effect::Spend(gold(12)),
+                            Effect::Remember(Flag::HughReads),
+                            likes(AGNES, 15),
+                        ],
+                    ),
+                    choice(
+                        "The road: the tenants, the yards, the river.",
+                        "Twelve gold. They will talk to him as to one of their own.",
+                        "Hugh spent his nineteenth year on the road and came home knowing names.",
+                        vec![Need::Funds(gold(12))],
+                        vec![
+                            Effect::Spend(gold(12)),
+                            Effect::Remember(Flag::HughRides),
+                            likes(MASON, 20),
+                            likes(FERRYMAN, 20),
+                            mood(HERON_BRIDGE, 10),
+                        ],
+                    ),
+                    choice(
+                        "The guild: bind him apprentice to the guildhall.",
+                        "Twelve gold. The guild will treat him as its own.",
+                        "Hugh sat at the foot of the guild table and learned who paid whom.",
+                        vec![Need::Funds(gold(12))],
+                        vec![
+                            Effect::Spend(gold(12)),
+                            Effect::Remember(Flag::HughGuild),
+                            likes(CLERK, 20),
+                            mood(CROWNMARKET, 10),
+                        ],
+                    ),
+                    choice(
+                        "Let him find his own way.",
+                        "Costs nothing.",
+                        "Hugh was left to find his own way, and found several.",
+                        vec![],
+                        vec![],
+                    ),
+                ],
+            },
+        ),
+        Milestone::Years1473 => open_decision(
+            w,
+            Put {
+                title: "The piers again",
+                prompt: "A wet spring. The mason's apprentice says the middle pier is drinking.",
+                at: Spot::Crossing,
+                weeks: 6,
+                choices: vec![
+                    choice(
+                        "Repair it properly, and write down who was paid what.",
+                        "Fifty-five gold.",
+                        "He mended the middle pier and entered every penny where anyone could read it.",
+                        vec![Need::Funds(gold(55))],
+                        vec![
+                            Effect::Spend(gold(55)),
+                            Effect::Remember(Flag::BridgeKeptUp),
+                            mood(HERON_BRIDGE, 20),
+                        ],
+                    ),
+                    choice(
+                        "Patch it.",
+                        "Fifteen gold, and it will want doing again.",
+                        "He patched the middle pier.",
+                        vec![Need::Funds(gold(15))],
+                        vec![Effect::Spend(gold(15))],
+                    ),
+                    choice(
+                        "It has stood this long.",
+                        "Nothing, unless it falls.",
+                        "He said the pier had stood this long.",
+                        vec![],
+                        vec![mood(HERON_BRIDGE, -20)],
+                    ),
+                ],
+            },
+        ),
         Milestone::EdricDies => death(w),
     }
 }
@@ -494,9 +963,9 @@ pub(crate) fn lapse(w: &mut World, id: DecisionId) {
     if let Some(d) = w.decisions.get_mut(&id) {
         d.answer = Some(option);
     }
-    let effects = decision.choices[option as usize].effects.clone();
-    apply_effects(w, &effects);
-    w.record(EventKind::DecisionLapsed { id }, &[], &[], &[person::EDRIC]);
+    let player = w.player;
+    let event = w.record(EventKind::DecisionLapsed { id }, &[], &[], &[player]);
+    apply_effects(w, &decision.choices[option as usize].effects, event);
 }
 
 /// Edric dies. The office does not pass; everything else does.
@@ -511,7 +980,7 @@ fn death(w: &mut World) {
         EventKind::Death { of: edric },
         &[edric],
         &[],
-        &[person::YSABEL, person::MAUD],
+        &[person::YSABEL, person::ELINOR, heir],
     );
     if w.warden == Some(edric) {
         w.warden = None;
@@ -520,8 +989,11 @@ fn death(w: &mut World) {
             EventKind::OfficeLapsed { was: edric },
             &[],
             &[],
-            &[person::EDRIC],
+            &[heir],
         );
+    }
+    if w.warden.is_some_and(|who| !w.people[&who].alive) {
+        w.warden = None;
     }
     for owner in w.owner.values_mut() {
         *owner = heir;
@@ -534,36 +1006,36 @@ fn death(w: &mut World) {
         }
     }
     inherit(w, heir, Inheritance::Debts);
-    let known_to_edric: Vec<usize> = w
-        .history
-        .iter()
-        .enumerate()
-        .filter(|(_, e)| e.known_by.contains(&edric))
-        .map(|(i, _)| i)
-        .collect();
-    for i in known_to_edric {
-        w.history[i].known_by.insert(heir);
+    for event in &mut w.history {
+        if event.known_by.contains(&edric) {
+            event.known_by.insert(heir);
+        }
     }
     inherit(w, heir, Inheritance::Records);
-    let held: Vec<crate::ItemId> = w
-        .holder
-        .iter()
-        .filter(|(_, h)| **h == edric)
-        .map(|(i, _)| *i)
-        .collect();
-    for object in held {
-        w.holder.insert(object, heir);
+    for holder in w.holder.values_mut() {
+        if *holder == edric {
+            *holder = heir;
+        }
     }
     inherit(w, heir, Inheritance::Evidence);
     inherit(w, heir, Inheritance::Reputation);
+    // Loyalties are to persons: what people felt for the father comes down halved.
+    for (id, p) in &mut w.people {
+        if *id != heir {
+            p.opinion /= 2;
+        }
+    }
     if let Some(p) = w.people.get_mut(&heir) {
         p.trade = super::Trade::Noble;
         p.work = Spot::Keep;
         p.hours = (8, 17);
-        p.opinion = p.opinion.max(0);
     }
     w.player = heir;
     w.player_spot = Spot::Keep;
+    w.offers.clear();
+    w.audiences.clear();
+    w.tolls_active = true;
+    w.skimmed = true;
     w.charter.status = CharterStatus::Disputed;
 }
 
@@ -576,20 +1048,8 @@ fn inherit(w: &mut World, heir: PersonId, what: Inheritance) {
             to: heir,
             what,
         },
-        &[edric, heir],
+        &[heir],
         &[],
         &[heir],
     );
-}
-
-/// The ending follows from the charter choice and from who holds the office when the house passes.
-fn choose_ending(w: &World, option: CharterOption) -> Ending {
-    if w.warden == Some(person::ROLF) {
-        return Ending::LongOpposition;
-    }
-    match option {
-        CharterOption::ReturnToCrown => Ending::LedgerKept,
-        CharterOption::BuyOut => Ending::BridgeBought,
-        CharterOption::RenewToHolt => Ending::HoltCharter,
-    }
 }

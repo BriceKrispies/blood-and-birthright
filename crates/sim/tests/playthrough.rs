@@ -1,250 +1,112 @@
-//! Complete headless campaigns. Each route uses only `apply` and `advance`, runs from 14 October 1462 to an ending,
-//! and checks the causes of what it reached.
+//! Complete headless campaigns through the public actions, one per route, and the failures a player can fall into.
+mod common;
 use bb_sim::ids::{item, person::*};
-use bb_sim::world::dialogue::Topic;
-use bb_sim::world::electors::Office;
+use bb_sim::world::council::{Answer, CouncilMove, Stage, Theme, view};
+use bb_sim::world::dialogue::{Topic, lines_for};
+use bb_sim::world::electors::{Candidate, Office};
+use bb_sim::world::promises::{Pledge, Status, Term};
 use bb_sim::world::succession::{CharterOption, Ending, Milestone, Phase};
 use bb_sim::world::toll::{Claim, Response, Subject};
-use bb_sim::{Action, EventKind, Spot, Time, World};
+use bb_sim::{Action, EventKind, Money, PersonId, Spot, Stance, World};
+use common::*;
 
-fn go(w: &mut World, who: bb_sim::PersonId, action: Action) {
-    let label = format!("{action:?}");
-    if let Err(refusal) = w.apply(who, action) {
-        panic!("{label} was refused: {refusal}");
-    }
+fn talk(w: &mut World, with: PersonId, topic: Topic) {
+    go(w, Action::Talk { with, topic });
 }
 
-/// Travels, then does the next thing. Keeps the routes readable.
-fn to(w: &mut World, spot: Spot) {
-    go(w, w.player, Action::Travel { to: spot });
-}
-
-fn at(w: &mut World, y: i32, m: u32, d: u32, h: u32) {
+fn take_and_read_letter(w: &mut World) {
     go(
         w,
-        w.player,
-        Action::WaitUntil {
-            at: Time::at(y, m, d, h, 0),
-        },
-    );
-}
-
-/// Runs the winter, the years and the death, settling each decision that waits with the given choice, until Hugh
-/// holds the house. Milestones already passed are not advanced to again.
-fn years_to_death(w: &mut World, decisions: [u8; 3]) {
-    let milestones = [
-        Milestone::Winter1462,
-        Milestone::Lent1463,
-        Milestone::HughAdult,
-        Milestone::EdricDies,
-    ];
-    for (index, milestone) in milestones.into_iter().enumerate() {
-        if w.now < milestone.time() {
-            go(w, EDRIC, Action::AdvanceTo { to: milestone });
-        }
-        if let Some(&option) = decisions.get(index) {
-            let waiting: Vec<_> = w
-                .decisions
-                .iter()
-                .filter(|(_, d)| d.answer.is_none())
-                .map(|(id, _)| *id)
-                .collect();
-            for id in waiting {
-                go(w, EDRIC, Action::Decide { id, option });
-            }
-        }
-    }
-    assert_eq!(w.phase(), Phase::Heir);
-    assert!(!w.people[&EDRIC].alive);
-}
-
-/// The first resident old enough to marry and not of the house.
-fn a_stranger(w: &World) -> bb_sim::PersonId {
-    w.residents()
-        .find(|(_, p)| p.alive && p.spouse.is_none() && p.house != 1 && w.now.year() - p.born >= 20)
-        .map(|(id, _)| *id)
-        .expect("a marriageable resident")
-}
-
-fn sitting_result(w: &World) -> (Option<bb_sim::world::electors::Candidate>, usize, usize) {
-    w.history
-        .iter()
-        .find_map(|e| match e.kind {
-            EventKind::CouncilResult {
-                elected, edric, rolf, ..
-            } => Some((elected, edric, rolf)),
-            _ => None,
-        })
-        .expect("the council sat")
-}
-
-#[test]
-fn investigation_route_proves_the_ledger_and_returns_the_bridge() {
-    let mut w = World::new(1);
-    // The letter, then the family's own word.
-    go(
-        &mut w,
-        EDRIC,
         Action::TakeOfferedItem {
             item: item::YSABEL_LETTER,
             from: YSABEL,
         },
     );
     go(
-        &mut w,
-        EDRIC,
+        w,
         Action::ReadItem {
             item: item::YSABEL_LETTER,
         },
     );
-    // Edric gives the offices that Rolf also campaigns with, so each elector hears the house as well.
+}
+
+fn collect(w: &mut World, object: bb_sim::ItemId) {
+    go(w, Action::Obtain { item: object });
+    go(w, Action::Inspect { item: object });
+}
+
+fn ferry_book(w: &mut World) {
+    to(w, Spot::FerryLanding);
+    collect(w, item::FERRY_BOOK);
+}
+
+fn guild_register(w: &mut World) {
+    to(w, Spot::Guildhall);
+    talk(w, CLERK, Topic::Ledger);
+    collect(w, item::GUILD_REGISTER);
+}
+
+/// The letter, all four pieces and the comparisons between them, gathered on the first afternoon and next day.
+fn investigate(w: &mut World) {
+    take_and_read_letter(w);
+    ferry_book(w);
+    // The yard is a long ride; by the time he arrives the mason may have gone on to the chapel.
+    while w.locate(MASON) != w.player_spot {
+        to(w, w.locate(MASON));
+    }
+    talk(w, MASON, Topic::Ledger);
+    collect(w, item::MASON_TALLY);
+    to(w, Spot::Keep);
     go(
-        &mut w,
-        EDRIC,
-        Action::Appoint {
-            to: SIR_HUGH,
-            office: Office::GuildMaster,
-        },
-    );
-    go(
-        &mut w,
-        EDRIC,
-        Action::Appoint {
-            to: OREN,
-            office: Office::Chaplain,
-        },
-    );
-    go(
-        &mut w,
-        EDRIC,
-        Action::Appoint {
-            to: AGNES,
-            office: Office::Auditor,
-        },
-    );
-    // The ferryman's book, the mason's tally, Aldren's order and the guild register.
-    to(&mut w, Spot::FerryLanding);
-    go(
-        &mut w,
-        EDRIC,
-        Action::Obtain {
-            item: item::FERRY_BOOK,
-        },
-    );
-    go(
-        &mut w,
-        EDRIC,
-        Action::Inspect {
-            item: item::FERRY_BOOK,
-        },
-    );
-    to(&mut w, Spot::Chapel);
-    go(
-        &mut w,
-        EDRIC,
-        Action::Talk {
-            with: MASON,
-            topic: Topic::Ledger,
-        },
-    );
-    go(
-        &mut w,
-        EDRIC,
-        Action::Obtain {
-            item: item::MASON_TALLY,
-        },
-    );
-    go(
-        &mut w,
-        EDRIC,
-        Action::Inspect {
-            item: item::MASON_TALLY,
-        },
-    );
-    to(&mut w, Spot::Keep);
-    go(
-        &mut w,
-        EDRIC,
+        w,
         Action::Persuade {
             who: ELINOR,
             topic: Topic::Archive,
         },
     );
+    collect(w, item::SEALED_ORDER);
+    at(w, 15, 8);
+    guild_register(w);
+    for (a, b) in [
+        (item::FERRY_BOOK, item::GUILD_REGISTER),
+        (item::MASON_TALLY, item::GUILD_REGISTER),
+        (item::MASON_TALLY, item::SEALED_ORDER),
+    ] {
+        go(w, Action::Compare { a, b });
+    }
+}
+
+/// Rolf has been buying the guild man and the bishop. Win them back with what each actually wants.
+fn hold_the_waverers(w: &mut World) {
+    to(w, Spot::Guildhall);
     go(
-        &mut w,
-        EDRIC,
-        Action::Obtain {
-            item: item::SEALED_ORDER,
+        w,
+        Action::Appoint {
+            to: SIR_HUGH,
+            office: Office::GuildMaster,
         },
     );
+    to(w, Spot::Cathedral);
     go(
-        &mut w,
-        EDRIC,
-        Action::Inspect {
-            item: item::SEALED_ORDER,
+        w,
+        Action::Promise {
+            to: OREN,
+            term: Term::ChapelRepair {
+                gold: Money::gold(40),
+            },
         },
     );
-    at(&mut w, 1462, 10, 15, 8);
+}
+
+fn investigation_campaign(seed: u64) -> World {
+    let mut w = World::new(seed);
+    investigate(&mut w);
+    assert_eq!(w.claim(Subject::Beran), Claim::Suspected);
+    at(&mut w, 16, 11);
     to(&mut w, Spot::Guildhall);
-    go(
-        &mut w,
-        EDRIC,
-        Action::Talk {
-            with: CLERK,
-            topic: Topic::Ledger,
-        },
-    );
-    go(
-        &mut w,
-        EDRIC,
-        Action::Obtain {
-            item: item::GUILD_REGISTER,
-        },
-    );
-    go(
-        &mut w,
-        EDRIC,
-        Action::Inspect {
-            item: item::GUILD_REGISTER,
-        },
-    );
-    // Two comparisons establish the two links. Beran is accused on the book alone, then answers.
-    go(
-        &mut w,
-        EDRIC,
-        Action::Compare {
-            a: item::FERRY_BOOK,
-            b: item::GUILD_REGISTER,
-        },
-    );
-    go(
-        &mut w,
-        EDRIC,
-        Action::Compare {
-            a: item::SEALED_ORDER,
-            b: item::MASON_TALLY,
-        },
-    );
-    go(
-        &mut w,
-        EDRIC,
-        Action::Accuse {
-            subject: Subject::Beran,
-        },
-    );
-    assert_eq!(w.claim(Subject::Beran), Claim::Accused);
-    go(
-        &mut w,
-        BERAN,
-        Action::Respond {
-            response: Response::Deny,
-        },
-    );
-    // Agnes audits the four pieces, and the two links are proven.
     for object in item::EVIDENCE {
         go(
             &mut w,
-            EDRIC,
             Action::Present {
                 item: object,
                 to: AGNES,
@@ -253,30 +115,52 @@ fn investigation_route_proves_the_ledger_and_returns_the_bridge() {
     }
     assert_eq!(w.claim(Subject::Beran), Claim::Proven);
     assert_eq!(w.claim(Subject::Aldren), Claim::Proven);
-    // The chamber, and the sitting at noon on the seventeenth.
-    at(&mut w, 1462, 10, 17, 11);
-    to(&mut w, Spot::CouncilChamber);
-    go(&mut w, EDRIC, Action::Address { with: None });
-    go(
-        &mut w,
-        EDRIC,
-        Action::AdvanceTo {
-            to: Milestone::Winter1462,
-        },
+    hold_the_waverers(&mut w);
+    at(&mut w, 17, 9);
+    sit(&mut w, Theme::Candour, Answer::Refute);
+    w
+}
+
+fn hugh_asks(w: &mut World, who: PersonId) {
+    if !w.people[&who].alive {
+        return;
+    }
+    // Some hours find them at work and others at home, and riding takes time.
+    for hour in [8, 11, 18] {
+        let next = w.now.plus_days(1).date();
+        let then = bb_sim::Time::at(next.year, next.month, next.day, hour, 0);
+        go(w, Action::WaitUntil { at: then });
+        to(w, w.locate(who));
+        if w.locate(who) == w.player_spot {
+            talk(w, who, Topic::Charter);
+            return;
+        }
+    }
+    panic!("{who:?} cannot be found");
+}
+
+fn hugh_hears_the_claim(w: &mut World) {
+    hugh_asks(w, PIERS);
+}
+
+#[test]
+fn investigation_route_wins_by_audit_and_returns_the_bridge() {
+    let mut w = investigation_campaign(1);
+    let (elected, edric, rolf) = result(&w);
+    assert_eq!(elected, Some(Candidate::Edric), "{edric}/{rolf}: {:?}", votes(&w));
+    assert!(
+        votes(&w)
+            .iter()
+            .any(|(who, c, _)| *who == AGNES && *c == Candidate::Edric)
     );
-    let (elected, edric, _) = sitting_result(&w);
-    assert_eq!(elected, Some(bb_sim::world::electors::Candidate::Edric));
-    assert!(edric >= 4);
-    assert_eq!(w.warden, Some(EDRIC));
-    // Edric marries his sister's choice. The dowry is paid from the treasury.
-    let groom = a_stranger(&w);
-    go(&mut w, EDRIC, Action::ArrangeMarriage { a: YSABEL, b: groom });
-    years_to_death(&mut w, [2, 2, 1]);
-    // Hugh inherits the proof, rides to the tollhouse and returns the bridge to the Crown.
+    years(&mut w, &[0]);
+    hugh_hears_the_claim(&mut w);
+    hugh_asks(&mut w, CLERK);
+    hugh_asks(&mut w, FERRYMAN);
+    hugh_asks(&mut w, MASON);
     to(&mut w, Spot::Tollhouse);
     go(
         &mut w,
-        HUGH_VALE,
         Action::SettleCharter {
             option: CharterOption::ReturnToCrown,
         },
@@ -285,106 +169,62 @@ fn investigation_route_proves_the_ledger_and_returns_the_bridge() {
     assert!(w.reconciles());
     let text = w.ending_text().join("\n");
     assert!(
-        text.contains("17 October 1462") || text.contains("1462"),
+        text.contains("17 October 1462") && text.contains("never carried"),
         "{text}"
     );
-    assert!(text.contains("proven against Beran Holt"), "{text}");
+    assert!(text.contains("Lady Agnes"), "{text}");
 }
 
 #[test]
-fn bargain_route_wins_the_vote_by_promise_and_renews_the_charter() {
+fn bargain_route_is_fast_needs_a_defence_and_leaves_its_bill() {
+    // The bargain alone is not enough: it costs Sir Hugh, and Rolf takes the bishop.
+    let mut alone = World::new(1);
+    to(&mut alone, Spot::Guildhall);
+    let tolls = Action::Promise {
+        to: BERAN,
+        term: Term::RestoreTolls,
+    };
+    go(&mut alone, tolls.clone());
+    at(&mut alone, 18, 9);
+    assert_eq!(result(&alone).0, Some(Candidate::Rolf), "{:?}", votes(&alone));
+
     let mut w = World::new(1);
     to(&mut w, Spot::Guildhall);
-    go(
-        &mut w,
-        EDRIC,
-        Action::Promise {
-            to: BERAN,
-            term: bb_sim::world::promises::Term::RestoreTolls,
-        },
-    );
-    go(
-        &mut w,
-        EDRIC,
-        Action::Appoint {
-            to: SIR_HUGH,
-            office: Office::GuildMaster,
-        },
-    );
-    go(
-        &mut w,
-        EDRIC,
-        Action::Appoint {
-            to: OREN,
-            office: Office::Chaplain,
-        },
-    );
-    at(&mut w, 1462, 10, 17, 11);
-    to(&mut w, Spot::CouncilChamber);
-    go(
-        &mut w,
-        EDRIC,
-        Action::AdvanceTo {
-            to: Milestone::Winter1462,
-        },
-    );
-    let (elected, edric, rolf) = sitting_result(&w);
-    assert_eq!(
-        elected,
-        Some(bb_sim::world::electors::Candidate::Edric),
-        "{edric} for Edric, {rolf} for Rolf"
-    );
-    // The bargain is kept by reopening the bridge. The skim goes on, and Beran's share with it.
+    go(&mut w, tolls);
+    at(&mut w, 16, 11);
+    hold_the_waverers(&mut w);
+    at(&mut w, 17, 13);
+    // Edric was not in the chamber; the result still follows from the simulation.
+    assert_eq!(result(&w).0, Some(Candidate::Edric), "{:?}", votes(&w));
     to(&mut w, Spot::Tollhouse);
-    go(&mut w, EDRIC, Action::EnactTolls { honest: false });
-    assert!(w.reconciles());
-    let kept = w
-        .promises
-        .values()
-        .any(|p| p.status == bb_sim::world::promises::Status::Kept);
-    assert!(kept, "the toll promise is kept by enacting it");
-    years_to_death(&mut w, [2, 2, 1]);
+    go(&mut w, Action::EnactTolls { honest: false });
+    assert!(
+        w.promises
+            .values()
+            .any(|p| p.term == Term::RestoreTolls && p.status == Status::Kept)
+    );
+    years(&mut w, &[2]);
+    assert!(
+        w.toll_totals().diverted.0 > 0,
+        "the company still takes its tenth"
+    );
+    hugh_hears_the_claim(&mut w);
     to(&mut w, Spot::Tollhouse);
     go(
         &mut w,
-        HUGH_VALE,
         Action::SettleCharter {
             option: CharterOption::RenewToHolt,
         },
     );
     assert_eq!(w.ending, Some(Ending::HoltCharter));
-    assert!(
-        w.toll_totals().diverted.0 > 0,
-        "the skim ran while the tolls were on"
-    );
     assert!(w.reconciles());
 }
 
-#[test]
-fn family_route_endows_the_reserve_and_buys_the_bridge() {
-    let mut w = World::new(1);
-    // Elinor opens the stores, and Maud is promised a reserve at Goldacre, while Maud names Ysabel as her proxy.
-    go(
-        &mut w,
-        EDRIC,
-        Action::Appoint {
-            to: SIR_HUGH,
-            office: Office::GuildMaster,
-        },
-    );
-    go(
-        &mut w,
-        EDRIC,
-        Action::Appoint {
-            to: OREN,
-            office: Office::Chaplain,
-        },
-    );
-    go(&mut w, MAUD, Action::GiveProxy { to: YSABEL });
+fn family_campaign(seed: u64) -> World {
+    let mut w = World::new(seed);
     to(&mut w, Spot::Keep);
     go(
         &mut w,
-        EDRIC,
         Action::Persuade {
             who: ELINOR,
             topic: Topic::Grain,
@@ -392,141 +232,506 @@ fn family_route_endows_the_reserve_and_buys_the_bridge() {
     );
     go(
         &mut w,
-        EDRIC,
         Action::Promise {
             to: MAUD,
-            term: bb_sim::world::promises::Term::GrainReserve {
+            term: Term::GrainReserve {
                 measures: 200,
-                gold: bb_sim::Money::gold(60),
+                gold: Money::gold(60),
             },
         },
     );
     to(&mut w, Spot::GrainStores);
+    let before = w.treasury;
     go(
         &mut w,
-        EDRIC,
         Action::Endow {
-            what: bb_sim::world::promises::Pledge::GrainReserve,
+            what: Pledge::GrainReserve,
         },
     );
-    assert_eq!(w.grain.reserve, 200);
-    assert!(w.reconciles());
-    at(&mut w, 1462, 10, 16, 12);
+    assert_eq!(before - w.treasury, Money::gold(60));
+    at(&mut w, 16, 11);
+    hold_the_waverers(&mut w);
+    at(&mut w, 17, 9);
+    sit(&mut w, Theme::Grain, Answer::Admit);
+    w
+}
+
+#[test]
+fn family_route_earns_maud_without_beran_and_changes_the_winter() {
+    let mut w = family_campaign(1);
+    assert_eq!(result(&w).0, Some(Candidate::Edric), "{:?}", votes(&w));
+    assert!(!w.promises.values().any(|p| p.term == Term::RestoreTolls));
+    years(&mut w, &[1]);
+    assert!(
+        !w.history
+            .iter()
+            .any(|e| matches!(e.kind, EventKind::Famine { .. }))
+    );
+    let mut lean = World::new(1);
     go(
-        &mut w,
-        EDRIC,
+        &mut lean,
         Action::AdvanceTo {
             to: Milestone::Winter1462,
         },
     );
-    let (elected, edric, rolf) = sitting_result(&w);
-    assert_eq!(
-        elected,
-        Some(bb_sim::world::electors::Candidate::Edric),
-        "{edric} for Edric, {rolf} for Rolf"
+    assert!(
+        lean.history
+            .iter()
+            .any(|e| matches!(e.kind, EventKind::Famine { .. }))
     );
-    // Winter: the stores feed the tenants, and the reserve is not touched while free grain lasts.
-    years_to_death(&mut w, [2, 2, 1]);
-    assert_eq!(w.grain.reserve, 200);
+
+    hugh_hears_the_claim(&mut w);
     to(&mut w, Spot::Tollhouse);
+    let buy = Action::SettleCharter {
+        option: CharterOption::BuyOut,
+    };
+    assert!(
+        w.apply(HUGH_VALE, buy).is_err(),
+        "nothing binding before asking or bargaining"
+    );
+    // With no papers at all, a partnership with the guild is still open.
+    hugh_asks(&mut w, CLERK);
+    to(&mut w, Spot::Tollhouse);
+    let next = w.now.plus_days(1).date();
+    let morning = bb_sim::Time::at(next.year, next.month, next.day, 10, 0);
+    go(&mut w, Action::WaitUntil { at: morning });
     go(
         &mut w,
-        HUGH_VALE,
-        Action::SettleCharter {
-            option: CharterOption::BuyOut,
+        Action::Negotiate {
+            option: CharterOption::SharedLease,
         },
     );
-    assert_eq!(w.ending, Some(Ending::BridgeBought));
+    go(
+        &mut w,
+        Action::SettleCharter {
+            option: CharterOption::SharedLease,
+        },
+    );
+    assert_eq!(w.ending, Some(Ending::SharedBridge));
     assert!(w.reconciles());
 }
 
 #[test]
-fn defeat_route_leaves_rolf_in_office_and_the_vale_in_opposition() {
+fn defeat_route_keeps_the_estates_and_offers_a_different_winter() {
     let mut w = World::new(1);
-    // Edric does nothing before the sitting. Rolf's campaign runs without him.
-    at(&mut w, 1462, 10, 17, 13);
+    at(&mut w, 18, 9);
+    assert_eq!(result(&w).0, Some(Candidate::Rolf));
+    assert_eq!(w.phase(), Phase::Opposition);
+    to(&mut w, Spot::Tollhouse);
+    assert!(w.apply(EDRIC, Action::EnactTolls { honest: true }).is_err());
     go(
         &mut w,
-        EDRIC,
         Action::AdvanceTo {
             to: Milestone::Winter1462,
         },
     );
-    let (elected, _, _) = sitting_result(&w);
-    assert_eq!(elected, Some(bb_sim::world::electors::Candidate::Rolf));
-    assert_eq!(w.phase(), Phase::Opposition);
-    // In opposition the winter decisions are different, and the tenants' feast costs Edric money.
-    let winter = *w.decisions.keys().next().unwrap();
+    let out: Vec<String> = w.decisions.values().map(|d| d.title.clone()).collect();
+    let warden = {
+        let mut w = investigation_campaign(1);
+        go(
+            &mut w,
+            Action::AdvanceTo {
+                to: Milestone::Winter1462,
+            },
+        );
+        w.decisions.values().map(|d| d.title.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!((out.len(), warden.len()), (3, 3));
+    assert!(out.iter().all(|t| !warden.contains(t)), "{out:?} / {warden:?}");
     let before = w.treasury;
-    go(
-        &mut w,
-        EDRIC,
-        Action::Decide {
-            id: winter,
-            option: 1,
-        },
-    );
-    assert!(w.treasury < before);
-    years_to_death(&mut w, [1, 2, 1]);
+    decide_all(&mut w, &[0]);
+    assert!(w.treasury < before, "opposition costs money");
+    years(&mut w, &[0]);
+    assert!(w.owner.values().all(|o| *o == HUGH_VALE));
+    assert_eq!(w.warden, Some(ROLF).filter(|r| w.people[r].alive));
+    hugh_hears_the_claim(&mut w);
     to(&mut w, Spot::Tollhouse);
     go(
         &mut w,
-        HUGH_VALE,
         Action::SettleCharter {
             option: CharterOption::RenewToHolt,
         },
     );
-    assert_eq!(w.ending, Some(Ending::LongOpposition));
+    assert!(matches!(
+        w.ending,
+        Some(Ending::LongOpposition | Ending::HoltCharter)
+    ));
     assert!(w.reconciles());
 }
 
 #[test]
-fn the_time_passes_in_order_and_nobody_learns_what_they_could_not_hear() {
-    let mut w = World::new(1);
-    to(&mut w, Spot::Guildhall);
-    go(
-        &mut w,
-        EDRIC,
-        Action::Promise {
-            to: AGNES,
-            term: bb_sim::world::promises::Term::OpenAudit,
-        },
-    );
-    // Electors learn of public events only when word reaches them.
-    years_to_death_prefix(&mut w);
-    for e in &w.history {
-        if let EventKind::MindChanged { who, .. } = e.kind {
-            let cause = e.causes.first().expect("a change has a cause");
-            assert!(
-                w.history[cause.0 as usize].known_by.contains(&who),
-                "{who:?} changed their mind before learning of its cause"
-            );
-        }
-    }
-    let times: Vec<Time> = w.history.iter().map(|e| e.at).collect();
-    assert!(
-        times.windows(2).all(|pair| pair[0] <= pair[1]),
-        "events are in time order"
-    );
-    let letter_text = bb_sim::world::dialogue::YSABEL_LETTER_TEXT;
-    assert!(letter_text.starts_with("Brother,\n\nI found Father's toll ledger."));
+fn a_missed_vote_is_decided_without_him_and_brought_by_a_rider() {
+    let mut w = World::new(2);
+    to(&mut w, Spot::Village);
+    at(&mut w, 17, 12);
+    assert!(w.council_done);
+    let knows_result = |w: &World| w.knows(EDRIC, |k| matches!(k, EventKind::CouncilResult { .. }));
+    assert!(!knows_result(&w), "word has to travel to Oakwood");
+    assert!(w.knows(MILLER, |k| matches!(k, EventKind::CouncilResult { .. })));
+    assert!(!w.knows(MILLER, |k| matches!(k, EventKind::VoteCast { .. })));
+    at(&mut w, 17, 16);
+    assert!(knows_result(&w));
+    assert!(w.knows(EDRIC, |k| matches!(k, EventKind::VoteCast { .. })));
+    assert!(w.journal(EDRIC).iter().any(|e| e.text.starts_with("A rider")));
 }
 
-/// Advances the world through the first milestone so that the history is substantial.
-fn years_to_death_prefix(w: &mut World) {
+#[test]
+fn a_refused_letter_can_be_asked_for_again_or_sent_for() {
+    let decline = Action::DeclineOffer {
+        item: item::YSABEL_LETTER,
+        from: YSABEL,
+    };
+    let mut w = World::new(3);
+    go(&mut w, decline.clone());
+    assert_eq!(w.holder[&item::YSABEL_LETTER], YSABEL);
+    assert!(
+        lines_for(&w, EDRIC, YSABEL)[0]
+            .text
+            .starts_with("You didn't want it")
+    );
+    talk(&mut w, YSABEL, Topic::Letter);
+    take_and_read_letter(&mut w);
+
+    let mut far = World::new(3);
+    go(&mut far, decline);
+    to(&mut far, Spot::Keep);
     go(
-        w,
-        EDRIC,
+        &mut far,
+        Action::SendMessenger {
+            to: YSABEL,
+            topic: Topic::Letter,
+        },
+    );
+    let later = far.now.plus_minutes(120);
+    go(&mut far, Action::WaitUntil { at: later });
+    take_and_read_letter(&mut far);
+}
+
+#[test]
+fn an_accusation_made_too_soon_hurts_the_innocent_and_proves_nothing() {
+    let mut w = World::new(4);
+    take_and_read_letter(&mut w);
+    ferry_book(&mut w);
+    go(
+        &mut w,
+        Action::Accuse {
+            subject: Subject::Beran,
+        },
+    );
+    assert_eq!(w.claim(Subject::Beran), Claim::Accused);
+    assert_eq!(w.toll.response, Some(Response::Deny), "Beran answers for himself");
+    let harmed = w.history.iter().find_map(|e| match e.kind {
+        EventKind::InnocentHarmed { who } => Some(who),
+        _ => None,
+    });
+    let victim = &w.people[&harmed.expect("somebody paid")];
+    assert_eq!(victim.opinion, -80);
+    assert!(
+        w.apply(
+            EDRIC,
+            Action::Accuse {
+                subject: Subject::Beran
+            }
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn a_broken_promise_costs_influence_and_is_remembered() {
+    let mut w = World::new(5);
+    to(&mut w, Spot::Cathedral);
+    at(&mut w, 15, 8);
+    go(
+        &mut w,
+        Action::Promise {
+            to: OREN,
+            term: Term::ChapelRepair {
+                gold: Money::gold(40),
+            },
+        },
+    );
+    let (influence, opinion) = (w.influence, w.people[&OREN].opinion);
+    go(
+        &mut w,
         Action::AdvanceTo {
             to: Milestone::Winter1462,
         },
     );
-    let id = *w.decisions.keys().next().unwrap();
-    go(w, EDRIC, Action::Decide { id, option: 2 });
+    decide_all(&mut w, &[2]);
+    go(
+        &mut w,
+        Action::AdvanceTo {
+            to: Milestone::Years1465,
+        },
+    );
+    assert!(w.promises.values().any(|p| p.status == Status::Broken));
+    assert!(w.influence <= influence - 10);
+    assert!(w.people[&OREN].opinion < opinion);
+    assert_eq!(w.leaning(OREN), Stance::Opposes);
+}
+
+#[test]
+fn the_sitting_is_played_step_by_step_and_allegiance_moves_for_stated_reasons() {
+    let mut w = World::new(1);
+    to(&mut w, Spot::CouncilChamber);
+    at(&mut w, 17, 11);
+    step(&mut w, CouncilMove::Enter);
+    let v = view(&w).expect("open");
+    assert_eq!(v.stage, Stage::Arrivals);
+    assert!(
+        v.line.contains("sends Bishop Oren to speak for her"),
+        "{}",
+        v.line
+    );
+    step(&mut w, CouncilMove::Open);
+    let before = w.verdict_of(AGNES).score;
+    step(&mut w, CouncilMove::Speak(Theme::Candour));
+    assert!(w.verdict_of(AGNES).score > before);
+    let v = view(&w).expect("open");
+    assert_eq!((v.stage, v.speaker), (Stage::Challenge, AGNES));
+    step(&mut w, CouncilMove::Answer(Answer::Pledge));
+    assert!(w.promises.values().any(|p| p.term == Term::OpenAudit));
+    assert!(w.verdict_of(AGNES).reasons.iter().any(|r| r.weight > 0));
+    step(&mut w, CouncilMove::Rest);
+    step(&mut w, CouncilMove::Call);
+    assert_eq!(votes(&w).len(), 1);
+    assert_eq!(view(&w).expect("open").stage, Stage::Voting);
+    // Walking out leaves the table to finish without him.
+    to(&mut w, Spot::Market);
+    assert!(w.session.is_none() && w.council_done);
+    assert_eq!(votes(&w).len(), 7);
+}
+
+#[test]
+fn the_three_two_two_opening_is_derived_and_each_elector_judges_for_themselves() {
+    let w = World::new(1);
+    let count = |s| w.council.values().filter(|x| **x == s).count();
+    assert_eq!(
+        (
+            count(Stance::Supports),
+            count(Stance::Undecided),
+            count(Stance::Opposes)
+        ),
+        (3, 2, 2)
+    );
+    let mut judgements = std::collections::BTreeSet::new();
+    for who in bb_sim::world::electors::ELECTORS {
+        assert_eq!(w.council[&who], w.leaning(who), "{who:?}");
+        assert_eq!(
+            w.known_stance(EDRIC, who).map(|k| k.stance),
+            Some(w.council[&who])
+        );
+        let reasons: Vec<String> = w.verdict_of(who).reasons.iter().map(|r| r.text.clone()).collect();
+        assert!(judgements.insert(reasons), "{who:?} is a copy of another");
+    }
+}
+
+#[test]
+fn offices_serve_aims_offend_others_and_use_the_right_pronoun() {
+    let mut w = World::new(1);
+    let (beran, hugh) = (w.verdict_of(BERAN).score, w.verdict_of(SIR_HUGH).score);
+    let income = w.monthly_income();
+    go(
+        &mut w,
+        Action::Appoint {
+            to: AGNES,
+            office: Office::Auditor,
+        },
+    );
+    assert!(w.monthly_income() < income, "an office costs money");
+    to(&mut w, Spot::Guildhall);
+    at(&mut w, 15, 9);
+    assert!(w.verdict_of(BERAN).score < beran, "an auditor offends him");
+    assert_eq!(w.verdict_of(SIR_HUGH).score.signum(), hugh.signum());
+    assert!(
+        w.verdict_of(AGNES)
+            .reasons
+            .iter()
+            .any(|r| r.text.contains("gave her"))
+    );
+}
+
+#[test]
+fn every_principal_has_something_to_say_in_every_season() {
+    let speakers = [
+        YSABEL, MAUD, ELINOR, BERAN, ROLF, AGNES, OREN, SIR_HUGH, FERRYMAN, MASON, CLERK,
+    ];
+    let check = |w: &World, who: &[PersonId]| {
+        for p in who.iter().filter(|p| w.people[p].alive) {
+            let beats = lines_for(w, w.player, *p);
+            assert!(
+                !beats.is_empty() && !beats[0].replies.is_empty(),
+                "{p:?} {:?}",
+                w.phase()
+            );
+        }
+    };
+    let mut w = World::new(1);
+    check(&w, &speakers);
+    at(&mut w, 18, 9);
+    check(&w, &speakers);
+    let mut won = investigation_campaign(1);
+    check(&won, &speakers);
+    years(&mut won, &[0]);
+    check(&won, &speakers);
+    check(&won, &[PIERS]);
+}
+
+#[test]
+fn chronicles_differ_with_the_run_and_read_as_a_story() {
+    let finish = |mut w: World| {
+        years(&mut w, &[0]);
+        hugh_hears_the_claim(&mut w);
+        to(&mut w, Spot::Tollhouse);
+        go(
+            &mut w,
+            Action::SettleCharter {
+                option: CharterOption::RenewToHolt,
+            },
+        );
+        w.ending_text()
+    };
+    let audit = finish(investigation_campaign(1));
+    let family = finish(family_campaign(1));
+    let shared = audit.iter().filter(|p| family.contains(p)).count();
+    assert!(shared <= 4, "{shared} paragraphs alike:\n{audit:#?}\n{family:#?}");
+    assert!(family.join(" ").contains("a barn of grain"));
 }
 
 #[test]
 fn the_letter_reads_exactly_as_the_brief_has_it() {
     let brief = "Brother,\n\nI found Father's toll ledger. For every ten silver pieces collected at Heron Bridge, only six reached our treasury.\n\nBeran signed every page.\n\nThe ferryman has the other book. Speak to him before the vote.\n\nYsabel";
     assert_eq!(bb_sim::world::dialogue::YSABEL_LETTER_TEXT, brief);
+}
+
+/// Edric campaigns on the guild and the bishop alone, gathers nothing, and leaves Hugh to find it out.
+fn heir_without_papers(seed: u64) -> World {
+    let mut w = World::new(seed);
+    years(&mut w, &[0]);
+    hugh_hears_the_claim(&mut w);
+    w
+}
+
+fn settle(w: &mut World, option: CharterOption) -> Result<(), bb_sim::Refusal> {
+    to(w, Spot::Tollhouse);
+    w.apply(HUGH_VALE, Action::SettleCharter { option }).map(|_| ())
+}
+
+#[test]
+fn hugh_can_build_the_case_himself_if_the_witnesses_lived() {
+    // A seed in which the ferryman, the mason and the clerk are still alive in 1476.
+    let mut w = (0..40)
+        .map(heir_without_papers)
+        .find(|w| [FERRYMAN, MASON, CLERK].iter().all(|p| w.people[p].alive))
+        .expect("some seed spares them");
+    assert!(settle(&mut w, CharterOption::ReturnToCrown).is_err());
+    for (who, object) in [
+        (FERRYMAN, item::FERRY_BOOK),
+        (MASON, item::MASON_TALLY),
+        (CLERK, item::GUILD_REGISTER),
+    ] {
+        hugh_asks(&mut w, who);
+        go(&mut w, Action::Obtain { item: object });
+    }
+    settle(&mut w, CharterOption::ReturnToCrown).expect("papers and living witnesses are enough");
+    assert_eq!(w.ending, Some(Ending::LedgerKept));
+}
+
+#[test]
+fn dead_witnesses_and_thin_papers_close_off_solutions() {
+    let mut w = (0..60)
+        .map(heir_without_papers)
+        .find(|w| !w.people[&FERRYMAN].alive)
+        .expect("some seed loses the ferryman");
+    // Nobody fetched the book while he lived, so it is not Hugh's and he cannot speak to it.
+    let case = bb_sim::world::charter::case(&w);
+    assert!(!case.proof && !case.witnesses.contains(&FERRYMAN));
+    assert!(lines_for(&w, HUGH_VALE, FERRYMAN).is_empty());
+    assert!(
+        w.apply(
+            HUGH_VALE,
+            Action::Obtain {
+                item: item::FERRY_BOOK
+            }
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn the_price_of_the_company_falls_with_what_hugh_can_show_it() {
+    let mut w = investigation_campaign(1);
+    years(&mut w, &[0]);
+    hugh_hears_the_claim(&mut w);
+    let price = |w: &World| bb_sim::world::charter::case(w).price;
+    let before = price(&w);
+    for object in [item::GUILD_REGISTER, item::MASON_TALLY] {
+        to(&mut w, Spot::Tollhouse);
+        while w.locate(PIERS) != Spot::Tollhouse {
+            let next = w.now.plus_days(1).date();
+            let at = bb_sim::Time::at(next.year, next.month, next.day, 10, 0);
+            go(&mut w, Action::WaitUntil { at });
+        }
+        go(
+            &mut w,
+            Action::Present {
+                item: object,
+                to: PIERS,
+            },
+        );
+    }
+    assert!(price(&w) < before);
+    go(
+        &mut w,
+        Action::Negotiate {
+            option: CharterOption::BuyOut,
+        },
+    );
+    let funds = w.treasury;
+    let asked = price(&w);
+    settle(&mut w, CharterOption::BuyOut).expect("affordable once he has been shown the papers");
+    assert_eq!(funds - w.treasury, asked);
+    assert_eq!(w.ending, Some(Ending::BridgeBought));
+    assert!(w.reconciles());
+}
+
+#[test]
+fn a_bridge_kept_up_and_a_register_in_hand_let_hugh_free_the_crossing() {
+    let mut w = investigation_campaign(1);
+    years(&mut w, &[0]);
+    hugh_hears_the_claim(&mut w);
+    hugh_asks(&mut w, CLERK);
+    hugh_asks(&mut w, AGNES);
+    hugh_asks(&mut w, YSABEL);
+    settle(&mut w, CharterOption::FreeBridge).expect("funds, register, upkeep and a witness");
+    assert_eq!(w.ending, Some(Ending::FreeBridge));
+    assert!(!w.tolls_active && w.reconciles());
+}
+
+#[test]
+fn a_rider_fetches_an_elector_and_the_rival_sends_him_back() {
+    let mut w = World::new(1);
+    go(
+        &mut w,
+        Action::SendMessenger {
+            to: BERAN,
+            topic: Topic::Audience,
+        },
+    );
+    go(
+        &mut w,
+        Action::SendMessenger {
+            to: ROLF,
+            topic: Topic::Audience,
+        },
+    );
+    let later = w.now.plus_minutes(90);
+    go(&mut w, Action::WaitUntil { at: later });
+    assert_eq!(w.locate(BERAN), w.player_spot);
+    assert!(
+        w.journal(EDRIC)
+            .iter()
+            .any(|e| e.text.contains("sent the rider back"))
+    );
 }

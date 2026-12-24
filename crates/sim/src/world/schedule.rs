@@ -6,6 +6,7 @@ use super::promises::PromiseId;
 use super::residents;
 use super::succession::{self, DecisionId, Milestone};
 use super::{council, electors};
+use crate::EventKind;
 use crate::{EventId, PersonId, Time, World};
 use serde::{Deserialize, Serialize};
 
@@ -35,7 +36,31 @@ pub enum Happening {
     /// Rolf's daily campaign, until the new year.
     Rival,
     Census,
+    /// The year's reckoning, once the first winter is past.
+    Year,
     Milestone(Milestone),
+    /// Lady Maud names who will vote for her.
+    Proxy,
+    /// A sitting the player left unfinished is completed without them.
+    SessionLapse {
+        attempt: u8,
+    },
+    /// A rider brings word of these events to the player.
+    Messenger {
+        from: PersonId,
+        about: Vec<EventId>,
+    },
+    /// Someone called for has set out; they arrive now.
+    Arrival {
+        who: PersonId,
+        topic: super::dialogue::Topic,
+    },
+    /// Something private is let slip to someone.
+    Rumour {
+        from: PersonId,
+        of: EventId,
+        to: PersonId,
+    },
     DecisionLapse {
         id: DecisionId,
     },
@@ -47,11 +72,13 @@ pub fn start(w: &mut World) {
     w.schedule_at(Time::at(1462, 11, 1, 0, 0), Happening::Accounts);
     w.schedule_at(Time::at(1462, 10, 15, 6, 0), Happening::Shipment);
     w.schedule_at(Time::at(1462, 10, 15, 10, 0), Happening::Rival);
+    w.schedule_at(Time::at(1462, 10, 16, 18, 0), Happening::Proxy);
     w.schedule_at(w.vote_at, Happening::Sitting);
     w.schedule_at(Time::at(1463, 1, 1, 0, 0), Happening::Census);
     for m in Milestone::ALL {
         w.schedule_at(m.time(), Happening::Milestone(m));
     }
+    w.schedule_at(Time::at(1464, 1, 1, 12, 0), Happening::Year);
 }
 
 impl World {
@@ -81,34 +108,84 @@ impl World {
     }
 
     fn fire(&mut self, what: Happening) {
+        // The household's daily and weekly round is only followed closely through the first winter.
+        let close = self.now < Time::at(1463, 4, 1, 0, 0);
         match what {
             Happening::Collection => {
-                economy::collect_tolls(self);
-                let next = self.now.plus_days(1);
-                let next = Time::at(next.year(), next.date().month, next.date().day, 18, 0);
-                self.schedule_at(next, Happening::Collection);
+                if close {
+                    economy::collect_tolls(self);
+                    let next = self.now.plus_days(1).date();
+                    self.schedule_at(
+                        Time::at(next.year, next.month, next.day, 18, 0),
+                        Happening::Collection,
+                    );
+                }
             }
             Happening::Accounts => {
-                economy::monthly_accounts(self);
-                let d = self.now.date();
-                let (y, m) = if d.month == 12 {
-                    (d.year + 1, 1)
-                } else {
-                    (d.year, d.month + 1)
-                };
-                self.schedule_at(Time::at(y, m, 1, 0, 0), Happening::Accounts);
+                if close {
+                    economy::monthly_accounts(self);
+                    let d = self.now.date();
+                    let (y, m) = if d.month == 12 {
+                        (d.year + 1, 1)
+                    } else {
+                        (d.year, d.month + 1)
+                    };
+                    self.schedule_at(Time::at(y, m, 1, 0, 0), Happening::Accounts);
+                }
             }
             Happening::Shipment => {
-                economy::shipment(self);
-                self.schedule_at(self.now.plus_days(7), Happening::Shipment);
+                if close {
+                    economy::shipment(self);
+                    self.schedule_at(self.now.plus_days(7), Happening::Shipment);
+                }
+            }
+            Happening::Year => {
+                economy::yearly_accounts(self);
+                self.schedule_at(Time::at(self.now.year() + 1, 1, 1, 12, 0), Happening::Year);
             }
             Happening::MillerTurn { cause } => economy::miller_complains(self, cause),
             Happening::News { event, to } => self.learn(to, event),
-            Happening::Sitting => council::sit(self),
+            Happening::Sitting => {
+                if !self.council_done {
+                    let witnessed = self.player_spot == crate::Spot::CouncilChamber;
+                    council::open(self);
+                    if !witnessed {
+                        council::conclude(self);
+                    }
+                }
+            }
+            Happening::Proxy => council::name_proxy(self),
+            Happening::SessionLapse { attempt } => {
+                if attempt == self.attempt {
+                    council::conclude(self);
+                }
+            }
+            Happening::Messenger { from, about } => {
+                let player = self.player;
+                for event in &about {
+                    self.learn(player, *event);
+                }
+                let spot = self.player_spot.place();
+                self.record_in(
+                    spot,
+                    EventKind::MessengerArrived { from, about },
+                    &[],
+                    &[],
+                    &[player],
+                );
+            }
+            Happening::Arrival { who, topic } => super::dialogue::arrive(self, who, topic),
+            Happening::Rumour { from, of, to } => {
+                if self.people[&to].alive {
+                    let place = self.people[&to].home.place();
+                    let id = self.record_quietly(place, EventKind::Rumour { from, of }, &[], &[of], &[to]);
+                    self.react(to, id);
+                }
+            }
             Happening::PromiseDue { id, stage } => super::promises::due(self, id, stage),
             Happening::Rival => {
                 electors::rival_campaign(self);
-                if self.now.year() == 1462 {
+                if self.now < Time::at(1462, 10, 16, 0, 0) {
                     self.schedule_at(self.now.plus_days(1), Happening::Rival);
                 }
             }

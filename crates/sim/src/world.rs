@@ -1,10 +1,14 @@
 //! The authoritative world. Every change goes through [`World::apply`] (a person acts) or [`World::advance`]
 //! (time passes, and scheduled happenings run in time order). Each subject lives in a module under `world/`.
+pub mod charter;
+pub mod chronicle;
 pub mod council;
 pub mod dialogue;
 pub mod economy;
 pub mod electors;
 pub mod journal;
+mod lines;
+pub mod options;
 pub mod promises;
 pub mod residents;
 pub mod schedule;
@@ -34,6 +38,39 @@ pub enum Stance {
     Opposes,
 }
 
+/// How someone is spoken of.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Pronoun {
+    #[default]
+    He,
+    She,
+    They,
+}
+
+impl Pronoun {
+    pub fn subject(self) -> &'static str {
+        match self {
+            Pronoun::He => "he",
+            Pronoun::She => "she",
+            Pronoun::They => "they",
+        }
+    }
+    pub fn object(self) -> &'static str {
+        match self {
+            Pronoun::He => "him",
+            Pronoun::She => "her",
+            Pronoun::They => "them",
+        }
+    }
+    pub fn possessive(self) -> &'static str {
+        match self {
+            Pronoun::He => "his",
+            Pronoun::She => "her",
+            Pronoun::They => "their",
+        }
+    }
+}
+
 /// What a resident does for a living. Principals have their own trade too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Trade {
@@ -58,6 +95,8 @@ pub enum Trade {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Person {
     pub name: String,
+    #[serde(default)]
+    pub pronoun: Pronoun,
     pub born: i32,
     pub alive: bool,
     pub trade: Trade,
@@ -98,7 +137,7 @@ pub struct World {
     pub income: BTreeMap<PlaceId, Money>,
     pub grain: Grain,
     pub people: BTreeMap<PersonId, Person>,
-    /// The seven electors and where each now stands on Edric's candidacy.
+    /// The declared, public stance of each of the seven electors. Their private leaning is [`World::leaning`].
     pub council: BTreeMap<PersonId, Stance>,
     pub holder: BTreeMap<ItemId, PersonId>,
     /// Items held out to someone right now.
@@ -118,6 +157,14 @@ pub struct World {
     pub next_promise: u16,
     pub next_decision: u16,
     pub history: Vec<Event>,
+    pub households: BTreeMap<u32, residents::Household>,
+    /// What was said in the chamber that each elector in the room still weighs.
+    pub regard: BTreeMap<PersonId, Vec<electors::Reason>>,
+    /// The sitting in progress, if the player is playing one.
+    pub session: Option<council::Session>,
+    /// People who have come at the house's asking, where to, and until when.
+    pub audiences: BTreeMap<PersonId, (Spot, Time)>,
+    pub rival_order: Stream,
 }
 
 impl World {
@@ -125,6 +172,7 @@ impl World {
         let cm = place::CROWNMARKET;
         let mut people = residents::principals();
         let census = residents::generate(seed, &mut people);
+        let households = residents::households(seed, &people);
         let mut w = World {
             seed,
             now: Time::at(1462, 10, 14, 15, 30),
@@ -153,15 +201,7 @@ impl World {
                 reserve: 0,
             },
             people,
-            council: BTreeMap::from([
-                (YSABEL, Stance::Supports),
-                (SIR_HUGH, Stance::Supports),
-                (OREN, Stance::Supports),
-                (MAUD, Stance::Undecided),
-                (BERAN, Stance::Undecided),
-                (ROLF, Stance::Opposes),
-                (AGNES, Stance::Opposes),
-            ]),
+            council: BTreeMap::new(),
             holder: BTreeMap::from([
                 (item::YSABEL_LETTER, YSABEL),
                 (item::FERRY_BOOK, FERRYMAN),
@@ -184,6 +224,11 @@ impl World {
             next_promise: 1,
             next_decision: 1,
             history: Vec::new(),
+            households,
+            regard: BTreeMap::new(),
+            session: None,
+            audiences: BTreeMap::new(),
+            rival_order: Stream::new(seed, "rival"),
         };
         economy::open(&mut w);
         let day = |d, h| Time::at(1462, 10, d, h, 0);
@@ -196,7 +241,22 @@ impl World {
         let mut council: Vec<PersonId> = ELECTORS.to_vec();
         council.push(EDRIC);
         council.push(HERALD);
-        w.push_quiet(day(13, 9), cm, called, &[HERALD], &[f], &council);
+        let called = w.push_quiet(day(13, 9), cm, called, &[HERALD], &[f], &council);
+        // Where the seven stand on the day follows from who they are, and the town already talks of it.
+        for who in ELECTORS {
+            let verdict = electors::judge(&w, who);
+            let to = verdict.leaning();
+            w.council.insert(who, to);
+            let because = verdict.chief_reason().to_string();
+            w.push_quiet(
+                day(13, 10),
+                cm,
+                EventKind::MindChanged { who, to, because },
+                &[who],
+                &[called],
+                &council,
+            );
+        }
         let now = w.now;
         let offer = EventKind::LetterOffered {
             item: item::YSABEL_LETTER,
@@ -231,6 +291,19 @@ impl World {
         id
     }
 
+    /// Records something only those named know of. Nobody reacts and no news travels.
+    pub(crate) fn record_quietly(
+        &mut self,
+        place: PlaceId,
+        kind: EventKind,
+        actors: &[PersonId],
+        causes: &[EventId],
+        known_by: &[PersonId],
+    ) -> EventId {
+        let now = self.now;
+        self.push_quiet(now, place, kind, actors, causes, known_by)
+    }
+
     /// Appends an event at the place of its first actor and lets everyone it reaches react.
     pub(crate) fn record(
         &mut self,
@@ -262,7 +335,11 @@ impl World {
         let id = self.push_quiet(at, place, kind.clone(), actors, causes, &[]);
         self.history[id.0 as usize].known_by = known.clone();
         if public {
-            for who in dialogue::news_recipients() {
+            let mut recipients = dialogue::news_recipients();
+            recipients.push(self.player);
+            recipients.sort();
+            recipients.dedup();
+            for who in recipients {
                 if !known.contains(&who) && self.people[&who].alive {
                     let delay = crate::geo::news_minutes(place, self.people[&who].home.place());
                     self.schedule_at(at.plus_minutes(delay), Happening::News { event: id, to: who });
@@ -293,7 +370,21 @@ impl World {
         self.react(who, event);
     }
 
-    fn react(&mut self, who: PersonId, event: EventId) {
+    pub(crate) fn react(&mut self, who: PersonId, event: EventId) {
+        // A family member takes a public charge against Aldren to heart when it reaches them.
+        let slandered = matches!(
+            self.history[event.0 as usize].kind,
+            EventKind::Accused {
+                by,
+                subject: toll::Subject::Aldren,
+            } if by != BERAN
+        );
+        if slandered
+            && (who == MAUD || who == YSABEL)
+            && let Some(p) = self.people.get_mut(&who)
+        {
+            p.opinion = (p.opinion - 20).max(-100);
+        }
         if ELECTORS.contains(&who) {
             electors::reconsider(self, who, event);
         }
@@ -305,10 +396,24 @@ impl World {
     /// Where someone is right now. Principals' whereabouts follow their routines, the player's are stored.
     pub fn locate(&self, p: PersonId) -> Spot {
         if p == self.player {
-            self.player_spot
-        } else {
-            residents::routine(&self.people[&p], self.now)
+            return self.player_spot;
         }
+        if let Some((spot, until)) = self.audiences.get(&p)
+            && *until > self.now
+        {
+            return *spot;
+        }
+        let person = &self.people[&p];
+        // On the morning of the vote the electors come to the chamber. Lady Maud does not ride to town.
+        if !self.council_done
+            && p != MAUD
+            && ELECTORS.contains(&p)
+            && self.now.date() == self.vote_at.date()
+            && (10..14).contains(&self.now.hour())
+        {
+            return Spot::CouncilChamber;
+        }
+        residents::routine(person, self.now)
     }
 
     pub fn present_at(&self, holding: PlaceId) -> Vec<PersonId> {
@@ -340,18 +445,19 @@ impl World {
                 self.check_letter(actor, action)
             }
             Travel { .. } | WaitUntil { .. } => self.check_move(actor, action),
-            Talk { .. } | Persuade { .. } => dialogue::check(self, actor, action),
+            Talk { .. } | Persuade { .. } | SendMessenger { .. } => dialogue::check(self, actor, action),
             Obtain { .. } | Inspect { .. } | Compare { .. } | Present { .. } | Conceal { .. } => {
                 toll::check(self, actor, action)
             }
             Accuse { .. } | Respond { .. } => toll::check(self, actor, action),
-            Address { .. } => council::check(self, actor, action),
+            Council { .. } => council::check(self, actor, action),
             EnactTolls { .. } | Endow { .. } => economy::check(self, actor, action),
             Promise { .. } => promises::check(self, actor, action),
             GiveProxy { .. } | Appoint { .. } => electors::check(self, actor, action),
-            AdvanceTo { .. } | Decide { .. } | ArrangeMarriage { .. } | SettleCharter { .. } => {
+            AdvanceTo { .. } | Decide { .. } | ArrangeMarriage { .. } => {
                 succession::check(self, actor, action)
             }
+            Negotiate { .. } | SettleCharter { .. } => charter::check(self, actor, action),
         }
     }
 
@@ -368,13 +474,13 @@ impl World {
             Compare { .. } => 10,
             Present { .. } | Conceal { .. } => 5,
             Accuse { .. } | Respond { .. } => 10,
-            Address { .. } => 0,
+            Council { .. } | SendMessenger { .. } => 0,
             Promise { .. } => 10,
             Endow { .. } => 60,
             EnactTolls { .. } => 30,
             AdvanceTo { to } => (to.time().0 - self.now.0).max(0),
             ArrangeMarriage { .. } => 60,
-            SettleCharter { .. } => 30,
+            Negotiate { .. } | SettleCharter { .. } => 30,
             TakeOfferedItem { .. }
             | DeclineOffer { .. }
             | ReadItem { .. }
@@ -388,6 +494,13 @@ impl World {
     /// If the clock moving on makes the action impossible, time still passes and the refusal says why.
     pub fn apply(&mut self, actor: PersonId, action: Action) -> Result<EventId, Refusal> {
         self.check(actor, &action)?;
+        // Leaving the table, or letting time run, finishes a sitting without the house's further say.
+        if matches!(
+            action,
+            Action::Travel { .. } | Action::WaitUntil { .. } | Action::AdvanceTo { .. }
+        ) {
+            council::conclude(self);
+        }
         let cost = self.cost(actor, &action);
         if cost > 0 {
             let until = self.now.plus_minutes(cost);
@@ -412,7 +525,7 @@ impl World {
                 self.record(EventKind::Travelled { to }, &[actor], &[], &[actor])
             }
             WaitUntil { at } => self.record(EventKind::Waited { until: at }, &[actor], &[], &[actor]),
-            Talk { .. } | Persuade { .. } => dialogue::perform(self, actor, action),
+            Talk { .. } | Persuade { .. } | SendMessenger { .. } => dialogue::perform(self, actor, action),
             Obtain { .. }
             | Inspect { .. }
             | Compare { .. }
@@ -420,13 +533,14 @@ impl World {
             | Conceal { .. }
             | Accuse { .. }
             | Respond { .. } => toll::perform(self, actor, action),
-            Address { .. } => council::perform(self, actor, action),
+            Council { .. } => council::perform(self, actor, action),
             EnactTolls { .. } | Endow { .. } => economy::perform(self, actor, action),
             Promise { .. } => promises::perform(self, actor, action),
             GiveProxy { .. } | Appoint { .. } => electors::perform(self, actor, action),
-            AdvanceTo { .. } | Decide { .. } | ArrangeMarriage { .. } | SettleCharter { .. } => {
+            AdvanceTo { .. } | Decide { .. } | ArrangeMarriage { .. } => {
                 succession::perform(self, actor, action)
             }
+            Negotiate { .. } | SettleCharter { .. } => charter::perform(self, actor, action),
         }
     }
 
@@ -454,6 +568,9 @@ impl World {
                 }
             }
             Action::ReadItem { item } if self.holder.get(item) != Some(&actor) => Err(Refusal::NotHeld),
+            Action::ReadItem { item } if *item != item::YSABEL_LETTER => {
+                Err(Refusal::Requires("Look it over closely instead."))
+            }
             _ => Ok(()),
         }
     }
