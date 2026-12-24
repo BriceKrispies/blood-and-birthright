@@ -21,7 +21,7 @@
   "council_1": {
    "file": "assets/environment/council_1.glb",
    "triangles": 31105,
-   "bytes": 2262940,
+   "bytes": 2252236,
    "instances": 1
   }
  },
@@ -620,7 +620,7 @@
  "budget": {
   "instanced_triangles": 31105,
   "limit_triangles": 300000,
-  "total_bytes": 2262940,
+  "total_bytes": 2252236,
   "limit_total_bytes": 8388608
  },
  "seats": [

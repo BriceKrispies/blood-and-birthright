@@ -582,8 +582,8 @@ def planks():
     n = 512
     rng = rng_for(131)
     yy, xx = np.mgrid[0:n, 0:n]
-    g = noise(n, 132, 2.3, (14.0, 1.0))
-    fine = noise(n, 133, 1.0, (4.0, 1.0))
+    g = noise(n, 132, 2.3, (1.0, 14.0))
+    fine = noise(n, 133, 1.0, (1.0, 4.0))
     bw = n / 5.0
     col = (xx // bw).astype(int) % 5
     tone = rng.uniform(0.86, 1.14, 5)[col]
@@ -591,7 +591,7 @@ def planks():
     ends = rng.integers(0, n, 5)[col]
     butt = np.clip(2.0 - np.abs(((yy - ends) % n) - n / 2), 0, 1)
     rings = 0.5 + 0.5 * np.sin(g * 34.0)
-    alb = np.array([0.47, 0.31, 0.17]) * (tone * (0.86 + 0.2 * rings) * (0.85 + 0.3 * fine))[..., None]
+    alb = np.array([0.47, 0.31, 0.17]) * (tone * (0.91 + 0.14 * rings) * (0.88 + 0.24 * fine))[..., None]
     alb = alb * (1 - 0.45 * np.maximum(seam, butt))[..., None]
     emit("planks", alb, rings * 0.15 + fine * 0.1 - np.maximum(seam, butt) * 0.6, depth=3.0)
 
@@ -624,13 +624,13 @@ def oak():
     fine = noise(n, 136, 1.1, (6.0, 1.0))
     broad = noise(n, 137, 2.8)
     rings = 0.5 + 0.5 * np.sin(g * 30.0)
-    alb = np.array([0.46, 0.29, 0.155]) * ((0.86 + 0.2 * rings) * (0.86 + 0.28 * fine) * (0.9 + 0.2 * broad))[..., None]
+    alb = np.array([0.46, 0.29, 0.155]) * ((0.95 + 0.08 * rings) * (0.9 + 0.2 * fine) * (0.9 + 0.2 * broad))[..., None]
     emit("oak", alb, rings * 0.2 + fine * 0.2, depth=2.5)
 
 
 def thatch():
     n = 512
-    straw = noise(n, 141, 1.6, (9.0, 1.0))
+    straw = noise(n, 141, 1.6, (1.0, 9.0))
     clump = noise(n, 142, 2.4)
     yy, _ = np.mgrid[0:n, 0:n]
     lap = ((yy + clump * 30) % 128) / 128.0
@@ -658,7 +658,7 @@ def field():
     tuft = noise(n, 162, 0.9, (1.0, 3.0))
     patch = noise(n, 163, 2.6)
     straw = np.clip((drill - 0.45) * 2.2 + (tuft - 0.5) * 1.6, 0, 1)[..., None]
-    alb = np.array([0.33, 0.24, 0.13]) * (1 - straw) + np.array([0.72, 0.56, 0.24]) * straw
+    alb = np.array([0.42, 0.31, 0.16]) * (1 - straw) + np.array([0.66, 0.52, 0.25]) * straw
     alb = alb * (0.8 + 0.4 * patch)[..., None]
     emit("field", alb, straw[..., 0] * 0.5 + tuft * 0.2, depth=4.0)
 

@@ -26,8 +26,8 @@
   },
   "heron_bridge_1": {
    "file": "assets/environment/heron_bridge_1.glb",
-   "triangles": 45851,
-   "bytes": 3546640,
+   "triangles": 45863,
+   "bytes": 3537912,
    "instances": 1
   },
   "tree_a": {
@@ -4019,9 +4019,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 84562,
+  "instanced_triangles": 84574,
   "limit_triangles": 300000,
-  "total_bytes": 3807480,
+  "total_bytes": 3798752,
   "limit_total_bytes": 8388608
  }
 }

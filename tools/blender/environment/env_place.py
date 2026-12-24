@@ -586,9 +586,11 @@ def barrel(mb, x, y, z, r=0.34, h=0.85, key="oak"):
         mb.lathe("iron", (x, y, z), [(r * k, h * t - 0.022), (r * k + 0.006, h * t + 0.022)], seg=12, cap=False)
 
 
-def sack(mb, x, y, z, s=1.0, tint=(0.80, 0.68, 0.46)):
-    prof = [(0.05, 0.0), (0.24, 0.04), (0.28, 0.22), (0.23, 0.46), (0.09, 0.56), (0.06, 0.6), (0.11, 0.68)]
-    mb.lathe("cloth", (x, y, z), [(r * s, h * s) for r, h in prof], seg=10, scale=(1.0, 0.82),
+def sack(mb, x, y, z, s=1.0, tint=(0.88, 0.78, 0.57)):
+    """A full sack slumped on its base, the neck tied off."""
+    prof = [(0.25, 0.0), (0.31, 0.07), (0.29, 0.28), (0.25, 0.44), (0.16, 0.53), (0.05, 0.56), (0.09, 0.64),
+            (0.0, 0.62)]
+    mb.lathe("cloth", (x, y, z), [(r * s, h * s) for r, h in prof], seg=10, scale=(1.0, 0.78),
              phase=mb.rng.uniform(0, 6), tint=tint)
 
 
