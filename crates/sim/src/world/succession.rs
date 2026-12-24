@@ -245,7 +245,7 @@ pub fn unmet(w: &World, need: &Need) -> Option<&'static str> {
     match need {
         Need::Funds(m) => (w.treasury < *m).then_some("The treasury cannot bear it."),
         Need::Influence(n) => (w.influence < *n).then_some("The house has not the influence."),
-        Need::Reserve(n) => (w.grain.reserve < *n).then_some("No reserve was ever set aside."),
+        Need::Reserve(n) => (w.grain.reserve < *n).then_some("No reserve was set aside."),
         Need::Holds(i) => (w.holder.get(i) != Some(&w.player)).then_some("You do not have the paper for it."),
     }
 }
@@ -780,7 +780,11 @@ fn warden_winter(w: &mut World) {
             },
             choices: vec![
                 choice(
-                    "Open the reserve.",
+                    if w.grain.reserve > 0 {
+                        "Open the reserve."
+                    } else {
+                        "Open the reserve, if there is one."
+                    },
                     "Spends the grain you locked away. There will be none for another bad year.",
                     "In the hard weeks he broke open the reserve and fed the lanes.",
                     vec![Need::Reserve(1)],
@@ -1204,7 +1208,7 @@ pub(crate) fn milestone(w: &mut World, m: Milestone) {
                     choice(
                         "The archive: every paper, and what it means.",
                         "Twelve gold for a tutor in law.",
-                        "Hugh spent his nineteenth year in the archive with a lawyer and bad candles.",
+                        "Hugh Vale spent his nineteenth year in the archive with a lawyer and bad candles.",
                         vec![Need::Funds(gold(12))],
                         vec![
                             Effect::Spend(gold(12)),
@@ -1215,7 +1219,7 @@ pub(crate) fn milestone(w: &mut World, m: Milestone) {
                     choice(
                         "The road: the tenants, the yards, the river.",
                         "Twelve gold. They will talk to him as to one of their own.",
-                        "Hugh spent his nineteenth year on the road and came home knowing names.",
+                        "Hugh Vale spent his nineteenth year on the road and came home knowing names.",
                         vec![Need::Funds(gold(12))],
                         vec![
                             Effect::Spend(gold(12)),
@@ -1228,7 +1232,7 @@ pub(crate) fn milestone(w: &mut World, m: Milestone) {
                     choice(
                         "The guild: bind him apprentice to the guildhall.",
                         "Twelve gold. The guild will treat him as its own.",
-                        "Hugh sat at the foot of the guild table and learned who paid whom.",
+                        "Hugh Vale sat at the foot of the guild table and learned who paid whom.",
                         vec![Need::Funds(gold(12))],
                         vec![
                             Effect::Spend(gold(12)),
@@ -1240,7 +1244,7 @@ pub(crate) fn milestone(w: &mut World, m: Milestone) {
                     choice(
                         "Let him find his own way.",
                         "Costs nothing.",
-                        "Hugh was left to find his own way, and found several.",
+                        "Hugh Vale was left to find his own way, and found several.",
                         vec![],
                         vec![],
                     ),

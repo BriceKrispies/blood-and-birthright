@@ -133,10 +133,12 @@ impl World {
             parts.push("Beran paid sixty gold back into the chest and called it a clerical matter.".into());
         }
         if parts.is_empty() {
-            parts.push(
-                "Where the missing four silver in ten had gone was not established in Edric's lifetime."
-                    .into(),
-            );
+            // A book that was read is known, though nothing came of it.
+            parts.push(if self.toll.inspected.contains(&item::FERRY_BOOK) {
+                "The ferryman's book showed where the missing four silver in ten went: three to a purse marked with a small heron, and one to Holt and Sons for carriage of stone. The house read it, and nothing was ever proved from it.".into()
+            } else {
+                "Where the missing four silver in ten had gone was not established in Edric's lifetime.".into()
+            });
         }
         parts.join(" ")
     }
