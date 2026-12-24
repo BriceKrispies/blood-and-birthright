@@ -123,6 +123,7 @@ def write(place):
     from build_all import share_out  # the same packing as the opening set
     import env_seasons
     import env_ao
+    import env_high
     import env_props
     import env_wear
     placed = [(place.assets[n], pos, deg) for n, pos, deg in place.instances if n in place.assets]
@@ -136,6 +137,7 @@ def write(place):
     for f in os.listdir(C.ASSET_DIR):
         if f.startswith(prefix + "_") and f.endswith(".glb"):
             os.remove(os.path.join(C.ASSET_DIR, f))
+    env_high.prepare(prefix, place.static)
     triangles = share_out(place.static, prefix)
     static = sorted(triangles)
     extra, dated = env_seasons.pack(place, place.static, placed, near)

@@ -137,52 +137,6 @@ def cloth_of(spec, key, edge=None, edges=("DB",)):
         return finery.stuff(spec["stuff"], edge, edges)
     return wool(spec.get(key, spec["body"]), edge, edges)
 
-def tailored(base, colour, waist, sh, laced):
-    """The upper half of plain clothes: seams, an opening down the front with buttons or lacing, the pull of the cloth
-    from arm to arm and its gathers over the belt, and a worn, paler front."""
-    colour = np.array(colour, np.float32)
-    grey = colour.mean()
-    trim_ = colour * 0.35 if grey > 0.22 else colour * 0.6 + np.array((0.16, 0.115, 0.06), np.float32)
-    def f(q):
-        col, r, met, h = base(q)
-        x, y, z = q["P"][..., 0], q["P"][..., 1], q["P"][..., 2]
-        th, front = np.arctan2(x, -y), (y < 0.02).astype(np.float32)
-        up = np.clip((z - waist) / (sh - waist), 0, 1.2)
-        # gathers rising from the belt, and folds drawn between the armpits
-        s = 0.9 * np.sin(27 * th + 1.8 * np.sin(4 * th)) * np.exp(-np.clip(z - waist, 0, 1) / 0.055)
-        s = s + 0.55 * np.sin(z * 58 + 9 * np.abs(x) * np.sign(0.5 - up) + 2.0 * np.sin(3 * th)) * np.exp(-((up - 0.62) / 0.20) ** 2) * paint.smooth(0.02, 0.12, np.abs(x))
-        s = s + 0.40 * np.sin(6 * th + z * 14)
-        col = col * np.clip(1.0 + 0.24 * s, 0.6, 1.35)[..., None]
-        h = h + s * 4.0
-        worn = paint.noise3(q["P"].reshape(-1, 3), 26, 131).reshape(x.shape)
-        col = paint.mix(col, col * 1.35 + 0.012, paint.smooth(0.55, 0.85, worn) * 0.45 * front)
-        def seam(d):
-            line = np.exp(-(d / 0.0022) ** 2)
-            stitch = np.exp(-((d - 0.006) / 0.0016) ** 2) * (np.sin(z * 900) > 0)
-            return line, stitch
-        for d, k in ((np.abs(np.abs(th) - np.pi / 2) * 0.15, 0.55), (np.abs(x) + 9 * front, 0.6)):
-            line, stitch = seam(d)
-            col = col * (1 - 0.5 * k * line)[..., None]
-            h = h - line * 5 * k
-        if laced:       # a cord crossed over a slit, from the breast to the belt
-            slit = np.exp(-(x / 0.0055) ** 2) * front * (up < 0.86)
-            col = col * (1 - 0.72 * slit)[..., None]
-            zig = np.abs(((z / 0.030) % 2) - 1) * 2 - 1
-            cord = np.maximum(np.exp(-((x - zig * 0.016) / 0.0028) ** 2), np.exp(-((x + zig * 0.016) / 0.0028) ** 2)) * front * (up < 0.86)
-            col = paint.mix(col, (0.55, 0.47, 0.33), cord * 0.9)
-            h = h - slit * 6 + cord * 7
-        else:           # one front laid over the other, and a row of buttons
-            line, stitch = seam(x - 0.016)
-            col = col * (1 - (0.60 * line + 0.0) * front)[..., None]
-            col = paint.mix(col, trim_ * 1.4, stitch * front * 0.6)
-            step = (z % 0.048) - 0.024
-            button = paint.smooth(0.0085, 0.0062, np.hypot(x, step)) * front * (up < 1.02)
-            ring = paint.smooth(0.0125, 0.0085, np.hypot(x, step + 0.002)) * front * (up < 1.02)
-            col = paint.mix(col * (1 - 0.55 * ring)[..., None], trim_, button)
-            h = h - line * front * 7 + button * 9
-        return col, r, met, h
-    return f
-
 def armoured(base):
     """A steel vambrace over the lower half of the sleeve."""
     steel_ = finery.plate()
@@ -248,8 +202,7 @@ def outfit(b, out, P):
             ring.append(cen + cloth.direction(t) * (min(r, 0.092 if z < neck + 0.01 else 0.080) + extra) + [0, 0, -0.024 * max(0, np.cos(t)) ** 4])
         collar.append(ring)
     A.add("body", np.concatenate([low, top, np.array(collar)])[::-1], (0, 0, 384, 384),
-          finery.plate() if spec.get("plate") else cloth_of(spec, "body", spec["edge"], ("Y",)) if spec.get("stuff") and spec.get("edge")
-          else cloth_of(spec, "body") if spec.get("stuff") else tailored(cloth_of(spec, "body"), spec["body"], waist, sh, b.male < 0.5), fit.torso_weights)
+          finery.plate() if spec.get("plate") else cloth_of(spec, "body", spec.get("edge") if spec.get("stuff") else None, ("Y",)), fit.torso_weights)
 
     untrimmed = next(V for n_, V, *_ in A.pieces if n_ == "body").copy()
 

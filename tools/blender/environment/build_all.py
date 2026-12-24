@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import env_ao  # noqa: E402
+import env_high  # noqa: E402
 import env_wear  # noqa: E402
 import env_market  # noqa: E402
 import env_common as C  # noqa: E402
@@ -48,6 +49,7 @@ def share_out(builders, prefix="set"):
             for name in ("pos", "nrm", "uv", "col"):
                 dst[name].extend(p[name])
             dst["idx"].extend(base + i for i in p["idx"])
+    env_high.mark(parts)
     groups = {}
     for key in parts:
         if parts[key]["idx"]:
@@ -251,6 +253,7 @@ def main():
                 thaw=lambda p: p[1] < -1.0 and p[2] < (-19.4 if p[0] >= -3.5 else -24.9))
     env_wear.weather([b for b in builders if b.name not in far], levels=(-1.2, 0.0),
                      near=lambda p: abs(p[0]) < 22.0 and -30.0 < p[2] < 14.0)
+    env_high.prepare("crownmarket", builders)
     triangles = share_out(builders)
     extra, dated = env_seasons.pack(town, [b for b in builders if b.name not in far],
                                     near=lambda p: abs(p[0]) < 30.0 and -48.0 < p[2] < 30.0)
