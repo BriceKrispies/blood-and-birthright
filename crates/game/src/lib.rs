@@ -2,6 +2,7 @@
 pub mod anim;
 pub mod app;
 pub mod asset;
+pub mod cast;
 pub mod files;
 pub mod input;
 pub mod render;

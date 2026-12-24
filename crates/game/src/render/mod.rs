@@ -57,9 +57,9 @@ impl Light {
     pub fn afternoon() -> Self {
         Light {
             sun: Vec3::new(-0.62, 0.50, 0.42).normalize(),
-            sun_color: Vec3::new(1.0, 0.77, 0.50) * 7.5,
-            sky: Vec3::new(0.34, 0.44, 0.66) * 1.15,
-            ground: Vec3::new(0.40, 0.31, 0.22) * 0.8,
+            sun_color: Vec3::new(1.0, 0.75, 0.46) * 8.0,
+            sky: Vec3::new(0.38, 0.45, 0.60) * 1.45,
+            ground: Vec3::new(0.44, 0.33, 0.22) * 1.35,
             haze: 0.0042,
             exposure: 0.72,
         }
@@ -840,6 +840,7 @@ impl Pipes<'_> {
                 }),
                 multisample: wgpu::MultisampleState {
                     count,
+                    alpha_to_coverage_enabled: mesh && fs.is_some() && count > 1,
                     ..Default::default()
                 },
                 fragment: Some(wgpu::FragmentState {

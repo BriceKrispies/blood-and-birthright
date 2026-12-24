@@ -97,6 +97,8 @@ pub struct Walker {
     boom: f32,
 }
 
+/// How far the camera stands behind the shoulder, in metres: near enough for faces and hands to read on a phone.
+const BOOM: f32 = 1.7;
 pub const OPENING_FOV: f32 = 45.0;
 
 impl Walker {
@@ -108,7 +110,7 @@ impl Walker {
             distance: 0.0,
             look_yaw: 0.0,
             look_pitch: -0.02,
-            boom: 2.3,
+            boom: BOOM,
         }
     }
 
@@ -132,7 +134,7 @@ impl Walker {
             self.at = next;
         }
         let (pivot, dir) = self.shoulder();
-        let free = (place.clear(pivot, dir, 2.3 + 0.2) - 0.2).max(0.35);
+        let free = (place.clear(pivot, dir, BOOM + 0.2) - 0.2).max(0.35);
         // Come in at once so that nothing is seen through, go back out gently.
         self.boom = if free < self.boom {
             free
@@ -151,7 +153,7 @@ impl Walker {
     /// Right of and behind the shoulder, so the body stands on the left of the picture.
     fn shoulder(&self) -> (Vec3, Vec3) {
         let right = Vec3::new(self.look_yaw.cos(), 0.0, -self.look_yaw.sin());
-        (self.at + Vec3::Y * 1.62 + right * 0.78, -self.gaze())
+        (self.at + Vec3::Y * 1.50 + right * 0.78, -self.gaze())
     }
     pub fn camera(&self) -> Camera {
         let (pivot, back) = self.shoulder();
