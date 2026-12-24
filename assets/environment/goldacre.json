@@ -21,85 +21,85 @@
   "goldacre_1": {
    "file": "assets/environment/goldacre_1.glb",
    "triangles": 44296,
-   "bytes": 2350892,
+   "bytes": 2507880,
    "instances": 1
   },
   "goldacre_autumn_1": {
    "file": "assets/environment/goldacre_autumn_1.glb",
    "triangles": 1532,
-   "bytes": 106476,
+   "bytes": 89388,
    "instances": 1
   },
   "goldacre_autumn_winter_later_1": {
    "file": "assets/environment/goldacre_autumn_winter_later_1.glb",
    "triangles": 1790,
-   "bytes": 178496,
+   "bytes": 111588,
    "instances": 3
   },
   "goldacre_sack": {
    "file": "assets/environment/goldacre_sack.glb",
    "triangles": 194,
-   "bytes": 21740,
+   "bytes": 19612,
    "instances": 141
   },
   "goldacre_spring_1": {
    "file": "assets/environment/goldacre_spring_1.glb",
    "triangles": 1790,
-   "bytes": 84824,
+   "bytes": 105648,
    "instances": 1
   },
   "goldacre_spring_autumn_later_1": {
    "file": "assets/environment/goldacre_spring_autumn_later_1.glb",
    "triangles": 970,
-   "bytes": 58456,
+   "bytes": 56328,
    "instances": 3
   },
   "goldacre_stook": {
    "file": "assets/environment/goldacre_stook.glb",
    "triangles": 552,
-   "bytes": 119844,
+   "bytes": 130468,
    "instances": 230
   },
   "goldacre_store_empty": {
    "file": "assets/environment/goldacre_store_empty.glb",
    "triangles": 584,
-   "bytes": 141612,
+   "bytes": 155428,
    "instances": 1
   },
   "goldacre_store_full": {
    "file": "assets/environment/goldacre_store_full.glb",
    "triangles": 13276,
-   "bytes": 722216,
+   "bytes": 724264,
    "instances": 1
   },
   "goldacre_tuft_flowers": {
    "file": "assets/environment/goldacre_tuft_flowers.glb",
    "triangles": 20,
-   "bytes": 37984,
+   "bytes": 12820,
    "instances": 120
   },
   "goldacre_tuft_grass": {
    "file": "assets/environment/goldacre_tuft_grass.glb",
    "triangles": 20,
-   "bytes": 37984,
+   "bytes": 12820,
    "instances": 365
   },
   "goldacre_winter_1": {
    "file": "assets/environment/goldacre_winter_1.glb",
    "triangles": 9602,
-   "bytes": 556696,
+   "bytes": 572776,
    "instances": 1
   },
   "grove": {
    "file": "assets/environment/grove.glb",
    "triangles": 144,
-   "bytes": 96732,
+   "bytes": 27104,
    "instances": 170
   },
   "tree_a": {
    "file": "assets/environment/tree_a.glb",
    "triangles": 884,
-   "bytes": 133648,
+   "bytes": 64016,
    "instances": 8
   }
  },
@@ -15757,7 +15757,7 @@
  "budget": {
   "instanced_triangles": 153814,
   "limit_triangles": 300000,
-  "total_bytes": 4366308,
+  "total_bytes": 4378028,
   "limit_total_bytes": 8388608
  }
 }
