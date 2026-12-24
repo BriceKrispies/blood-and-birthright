@@ -58,6 +58,10 @@ fn mark(cx: &Cx<'_>, who: PersonId, seat: Option<Seat>, events: &[&Event]) -> (C
 
 /// The carved heron table with its seven, each with a seal and a word.
 fn table(cx: &mut Cx<'_>, r: Rect, seats: &[(PersonId, Option<Seat>)], events: &[&Event]) {
+    // Large lettering on a phone leaves no room for names round a circle.
+    if cx.layout == Layout::Phone && cx.t(1.0) > 1.15 && seats.len() == 7 {
+        return long_table(cx, r, seats, events);
+    }
     let n = seats.len().max(1) as f32;
     let name_h = cx.t(16.0) * 1.2;
     let pr = (r.h() * 0.075).clamp(18.0, 40.0);
@@ -75,11 +79,7 @@ fn table(cx: &mut Cx<'_>, r: Rect, seats: &[(PersonId, Option<Seat>)], events: &
         cx.portrait(*who, p, pr);
         let (face, sym, word) = mark(cx, *who, *seat, events);
         ornament::wax_seal(cx.list, p + Vec2::new(pr * 0.82, pr * 0.62), pr * 0.4, face, sym);
-        let mut name = common::short_name(cx, *who);
-        // With large lettering on a small screen the seats have room for a given name only.
-        if cx.layout == Layout::Phone && cx.t(1.0) > 1.15 {
-            name = name.rsplit(' ').next().unwrap_or_default().to_string();
-        }
+        let name = common::short_name(cx, *who);
         let at = Rect::new(p.x - label_w * 0.5, p.y + pr, label_w, name_h);
         cx.list.rect(
             Rect::new(at.min.x + 2.0, at.min.y, at.w() - 4.0, name_h * 2.0),
@@ -92,9 +92,50 @@ fn table(cx: &mut Cx<'_>, r: Rect, seats: &[(PersonId, Option<Seat>)], events: &
     }
 }
 
+/// The same seven round a long table: one at its head and three down each side, each with the whole name.
+fn long_table(cx: &mut Cx<'_>, r: Rect, seats: &[(PersonId, Option<Seat>)], events: &[&Event]) {
+    let line = cx.t(16.0) * 1.2;
+    let row = (r.h() / 4.0).max(line * 2.0);
+    let pr = (row * 0.34).clamp(14.0, 24.0);
+    // The table stands between the two sides, with a column of its own.
+    let board = 60.0;
+    let cell = (r.w() - board) * 0.5;
+    let middle = Vec2::new(r.center().x, r.min.y + row * 2.5);
+    ornament::council_table(cx.list, middle, board * 0.5 - 4.0);
+    for (i, (who, seat)) in seats.iter().enumerate() {
+        let at = if i == 0 {
+            Vec2::new(r.center().x - cell * 0.5, r.min.y)
+        } else {
+            // The others follow round the table from the head, as the circle is drawn.
+            let (left, down) = if i <= 3 { (false, i) } else { (true, 7 - i) };
+            let x = if left { r.min.x } else { r.max.x - cell };
+            Vec2::new(x, r.min.y + down as f32 * row)
+        };
+        let p = at + Vec2::new(pr + 2.0, row * 0.5);
+        cx.portrait(*who, p, pr);
+        let (face, sym, word) = mark(cx, *who, *seat, events);
+        ornament::wax_seal(cx.list, p + Vec2::new(pr * 0.82, pr * 0.62), pr * 0.42, face, sym);
+        let name = common::short_name(cx, *who);
+        let x = p.x + pr + 8.0;
+        let text = Rect::new(x, p.y - line, at.x + cell - x, line);
+        let ns = TextStyle::new(cx.t(16.0), Face::Medium, theme::IVORY);
+        let ws = TextStyle::new(cx.t(16.0), Face::Italic, theme::GOLD_LIGHT);
+        let ns = cx.fit(&name, ns, text.w());
+        cx.label(text, &name, ns);
+        let ws = cx.fit(word, ws, text.w());
+        cx.label(Rect::new(x, p.y, text.w(), line), word, ws);
+    }
+}
+
 /// The table on the left, what is said and done on the right.
 fn halves(cx: &mut Cx<'_>, body: Rect) -> (Rect, Rect) {
-    let share = if cx.layout == Layout::Phone { 0.44 } else { 0.5 };
+    let share = if cx.layout != Layout::Phone {
+        0.5
+    } else if cx.t(1.0) > 1.15 {
+        0.55
+    } else {
+        0.44
+    };
     let (left, right) = body.split_left(body.w() * share);
     (
         left,
@@ -138,7 +179,9 @@ pub fn draw(cx: &mut Cx<'_>) {
             said.push(w.describe(e));
         }
     }
-    let tall = (right.h() * 0.34).max(88.0);
+    // With only one thing to do, what is said gets most of the room.
+    let share = if v.moves.len() <= 1 { 0.6 } else { 0.34 };
+    let tall = (right.h() * share).max(88.0);
     kit::text(
         cx,
         Rect::new(right.min.x, right.min.y, right.w(), tall),

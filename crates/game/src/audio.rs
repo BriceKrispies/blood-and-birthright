@@ -433,7 +433,11 @@ impl Inner {
     }
 }
 
-async fn load_clips() -> HashMap<&'static str, Arc<Clip>> {
+/// Every decoded sound, by asset name.
+pub type Clips = HashMap<&'static str, Arc<Clip>>;
+
+/// Reads and decodes every sound. On desktop this belongs on a thread of its own, because it takes a while.
+pub async fn load_clips() -> Clips {
     let mut clips = HashMap::new();
     for name in asset_names() {
         let path = format!("audio/{name}.ogg");
@@ -463,20 +467,22 @@ pub struct Audio {
 }
 
 impl Audio {
-    /// Read and decode every sound. Opens the output device on desktop; in the browser the output starts at the
-    /// first pointer press, touch or key.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Reads and decodes every sound, then opens the output.
     pub async fn new() -> Audio {
-        let clips = load_clips().await;
+        Audio::with_clips(load_clips().await)
+    }
+
+    /// Opens the output device on desktop.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn with_clips(clips: Clips) -> Audio {
         Audio {
             inner: Inner::new(clips, Some(out::Output::open())),
         }
     }
 
-    /// Read and decode every sound. The output starts at the first pointer press, touch or key.
+    /// The output starts at the first pointer press, touch or key.
     #[cfg(target_arch = "wasm32")]
-    pub async fn new() -> Audio {
-        let clips = load_clips().await;
+    pub fn with_clips(clips: Clips) -> Audio {
         let inner = Rc::new(RefCell::new(Inner::new(clips, None)));
         out::install_unlock(inner.clone());
         Audio { inner }

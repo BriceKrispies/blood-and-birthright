@@ -7,7 +7,7 @@ use super::super::text::{Align, Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx, Icon};
 use super::super::{Layout, Screen, Tap};
-use super::{affairs, common, wait};
+use super::{affairs, common, receipts, wait};
 use bb_sim::ids::{
     item,
     person::{BERAN, HUGH_VALE},
@@ -766,6 +766,7 @@ fn overlays(cx: &mut Cx<'_>, origin: Vec2, k: f32, map_r: Rect) {
     // What a name must keep clear of: every pin, the zoom buttons and the names already set.
     let mut taken: Vec<Rect> = data::HOLDINGS.into_iter().map(|pl| pin(pl).1).collect();
     taken.push(Rect::new(map_r.max.x - 50.0, map_r.max.y - 102.0, 48.0, 100.0));
+    let mut names: Vec<Rect> = Vec::new();
     for pl in data::HOLDINGS {
         let (c, target) = pin(pl);
         cx.hit(&format!("place-{}", pl.0), target, Tap::Place(pl), true);
@@ -798,17 +799,25 @@ fn overlays(cx: &mut Cx<'_>, origin: Vec2, k: f32, map_r: Rect) {
             place(c.x - 31.0 - w, c.y - tall * 0.5),
             place(c.x - w * 0.5, c.y + under + tall),
             place(c.x - w * 0.5, c.y - 31.0 - tall * 2.0),
+            place(c.x + 31.0, c.y + under),
+            place(c.x - 31.0 - w, c.y + under),
+            place(c.x + 31.0, c.y - 31.0 - tall),
+            place(c.x - 31.0 - w, c.y - 31.0 - tall),
         ];
-        let clear = |r: &Rect| {
+        let clear_of = |taken: &[Rect], r: &Rect| {
             taken.iter().all(|t| {
                 r.max.x.min(t.max.x) - r.min.x.max(t.min.x) <= 1.0
                     || r.max.y.min(t.max.y) - r.min.y.max(t.min.y) <= 1.0
             })
         };
-        // With no clear place the name is only drawn, and its pin stays the thing to press.
-        let found = choices.into_iter().find(clear);
-        let padded = found.unwrap_or(choices[0]);
+        // With no clear place the name is only drawn, at least off the other names, and its pin stays the
+        // thing to press.
+        let found = choices.into_iter().find(|r| clear_of(&taken, r));
+        let padded = found
+            .or_else(|| choices.into_iter().find(|r| clear_of(&names, r)))
+            .unwrap_or(choices[0]);
         taken.extend(found);
+        names.push(padded);
         let lr = Rect::new(padded.min.x, padded.min.y + pad, w, h);
         let fill = if selected { theme::PLAQUE_HI } else { theme::PANEL };
         ornament::pointed_plaque(cx.list, lr, fill, theme::GOLD_LIGHT);
@@ -848,7 +857,8 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     let name = data::place_name(pl);
     let bh = if phone { 48.0 } else { 54.0 };
     let bridge = pl == place::HERON_BRIDGE;
-    let buttons = if bridge { 2.0 } else { 1.0 };
+    // The book and the way there; at the bridge the tolls share the book's row.
+    let buttons = 2.0;
     let b1 = r.max.y - (bh + 4.0) * buttons;
     let mut y = r.min.y;
     if !phone {
@@ -984,18 +994,35 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     let w = r.w() - if phone { 0.0 } else { 16.0 };
     let mut by = b1;
     // Both open the page where the choice is made and each refusal says why.
+    let book = if bridge {
+        receipts::TOLLS
+    } else if receipts::has_book(cx.world, pl) {
+        receipts::HOLDING
+    } else {
+        receipts::TREASURY
+    };
+    let book = Tap::Seq(vec![Tap::Push(Screen::Receipts), Tap::Section(book)]);
     if bridge {
         let heir = cx.world.player == HUGH_VALE;
         let label = if heir { "The bridge claim" } else { "River tolls" };
         let tap = Tap::Seq(vec![Tap::Push(Screen::Affairs), Tap::Section(affairs::BRIDGE)]);
+        let half = (w - 4.0) * 0.5;
+        cx.button("est-tolls", Rect::new(x, by, half, bh), label, Btn::tap(tap));
         cx.button(
-            "est-tolls",
-            Rect::new(x, by, w, bh),
-            label,
-            Btn::tap(tap).icon(Icon::Coin),
+            "est-receipts",
+            Rect::new(x + half + 4.0, by, half, bh),
+            "Receipts",
+            Btn::tap(book),
         );
-        by += bh + 4.0;
+    } else {
+        cx.button(
+            "est-receipts",
+            Rect::new(x, by, w, bh),
+            "Receipts",
+            Btn::tap(book).icon(Icon::Coin),
+        );
     }
+    by += bh + 4.0;
     let section = wait::section_of(pl);
     let travel = Tap::Seq(vec![Tap::Push(Screen::Travel), Tap::Section(section)]);
     cx.button(

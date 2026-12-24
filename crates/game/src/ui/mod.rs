@@ -11,6 +11,7 @@ pub mod draw;
 pub mod gpu;
 pub mod input;
 pub mod ornament;
+pub mod plan;
 pub mod portrait;
 pub mod screens;
 pub mod text;
@@ -164,6 +165,8 @@ pub struct Settings {
     pub stick_size: f32,
     pub opacity: f32,
     pub vibration: bool,
+    /// Shows what is cried or said aloud in the street as a line with the speaker's name.
+    pub captions: bool,
     pub volume_music: f32,
     pub volume_effects: f32,
     pub volume_voices: f32,
@@ -178,6 +181,7 @@ impl Default for Settings {
             stick_size: 1.0,
             opacity: 0.8,
             vibration: true,
+            captions: true,
             volume_music: 0.7,
             volume_effects: 0.8,
             volume_voices: 0.9,
@@ -258,6 +262,8 @@ pub enum Screen {
     Saves,
     /// The errands of the street: people, travel, waiting, things and the house's affairs.
     Errands,
+    /// The dated entries behind the house's totals.
+    Receipts,
 }
 
 impl Screen {
@@ -286,6 +292,7 @@ pub enum Edit {
     StickSize(f32),
     Opacity(f32),
     Vibration,
+    Captions,
     VolumeMusic(f32),
     VolumeEffects(f32),
     VolumeVoices(f32),
@@ -371,6 +378,10 @@ pub struct Selection {
     /// Writing a save rather than reading one.
     pub saving: bool,
     pub letter_later: bool,
+    /// Seconds since the herald began to cry, while he has not finished.
+    pub herald: Option<f32>,
+    /// Seconds since the player entered the spot they are at, while its name is shown.
+    pub spot_age: Option<f32>,
     /// What has just changed, the weightiest first.
     pub news: Vec<String>,
     /// How strongly the street still shows it.
@@ -398,6 +409,8 @@ impl Default for Selection {
             saves: Vec::new(),
             saving: false,
             letter_later: false,
+            herald: None,
+            spot_age: None,
             news: Vec::new(),
             news_alpha: 0.0,
             rider: None,
@@ -459,6 +472,10 @@ pub struct Ui {
     pub heading: f32,
     /// The player's feet in the opening set's metres (x, z), for the minimap arrow. Set by the shell.
     pub position: Option<Vec2>,
+    /// The ground the player is on, for the small plan and the signs. Set by the shell.
+    pub plan: plan::Plan,
+    /// The piece of evidence within reach on the street, if any. Set by the shell.
+    pub near_prop: Option<ItemId>,
     /// Where the head and the chest of the person on the street's card are on screen, in dp, or `None` if
     /// they are not in the picture. Set by the shell, which has the camera.
     pub person_at: Option<[Vec2; 2]>,
@@ -490,7 +507,11 @@ struct Watch {
     treasury: i64,
     influence: i32,
     age: f32,
+    spot: Option<bb_sim::Spot>,
 }
+
+/// How long the name of a spot just entered stays up, in seconds.
+const SPOT_SECONDS: f32 = 3.0;
 
 /// How long the news stays on screen, in seconds.
 const NEWS_SECONDS: f32 = 9.0;
@@ -508,6 +529,8 @@ impl Ui {
             reach: None,
             heading: -0.436,
             position: None,
+            plan: plan::Plan::default(),
+            near_prop: None,
             person_at: None,
             stack: vec![Screen::Title],
             settings: Settings::default(),
@@ -573,7 +596,7 @@ impl Ui {
         if !self.on_street() {
             return commands;
         }
-        let card = cards::card(world, self.reach, self.sel.letter_later);
+        let card = cards::card(world, self.reach, self.near_prop, self.sel.letter_later);
         if let Some(act) = card.and_then(|c| c.acts.into_iter().nth(n)) {
             self.apply_tap(act.tap, &mut commands);
         }
@@ -648,6 +671,7 @@ impl Ui {
                     safe: vp.safe,
                     text_scale: input.text_scale.max(0.5),
                     hits: Vec::new(),
+                    inked: Vec::new(),
                     focus: self.focus,
                     hover: hover_id,
                     pressed,
@@ -656,6 +680,8 @@ impl Ui {
                     views: &self.views,
                     portraits: &self.portraits,
                     notice: self.notice.as_ref().map(|(s, _)| s.as_str()),
+                    plan: &self.plan,
+                    near_prop: self.near_prop,
                     device: input.device,
                     time: self.time,
                     stack: &self.stack,
@@ -696,7 +722,27 @@ impl Ui {
         if self.stack.first() != Some(&Screen::Hud) {
             return;
         }
+        // The herald is only heard, and a spot's name only read, on the street.
+        if self.stack.len() == 1 {
+            self.sel.herald = self
+                .sel
+                .herald
+                .map(|t| t + dt)
+                .filter(|t| screens::words::herald_cue(*t).is_some());
+            self.sel.spot_age = self.sel.spot_age.map(|t| t + dt).filter(|t| *t < SPOT_SECONDS);
+        }
         let w = &mut self.seen;
+        if w.spot.is_some_and(|s| s != world.player_spot) {
+            self.sel.spot_age = Some(0.0);
+        }
+        w.spot = Some(world.player_spot);
+        // He cries as the campaign opens, while the letter is held out.
+        if w.fresh
+            && world.now == bb_sim::Time::at(1462, 10, 14, 15, 30)
+            && world.offers.contains_key(&bb_sim::ids::item::YSABEL_LETTER)
+        {
+            self.sel.herald = Some(0.0);
+        }
         w.age += dt;
         if w.age > NEWS_SECONDS {
             self.sel.news.clear();
@@ -983,6 +1029,7 @@ impl Ui {
                     Edit::StickSize(d) => s.stick_size = (s.stick_size + d).clamp(0.7, 1.6),
                     Edit::Opacity(d) => s.opacity = (s.opacity + d).clamp(0.2, 1.0),
                     Edit::Vibration => s.vibration = !s.vibration,
+                    Edit::Captions => s.captions = !s.captions,
                     Edit::VolumeMusic(d) => s.volume_music = (s.volume_music + d).clamp(0.0, 1.0),
                     Edit::VolumeEffects(d) => s.volume_effects = (s.volume_effects + d).clamp(0.0, 1.0),
                     Edit::VolumeVoices(d) => s.volume_voices = (s.volume_voices + d).clamp(0.0, 1.0),

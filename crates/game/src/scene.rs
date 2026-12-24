@@ -135,7 +135,17 @@ impl Layout {
 
     /// Where someone coming from `from` to `to` appears. On foot that is just inside the way back.
     pub fn arrival(&self, from: Option<Spot>, to: Spot) -> Option<Post> {
-        let main = self.spots.get(&to)?.arrive;
+        let posts = self.spots.get(&to)?;
+        let mut main = posts.arrive;
+        // Look toward the first people there, not at a wall.
+        let first = &posts.stand[..posts.stand.len().min(3)];
+        if !first.is_empty() {
+            let middle = first.iter().map(|p| p.at).sum::<Vec3>() / first.len() as f32;
+            let d = middle - main.at;
+            if Vec3::new(d.x, 0.0, d.z).length() > 0.5 {
+                main.yaw = (-d.x).atan2(-d.z);
+            }
+        }
         let back = from.and_then(|f| self.exits.iter().find(|e| file(e.to) == file(f)));
         Some(match back {
             Some(e) => {

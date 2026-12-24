@@ -1,7 +1,7 @@
 //! Window, graphics device and frame loop, the same for desktop and the browser.
 use crate::{
     asset::Model,
-    audio::Audio,
+    audio::{self, Audio},
     cast::{self, Cast, Mark},
     files,
     input::{Command, Device, Input},
@@ -30,7 +30,7 @@ enum Arrived {
     Graphics(Box<Graphics>),
     File(String, Result<Vec<u8>, String>),
     Failed(String),
-    Sound(Box<Audio>),
+    Sound(audio::Clips),
     /// The page was hidden or is being left.
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     Hidden,
@@ -109,6 +109,9 @@ pub struct Campaign {
     pub walker: Walker,
     /// The ground the player is on. Empty until its scene has been read.
     pub layout: Layout,
+    /// The same ground as the small plan and the signs know it, and the objects standing on it.
+    pub plan: ui::plan::Plan,
+    pub props: Vec<scene::Prop>,
     /// Where the player set out from on foot, while the next scene is on its way.
     came_from: Option<Spot>,
     pub store: Store,
@@ -133,6 +136,8 @@ impl Campaign {
             world: World::new(1462),
             walker: Walker::opening(),
             layout: Layout::default(),
+            plan: ui::plan::Plan::default(),
+            props: vec![],
             came_from: None,
             store,
             started: false,
@@ -155,6 +160,10 @@ impl Campaign {
         // The compass runs clockwise from north, which lies 25 degrees right of -Z; yaw grows to the left.
         ui.heading = -25f32.to_radians() - self.walker.look_yaw;
         ui.position = Some(Vec2::new(self.walker.at.x, self.walker.at.z));
+        if ui.plan != self.plan {
+            ui.plan = self.plan.clone();
+        }
+        ui.near_prop = ui::plan::object_near(&self.props, self.walker.at);
         if ui.sel.saves != self.store.slots() {
             ui.sel.saves = self.store.slots().to_vec();
         }
@@ -162,7 +171,7 @@ impl Campaign {
 
     /// Where the person on the street's card is in the picture, so that the card can stand beside them.
     pub fn point(&self, ui: &mut Ui, viewport: Viewport) {
-        let card = ui::cards::card(&self.world, ui.reach, ui.selection().letter_later);
+        let card = ui::cards::card(&self.world, ui.reach, ui.near_prop, ui.selection().letter_later);
         let standing = card.and_then(|c| c.who).and_then(|who| {
             people::standing(&self.world, &self.layout)
                 .into_iter()
@@ -233,6 +242,7 @@ impl Campaign {
                     self.came_from = Some(here);
                     // The ground here no longer counts, so that nobody leaves twice.
                     self.layout = Layout::default();
+                    (self.plan, self.props) = Default::default();
                     self.suspend();
                 }
             }
@@ -423,6 +433,8 @@ impl App {
                 && let Some(g) = &mut self.graphics
             {
                 self.scenery.drain(..).for_each(|b| g.renderer.remove(b));
+                self.game.plan = ui::plan::Plan::new(Some(&scene.place), &scene.layout);
+                self.game.props = scene.props.clone();
                 (self.place, self.sky) = (scene.place, scene.sky);
                 self.evidence = scene
                     .props
@@ -697,9 +709,13 @@ impl ApplicationHandler<Arrived> for App {
                 }
                 cast::FILES.iter().for_each(|f| self.request(f));
                 let proxy = self.proxy.clone();
-                spawn(async move {
-                    let _ = proxy.send_event(Arrived::Sound(Box::new(Audio::new().await)));
-                });
+                let decode = async move {
+                    let _ = proxy.send_event(Arrived::Sound(audio::load_clips().await));
+                };
+                #[cfg(not(target_arch = "wasm32"))]
+                std::thread::spawn(move || pollster::block_on(decode));
+                #[cfg(target_arch = "wasm32")]
+                spawn(decode);
             }
             Arrived::File(path, data) => {
                 if let Err(e) = data.and_then(|d| self.file(&path, d)) {
@@ -714,7 +730,7 @@ impl ApplicationHandler<Arrived> for App {
                 }
             }
             Arrived::Failed(e) => report(&e),
-            Arrived::Sound(a) => self.sound.arrived(*a),
+            Arrived::Sound(clips) => self.sound.arrived(Audio::with_clips(clips)),
             Arrived::Hidden => {
                 self.input.release_all();
                 self.sound.suspend();

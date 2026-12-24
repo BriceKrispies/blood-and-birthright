@@ -91,7 +91,6 @@ pub fn title(cx: &mut Cx<'_>) {
             y += bh + 6.0;
         }
     }
-    cx.notice_line(full);
 }
 
 /// The name of the game between two heron shields, with its motto.
@@ -195,7 +194,6 @@ pub fn pause(cx: &mut Cx<'_>) {
         };
         cx.button(key, at, label, b);
     }
-    cx.notice_line(full);
 }
 
 fn sheet(cx: &mut Cx<'_>, phone: bool) -> Rect {
@@ -211,7 +209,6 @@ fn sheet(cx: &mut Cx<'_>, phone: bool) -> Rect {
 
 pub fn settings(cx: &mut Cx<'_>) {
     let phone = cx.layout == Layout::Phone;
-    let full = Rect::new(0.0, 0.0, cx.size.x, cx.size.y);
     let s = cx.settings.clone();
     let sheet_r = sheet(cx, phone);
     cx.title(
@@ -267,6 +264,7 @@ pub fn settings(cx: &mut Cx<'_>) {
     ];
     let rows_r: Vec<(&str, Row)> = vec![
         ("Vibration", Row::Toggle(s.vibration, Edit::Vibration)),
+        ("Captions", Row::Toggle(s.captions, Edit::Captions)),
         (
             "Music",
             Row::Stepper(
@@ -333,7 +331,6 @@ pub fn settings(cx: &mut Cx<'_>) {
     }
     let back = Rect::new(inner.min.x, inner.min.y - 4.0, 140.0, 48.0);
     cx.button("settings-back", back, "Back", Btn::tap(Tap::Pop));
-    cx.notice_line(full);
 }
 
 enum Row {
@@ -343,7 +340,6 @@ enum Row {
 
 pub fn controls(cx: &mut Cx<'_>) {
     let phone = cx.layout == Layout::Phone;
-    let full = Rect::new(0.0, 0.0, cx.size.x, cx.size.y);
     let sheet_r = sheet(cx, phone);
     cx.title(
         Rect::new(
@@ -393,5 +389,4 @@ pub fn controls(cx: &mut Cx<'_>) {
         "Back",
         Btn::tap(Tap::Pop).icon(Icon::Chevron),
     );
-    cx.notice_line(full);
 }
