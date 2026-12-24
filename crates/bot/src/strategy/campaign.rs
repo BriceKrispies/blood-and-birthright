@@ -129,6 +129,8 @@ enum Screen {
     Affairs,
     Errands,
     Speaking,
+    /// A matter put to the player as talk, under its own title.
+    Matter,
     Journal,
     Estates,
     /// One of the house's other management pages, with the tab bar.
@@ -173,6 +175,8 @@ fn classify(s: &Seen) -> Option<Screen> {
             .any(|t| s.has(t))
     {
         Screen::Speaking
+    } else if s.has("Leave") && s.has("Esc") && !s.has("Menu") {
+        Screen::Matter
     } else if s.has("Errands") && s.has("Travel") && s.has("Affairs") {
         Screen::Errands
     } else if s.has("New Game") {
@@ -299,6 +303,7 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, route: &Route, w: &mut Wit
         Screen::Street => press(ctx, seen, "open the errands", "Errands", Some("q")),
         Screen::Estates => estates(ctx, seen, w),
         Screen::Speaking => speaking(ctx, seen, w),
+        Screen::Matter => matter(ctx, seen, w),
         // Opened by a touch that arrived late, on the news at the foot of a page: put it away again.
         Screen::Journal => press(ctx, seen, "close the Journal", "Close", Some("j")),
         Screen::Affairs => affairs(ctx, seen, w),
@@ -397,6 +402,32 @@ fn estates(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
     } else {
         press(ctx, seen, "put the map away", "Close", None)
     }
+}
+
+/// Answers a matter put as talk. One that can be put off is put off, so that what the route has already settled
+/// stands; otherwise the choices are tried from the first.
+fn matter(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
+    let offered = choices(seen);
+    let at = match seen.find_in("Put it off", Area::ALL) {
+        Some(r) if w.choice == 0 => r,
+        _ => match offered.get(w.choice) {
+            Some(&r) => r,
+            // Nothing left to say here: the page is closed.
+            None => return press(ctx, seen, "leave the matter", "Leave", Some("Escape")),
+        },
+    };
+    let before = signature(seen);
+    act(ctx, seen, "answer the matter put here", "a choice", at, Act::Tap)?;
+    settle(ctx, seen, signature)?;
+    let now = ctx.see()?;
+    if signature(&now) == before {
+        w.choice += 1;
+    } else {
+        w.choice = 0;
+        w.answered += 1;
+        ctx.ev.event("matter_answered", json!({"read": text(seen)}))?;
+    }
+    Ok(())
 }
 
 fn affairs(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
