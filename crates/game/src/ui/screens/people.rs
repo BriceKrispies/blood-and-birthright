@@ -39,21 +39,45 @@ pub fn same_scene(a: Spot, b: Spot) -> bool {
     crate::scene::file(a) == crate::scene::file(b)
 }
 
+/// The people in the scene of a spot, wherever in it they stand: anyone in sight is here. Who is at each spot
+/// is decided by `at_spot` alone.
+pub fn in_scene(w: &World, spot: Spot) -> Vec<PersonId> {
+    SPOTS
+        .into_iter()
+        .filter(|s| same_scene(*s, spot))
+        .flat_map(|s| at_spot(w, s))
+        .collect()
+}
+
+/// Every spot the game has, for gathering the people of a scene.
+const SPOTS: [Spot; 19] = [
+    Spot::Arcade,
+    Spot::Market,
+    Spot::Guildhall,
+    Spot::CouncilChamber,
+    Spot::Cathedral,
+    Spot::RiverStairs,
+    Spot::Lanes,
+    Spot::Mill,
+    Spot::Keep,
+    Spot::Archive,
+    Spot::Tollhouse,
+    Spot::FerryLanding,
+    Spot::Crossing,
+    Spot::Cottages,
+    Spot::GrainStores,
+    Spot::Farms,
+    Spot::Village,
+    Spot::TimberYard,
+    Spot::Chapel,
+];
+
 /// The living people at a spot: the principals first, then townspeople. The player is not listed.
 pub fn at_spot(w: &World, spot: Spot) -> Vec<PersonId> {
-    gathered(w, |s| s == spot)
-}
-
-/// The living people in the scene of a spot, wherever in it they stand: anyone in sight is here.
-pub fn in_scene(w: &World, spot: Spot) -> Vec<PersonId> {
-    gathered(w, |s| same_scene(s, spot))
-}
-
-fn gathered(w: &World, within: impl Fn(Spot) -> bool) -> Vec<PersonId> {
     let mut principals = Vec::new();
     let mut others = Vec::new();
     for (&id, p) in &w.people {
-        if !p.alive || id == w.player || !within(w.locate(id)) {
+        if !p.alive || id == w.player || w.locate(id) != spot {
             continue;
         }
         if id.0 < FIRST_RESIDENT || w.held_by_a_matter(id).is_some() {
