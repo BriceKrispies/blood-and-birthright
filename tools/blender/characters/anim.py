@@ -39,7 +39,9 @@ class Actor:
 
     def fingers(self, pose, s, curls, thumb=(0, 3, 4), spread=0.0):
         """curls: degrees per finger joint, one triple per finger (index..little)."""
-        for f, c in zip(FINGERS, curls):
+        for i, (f, c) in enumerate(zip(FINGERS, curls)):
+            if spread:      # fanned from the knuckle, the first finger toward the thumb and the little one away
+                pose.turn(f"{f}1_{s}", self.along[s].cross(-self.across[s]).normalized(), spread * (1.5 - i))
             ax = self.curl_axis(s, f)
             for k in range(3):
                 pose.turn(f"{f}{k+1}_{s}", ax, c[k])
@@ -422,24 +424,41 @@ def run(a, gown=False):
     stride = 1.9 if gown else 2.4
     return gait(a, stride, 22 / 30, 0.36, 0.20, (0.060, 0.028), 12.0, 30.0, running=True, gown=gown), stride
 
+def phrases(u):
+    """Two things said, with the hand settling between them: (how far the hand is out, the beat of the words)."""
+    g = max(ss(0.04, 0.17, u) * (1 - ss(0.38, 0.50, u)), ss(0.54, 0.66, u) * (1 - ss(0.84, 0.97, u)))
+    return g, np.sin(u * TAU * 7) * g
+
+def speaking_hand(a, p, s, rest, along0, palm0, curls0, g, beat):
+    """From rest, the hand comes up and forward, turns its palm up and opens: fingers easy, a little apart."""
+    sign = 1 if s == "l" else -1
+    sh = p.point("chest", a.sk.head[f"upperarm_{s}"])
+    out = sh + Vector((sign * 0.07, -0.27, -0.25 + 0.022 * beat))
+    along = Vector(along0).normalized().slerp(Vector((sign * 0.34, -1.0, 0.10 + 0.10 * beat)).normalized(), g)
+    q = Vector(palm0).normalized().rotation_difference(Vector((-sign * 0.20, -0.05, 1.0)).normalized())
+    palm = rig.Quaternion().slerp(q, g) @ Vector(palm0).normalized()
+    wrist = Vector(rest).lerp(out, g) + Vector((sign * 0.02, -0.02, 0.05)) * np.sin(np.pi * g)
+    a.reach(p, s, wrist, along, palm, elbow=(0, 0.7, -0.5))
+    open_ = [(3, 8, 6), (7, 13, 9), (11, 18, 12), (15, 23, 15)]
+    curls = [[c0 * (1 - g) + c1 * g for c0, c1 in zip(x, y)] for x, y in zip(curls0, open_)]
+    a.fingers(p, s, curls, thumb=(0 - 6 * g, 6 - 5 * g, 8 - 5 * g), spread=4.5 * g)
+
 def talk(a, seconds=4.0):
     out = []
+    hanging = [(4, 10, 8), (8, 14, 10), (12, 18, 12), (16, 22, 14)]
     for _, u in loop(int(seconds * 30) + 1):
         w = u * TAU
         p = a.standing(w * 2, 0.6)
-        g = ss(0.02, 0.22, u) * (1 - ss(0.72, 0.95, u))
-        beat = np.sin(w * 6) * g
-        sh = p.point("chest", a.sk.head["upperarm_r"])
-        wrist = sh + Vector((-0.02, -0.29, -0.25 + 0.035 * beat))
+        g, beat = phrases(u)
         rest = p.point("hand_r", a.sk.head["hand_r"])
         a.hang(p, "r")
+        a.relaxed(p, "r")
         if g > 0:
-            along0, palm0 = Vector((-0.02, -0.12, -1)), Vector((1, 0.18, 0))
-            a.reach(p, "r", rest.lerp(wrist, g), along0.lerp(Vector((0.15, -1, 0.1)), g), palm0.lerp(Vector((0.55, 0.0, 0.83)), g))
+            speaking_hand(a, p, "r", rest, (-0.02, -0.12, -1), (1, 0.18, 0), hanging, g, beat)
         p.turn("head", X, 2.5 * np.sin(w * 4) * g + 1.0 * np.sin(w * 2))
         p.turn("head", Z, 4 * np.sin(w) - 3 * g)
         p.turn("head", Y, 3 * np.sin(w * 3) * g)
-        mouth = max(0.0, np.sin(w * 13) * 0.6 + np.sin(w * 7 + 1) * 0.4) * ss(0.02, 0.1, u) * (1 - ss(0.85, 0.95, u))
+        mouth = g * max(0.0, np.sin(w * 13) * 0.6 + np.sin(w * 7 + 1) * 0.4)
         p.turn("jaw", X, 7.5 * mouth)
         a.cloak(p, 0.0, 0.5, w)
         a.skirts(p, 0, 0, 0.3, w)
@@ -706,20 +725,27 @@ def sit_idle(a, seconds=5.0):
         out.append(p)
     return out
 
+ARM_TOP = 0.685     # the chair's arm rails: top, how far out, and they run from the back to 0.26 in front
+ARM_X = 0.25
+ON_ARM = [(1, 8, 10), (4, 12, 14), (7, 16, 18), (10, 20, 22)]    # fingers lying over the end of the rail
+
+def arm_wrist(sign):
+    return Vector((sign * (ARM_X - 0.004), -0.135, ARM_TOP + 0.044))
+
+def arm_hand(a, p, s, sign):
+    a.reach(p, s, arm_wrist(sign), (0.0, -1.0, -0.10), (0, 0, -1.0), elbow=(0, 0.8, -0.3))
+    a.fingers(p, s, ON_ARM, thumb=(2, 10, 14), spread=1.5)
+
 def sit_talk(a, seconds=4.0):
     out = []
     for _, u in loop(int(seconds * 30) + 1):
         w = u * TAU
-        g = ss(0.03, 0.2, u) * (1 - ss(0.75, 0.96, u))
+        g, beat = phrases(u)
         p = sitting(a, w * 2, lap=False)
-        lap_hand(a, p, "l", 1)
-        beat = np.sin(w * 6) * g
-        sh = p.point("chest", a.sk.head["upperarm_r"])
-        wrist = lap_wrist(a, "r", -1).lerp(sh + Vector((-0.02, -0.27, -0.24 + 0.035 * beat)), g)
-        along = Vector((0.22, -1.0, -0.2)).lerp(Vector((0.15, -1, 0.15)), g)
-        palm = Vector((0, 0, -1.0)).lerp(Vector((0.55, 0.0, 0.83)), g)
-        a.reach(p, "r", wrist, along.normalized(), palm.normalized(), elbow=(0, 0.7, -0.5))
-        a.relaxed(p, "r", 6)
+        arm_hand(a, p, "l", 1)
+        arm_hand(a, p, "r", -1)
+        if g > 0:
+            speaking_hand(a, p, "r", arm_wrist(-1), (0.0, -1.0, -0.13), (0, 0, -1.0), ON_ARM, g, beat)
         hang_sleeves(a, p)
         p.turn("chest", X, 3 * g)
         p.turn("head", X, 2.5 * np.sin(w * 4) * g)
