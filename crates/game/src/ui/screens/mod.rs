@@ -59,7 +59,8 @@ pub fn draw(cx: &mut Cx<'_>) {
         Screen::People => over(cx, people::draw),
         Screen::Satchel => over(cx, satchel::draw),
         Screen::Letter => over(cx, satchel::letter),
-        Screen::Sitting => over(cx, sitting::draw),
+        // The council is watched: nothing is laid over the room but the sitting's own strip and panel.
+        Screen::Sitting => sitting::draw(cx),
         Screen::Travel => over(cx, wait::travel),
         Screen::Wait => over(cx, wait::wait),
         Screen::Confirm => over(cx, wait::confirm),

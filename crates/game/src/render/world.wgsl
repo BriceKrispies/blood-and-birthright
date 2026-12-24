@@ -190,7 +190,11 @@ fn water(world: vec3f) -> vec3f {
     if fallen(v.uv) { discard; }
     if mat.params.z > 0.5 && mat.params.z < 1.5 { return vec4f(finish(haze(water(v.world), v.world)), 1.0); }
 
-    var albedo = texel.rgb * mat.base.rgb * v.color.rgb;
+    // Shade painted into the set is sky that does not reach a corner. The sun, with shadows of its own, still does.
+    // People carry their colours whole.
+    let painted = max(max(v.color.r, v.color.g), max(v.color.b, 0.01));
+    let shade = mix(1.0, painted, v.color.a);
+    var albedo = texel.rgb * mat.base.rgb * v.color.rgb / shade;
     let view = normalize(frame.eye.xyz - v.world);
     // Hair and leaves carry the normals of the mass they belong to, so the side of the strip does not matter.
     var gn = normalize(v.normal);
@@ -219,7 +223,7 @@ fn water(world: vec3f) -> vec3f {
     let f = f0 + (1.0 - f0) * pow(1.0 - max(dot(h, view), 0.0), 5.0);
     var lit = 0.0;
     if nl > 0.0 { lit = nl * sunlight(v.world, gn); }
-    var color = (albedo * (1.0 - metal) / 3.14159 + f * d * g) * frame.sun_color.rgb * lit;
+    var color = (albedo * (1.0 - metal) / 3.14159 + f * d * g) * frame.sun_color.rgb * lit * mix(1.0, shade, 0.25);
 
     // Sky from above, warm stone bounce from below and from the sunny side.
     let sky_part = 0.5 + 0.5 * n.y;
@@ -234,7 +238,7 @@ fn water(world: vec3f) -> vec3f {
     color += albedo * (1.0 - metal * 0.6) * fill + f0 * fill * pow(max(dot(n, normalize(view + fill_l)), 0.0), 24.0) * (1.0 - rough) * 4.0;
     let grazing = pow(1.0 - nv, 5.0) * select(1.0, 0.15, cutout);
     let mirror = mix(ambient, sky(reflect(-view, n)), 1.0 - rough);
-    color += (albedo * (1.0 - metal) * ambient + (f0 + (max(vec3f(1.0 - rough), f0) - f0) * grazing) * mirror) * orm.r;
+    color += (albedo * (1.0 - metal) * ambient + (f0 + (max(vec3f(1.0 - rough), f0) - f0) * grazing) * mirror) * orm.r * mix(0.12, 1.0, shade);
     // Wool and velvet catch light at their edges.
     color += mat.params.w * albedo * pow(1.0 - nv, 3.0) * (ambient * 1.5 + frame.sun_color.rgb * lit * 0.35);
     color += mat.emissive.rgb;

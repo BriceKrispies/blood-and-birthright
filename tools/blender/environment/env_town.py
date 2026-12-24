@@ -7,6 +7,7 @@ from env_common import MB, add, sub, mul, norm
 import env_arcade as A
 import env_city as C
 import env_country as R
+import env_moving
 import env_place as E
 import env_props as PR
 
@@ -150,20 +151,41 @@ def lanes(P, mb):
                     tint=col)
             mb.face("cloth", [(x, top - drop, z - 0.27), (x, top - drop, z + 0.3), (x, top, z + 0.22), (x, top, z - 0.22)],
                     tint=col)
-    end = 17.05
-    P.block(17.3, -1.4, 0.5, 3.0, SQ, 3.0)
-    mb.box("paint", (end + 0.08, SQ + 1.4, -1.4), 0.06, 2.8, 2.3, tint=(0.035, 0.028, 0.022))
-    for z in (-2.7, -0.1):
-        mb.box("stone", (end - 0.1, SQ + 1.15, z), 0.45, 2.3, 0.45, bevel=0.05)
-    E.moulding(mb, "trim", [(end - 0.2, SQ + y, z) for z, y in E.arch_points(-2.7, -0.1, 2.3, 3.35)], (-1, 0, 0),
-               0.42, 0.16)
-    mb.box("stone_old", (end + 0.02, SQ + 3.55, -1.4), 0.3, 0.6, 3.1, bevel=0.04)
-    E.lantern(mb, end - 0.5, SQ + 2.6, -2.55)
+    gatehouse(P, mb)
     E.fingerpost(P, mb, 16.45, -2.85, (90.0,), y=SQ)
     E.barrel(mb, 11.6, SQ, -2.85)
     P.block(11.6, -2.85, 0.65, 0.65, SQ, 0.9)
     E.crate(mb, 16.5, SQ, 0.05, 0.55, 0.2)
     P.block(16.5, 0.05, 0.6, 0.6, SQ, 0.6)
+
+
+def gatehouse(P, mb):
+    """The town's east gate at the end of the lane: an arch with both leaves swung out, and the Keep road going
+    on beyond it between field walls."""
+    x = 17.4
+    E.wall(P, mb, (x, -3.3), (x, 0.5), 5.0, 0.8, "stone_old", [E.Opening(0.7, 3.1, 0.0, 3.6, 1.2, None, "trim")],
+           y0=SQ, face_key="trim")
+    P.block(x + 0.5, -1.4, 0.4, 2.4, SQ, 3.0)
+    mb.box("trim", (x, SQ + 5.08, -1.4), 1.0, 0.18, 4.0, bevel=0.04)
+    for k in range(4):
+        mb.box("stone_old", (x, SQ + 5.45, -3.02 + 1.08 * k), 0.8, 0.56, 0.6, bevel=0.05)
+    A.hang(mb, "banner_lion", (x - 0.47, SQ + 4.95, -1.4), (0.0, 0.0, 1.0), 0.9, 1.25)
+    for z in (-2.95, 0.15):
+        E.lantern(mb, x - 0.6, SQ + 2.7, z)
+    # the leaves stand open, away from the town
+    P.moving("lane_gate_north", env_moving.door(1.2, 2.45), (x + 0.42, SQ, -2.62), -12.0,
+             closed_rotation_y_deg=-90.0, axis=[0, 1, 0])
+    P.moving("lane_gate_south", env_moving.door(1.2, 2.45), (x + 0.42, SQ, -0.18), 12.0,
+             closed_rotation_y_deg=90.0, axis=[0, 1, 0])
+    E.floor(mb, "dirt", x - 0.4, 48.0, -2.7, -0.1, SQ + 0.012, 3.0)
+    E.floor(mb, "meadow", x + 0.5, 48.0, -5.6, -2.7, SQ + 0.008, 4.0)
+    E.floor(mb, "meadow", x + 0.5, 48.0, -0.1, 2.1, SQ + 0.008, 4.0)
+    for z, side in ((-2.7, -1), (-0.1, 1)):
+        R.verge(mb, [(x + 0.4 + 2.0 * k, z) for k in range(16)], [(0, side)] * 16, SQ + 0.012)
+    for z in (-3.6, 0.9):
+        for k in range(4):
+            mb.box("stone_old", (20.2 + 3.4 * k, SQ + 0.45, z), 3.1, 0.9, 0.35, bevel=0.06)
+            mb.box("trim", (20.2 + 3.4 * k, SQ + 0.95, z), 3.2, 0.12, 0.45, bevel=0.03)
 
 
 def river_stairs(P, mb):

@@ -347,6 +347,8 @@ pub enum Tap {
     Later,
     /// Puts away the news banner.
     Dismiss,
+    /// Opens what is known of one of the seven at the council table, or closes it.
+    Seat(Option<PersonId>),
 }
 
 /// A question asked before an act.
@@ -378,10 +380,18 @@ pub struct Selection {
     /// Writing a save rather than reading one.
     pub saving: bool,
     pub letter_later: bool,
+    /// The elector whose particulars are open at the council table.
+    pub seat: Option<PersonId>,
+    /// Seconds since a vote was heard at the table, while its seal is not yet set.
+    pub vote_age: Option<f32>,
     /// Seconds since the herald began to cry, while he has not finished.
     pub herald: Option<f32>,
     /// Seconds since the player entered the spot they are at, while its name is shown.
     pub spot_age: Option<f32>,
+    /// The spot last left, from which the journey now being made is measured.
+    pub came_from: Option<bb_sim::Spot>,
+    /// The herald was still crying when the player walked out of earshot.
+    pub herald_cut: bool,
     /// What has just changed, the weightiest first.
     pub news: Vec<String>,
     /// How strongly the street still shows it.
@@ -409,8 +419,12 @@ impl Default for Selection {
             saves: Vec::new(),
             saving: false,
             letter_later: false,
+            seat: None,
+            vote_age: None,
             herald: None,
             spot_age: None,
+            came_from: None,
+            herald_cut: false,
             news: Vec::new(),
             news_alpha: 0.0,
             rider: None,
@@ -468,6 +482,9 @@ pub struct Ui {
     pub text: TextSystem,
     /// The person close enough to deal with, set by the shell each frame.
     pub reach: Option<PersonId>,
+    /// Where the player is bound while the picture is dark between places, and `None` otherwise. Set by the
+    /// shell; while it is set the street shows the journey and offers nothing.
+    pub travelling: Option<bb_sim::Spot>,
     /// Compass bearing the player faces, radians clockwise from north (0). Set by the shell each frame.
     pub heading: f32,
     /// The player's feet in the opening set's metres (x, z), for the minimap arrow. Set by the shell.
@@ -503,6 +520,8 @@ struct Watch {
     /// Set when a campaign starts or is loaded: what is in it already is not news.
     fresh: bool,
     events: Vec<bool>,
+    /// Votes heard so far, to know when a new one is.
+    votes: usize,
     player: Option<PersonId>,
     treasury: i64,
     influence: i32,
@@ -546,6 +565,7 @@ impl Ui {
             time: 0.0,
             layout: Layout::Desktop,
             ppdp: 1.0,
+            travelling: None,
             seen: Watch {
                 fresh: true,
                 ..Watch::default()
@@ -593,7 +613,7 @@ impl Ui {
 
     fn card_act(&mut self, world: &World, n: usize) -> Vec<UiCommand> {
         let mut commands = Vec::new();
-        if !self.on_street() {
+        if !self.on_street() || self.travelling.is_some() {
             return commands;
         }
         let card = cards::card(world, self.reach, self.near_prop, self.sel.letter_later);
@@ -685,6 +705,7 @@ impl Ui {
                     notice: self.notice.as_ref().map(|(s, _)| s.as_str()),
                     plan: &self.plan,
                     near_prop: self.near_prop,
+                    travelling: self.travelling,
                     device: input.device,
                     time: self.time,
                     stack: &self.stack,
@@ -738,8 +759,34 @@ impl Ui {
             self.sel.spot_age = self.sel.spot_age.map(|t| t + dt).filter(|t| *t < SPOT_SECONDS);
         }
         let w = &mut self.seen;
-        if w.spot.is_some_and(|s| s != world.player_spot) {
+        let votes = world
+            .history
+            .iter()
+            .filter(|e| matches!(e.kind, bb_sim::EventKind::VoteCast { .. }))
+            .count();
+        self.sel.vote_age = self
+            .sel
+            .vote_age
+            .map(|t| t + dt)
+            .filter(|t| *t < screens::sitting::REVEAL_SECONDS);
+        if !w.fresh && votes > w.votes {
+            self.sel.vote_age = Some(0.0);
+        }
+        w.votes = votes;
+        if let Some(left) = w.spot.filter(|s| *s != world.player_spot) {
             self.sel.spot_age = Some(0.0);
+            self.sel.came_from = Some(left);
+        }
+        // The herald is heard in the streets of Crownmarket and no further.
+        use bb_sim::Spot::{CouncilChamber, Guildhall};
+        let earshot = world.player_spot.place() == bb_sim::ids::place::CROWNMARKET
+            && !matches!(world.player_spot, CouncilChamber | Guildhall);
+        if !earshot {
+            self.sel.herald_cut |= self.sel.herald.take().is_some();
+        } else if std::mem::take(&mut self.sel.herald_cut)
+            && world.now.date() == bb_sim::Time::at(1462, 10, 14, 0, 0).date()
+        {
+            self.sel.herald = Some(0.0);
         }
         w.spot = Some(world.player_spot);
         // He cries as the campaign opens, while the letter is held out.
@@ -918,6 +965,8 @@ impl Ui {
                 } else if self.top() == Screen::Pause {
                     self.accepted(&UiCommand::Resume);
                     commands.push(UiCommand::Resume);
+                } else if self.top() == Screen::Sitting && self.sel.seat.is_some() {
+                    self.sel.seat = None;
                 } else if matches!(self.top(), Screen::Sitting | Screen::Ending) {
                     // The table and the last page are left by their own buttons.
                     self.stack.push(Screen::Pause);
@@ -1099,6 +1148,10 @@ impl Ui {
                 self.sel.saving = writing;
                 self.stack.push(Screen::Saves);
                 self.fresh_screen();
+            }
+            Tap::Seat(who) => {
+                self.sel.seat = who;
+                self.sel.leaf = 0;
             }
             Tap::Later => self.sel.letter_later = true,
             Tap::Dismiss => self.sel.news.clear(),

@@ -67,78 +67,70 @@ def platform(mb):
     for px in (-W / 2, 0.0, W / 2):
         for pz in (-D / 2, D / 2):
             top = DECK + (1.12 if px else 0.0)
-            mb.box("timber", (px, top / 2, pz), 0.17, top, 0.17, bevel=0.02)
+            mb.box("oak", (px, top / 2, pz), 0.17, top, 0.17, bevel=0.02)
     for pz in (-D / 2, D / 2):
         for y in (0.14, DECK - 0.22):
-            mb.box("timber", (0, y, pz), W, 0.13, 0.11, bevel=0.015)
+            mb.box("oak", (0, y, pz), W, 0.13, 0.11, bevel=0.015)
         for half in (-1, 1):
             for sg in (-1, 1):
-                mb.box("timber", (half * W / 4, DECK / 2 - 0.04, pz), math.hypot(W / 2, DECK - 0.4), 0.08, 0.06,
+                mb.box("oak", (half * W / 4, DECK / 2 - 0.04, pz), math.hypot(W / 2, DECK - 0.4), 0.08, 0.06,
                        rz=sg * math.atan2(DECK - 0.4, W / 2))
     for px in (-W / 2, W / 2):
         for y in (0.14, DECK - 0.22):
-            mb.box("timber", (px, y, 0), 0.11, 0.13, D, bevel=0.015)
+            mb.box("oak", (px, y, 0), 0.11, 0.13, D, bevel=0.015)
         for sg in (-1, 1):
-            mb.box("timber", (px, DECK / 2 - 0.04, 0), 0.06, 0.08, math.hypot(D, DECK - 0.4),
+            mb.box("oak", (px, DECK / 2 - 0.04, 0), 0.06, 0.08, math.hypot(D, DECK - 0.4),
                    rx=sg * math.atan2(DECK - 0.4, D))
     for i in range(11):
         bz = -D / 2 - 0.02 + (D + 0.04) * (i + 0.5) / 11
         k = 0.8 + 0.3 * mb.rng.random()
-        mb.box("timber", (0, DECK - 0.04, bz), W + 0.34, 0.08, (D + 0.04) / 11 - 0.012, bevel=0.01, tint=(k, k, k))
+        mb.box("oak", (0, DECK - 0.04, bz), W + 0.34, 0.08, (D + 0.04) / 11 - 0.012, bevel=0.01, tint=(k, k, k))
     # rails: top and middle rail with turned uprights on three sides and the front
     for ax, fixed, lo, hi in (("x", -D / 2, -W / 2, W / 2), ("x", D / 2, -W / 2, W / 2), ("z", W / 2, -D / 2, D / 2),
                               ("z", -W / 2, -D / 2, -0.2)):
         mid, ln = (lo + hi) / 2, hi - lo
         for y, t in ((DECK + 1.05, 0.11), (DECK + 0.28, 0.07)):
-            mb.box("timber", (mid, y, fixed) if ax == "x" else (fixed, y, mid), ln if ax == "x" else 0.10, t,
+            mb.box("oak", (mid, y, fixed) if ax == "x" else (fixed, y, mid), ln if ax == "x" else 0.10, t,
                    0.10 if ax == "x" else ln, bevel=0.015)
         n = int(ln / 0.33)
         for i in range(1, n):
             u = lo + ln * i / n
-            mb.box("timber", (u, DECK + 0.66, fixed) if ax == "x" else (fixed, DECK + 0.66, u), 0.06, 0.72, 0.06)
+            mb.box("oak", (u, DECK + 0.66, fixed) if ax == "x" else (fixed, DECK + 0.66, u), 0.06, 0.72, 0.06)
     # stair on the left
     for i in range(7):
         sx = -W / 2 - 0.16 - 0.26 * (6 - i)
         h = DECK * (i + 1) / 8
-        mb.box("timber", (sx, h - 0.03, 0.55), 0.30, 0.06, 0.95, bevel=0.01)
+        mb.box("oak", (sx, h - 0.03, 0.55), 0.30, 0.06, 0.95, bevel=0.01)
     for pz in (0.07, 1.03):
-        post(mb, "timber", (-W / 2 - 1.85, 0.05, pz), (-W / 2 - 0.05, DECK - 0.1, pz), 0.05)
-        post(mb, "timber", (-W / 2 - 1.85, 1.0, pz), (-W / 2 - 0.05, DECK + 1.0, pz), 0.04)
-        post(mb, "timber", (-W / 2 - 1.80, 0.0, pz), (-W / 2 - 1.80, 1.0, pz), 0.05)
+        post(mb, "oak", (-W / 2 - 1.85, 0.05, pz), (-W / 2 - 0.05, DECK - 0.1, pz), 0.05)
+        post(mb, "oak", (-W / 2 - 1.85, 1.0, pz), (-W / 2 - 0.05, DECK + 1.0, pz), 0.04)
+        post(mb, "oak", (-W / 2 - 1.80, 0.0, pz), (-W / 2 - 1.80, 1.0, pz), 0.05)
     mb.pop()
 
 
-_PHI = (1 + 5 ** 0.5) / 2
-_ICO = [norm(v) for v in [(-1, _PHI, 0), (1, _PHI, 0), (-1, -_PHI, 0), (1, -_PHI, 0), (0, -1, _PHI), (0, 1, _PHI),
-                          (0, -1, -_PHI), (0, 1, -_PHI), (_PHI, 0, -1), (_PHI, 0, 1), (-_PHI, 0, -1), (-_PHI, 0, 1)]]
-_ICO_TRIS = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2),
-             (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11),
-             (6, 2, 10), (8, 6, 7), (9, 8, 1)]
-
-
-def _subdivided():
-    verts, mids, tris = list(_ICO), {}, []
-
-    def mid(a, b):
-        k = (min(a, b), max(a, b))
-        if k not in mids:
-            mids[k] = len(verts)
-            verts.append(norm(add(verts[a], verts[b])))
-        return mids[k]
-
-    for a, b, c in _ICO_TRIS:
-        ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
-        tris += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
+def _dome(seg, lats):
+    """A ball without its underside, which a heap hides: an apex and rings of `seg` down to below the middle."""
+    verts = [(0.0, 1.0, 0.0)]
+    for k, lat in enumerate(lats):
+        c, s = math.cos(math.radians(lat)), math.sin(math.radians(lat))
+        verts += [(c * math.cos(2 * math.pi * (i + 0.5 * k) / seg), s, c * math.sin(2 * math.pi * (i + 0.5 * k) / seg))
+                  for i in range(seg)]
+    tris = [(0, 1 + (i + 1) % seg, 1 + i) for i in range(seg)]
+    for k in range(len(lats) - 1):
+        a, b = 1 + k * seg, 1 + (k + 1) * seg
+        for i in range(seg):
+            tris += [(a + i, a + (i + 1) % seg, b + i), (b + i, a + (i + 1) % seg, b + (i + 1) % seg)]
     return verts, tris
 
 
-_ROUND = _subdivided()
+_DOME = _dome(8, (44.0, -18.0))
+_DOME_FAR = _dome(6, (38.0, -25.0))
 
 
 def fruit(mb, c, r, colour):
     """A small round fruit, smoothly lit; rounder in outline where the opening camera is close."""
     at = mb._xf(c)
-    verts, tris = _ROUND if math.hypot(at[0] - 0.8, at[2] - 2.3) < 14.0 else (_ICO, _ICO_TRIS)
+    verts, tris = _DOME if math.hypot(at[0] - 0.8, at[2] - 2.3) < 14.0 else _DOME_FAR
     mb.mesh("paint", [add(c, mul(d, r * 1.05)) for d in verts], tris, normals=verts, tint=colour)
 
 

@@ -74,6 +74,7 @@ fn main() {
                 yaw: s.yaw,
                 seated: s.seated,
                 speaking: speaker == Some(s.who),
+                voting: false,
             })
             .chain(cast::watch(&scene_file))
             .collect()
@@ -86,6 +87,7 @@ fn main() {
                 yaw: walker.yaw,
                 seated: false,
                 speaking: false,
+                voting: false,
             };
             let table = layout.seats[..7].iter().map(|p| p.at).sum::<Vec3>() / 7.0;
             let who = Some(who).filter(|w| w.0 > 0);

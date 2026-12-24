@@ -20,32 +20,32 @@
  "assets": {
   "goldacre_1": {
    "file": "assets/environment/goldacre_1.glb",
-   "triangles": 20904,
-   "bytes": 1710668,
+   "triangles": 47070,
+   "bytes": 2697724,
    "instances": 1
   },
   "goldacre_sack": {
    "file": "assets/environment/goldacre_sack.glb",
-   "triangles": 138,
-   "bytes": 21112,
+   "triangles": 194,
+   "bytes": 23604,
    "instances": 47
   },
   "goldacre_stook": {
    "file": "assets/environment/goldacre_stook.glb",
-   "triangles": 228,
-   "bytes": 76916,
+   "triangles": 552,
+   "bytes": 134608,
    "instances": 115
   },
   "grove": {
    "file": "assets/environment/grove.glb",
-   "triangles": 108,
-   "bytes": 97808,
+   "triangles": 144,
+   "bytes": 96732,
    "instances": 170
   },
   "tree_a": {
    "file": "assets/environment/tree_a.glb",
-   "triangles": 696,
-   "bytes": 141392,
+   "triangles": 884,
+   "bytes": 133648,
    "instances": 8
   }
  },
@@ -5488,10 +5488,11 @@
   }
  ],
  "props": [],
+ "moving": [],
  "budget": {
-  "instanced_triangles": 77538,
+  "instanced_triangles": 151220,
   "limit_triangles": 300000,
-  "total_bytes": 2047896,
+  "total_bytes": 3086316,
   "limit_total_bytes": 8388608
  }
 }

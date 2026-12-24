@@ -7,7 +7,10 @@ use crate::{
 };
 use bb_sim::{
     PersonId, World,
-    ids::person::{AGNES, BERAN, EDRIC, ELINOR, HERALD, HUGH_VALE, MAUD, OREN, ROLF, SIR_HUGH, YSABEL},
+    ids::person::{
+        AGNES, BERAN, CLERK, EDRIC, ELINOR, FERRYMAN, HERALD, HUGH_VALE, MASON, MAUD, MILLER, OREN, PIERS,
+        ROLF, SIR_HUGH, YSABEL,
+    },
     world::{Pronoun, Trade},
 };
 use glam::{Mat4, Quat, Vec3};
@@ -24,6 +27,8 @@ pub struct Mark {
     pub yaw: f32,
     pub seated: bool,
     pub speaking: bool,
+    /// Speaking to give a vote, with a raised hand.
+    pub voting: bool,
 }
 
 const LETTER: &str = "characters/letter.glb";
@@ -46,7 +51,7 @@ pub const FILES: [&str; 15] = [
     "characters/townswoman_young_lod1.glb",
 ];
 /// The people of the story who come later than the opening. Each is fetched when first wanted.
-const LATER: [(PersonId, &str); 9] = [
+const LATER: [(PersonId, &str); 14] = [
     (MAUD, "characters/maud.glb"),
     (ELINOR, "characters/elinor.glb"),
     (BERAN, "characters/beran.glb"),
@@ -56,6 +61,11 @@ const LATER: [(PersonId, &str); 9] = [
     (SIR_HUGH, "characters/sir_hugh.glb"),
     (HUGH_VALE, "characters/hugh.glb"),
     (HUGH_VALE, "characters/hugh_child.glb"),
+    (FERRYMAN, "characters/ferryman.glb"),
+    (MASON, "characters/mason.glb"),
+    (CLERK, "characters/clerk.glb"),
+    (MILLER, "characters/miller.glb"),
+    (PIERS, "characters/piers.glb"),
 ];
 const EDRIC_OLD: &str = "characters/edric_old.glb";
 /// The age from which Edric shows his years, and that at which Hugh is grown.
@@ -106,6 +116,11 @@ pub fn costume(world: &World, who: PersonId) -> [&'static str; 2] {
         AGNES => "agnes",
         OREN => "oren",
         SIR_HUGH => "sir_hugh",
+        FERRYMAN => "ferryman",
+        MASON => "mason",
+        CLERK => "clerk",
+        MILLER => "miller",
+        PIERS => "piers",
         YSABEL => "ysabel",
         HERALD => "herald",
         _ => town,
@@ -136,6 +151,8 @@ pub struct Cast {
     was_offered: bool,
     /// How the letter lay in his fingers when hers let go.
     caught: Option<Mat4>,
+    /// Who gave a vote last, and when.
+    voted: Option<(PersonId, f32)>,
     /// Where his fingers meet the letter.
     met: Vec3,
     /// Where the letter was drawn last.
@@ -190,6 +207,12 @@ impl Cast {
         self.was_offered = offered;
         let since = self.taken.map_or(f32::MAX, |t| seconds - t);
 
+        let voting = marks.iter().find(|m| m.voting).map(|m| m.who);
+        if self.voted.map(|(who, _)| who) != voting {
+            self.voted = voting.map(|who| (who, seconds));
+        }
+        let raised = self.voted.map_or(0.0, |(_, at)| seconds - at);
+
         let mut sheet = nowhere();
         let (mut caught, last) = (self.caught, self.last);
         let mut offered_at = None;
@@ -225,8 +248,13 @@ impl Cast {
             if let Some(c) = model.clip(busy).or_else(|| model.clip("idle")) {
                 pose.blend(c, own, true, 1.0);
             }
+            if let (Some(c), true) = (model.clip("sit_raise_hand"), m.seated && m.voting) {
+                let on = ramp(0.0, 0.3, raised) * (1.0 - ramp(c.duration - 0.3, c.duration, raised));
+                pose.blend(c, raised, false, on);
+            }
             let mut worry = 0.0;
-            if m.who == YSABEL {
+            // Only on her feet: at the council's table she holds nothing out.
+            if m.who == YSABEL && !m.seated {
                 let giving = if offered {
                     1.0
                 } else {
@@ -369,6 +397,7 @@ pub fn watch(scene: &str) -> Vec<Mark> {
         yaw: p.3,
         seated: false,
         speaking: false,
+        voting: false,
     };
     posts.iter().enumerate().map(mark).collect()
 }

@@ -332,7 +332,7 @@ impl Painter<'_> {
 }
 
 /// Who has a likeness, by the name of their model, in the order of the sheet. `examples/likeness.rs` makes it.
-pub const FACES: [&str; 20] = [
+pub const FACES: [&str; 23] = [
     "edric",
     "edric_old",
     "ysabel",
@@ -353,6 +353,9 @@ pub const FACES: [&str; 20] = [
     "townswoman_young",
     "ferryman",
     "mason",
+    "clerk",
+    "miller",
+    "piers",
 ];
 /// The side of one face on the sheet, and faces to a row.
 pub const CELL: u32 = 128;

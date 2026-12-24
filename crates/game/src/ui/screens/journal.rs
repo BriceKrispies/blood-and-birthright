@@ -207,7 +207,7 @@ pub fn draw(cx: &mut Cx<'_>, _full: Rect) {
     if phone {
         cx.button("journal-close", close, "Close", Btn::tap(Tap::Pop));
     } else {
-        let r = Rect::new(safe.max.x - 214.0, safe.max.y - 42.0, 200.0, 38.0);
+        let r = Rect::new(safe.max.x - 214.0, safe.max.y - 60.0, 200.0, 48.0);
         cx.button("journal-close", r, "Close journal", Btn::tap(Tap::Pop).key("J"));
     }
     let title_w = cx.t(if phone { 130.0 } else { 230.0 });

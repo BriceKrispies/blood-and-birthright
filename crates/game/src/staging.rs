@@ -1,16 +1,27 @@
 //! Where the camera stands while the council sits: across the table from whoever has the floor. The words are on the
 //! right of the picture, so the speaker is kept on the left.
 use crate::{cast::Mark, render::Camera};
-use bb_sim::{PersonId, World, world::council};
+use bb_sim::{EventKind, PersonId, World, ids::person::HERALD, world::council};
 use glam::Vec3;
 
 const FOV: f32 = 38.0;
 /// How far from the middle of the picture the speaker sits, as a share of half its width.
 const ASIDE: f32 = 0.46;
 
-/// Who has the floor in the council chamber.
-pub fn speaker(world: &World) -> Option<PersonId> {
-    council::view(world).map(|v| v.speaker)
+/// Who has the floor in the council chamber, and whether they are giving their vote. Nobody does while the table waits
+/// for the house, or once the council has risen: the whole table is seen then.
+pub fn floor(world: &World) -> Option<(PersonId, bool)> {
+    let v = council::view(world)?;
+    if v.stage == council::Stage::Voting {
+        let cast = world.history.iter().rev().find_map(|e| match e.kind {
+            EventKind::VoteCast { by, .. } => Some(Some(by)),
+            EventKind::SessionOpened { .. } => Some(None),
+            _ => None,
+        });
+        return Some(cast.flatten().map_or((v.speaker, false), |by| (by, true)));
+    }
+    let asked = v.speaker == HERALD && v.stage != council::Stage::Arrivals;
+    (!asked).then_some((v.speaker, false))
 }
 
 /// A look at one person from in front of them, or at the whole table when nobody speaks.
@@ -29,7 +40,7 @@ pub fn shot(marks: &[Mark], player: Mark, speaker: Option<PersonId>, table: Vec3
             let face = m.at + Vec3::Y * tall;
             (face + front * 2.1 + side * 0.75 + Vec3::Y * 0.14, face)
         }
-        None => (table + Vec3::new(1.6, 2.6, 6.4), table + Vec3::Y * 0.9),
+        None => (table + Vec3::new(0.9, 2.3, 7.2), table + Vec3::Y * 0.9),
     };
     let ahead = face - eye;
     let right = ahead.cross(Vec3::Y).normalize_or(Vec3::X);
@@ -55,6 +66,7 @@ mod tests {
             yaw,
             seated: true,
             speaking: true,
+            voting: false,
         };
         for (yaw, aspect) in [(0.0, 16.0 / 9.0), (2.2, 844.0 / 390.0), (-1.1, 4.0 / 3.0)] {
             let m = sat(yaw);

@@ -68,14 +68,20 @@ def main():
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(ROOT, "assets", "environment", scene + ".json")) as f:
         doc = json.load(f)
+    season = os.environ.get("SEASON", "autumn")
+    shown = [i for i in doc["instances"] if i.get("when") in (None, season)]
     models = []
-    for i in doc["instances"]:
+    for i in shown:
         x, y, z = i["position"]
         path = os.path.join(ROOT, doc["assets"][i["asset"]]["file"])
         models.append(f"{path}@{x},{y},{z},{i.get('rotation_y_deg', 0)}")
-    for p in doc.get("props", []):
+    for p in [p for p in doc.get("props", []) if p.get("when") in (None, season)]:
         x, y, z = p["position"]
         models.append(f"{os.path.join(ROOT, p['file'])}@{x},{y},{z},{p.get('rotation_y_deg', 0)}")
+    for m in [m for m in doc.get("moving", []) if m.get("when") in (None, season)]:
+        x, y, z = m["position"]
+        yaw = m.get("closed_rotation_y_deg", m["rotation_y_deg"]) if os.environ.get("CLOSED") else m["rotation_y_deg"]
+        models.append(f"{os.path.join(ROOT, m['file'])}@{x},{y},{z},{yaw}")
     env = dict(os.environ, LP_NUM_THREADS="2", RAYON_NUM_THREADS="2")
     for name in names:
         v = VIEWS[scene][name]

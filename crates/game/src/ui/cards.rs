@@ -34,33 +34,30 @@ fn act(key: &'static str, label: &'static str, icon: Option<Icon>, tap: Tap) -> 
     }
 }
 
-/// Looking at an object close by: taking it up if its keeper will part with it, or reading it once held.
-/// Nothing is offered that the simulation would refuse.
+/// Taking up an object close by, which shows it at once. Nothing is offered that the simulation would refuse,
+/// and nothing once the object is gone from its place.
 fn look(w: &World, object: ItemId) -> Option<(CardAct, String)> {
     let me = w.player;
     let run = |action: Action| Tap::Cmd(UiCommand::Act { actor: me, action });
-    let inspect = Action::Inspect { item: object };
     let obtain = Action::Obtain { item: object };
-    if w.check(me, &inspect).is_ok() && !w.toll.inspected.contains(&object) {
-        // Its place among the things carried, so that the page opens on it.
-        let held = std::iter::once(item::YSABEL_LETTER)
-            .chain(item::EVIDENCE)
-            .filter(|i| w.holder.get(i) == Some(&me))
-            .position(|i| i == object)?;
-        let tap = Tap::Seq(vec![run(inspect), Tap::Push(Screen::Satchel), Tap::Pick(held)]);
-        Some((
-            act("interact", "Look at it", Some(Icon::Journal), tap),
-            "You have it.".into(),
-        ))
-    } else if w.check(me, &obtain).is_ok() {
-        let keeper = w.people[w.holder.get(&object)?].name.clone();
-        Some((
-            act("interact", "Take it up", Some(Icon::Journal), run(obtain)),
-            format!("{keeper} will let you."),
-        ))
-    } else {
-        None
-    }
+    w.check(me, &obtain).ok()?;
+    // Its place among the things carried once taken, so that the page opens on it.
+    let held = std::iter::once(item::YSABEL_LETTER)
+        .chain(item::EVIDENCE)
+        .filter(|i| *i == object || w.holder.get(i) == Some(&me))
+        .position(|i| i == object)?;
+    let keeper = w.people[w.holder.get(&object)?].name.clone();
+    let sub = match w.obtain_fee(me, object) {
+        Some(fee) if fee.0 > 0 => format!("{keeper} will let you, for {} gold.", fee.whole_gold()),
+        _ => format!("{keeper} will let you."),
+    };
+    let tap = Tap::Seq(vec![
+        run(obtain),
+        run(Action::Inspect { item: object }),
+        Tap::Push(Screen::Satchel),
+        Tap::Pick(held),
+    ]);
+    Some((act("interact", "Take it up", Some(Icon::Journal), tap), sub))
 }
 
 pub fn card(w: &World, reach: Option<PersonId>, near: Option<ItemId>, letter_later: bool) -> Option<Card> {
@@ -111,7 +108,9 @@ pub fn card(w: &World, reach: Option<PersonId>, near: Option<ItemId>, letter_lat
             ..person(from, role(from), acts)
         });
     }
-    if satchel::unread(w) && !letter_later {
+    // The unread letter is spoken of beside her. Elsewhere it is a mark on the Journal, and whoever stands in
+    // front of the player has the card.
+    if satchel::unread(w) && !letter_later && reach == Some(YSABEL) {
         let open = Action::ReadItem {
             item: item::YSABEL_LETTER,
         };
