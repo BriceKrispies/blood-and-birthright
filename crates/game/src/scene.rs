@@ -309,6 +309,7 @@ impl Scene {
             place: Place {
                 blocks: blocks.collect(),
                 grounds: grounds.collect(),
+                ..Place::default()
             },
             models: models.into_iter().map(|(f, i)| (f.to_string(), i)).collect(),
             layout: Layout {
