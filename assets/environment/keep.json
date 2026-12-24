@@ -26,19 +26,19 @@
   },
   "keep_1": {
    "file": "assets/environment/keep_1.glb",
-   "triangles": 54295,
-   "bytes": 3811120,
+   "triangles": 72179,
+   "bytes": 3219072,
    "instances": 1
   },
   "keep_2": {
    "file": "assets/environment/keep_2.glb",
-   "triangles": 1884,
-   "bytes": 383400,
+   "triangles": 22780,
+   "bytes": 1537340,
    "instances": 1
   },
   "tree_a": {
    "file": "assets/environment/tree_a.glb",
-   "triangles": 696,
+   "triangles": 744,
    "bytes": 141392,
    "instances": 1
   }
@@ -2444,9 +2444,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 66851,
+  "instanced_triangles": 105679,
   "limit_triangles": 300000,
-  "total_bytes": 4449152,
+  "total_bytes": 5007800,
   "limit_total_bytes": 8388608
  }
 }

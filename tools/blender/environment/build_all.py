@@ -91,7 +91,7 @@ def trees():
         put("tree_a", x, T.DECK - 0.2, z)
     # woods on the hill and in the gaps of the far town
     placed = 0
-    while placed < 320:
+    while placed < 260:
         x = rng.uniform(-30.0, 115.0)
         z = rng.uniform(-190.0, -100.0)
         d = H.radial(x, z)
@@ -99,7 +99,7 @@ def trees():
             continue
         put("grove", x, H.height(x, z) - 0.5, z)
         placed += 1
-    for _ in range(90):
+    for _ in range(72):
         x = rng.uniform(-190.0, 210.0)
         z = rng.uniform(-240.0, -185.0)
         put("grove", x, H.height(x, z) - 0.6, z)
@@ -223,7 +223,7 @@ def main():
     builders += town.static
     town.arcade = builders
     far = {"town_far", "hill_terrain", "hill_castle"}
-    env_ao.bake([b for b in builders if b.name not in far], near=lambda p: abs(p[0]) < 30.0 and -48.0 < p[2] < 30.0, budget=24000)
+    env_ao.bake([b for b in builders if b.name not in far], near=lambda p: abs(p[0]) < 30.0 and -48.0 < p[2] < 30.0, budget=20000)
     triangles = share_out(builders)
     static = sorted(triangles)
     triangles.update(N.build_all())

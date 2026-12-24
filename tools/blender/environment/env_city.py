@@ -187,8 +187,8 @@ def small_house(mb, x, y, z, w, d, h, yaw, rng):
         pts = [(-w / 2, h, zz), (w / 2, h, zz), (0, ridge, zz)]
         mb.face(key, pts if face > 0 else pts[::-1], tint=wall)
     for level in range(int(h // 2)):
-        for i in range(int(w // 1.3)):
-            px = -w / 2 + w * (i + 0.5) / int(w // 1.3)
+        for i in range(int(w // 1.8)):
+            px = -w / 2 + w * (i + 0.5) / int(w // 1.8)
             py = 1.1 + level * 2.0
             mb.face("window", [(px - 0.25, py - 0.4, d / 2 + 0.03), (px + 0.25, py - 0.4, d / 2 + 0.03),
                                (px + 0.25, py + 0.4, d / 2 + 0.03), (px - 0.25, py + 0.4, d / 2 + 0.03)])

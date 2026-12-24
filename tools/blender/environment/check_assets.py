@@ -15,6 +15,7 @@ import bpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import snow  # noqa: E402
 import walking  # noqa: E402
 from env_common import ASSET_DIR  # noqa: E402
 
@@ -257,6 +258,11 @@ def main():
             failures.append(f"{name}: {total} bytes is over the limit")
         if drawn > limit_tris:
             failures.append(f"{name}: {drawn} triangles is over the limit")
+        snow.check(name, [(os.path.join(ASSET_DIR, i["asset"] + ".glb"), i["position"], i.get("yaw_deg", 0.0))
+                          for i in doc["instances"] if i.get("when") in (None, "winter")]
+                   + [(os.path.join(ASSET_DIR, os.path.basename(p["file"])), p["position"], p.get("yaw_deg", 0.0))
+                      for p in doc.get("props", []) if p.get("when") in (None, "winter")],
+                   [a for a in doc["walkable_areas"] if a.get("when") in (None, "winter")], {}, failures)
         check_places(name, doc, failures)
         if "spots" in doc:
             check_apart(name, doc, failures)

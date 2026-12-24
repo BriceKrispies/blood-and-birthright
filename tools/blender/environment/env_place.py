@@ -100,7 +100,7 @@ def write(place):
     import env_ao
     import env_props
     placed = [(place.assets[n], pos, deg) for n, pos, deg in place.instances if n in place.assets]
-    env_ao.bake(place.static, placed=placed, near=lambda p: abs(p[0]) < 36.0 and -52.0 < p[2] < 40.0,
+    env_ao.bake(place.static, placed=placed, near=lambda p: abs(p[0]) < 36.0 and -58.0 < p[2] < 40.0,
                 budget=place.budget)
     for n, asset in place.assets.items():
         env_ao.roof_over(asset, [(pos, deg) for m, pos, deg in place.instances if m == n], place.static)

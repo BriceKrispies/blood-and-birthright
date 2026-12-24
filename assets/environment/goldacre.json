@@ -20,14 +20,14 @@
  "assets": {
   "goldacre_1": {
    "file": "assets/environment/goldacre_1.glb",
-   "triangles": 20904,
-   "bytes": 1710668,
+   "triangles": 46436,
+   "bytes": 2435100,
    "instances": 1
   },
   "goldacre_sack": {
    "file": "assets/environment/goldacre_sack.glb",
-   "triangles": 138,
-   "bytes": 21112,
+   "triangles": 194,
+   "bytes": 23604,
    "instances": 47
   },
   "goldacre_stook": {
@@ -44,7 +44,7 @@
   },
   "tree_a": {
    "file": "assets/environment/tree_a.glb",
-   "triangles": 696,
+   "triangles": 744,
    "bytes": 141392,
    "instances": 8
   }
@@ -5489,9 +5489,9 @@
  ],
  "props": [],
  "budget": {
-  "instanced_triangles": 77538,
+  "instanced_triangles": 106086,
   "limit_triangles": 300000,
-  "total_bytes": 2047896,
+  "total_bytes": 2774520,
   "limit_total_bytes": 8388608
  }
 }

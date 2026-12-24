@@ -26,20 +26,35 @@
   },
   "heron_bridge_1": {
    "file": "assets/environment/heron_bridge_1.glb",
-   "triangles": 45863,
-   "bytes": 3537912,
+   "triangles": 73597,
+   "bytes": 3403008,
+   "instances": 1
+  },
+  "heron_bridge_2": {
+   "file": "assets/environment/heron_bridge_2.glb",
+   "triangles": 13250,
+   "bytes": 1159876,
    "instances": 1
   },
   "tree_a": {
    "file": "assets/environment/tree_a.glb",
-   "triangles": 696,
-   "bytes": 141392,
+   "triangles": 744,
+   "bytes": 141092,
    "instances": 23
   }
  },
  "instances": [
   {
    "asset": "heron_bridge_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0
+  },
+  {
+   "asset": "heron_bridge_2",
    "position": [
     0.0,
     0.0,
@@ -4019,9 +4034,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 84574,
+  "instanced_triangles": 126662,
   "limit_triangles": 300000,
-  "total_bytes": 3798752,
+  "total_bytes": 4819452,
   "limit_total_bytes": 8388608
  }
 }

@@ -23,36 +23,36 @@
    "file": "assets/environment/grove.glb",
    "triangles": 108,
    "bytes": 97808,
-   "instances": 512
+   "instances": 440
   },
   "set_1": {
    "file": "assets/environment/set_1.glb",
-   "triangles": 70056,
-   "bytes": 3578648,
+   "triangles": 65928,
+   "bytes": 3520244,
    "instances": 1
   },
   "set_2": {
    "file": "assets/environment/set_2.glb",
-   "triangles": 47100,
-   "bytes": 3948768,
+   "triangles": 45261,
+   "bytes": 3614152,
    "instances": 1
   },
   "set_3": {
    "file": "assets/environment/set_3.glb",
-   "triangles": 87304,
-   "bytes": 3432024,
+   "triangles": 78442,
+   "bytes": 3295428,
    "instances": 1
   },
   "set_4": {
    "file": "assets/environment/set_4.glb",
-   "triangles": 31167,
-   "bytes": 2192812,
+   "triangles": 26144,
+   "bytes": 2094692,
    "instances": 1
   },
   "tree_a": {
    "file": "assets/environment/tree_a.glb",
-   "triangles": 696,
-   "bytes": 141392,
+   "triangles": 744,
+   "bytes": 141092,
    "instances": 14
   }
  },
@@ -2562,2270 +2562,1622 @@
   {
    "asset": "grove",
    "position": [
-    93.792,
-    10.734,
-    -159.131
+    151.494,
+    19.312,
+    -221.136
    ],
    "rotation_y_deg": 32.3
   },
   {
    "asset": "grove",
    "position": [
-    -27.407,
-    8.228,
-    -135.498
+    -182.846,
+    20.804,
+    -206.693
    ],
    "rotation_y_deg": 25.29
   },
   {
    "asset": "grove",
    "position": [
-    28.811,
-    13.774,
-    -186.089
+    -27.762,
+    19.118,
+    -237.61
    ],
    "rotation_y_deg": 247.82
   },
   {
    "asset": "grove",
    "position": [
-    95.177,
-    9.786,
-    -187.767
+    155.316,
+    22.288,
+    -238.636
    ],
    "rotation_y_deg": 220.84
   },
   {
    "asset": "grove",
    "position": [
-    110.296,
-    6.655,
-    -161.982
+    69.153,
+    20.854,
+    -209.374
    ],
-   "rotation_y_deg": 322.21
+   "rotation_y_deg": 348.32
   },
   {
    "asset": "grove",
    "position": [
-    48.223,
-    20.015,
-    -169.863
+    -65.474,
+    9.804,
+    -190.773
    ],
-   "rotation_y_deg": 99.83
+   "rotation_y_deg": 194.21
   },
   {
    "asset": "grove",
    "position": [
-    -15.245,
-    8.859,
-    -121.274
+    -100.501,
+    20.8,
+    -224.748
    ],
-   "rotation_y_deg": 80.03
+   "rotation_y_deg": 36.63
   },
   {
    "asset": "grove",
    "position": [
-    7.157,
-    18.297,
-    -131.339
+    115.448,
+    22.054,
+    -227.773
    ],
-   "rotation_y_deg": 244.62
+   "rotation_y_deg": 211.69
   },
   {
    "asset": "grove",
    "position": [
-    32.063,
-    14.212,
-    -176.963
+    119.537,
+    20.642,
+    -225.906
+   ],
+   "rotation_y_deg": 234.64
+  },
+  {
+   "asset": "grove",
+   "position": [
+    81.805,
+    26.721,
+    -216.419
+   ],
+   "rotation_y_deg": 281.91
+  },
+  {
+   "asset": "grove",
+   "position": [
+    -18.79,
+    18.825,
+    -232.033
    ],
    "rotation_y_deg": 32.88
   },
   {
    "asset": "grove",
    "position": [
-    -8.821,
-    11.328,
-    -124.682
+    -131.576,
+    15.363,
+    -200.084
    ],
    "rotation_y_deg": 181.8
   },
   {
    "asset": "grove",
    "position": [
-    -28.284,
-    8.289,
-    -136.671
+    -133.493,
+    9.569,
+    -187.981
    ],
-   "rotation_y_deg": 172.2
+   "rotation_y_deg": 4.26
   },
   {
    "asset": "grove",
    "position": [
-    98.857,
-    6.851,
-    -136.036
+    47.016,
+    22.519,
+    -213.692
    ],
-   "rotation_y_deg": 303.7
+   "rotation_y_deg": 319.92
   },
   {
    "asset": "grove",
    "position": [
-    83.208,
-    15.306,
-    -156.485
+    49.84,
+    11.447,
+    -193.602
    ],
-   "rotation_y_deg": 263.04
+   "rotation_y_deg": 80.34
   },
   {
    "asset": "grove",
    "position": [
-    9.631,
-    22.267,
-    -128.608
+    22.421,
+    14.892,
+    -197.059
    ],
-   "rotation_y_deg": 14.29
+   "rotation_y_deg": 134.06
   },
   {
    "asset": "grove",
    "position": [
-    1.006,
-    8.355,
-    -184.146
+    102.265,
+    23.77,
+    -217.156
    ],
-   "rotation_y_deg": 61.53
+   "rotation_y_deg": 123.57
   },
   {
    "asset": "grove",
    "position": [
-    70.55,
-    12.619,
-    -178.586
+    -80.674,
+    12.039,
+    -202.483
+   ],
+   "rotation_y_deg": 355.23
+  },
+  {
+   "asset": "grove",
+   "position": [
+    -174.12,
+    32.004,
+    -228.239
+   ],
+   "rotation_y_deg": 23.41
+  },
+  {
+   "asset": "grove",
+   "position": [
+    -121.634,
+    21.756,
+    -212.211
+   ],
+   "rotation_y_deg": 202.07
+  },
+  {
+   "asset": "grove",
+   "position": [
+    87.379,
+    33.013,
+    -233.025
    ],
    "rotation_y_deg": 305.63
   },
   {
    "asset": "grove",
    "position": [
-    44.736,
-    17.112,
-    -114.583
+    -111.34,
+    12.049,
+    -197.044
    ],
-   "rotation_y_deg": 21.77
+   "rotation_y_deg": 142.31
   },
   {
    "asset": "grove",
    "position": [
-    15.137,
-    19.957,
-    -125.841
+    16.169,
+    12.866,
+    -193.912
+   ],
+   "rotation_y_deg": 328.75
+  },
+  {
+   "asset": "grove",
+   "position": [
+    25.946,
+    32.499,
+    -236.674
+   ],
+   "rotation_y_deg": 112.06
+  },
+  {
+   "asset": "grove",
+   "position": [
+    95.15,
+    12.975,
+    -195.0
    ],
    "rotation_y_deg": 320.1
   },
   {
    "asset": "grove",
    "position": [
-    50.493,
-    13.737,
-    -180.72
+    32.051,
+    31.904,
+    -234.329
    ],
    "rotation_y_deg": 100.58
   },
   {
    "asset": "grove",
    "position": [
-    31.641,
-    13.444,
-    -177.9
+    -19.955,
+    18.753,
+    -232.606
    ],
    "rotation_y_deg": 125.48
   },
   {
    "asset": "grove",
    "position": [
-    74.824,
-    18.512,
-    -140.464
+    -65.991,
+    12.527,
+    -200.098
    ],
-   "rotation_y_deg": 29.92
+   "rotation_y_deg": 166.67
   },
   {
    "asset": "grove",
    "position": [
-    103.957,
-    7.879,
-    -180.262
+    40.096,
+    28.253,
+    -223.719
    ],
-   "rotation_y_deg": 89.23
+   "rotation_y_deg": 260.25
   },
   {
    "asset": "grove",
    "position": [
-    -17.521,
-    7.482,
-    -118.197
+    30.16,
+    32.154,
+    -235.428
    ],
-   "rotation_y_deg": 309.27
+   "rotation_y_deg": 332.58
   },
   {
    "asset": "grove",
    "position": [
-    85.938,
-    10.422,
-    -112.776
+    -146.722,
+    28.281,
+    -226.367
    ],
-   "rotation_y_deg": 340.22
+   "rotation_y_deg": 30.98
   },
   {
    "asset": "grove",
    "position": [
-    106.269,
-    7.141,
-    -170.021
+    129.125,
+    9.934,
+    -192.751
    ],
-   "rotation_y_deg": 294.29
+   "rotation_y_deg": 165.06
   },
   {
    "asset": "grove",
    "position": [
-    85.192,
-    13.715,
-    -124.081
+    115.334,
+    11.86,
+    -196.024
    ],
-   "rotation_y_deg": 111.72
+   "rotation_y_deg": 308.89
   },
   {
    "asset": "grove",
    "position": [
-    27.448,
-    17.669,
-    -173.797
+    188.025,
+    12.262,
+    -204.257
+   ],
+   "rotation_y_deg": 216.16
+  },
+  {
+   "asset": "grove",
+   "position": [
+    -176.342,
+    32.336,
+    -227.938
+   ],
+   "rotation_y_deg": 357.34
+  },
+  {
+   "asset": "grove",
+   "position": [
+    21.624,
+    13.592,
+    -188.312
+   ],
+   "rotation_y_deg": 79.92
+  },
+  {
+   "asset": "grove",
+   "position": [
+    136.99,
+    10.661,
+    -196.306
+   ],
+   "rotation_y_deg": 263.68
+  },
+  {
+   "asset": "grove",
+   "position": [
+    -65.87,
+    8.534,
+    -185.28
+   ],
+   "rotation_y_deg": 120.2
+  },
+  {
+   "asset": "grove",
+   "position": [
+    208.101,
+    9.354,
+    -188.303
+   ],
+   "rotation_y_deg": 31.97
+  },
+  {
+   "asset": "grove",
+   "position": [
+    -160.14,
+    25.441,
+    -217.566
+   ],
+   "rotation_y_deg": 94.92
+  },
+  {
+   "asset": "grove",
+   "position": [
+    -31.523,
+    18.889,
+    -230.098
    ],
    "rotation_y_deg": 270.49
   },
   {
    "asset": "grove",
    "position": [
-    -16.187,
-    11.524,
-    -136.126
+    -151.896,
+    19.527,
+    -207.077
    ],
    "rotation_y_deg": 117.78
   },
   {
    "asset": "grove",
    "position": [
-    -27.592,
-    6.706,
-    -122.473
+    -55.646,
+    15.246,
+    -206.701
    ],
-   "rotation_y_deg": 167.81
+   "rotation_y_deg": 5.98
   },
   {
    "asset": "grove",
    "position": [
-    77.311,
-    13.956,
-    -116.061
+    110.122,
+    20.144,
+    -214.363
+   ],
+   "rotation_y_deg": 266.43
+  },
+  {
+   "asset": "grove",
+   "position": [
+    138.618,
+    8.878,
+    -189.507
    ],
    "rotation_y_deg": 3.86
   },
   {
    "asset": "grove",
    "position": [
-    8.04,
-    16.131,
-    -158.978
+    -85.061,
+    16.382,
+    -221.042
    ],
    "rotation_y_deg": 195.93
   },
   {
    "asset": "grove",
    "position": [
-    -17.748,
-    12.454,
-    -156.308
+    -71.324,
+    16.495,
+    -216.067
    ],
-   "rotation_y_deg": 85.12
+   "rotation_y_deg": 181.0
   },
   {
    "asset": "grove",
    "position": [
-    4.96,
-    7.608,
-    -105.796
+    117.087,
+    21.984,
+    -235.353
+   ],
+   "rotation_y_deg": 134.77
+  },
+  {
+   "asset": "grove",
+   "position": [
+    -95.427,
+    16.849,
+    -216.592
+   ],
+   "rotation_y_deg": 128.49
+  },
+  {
+   "asset": "grove",
+   "position": [
+    -93.559,
+    8.588,
+    -188.542
    ],
    "rotation_y_deg": 0.54
   },
   {
    "asset": "grove",
    "position": [
-    -24.85,
-    7.043,
-    -124.265
+    -175.794,
+    16.145,
+    -199.829
    ],
    "rotation_y_deg": 77.0
   },
   {
    "asset": "grove",
    "position": [
-    103.221,
-    6.208,
-    -132.723
+    177.507,
+    12.234,
+    -204.997
    ],
    "rotation_y_deg": 298.96
   },
   {
    "asset": "grove",
    "position": [
-    -0.634,
-    9.143,
-    -187.84
+    192.169,
+    11.248,
+    -198.739
    ],
-   "rotation_y_deg": 0.28
+   "rotation_y_deg": 347.44
   },
   {
    "asset": "grove",
    "position": [
-    86.032,
-    13.459,
-    -126.333
+    -119.541,
+    28.972,
+    -228.861
    ],
-   "rotation_y_deg": 107.83
+   "rotation_y_deg": 8.64
   },
   {
    "asset": "grove",
    "position": [
-    -9.03,
-    7.723,
-    -181.061
+    -189.686,
+    13.408,
+    -195.988
    ],
-   "rotation_y_deg": 184.54
+   "rotation_y_deg": 254.67
   },
   {
    "asset": "grove",
    "position": [
-    6.321,
-    11.619,
-    -175.884
+    -70.188,
+    19.002,
+    -232.046
    ],
-   "rotation_y_deg": 330.76
+   "rotation_y_deg": 35.76
   },
   {
    "asset": "grove",
    "position": [
-    83.133,
-    14.575,
-    -159.982
+    15.043,
+    10.574,
+    -185.597
    ],
-   "rotation_y_deg": 344.13
+   "rotation_y_deg": 0.44
   },
   {
    "asset": "grove",
    "position": [
-    23.237,
-    14.587,
-    -181.406
+    34.772,
+    16.984,
+    -201.556
+   ],
+   "rotation_y_deg": 90.18
+  },
+  {
+   "asset": "grove",
+   "position": [
+    -127.262,
+    9.928,
+    -189.467
+   ],
+   "rotation_y_deg": 280.88
+  },
+  {
+   "asset": "grove",
+   "position": [
+    -56.587,
+    8.998,
+    -187.425
+   ],
+   "rotation_y_deg": 162.68
+  },
+  {
+   "asset": "grove",
+   "position": [
+    146.528,
+    12.191,
+    -201.36
+   ],
+   "rotation_y_deg": 166.37
+  },
+  {
+   "asset": "grove",
+   "position": [
+    -43.138,
+    21.245,
+    -234.748
    ],
    "rotation_y_deg": 133.84
   },
   {
    "asset": "grove",
    "position": [
-    75.577,
-    18.135,
-    -160.677
+    101.247,
+    26.092,
+    -222.081
    ],
    "rotation_y_deg": 111.68
   },
   {
    "asset": "grove",
    "position": [
-    17.606,
-    12.271,
-    -182.748
+    -58.674,
+    21.206,
+    -235.568
    ],
    "rotation_y_deg": 313.02
   },
   {
    "asset": "grove",
    "position": [
-    92.301,
-    9.253,
-    -135.639
+    68.896,
+    18.604,
+    -205.897
    ],
-   "rotation_y_deg": 148.48
+   "rotation_y_deg": 303.64
   },
   {
    "asset": "grove",
    "position": [
-    93.925,
-    9.132,
-    -169.539
+    51.603,
+    24.09,
+    -217.315
    ],
-   "rotation_y_deg": 268.9
+   "rotation_y_deg": 307.67
   },
   {
    "asset": "grove",
    "position": [
-    4.427,
-    15.307,
-    -156.985
+    -99.063,
+    11.466,
+    -198.918
    ],
-   "rotation_y_deg": 262.96
+   "rotation_y_deg": 351.75
   },
   {
    "asset": "grove",
    "position": [
-    100.973,
-    8.67,
-    -152.385
+    -139.993,
+    28.987,
+    -226.942
+   ],
+   "rotation_y_deg": 132.06
+  },
+  {
+   "asset": "grove",
+   "position": [
+    102.177,
+    21.054,
+    -211.378
+   ],
+   "rotation_y_deg": 144.16
+  },
+  {
+   "asset": "grove",
+   "position": [
+    171.305,
+    15.949,
+    -217.013
    ],
    "rotation_y_deg": 80.46
   },
   {
    "asset": "grove",
    "position": [
-    107.629,
-    6.088,
-    -140.944
+    -177.302,
+    9.237,
+    -186.577
+   ],
+   "rotation_y_deg": 358.07
+  },
+  {
+   "asset": "grove",
+   "position": [
+    198.87,
+    14.476,
+    -207.459
+   ],
+   "rotation_y_deg": 194.58
+  },
+  {
+   "asset": "grove",
+   "position": [
+    99.834,
+    3.21,
+    -86.927
    ],
    "rotation_y_deg": 126.14
   },
   {
    "asset": "grove",
    "position": [
-    65.675,
-    17.169,
-    -168.227
+    41.966,
+    9.991,
+    -100.871
    ],
    "rotation_y_deg": 183.43
   },
   {
    "asset": "grove",
    "position": [
-    -2.482,
-    10.333,
-    -169.217
+    -52.044,
+    4.89,
+    -101.378
    ],
    "rotation_y_deg": 136.67
   },
   {
    "asset": "grove",
    "position": [
-    4.191,
-    16.033,
-    -132.393
+    49.04,
+    0.708,
+    -74.398
+   ],
+   "rotation_y_deg": 24.06
+  },
+  {
+   "asset": "grove",
+   "position": [
+    9.784,
+    0.974,
+    -73.193
+   ],
+   "rotation_y_deg": 34.86
+  },
+  {
+   "asset": "grove",
+   "position": [
+    -42.84,
+    1.89,
+    -82.557
    ],
    "rotation_y_deg": 107.4
   },
   {
    "asset": "grove",
    "position": [
-    100.834,
-    9.491,
-    -187.028
+    90.46,
+    9.413,
+    -110.481
    ],
    "rotation_y_deg": 243.23
   },
   {
    "asset": "grove",
    "position": [
-    54.659,
-    21.312,
-    -165.821
+    26.771,
+    10.724,
+    -99.642
    ],
    "rotation_y_deg": 261.12
   },
   {
    "asset": "grove",
    "position": [
-    12.491,
-    10.039,
-    -183.005
+    -31.391,
+    5.103,
+    -108.425
    ],
    "rotation_y_deg": 182.31
   },
   {
    "asset": "grove",
    "position": [
-    -20.704,
-    11.56,
-    -137.984
+    -77.178,
+    2.998,
+    -85.414
    ],
    "rotation_y_deg": 74.77
   },
   {
    "asset": "grove",
    "position": [
-    41.31,
-    11.823,
-    -103.282
+    8.359,
+    0.018,
+    -67.678
    ],
-   "rotation_y_deg": 201.72
+   "rotation_y_deg": 246.14
   },
   {
    "asset": "grove",
    "position": [
-    84.578,
-    16.715,
-    -152.154
+    22.066,
+    1.629,
+    -75.651
    ],
-   "rotation_y_deg": 206.75
+   "rotation_y_deg": 151.38
   },
   {
    "asset": "grove",
    "position": [
-    -29.024,
-    7.535,
-    -133.411
+    24.858,
+    0.259,
+    -68.824
+   ],
+   "rotation_y_deg": 351.62
+  },
+  {
+   "asset": "grove",
+   "position": [
+    -88.653,
+    2.036,
+    -83.077
    ],
    "rotation_y_deg": 271.32
   },
   {
    "asset": "grove",
    "position": [
-    93.031,
-    10.951,
-    -143.285
+    79.698,
+    2.201,
+    -88.123
    ],
    "rotation_y_deg": 41.51
   },
   {
    "asset": "grove",
    "position": [
-    43.309,
-    13.466,
-    -178.832
+    -5.94,
+    3.981,
+    -99.71
    ],
-   "rotation_y_deg": 42.32
+   "rotation_y_deg": 182.01
   },
   {
    "asset": "grove",
    "position": [
-    188.501,
-    14.54,
-    -214.176
+    -65.182,
+    5.751,
+    -106.593
    ],
-   "rotation_y_deg": 284.25
+   "rotation_y_deg": 340.65
   },
   {
    "asset": "grove",
    "position": [
-    54.484,
-    24.509,
-    -218.192
+    3.907,
+    1.208,
+    -75.68
    ],
-   "rotation_y_deg": 218.13
+   "rotation_y_deg": 220.04
   },
   {
    "asset": "grove",
    "position": [
-    170.464,
-    19.014,
-    -231.844
+    -10.697,
+    1.587,
+    -84.128
    ],
-   "rotation_y_deg": 245.87
+   "rotation_y_deg": 324.42
   },
   {
    "asset": "grove",
    "position": [
-    195.124,
-    8.573,
-    -186.064
+    -60.343,
+    2.449,
+    -80.584
    ],
-   "rotation_y_deg": 204.26
+   "rotation_y_deg": 346.61
   },
   {
    "asset": "grove",
    "position": [
-    -169.321,
-    17.237,
-    -201.877
+    106.132,
+    3.27,
+    -85.901
    ],
-   "rotation_y_deg": 173.26
+   "rotation_y_deg": 18.61
   },
   {
    "asset": "grove",
    "position": [
-    199.814,
-    19.075,
-    -226.714
+    48.627,
+    2.702,
+    -89.862
    ],
-   "rotation_y_deg": 44.4
+   "rotation_y_deg": 350.83
   },
   {
    "asset": "grove",
    "position": [
-    -151.591,
-    20.58,
-    -208.984
+    -41.688,
+    5.086,
+    -106.327
    ],
-   "rotation_y_deg": 231.45
+   "rotation_y_deg": 34.57
   },
   {
    "asset": "grove",
    "position": [
-    3.979,
-    10.877,
-    -192.074
+    22.784,
+    2.804,
+    -82.426
    ],
-   "rotation_y_deg": 356.49
+   "rotation_y_deg": 174.58
   },
   {
    "asset": "grove",
    "position": [
-    -133.872,
-    21.863,
-    -210.885
+    84.276,
+    -0.215,
+    -66.448
    ],
-   "rotation_y_deg": 159.61
+   "rotation_y_deg": 50.52
   },
   {
    "asset": "grove",
    "position": [
-    -155.704,
-    28.924,
-    -229.285
+    15.874,
+    6.706,
+    -91.605
    ],
-   "rotation_y_deg": 198.93
+   "rotation_y_deg": 30.87
   },
   {
    "asset": "grove",
    "position": [
-    -17.696,
-    17.63,
-    -224.341
+    -51.036,
+    2.933,
+    -86.582
    ],
-   "rotation_y_deg": 23.06
+   "rotation_y_deg": 155.07
   },
   {
    "asset": "grove",
    "position": [
-    92.254,
-    11.023,
-    -190.967
+    -33.057,
+    5.242,
+    -109.053
    ],
-   "rotation_y_deg": 55.8
+   "rotation_y_deg": 254.03
   },
   {
    "asset": "grove",
    "position": [
-    157.491,
-    18.002,
-    -217.943
+    88.302,
+    6.305,
+    -104.87
    ],
-   "rotation_y_deg": 334.51
+   "rotation_y_deg": 312.74
   },
   {
    "asset": "grove",
    "position": [
-    189.391,
-    8.607,
-    -187.056
+    -9.794,
+    0.076,
+    -69.258
    ],
-   "rotation_y_deg": 9.12
+   "rotation_y_deg": 341.45
   },
   {
    "asset": "grove",
    "position": [
-    107.451,
-    25.602,
-    -237.693
+    102.522,
+    6.595,
+    -110.835
    ],
-   "rotation_y_deg": 15.3
+   "rotation_y_deg": 267.71
   },
   {
    "asset": "grove",
    "position": [
-    41.39,
-    28.411,
-    -224.78
+    -81.609,
+    5.87,
+    -110.045
    ],
-   "rotation_y_deg": 345.95
+   "rotation_y_deg": 208.25
   },
   {
    "asset": "grove",
    "position": [
-    16.275,
-    30.083,
-    -224.757
+    -34.655,
+    -0.078,
+    -67.795
    ],
-   "rotation_y_deg": 184.82
+   "rotation_y_deg": 185.65
   },
   {
    "asset": "grove",
    "position": [
-    4.54,
-    27.829,
-    -239.128
+    -34.57,
+    2.191,
+    -88.384
    ],
-   "rotation_y_deg": 316.03
+   "rotation_y_deg": 175.09
   },
   {
    "asset": "grove",
    "position": [
-    49.793,
-    14.933,
-    -200.587
+    -86.828,
+    0.534,
+    -71.619
    ],
-   "rotation_y_deg": 301.58
+   "rotation_y_deg": 215.81
   },
   {
    "asset": "grove",
    "position": [
-    121.31,
-    20.933,
-    -239.169
+    53.319,
+    0.489,
+    -73.464
    ],
-   "rotation_y_deg": 247.91
+   "rotation_y_deg": 280.18
   },
   {
    "asset": "grove",
    "position": [
-    61.897,
-    16.74,
-    -203.863
+    -86.98,
+    1.76,
+    -80.323
    ],
-   "rotation_y_deg": 208.78
+   "rotation_y_deg": 226.71
   },
   {
    "asset": "grove",
    "position": [
-    160.336,
-    21.493,
-    -235.484
+    41.406,
+    2.665,
+    -85.323
    ],
-   "rotation_y_deg": 136.28
+   "rotation_y_deg": 315.3
   },
   {
    "asset": "grove",
    "position": [
-    127.239,
-    17.962,
-    -218.68
+    -73.576,
+    4.349,
+    -94.586
    ],
-   "rotation_y_deg": 334.51
+   "rotation_y_deg": 285.51
   },
   {
    "asset": "grove",
    "position": [
-    180.592,
-    13.164,
-    -209.043
+    -12.474,
+    0.054,
+    -69.257
    ],
-   "rotation_y_deg": 259.76
+   "rotation_y_deg": 333.53
   },
   {
    "asset": "grove",
    "position": [
-    -164.999,
-    28.954,
-    -224.43
+    22.569,
+    2.233,
+    -78.809
    ],
-   "rotation_y_deg": 191.42
+   "rotation_y_deg": 22.5
   },
   {
    "asset": "grove",
    "position": [
-    -189.265,
-    18.817,
-    -204.307
+    -33.38,
+    2.022,
+    -87.54
    ],
-   "rotation_y_deg": 186.51
+   "rotation_y_deg": 0.66
   },
   {
    "asset": "grove",
    "position": [
-    -134.264,
-    17.378,
-    -203.375
+    39.792,
+    4.068,
+    -88.168
    ],
-   "rotation_y_deg": 161.62
+   "rotation_y_deg": 50.16
   },
   {
    "asset": "grove",
    "position": [
-    -162.221,
-    29.466,
-    -227.934
+    43.183,
+    4.655,
+    -91.348
    ],
-   "rotation_y_deg": 67.78
+   "rotation_y_deg": 25.0
   },
   {
    "asset": "grove",
    "position": [
-    19.811,
-    24.04,
-    -211.631
+    -46.125,
+    4.867,
+    -103.339
    ],
-   "rotation_y_deg": 147.58
+   "rotation_y_deg": 188.83
   },
   {
    "asset": "grove",
    "position": [
-    164.155,
-    20.91,
-    -237.93
+    13.161,
+    7.279,
+    -93.143
    ],
-   "rotation_y_deg": 298.36
+   "rotation_y_deg": 318.74
   },
   {
    "asset": "grove",
    "position": [
-    -11.258,
-    20.392,
-    -230.287
+    -82.472,
+    0.994,
+    -73.877
    ],
-   "rotation_y_deg": 96.25
+   "rotation_y_deg": 160.87
   },
   {
    "asset": "grove",
    "position": [
-    -93.898,
-    8.074,
-    -185.346
+    -54.681,
+    4.8,
+    -99.701
    ],
-   "rotation_y_deg": 208.96
+   "rotation_y_deg": 86.49
   },
   {
    "asset": "grove",
    "position": [
-    -73.851,
-    17.642,
-    -224.249
+    108.741,
+    3.221,
+    -85.3
    ],
-   "rotation_y_deg": 325.18
+   "rotation_y_deg": 104.53
   },
   {
    "asset": "grove",
    "position": [
-    -84.154,
-    9.672,
-    -193.323
+    -32.724,
+    0.174,
+    -70.449
    ],
-   "rotation_y_deg": 118.31
+   "rotation_y_deg": 95.26
   },
   {
    "asset": "grove",
    "position": [
-    -183.023,
-    34.681,
-    -239.76
+    79.733,
+    4.574,
+    -96.882
    ],
-   "rotation_y_deg": 327.31
+   "rotation_y_deg": 6.28
   },
   {
    "asset": "grove",
    "position": [
-    185.695,
-    9.55,
-    -192.774
+    -89.128,
+    0.294,
+    -70.177
    ],
-   "rotation_y_deg": 194.43
+   "rotation_y_deg": 338.13
   },
   {
    "asset": "grove",
    "position": [
-    -183.873,
-    23.38,
-    -210.411
+    81.73,
+    2.182,
+    -87.156
    ],
-   "rotation_y_deg": 90.6
+   "rotation_y_deg": 5.51
   },
   {
    "asset": "grove",
    "position": [
-    -7.701,
-    9.595,
-    -192.136
+    17.596,
+    11.38,
+    -100.424
    ],
-   "rotation_y_deg": 67.22
+   "rotation_y_deg": 164.07
   },
   {
    "asset": "grove",
    "position": [
-    91.105,
-    32.227,
-    -233.158
+    84.05,
+    6.22,
+    -103.411
    ],
-   "rotation_y_deg": 15.93
+   "rotation_y_deg": 252.99
   },
   {
    "asset": "grove",
    "position": [
-    -142.179,
-    26.038,
-    -219.344
+    -65.121,
+    6.069,
+    -109.965
    ],
-   "rotation_y_deg": 40.56
+   "rotation_y_deg": 43.04
   },
   {
    "asset": "grove",
    "position": [
-    107.507,
-    21.726,
-    -216.355
+    -14.885,
+    4.794,
+    -106.817
    ],
-   "rotation_y_deg": 176.59
+   "rotation_y_deg": 267.76
   },
   {
    "asset": "grove",
    "position": [
-    -102.786,
-    15.507,
-    -208.131
+    -4.017,
+    2.651,
+    -89.436
    ],
-   "rotation_y_deg": 9.2
+   "rotation_y_deg": 78.49
   },
   {
    "asset": "grove",
    "position": [
-    -141.993,
-    29.643,
-    -231.134
+    -65.996,
+    5.556,
+    -104.585
    ],
    "rotation_y_deg": 109.61
   },
   {
    "asset": "grove",
    "position": [
-    144.235,
-    19.953,
-    -224.246
+    77.117,
+    5.742,
+    -98.824
    ],
    "rotation_y_deg": 74.59
   },
   {
    "asset": "grove",
    "position": [
-    1.037,
-    26.258,
-    -239.824
+    5.518,
+    9.208,
+    -111.853
    ],
    "rotation_y_deg": 129.29
   },
   {
    "asset": "grove",
    "position": [
-    55.367,
-    19.025,
-    -208.184
+    32.683,
+    3.472,
+    -85.39
    ],
    "rotation_y_deg": 313.17
   },
   {
    "asset": "grove",
    "position": [
-    -7.212,
-    15.999,
-    -210.281
+    1.394,
+    2.683,
+    -87.144
    ],
    "rotation_y_deg": 48.29
   },
   {
    "asset": "grove",
    "position": [
-    26.859,
-    13.272,
-    -191.093
+    18.43,
+    0.687,
+    -71.096
    ],
    "rotation_y_deg": 217.25
   },
   {
    "asset": "grove",
    "position": [
-    -166.117,
-    26.135,
-    -217.426
+    -78.059,
+    3.994,
+    -93.12
    ],
    "rotation_y_deg": 271.39
   },
   {
    "asset": "grove",
    "position": [
-    -178.542,
-    10.489,
-    -189.729
+    -84.271,
+    0.333,
+    -69.955
    ],
    "rotation_y_deg": 278.73
   },
   {
    "asset": "grove",
    "position": [
-    61.701,
-    13.523,
-    -198.158
+    35.851,
+    1.604,
+    -77.005
    ],
    "rotation_y_deg": 177.25
   },
   {
    "asset": "grove",
    "position": [
-    70.815,
-    23.578,
-    -213.3
+    40.407,
+    4.633,
+    -89.669
    ],
    "rotation_y_deg": 252.85
   },
   {
    "asset": "grove",
    "position": [
-    -114.355,
-    25.471,
-    -222.941
+    -52.178,
+    4.453,
+    -97.733
    ],
    "rotation_y_deg": 106.65
   },
   {
    "asset": "grove",
    "position": [
-    35.954,
-    11.492,
-    -191.824
+    22.977,
+    0.818,
+    -71.708
    ],
    "rotation_y_deg": 172.97
   },
   {
    "asset": "grove",
    "position": [
-    20.774,
-    12.765,
-    -190.674
+    15.387,
+    0.599,
+    -70.745
    ],
    "rotation_y_deg": 53.17
   },
   {
    "asset": "grove",
    "position": [
-    -82.653,
-    12.299,
-    -203.857
+    -36.326,
+    1.423,
+    -81.772
    ],
    "rotation_y_deg": 288.61
   },
   {
    "asset": "grove",
    "position": [
-    22.241,
-    31.181,
-    -225.96
+    16.121,
+    11.135,
+    -100.258
    ],
    "rotation_y_deg": 291.29
   },
   {
    "asset": "grove",
    "position": [
-    13.965,
-    31.232,
-    -238.54
+    -62.745,
+    1.355,
+    -74.399
    ],
-   "rotation_y_deg": 49.06
+   "rotation_y_deg": 108.09
   },
   {
    "asset": "grove",
    "position": [
-    136.963,
-    19.204,
-    -223.487
+    -66.411,
+    4.954,
+    -98.857
    ],
-   "rotation_y_deg": 42.46
+   "rotation_y_deg": 280.89
   },
   {
    "asset": "grove",
    "position": [
-    -75.71,
-    10.966,
-    -197.086
+    -65.965,
+    4.407,
+    -94.163
    ],
-   "rotation_y_deg": 43.26
+   "rotation_y_deg": 299.63
   },
   {
    "asset": "grove",
    "position": [
-    -34.893,
-    9.671,
-    -194.223
+    -8.527,
+    2.72,
+    -91.825
    ],
-   "rotation_y_deg": 146.65
+   "rotation_y_deg": 41.32
   },
   {
    "asset": "grove",
    "position": [
-    -14.562,
-    19.816,
-    -233.687
+    -57.126,
+    4.894,
+    -99.743
    ],
-   "rotation_y_deg": 59.17
+   "rotation_y_deg": 94.88
+  },
+  {
+   "asset": "grove",
+   "position": [
+    -39.391,
+    5.055,
+    -106.692
+   ],
+   "rotation_y_deg": 93.93
+  },
+  {
+   "asset": "grove",
+   "position": [
+    31.618,
+    0.186,
+    -68.564
+   ],
+   "rotation_y_deg": 130.96
+  },
+  {
+   "asset": "grove",
+   "position": [
+    12.566,
+    11.273,
+    -103.432
+   ],
+   "rotation_y_deg": 141.86
+  },
+  {
+   "asset": "grove",
+   "position": [
+    -45.497,
+    3.788,
+    -95.426
+   ],
+   "rotation_y_deg": 56.56
+  },
+  {
+   "asset": "grove",
+   "position": [
+    93.001,
+    1.057,
+    -74.567
+   ],
+   "rotation_y_deg": 59.45
   },
   {
    "asset": "grove",
    "position": [
     -83.417,
-    17.061,
-    -225.504
+    3.509,
+    -91.586
    ],
-   "rotation_y_deg": 91.1
+   "rotation_y_deg": 127.17
   },
   {
    "asset": "grove",
    "position": [
-    -143.843,
-    28.28,
-    -225.65
+    89.154,
+    5.381,
+    -102.678
    ],
-   "rotation_y_deg": 218.91
+   "rotation_y_deg": 319.19
   },
   {
    "asset": "grove",
    "position": [
-    187.705,
-    15.557,
-    -219.993
+    87.813,
+    2.674,
+    -88.052
    ],
-   "rotation_y_deg": 184.62
+   "rotation_y_deg": 315.0
   },
   {
    "asset": "grove",
    "position": [
-    -115.494,
-    23.745,
-    -218.327
+    72.635,
+    9.803,
+    -105.105
    ],
-   "rotation_y_deg": 80.11
+   "rotation_y_deg": 318.24
   },
   {
    "asset": "grove",
    "position": [
-    -45.881,
-    21.355,
-    -231.36
+    100.2,
+    3.888,
+    -91.862
    ],
-   "rotation_y_deg": 329.4
+   "rotation_y_deg": 292.21
   },
   {
    "asset": "grove",
    "position": [
-    135.505,
-    20.42,
-    -230.918
+    -77.578,
+    0.442,
+    -70.12
    ],
-   "rotation_y_deg": 11.85
+   "rotation_y_deg": 356.16
   },
   {
    "asset": "grove",
    "position": [
-    -12.49,
-    17.842,
-    -220.572
+    109.245,
+    0.559,
+    -70.402
    ],
-   "rotation_y_deg": 322.48
+   "rotation_y_deg": 257.91
   },
   {
    "asset": "grove",
    "position": [
-    -108.936,
-    9.656,
-    -191.235
+    37.883,
+    6.337,
+    -92.125
    ],
-   "rotation_y_deg": 320.06
+   "rotation_y_deg": 163.52
   },
   {
    "asset": "grove",
    "position": [
-    18.24,
-    11.895,
-    -191.875
+    -7.539,
+    4.532,
+    -103.883
    ],
-   "rotation_y_deg": 292.74
+   "rotation_y_deg": 12.9
   },
   {
    "asset": "grove",
    "position": [
-    -130.042,
-    10.817,
-    -191.38
+    -18.107,
+    -0.12,
+    -67.689
    ],
-   "rotation_y_deg": 342.36
+   "rotation_y_deg": 32.23
   },
   {
    "asset": "grove",
    "position": [
-    -14.89,
-    9.755,
-    -195.356
+    -19.269,
+    1.535,
+    -85.737
    ],
-   "rotation_y_deg": 22.36
+   "rotation_y_deg": 282.22
   },
   {
    "asset": "grove",
    "position": [
-    174.173,
-    8.094,
-    -185.586
+    90.589,
+    2.368,
+    -84.504
    ],
-   "rotation_y_deg": 358.64
+   "rotation_y_deg": 182.35
   },
   {
    "asset": "grove",
    "position": [
-    171.723,
-    11.254,
-    -200.598
+    89.59,
+    4.374,
+    -99.054
    ],
-   "rotation_y_deg": 230.19
+   "rotation_y_deg": 203.2
   },
   {
    "asset": "grove",
    "position": [
-    -17.171,
-    15.229,
-    -215.018
+    -3.075,
+    3.188,
+    -92.951
    ],
-   "rotation_y_deg": 148.43
+   "rotation_y_deg": 128.12
   },
   {
    "asset": "grove",
    "position": [
-    -119.413,
-    30.161,
-    -238.029
+    9.205,
+    0.564,
+    -70.938
    ],
-   "rotation_y_deg": 129.41
+   "rotation_y_deg": 329.24
   },
   {
    "asset": "grove",
    "position": [
-    195.315,
-    18.048,
-    -235.076
+    -74.778,
+    4.011,
+    -92.21
    ],
-   "rotation_y_deg": 127.32
+   "rotation_y_deg": 81.68
   },
   {
    "asset": "grove",
    "position": [
-    38.374,
-    13.907,
-    -196.883
+    100.051,
+    3.111,
+    -86.149
    ],
-   "rotation_y_deg": 325.06
+   "rotation_y_deg": 212.29
   },
   {
    "asset": "grove",
    "position": [
-    49.091,
-    21.482,
-    -212.141
+    -5.83,
+    4.629,
+    -104.074
    ],
-   "rotation_y_deg": 323.26
+   "rotation_y_deg": 156.17
   },
   {
    "asset": "grove",
    "position": [
-    -77.424,
-    13.958,
-    -208.956
+    -24.107,
+    0.315,
+    -73.364
    ],
-   "rotation_y_deg": 156.47
+   "rotation_y_deg": 269.56
   },
   {
    "asset": "grove",
    "position": [
-    -24.354,
-    16.24,
-    -220.426
+    -25.053,
+    2.833,
+    -95.085
    ],
-   "rotation_y_deg": 178.57
+   "rotation_y_deg": 88.21
   },
   {
    "asset": "grove",
    "position": [
-    167.059,
-    8.686,
-    -189.7
+    98.561,
+    2.377,
+    -81.501
    ],
-   "rotation_y_deg": 27.4
+   "rotation_y_deg": 219.36
   },
   {
    "asset": "grove",
    "position": [
-    -17.909,
-    18.256,
-    -227.521
+    -52.57,
+    -0.032,
+    -67.358
    ],
-   "rotation_y_deg": 342.09
+   "rotation_y_deg": 317.27
   },
   {
    "asset": "grove",
    "position": [
-    34.79,
-    20.693,
-    -207.567
+    -58.803,
+    5.084,
+    -100.988
    ],
-   "rotation_y_deg": 151.51
+   "rotation_y_deg": 315.4
   },
   {
    "asset": "grove",
    "position": [
-    -121.082,
-    23.876,
-    -216.141
+    -78.369,
+    3.486,
+    -89.358
    ],
-   "rotation_y_deg": 118.61
+   "rotation_y_deg": 130.51
   },
   {
    "asset": "grove",
    "position": [
-    145.962,
-    11.335,
-    -198.817
+    56.944,
+    2.253,
+    -89.836
    ],
-   "rotation_y_deg": 116.9
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -42.917,
-    20.267,
-    -226.524
-   ],
-   "rotation_y_deg": 339.41
-  },
-  {
-   "asset": "grove",
-   "position": [
-    75.21,
-    19.687,
-    -206.487
-   ],
-   "rotation_y_deg": 67.37
-  },
-  {
-   "asset": "grove",
-   "position": [
-    198.193,
-    9.853,
-    -191.528
-   ],
-   "rotation_y_deg": 56.15
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -42.121,
-    0.463,
-    -71.699
-   ],
-   "rotation_y_deg": 20.94
-  },
-  {
-   "asset": "grove",
-   "position": [
-    8.445,
-    6.385,
-    -95.323
-   ],
-   "rotation_y_deg": 264.5
-  },
-  {
-   "asset": "grove",
-   "position": [
-    6.364,
-    4.97,
-    -92.314
-   ],
-   "rotation_y_deg": 90.47
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -14.097,
-    5.865,
-    -111.731
-   ],
-   "rotation_y_deg": 30.21
-  },
-  {
-   "asset": "grove",
-   "position": [
-    37.893,
-    5.167,
-    -89.58
-   ],
-   "rotation_y_deg": 54.97
-  },
-  {
-   "asset": "grove",
-   "position": [
-    24.626,
-    3.503,
-    -86.021
-   ],
-   "rotation_y_deg": 81.55
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -18.125,
-    2.739,
-    -94.351
-   ],
-   "rotation_y_deg": 84.91
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -32.749,
-    1.743,
-    -85.621
-   ],
-   "rotation_y_deg": 39.5
-  },
-  {
-   "asset": "grove",
-   "position": [
-    81.815,
-    3.975,
-    -95.864
-   ],
-   "rotation_y_deg": 66.16
-  },
-  {
-   "asset": "grove",
-   "position": [
-    49.694,
-    10.875,
-    -105.793
-   ],
-   "rotation_y_deg": 237.96
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -86.155,
-    0.644,
-    -72.273
-   ],
-   "rotation_y_deg": 61.13
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -56.744,
-    3.384,
-    -87.832
-   ],
-   "rotation_y_deg": 236.93
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -3.775,
-    3.6,
-    -96.223
-   ],
-   "rotation_y_deg": 172.08
-  },
-  {
-   "asset": "grove",
-   "position": [
-    68.743,
-    1.686,
-    -86.949
-   ],
-   "rotation_y_deg": 69.68
-  },
-  {
-   "asset": "grove",
-   "position": [
-    77.57,
-    9.692,
-    -105.904
-   ],
-   "rotation_y_deg": 198.75
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -46.088,
-    4.257,
-    -98.708
-   ],
-   "rotation_y_deg": 8.4
-  },
-  {
-   "asset": "grove",
-   "position": [
-    106.796,
-    1.906,
-    -77.172
-   ],
-   "rotation_y_deg": 326.54
-  },
-  {
-   "asset": "grove",
-   "position": [
-    7.174,
-    0.743,
-    -72.196
-   ],
-   "rotation_y_deg": 45.79
-  },
-  {
-   "asset": "grove",
-   "position": [
-    5.91,
-    1.739,
-    -78.536
-   ],
-   "rotation_y_deg": 194.22
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -59.044,
-    5.011,
-    -100.279
-   ],
-   "rotation_y_deg": 265.51
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -82.59,
-    6.056,
-    -111.841
-   ],
-   "rotation_y_deg": 264.51
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -34.182,
-    1.876,
-    -86.141
-   ],
-   "rotation_y_deg": 74.58
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -42.054,
-    -0.007,
-    -67.99
-   ],
-   "rotation_y_deg": 341.44
-  },
-  {
-   "asset": "grove",
-   "position": [
-    87.001,
-    2.944,
-    -90.438
-   ],
-   "rotation_y_deg": 99.74
-  },
-  {
-   "asset": "grove",
-   "position": [
-    56.404,
-    2.598,
-    -92.164
-   ],
-   "rotation_y_deg": 281.78
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -1.843,
-    1.957,
-    -83.251
-   ],
-   "rotation_y_deg": 163.89
-  },
-  {
-   "asset": "grove",
-   "position": [
-    33.523,
-    7.421,
-    -93.583
-   ],
-   "rotation_y_deg": 175.62
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -66.814,
-    3.591,
-    -87.87
-   ],
-   "rotation_y_deg": 349.53
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -67.498,
-    5.703,
-    -106.093
-   ],
-   "rotation_y_deg": 48.57
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -53.74,
-    1.727,
-    -77.483
-   ],
-   "rotation_y_deg": 314.02
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -22.253,
-    3.268,
-    -98.033
-   ],
-   "rotation_y_deg": 49.42
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -2.629,
-    1.025,
-    -76.395
-   ],
-   "rotation_y_deg": 331.24
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -3.628,
-    0.662,
-    -73.668
-   ],
-   "rotation_y_deg": 67.44
-  },
-  {
-   "asset": "grove",
-   "position": [
-    95.401,
-    2.115,
-    -80.744
-   ],
-   "rotation_y_deg": 89.4
-  },
-  {
-   "asset": "grove",
-   "position": [
-    7.401,
-    1.837,
-    -78.708
-   ],
-   "rotation_y_deg": 299.18
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -23.692,
-    0.676,
-    -78.447
-   ],
-   "rotation_y_deg": 329.72
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -54.586,
-    5.603,
-    -106.834
-   ],
-   "rotation_y_deg": 85.71
-  },
-  {
-   "asset": "grove",
-   "position": [
-    56.5,
-    -0.103,
-    -67.677
-   ],
-   "rotation_y_deg": 260.02
-  },
-  {
-   "asset": "grove",
-   "position": [
-    89.647,
-    3.037,
-    -89.877
-   ],
-   "rotation_y_deg": 201.86
-  },
-  {
-   "asset": "grove",
-   "position": [
-    11.996,
-    6.747,
-    -92.732
-   ],
-   "rotation_y_deg": 246.87
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -84.062,
-    5.078,
-    -104.115
-   ],
-   "rotation_y_deg": 98.23
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -32.729,
-    4.48,
-    -104.424
-   ],
-   "rotation_y_deg": 18.75
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -46.037,
-    5.438,
-    -107.752
-   ],
-   "rotation_y_deg": 131.58
-  },
-  {
-   "asset": "grove",
-   "position": [
-    63.974,
-    0.56,
-    -76.974
-   ],
-   "rotation_y_deg": 63.6
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -33.544,
-    3.516,
-    -98.039
-   ],
-   "rotation_y_deg": 21.56
-  },
-  {
-   "asset": "grove",
-   "position": [
-    91.928,
-    1.56,
-    -78.164
-   ],
-   "rotation_y_deg": 161.06
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -42.246,
-    3.332,
-    -93.525
-   ],
-   "rotation_y_deg": 0.31
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -69.096,
-    4.007,
-    -91.108
-   ],
-   "rotation_y_deg": 72.29
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -14.15,
-    0.677,
-    -77.235
-   ],
-   "rotation_y_deg": 288.23
-  },
-  {
-   "asset": "grove",
-   "position": [
-    61.815,
-    10.235,
-    -103.567
-   ],
-   "rotation_y_deg": 358.7
-  },
-  {
-   "asset": "grove",
-   "position": [
-    95.326,
-    4.462,
-    -98.242
-   ],
-   "rotation_y_deg": 200.49
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -73.217,
-    4.026,
-    -91.925
-   ],
-   "rotation_y_deg": 186.87
-  },
-  {
-   "asset": "grove",
-   "position": [
-    73.92,
-    10.504,
-    -107.351
-   ],
-   "rotation_y_deg": 39.6
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -1.807,
-    4.055,
-    -98.703
-   ],
-   "rotation_y_deg": 11.01
-  },
-  {
-   "asset": "grove",
-   "position": [
-    77.105,
-    0.899,
-    -78.647
-   ],
-   "rotation_y_deg": 47.15
-  },
-  {
-   "asset": "grove",
-   "position": [
-    67.335,
-    1.671,
-    -86.919
-   ],
-   "rotation_y_deg": 172.18
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -20.838,
-    2.429,
-    -92.442
-   ],
-   "rotation_y_deg": 116.52
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -18.315,
-    3.436,
-    -98.923
-   ],
-   "rotation_y_deg": 247.61
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -74.827,
-    1.734,
-    -76.752
-   ],
-   "rotation_y_deg": 103.35
-  },
-  {
-   "asset": "grove",
-   "position": [
-    74.909,
-    11.355,
-    -110.15
-   ],
-   "rotation_y_deg": 290.51
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -53.562,
-    3.569,
-    -90.28
-   ],
-   "rotation_y_deg": 251.43
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -15.327,
-    2.878,
-    -94.858
-   ],
-   "rotation_y_deg": 112.57
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -8.071,
-    3.644,
-    -98.114
-   ],
-   "rotation_y_deg": 150.76
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -42.421,
-    5.862,
-    -111.656
-   ],
-   "rotation_y_deg": 292.49
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -7.0,
-    4.283,
-    -102.085
-   ],
-   "rotation_y_deg": 190.28
-  },
-  {
-   "asset": "grove",
-   "position": [
-    8.99,
-    -0.119,
-    -66.778
-   ],
-   "rotation_y_deg": 59.11
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -78.842,
-    4.324,
-    -96.034
-   ],
-   "rotation_y_deg": 330.11
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -81.243,
-    4.966,
-    -102.209
-   ],
-   "rotation_y_deg": 68.85
-  },
-  {
-   "asset": "grove",
-   "position": [
-    78.606,
-    4.784,
-    -97.034
-   ],
-   "rotation_y_deg": 156.8
-  },
-  {
-   "asset": "grove",
-   "position": [
-    19.569,
-    0.27,
-    -68.879
-   ],
-   "rotation_y_deg": 226.7
-  },
-  {
-   "asset": "grove",
-   "position": [
-    54.673,
-    4.208,
-    -96.875
-   ],
-   "rotation_y_deg": 66.02
-  },
-  {
-   "asset": "grove",
-   "position": [
-    92.336,
-    2.786,
-    -86.778
-   ],
-   "rotation_y_deg": 217.25
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -13.606,
-    2.71,
-    -93.332
-   ],
-   "rotation_y_deg": 212.37
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -79.905,
-    4.463,
-    -97.564
-   ],
-   "rotation_y_deg": 352.29
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -47.809,
-    3.703,
-    -93.742
-   ],
-   "rotation_y_deg": 18.65
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -20.493,
-    0.239,
-    -72.216
-   ],
-   "rotation_y_deg": 291.05
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -25.93,
-    -0.253,
-    -66.407
-   ],
-   "rotation_y_deg": 156.39
-  },
-  {
-   "asset": "grove",
-   "position": [
-    93.327,
-    4.333,
-    -98.036
-   ],
-   "rotation_y_deg": 110.7
-  },
-  {
-   "asset": "grove",
-   "position": [
-    107.619,
-    2.165,
-    -78.519
-   ],
-   "rotation_y_deg": 156.15
-  },
-  {
-   "asset": "grove",
-   "position": [
-    69.432,
-    2.209,
-    -89.991
-   ],
-   "rotation_y_deg": 318.07
-  },
-  {
-   "asset": "grove",
-   "position": [
-    57.048,
-    6.903,
-    -101.243
-   ],
-   "rotation_y_deg": 210.17
-  },
-  {
-   "asset": "grove",
-   "position": [
-    105.088,
-    3.915,
-    -90.797
-   ],
-   "rotation_y_deg": 138.93
-  },
-  {
-   "asset": "grove",
-   "position": [
-    80.261,
-    2.191,
-    -87.831
-   ],
-   "rotation_y_deg": 27.25
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -33.807,
-    4.058,
-    -101.516
-   ],
-   "rotation_y_deg": 204.22
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -59.836,
-    3.163,
-    -85.491
-   ],
-   "rotation_y_deg": 232.74
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -77.051,
-    5.98,
-    -110.134
-   ],
-   "rotation_y_deg": 38.87
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -37.153,
-    3.451,
-    -96.456
-   ],
-   "rotation_y_deg": 37.95
-  },
-  {
-   "asset": "grove",
-   "position": [
-    47.575,
-    -0.005,
-    -68.075
-   ],
-   "rotation_y_deg": 232.69
-  },
-  {
-   "asset": "grove",
-   "position": [
-    14.635,
-    -0.102,
-    -66.781
-   ],
-   "rotation_y_deg": 135.65
-  },
-  {
-   "asset": "grove",
-   "position": [
-    101.375,
-    5.445,
-    -104.288
-   ],
-   "rotation_y_deg": 70.82
-  },
-  {
-   "asset": "grove",
-   "position": [
-    44.266,
-    11.27,
-    -103.23
-   ],
-   "rotation_y_deg": 336.54
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -9.841,
-    4.542,
-    -104.478
-   ],
-   "rotation_y_deg": 345.06
-  },
-  {
-   "asset": "grove",
-   "position": [
-    58.695,
-    1.394,
-    -83.743
-   ],
-   "rotation_y_deg": 209.75
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -13.314,
-    0.774,
-    -78.038
-   ],
-   "rotation_y_deg": 310.5
-  },
-  {
-   "asset": "grove",
-   "position": [
-    20.587,
-    3.068,
-    -84.128
-   ],
-   "rotation_y_deg": 207.21
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -43.94,
-    4.46,
-    -101.077
-   ],
-   "rotation_y_deg": 51.27
-  },
-  {
-   "asset": "grove",
-   "position": [
-    80.022,
-    1.431,
-    -82.051
-   ],
-   "rotation_y_deg": 278.56
-  },
-  {
-   "asset": "grove",
-   "position": [
-    85.616,
-    1.836,
-    -82.807
-   ],
-   "rotation_y_deg": 110.92
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -67.632,
-    3.458,
-    -86.935
-   ],
-   "rotation_y_deg": 32.59
-  },
-  {
-   "asset": "grove",
-   "position": [
-    86.339,
-    0.646,
-    -73.173
-   ],
-   "rotation_y_deg": 53.55
-  },
-  {
-   "asset": "grove",
-   "position": [
-    -19.692,
-    1.763,
-    -87.537
-   ],
-   "rotation_y_deg": 278.18
-  },
-  {
-   "asset": "grove",
-   "position": [
-    2.548,
-    0.193,
-    -69.147
-   ],
-   "rotation_y_deg": 63.97
+   "rotation_y_deg": 154.06
   }
  ],
  "sky": "open",
@@ -9048,9 +8400,9 @@
   }
  ],
  "budget": {
-  "instanced_triangles": 301431,
+  "instanced_triangles": 274475,
   "limit_triangles": 450000,
-  "total_bytes": 13428216,
+  "total_bytes": 12793336,
   "limit_total_bytes": 26214400
  }
 }

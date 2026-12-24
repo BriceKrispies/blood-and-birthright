@@ -123,7 +123,7 @@ def _dome(seg, lats):
     return verts, tris
 
 
-_DOME = _dome(8, (48.0, 4.0, -40.0))
+_DOME = _dome(8, (44.0, -18.0))
 _DOME_FAR = _dome(6, (38.0, -25.0))
 
 

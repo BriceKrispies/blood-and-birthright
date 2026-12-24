@@ -137,6 +137,10 @@ def planar_uv(p, n, tile):
     return (dot(p, t) / tu, -dot(p, b) / tv)
 
 
+# builders that are only ever seen from across the water
+DISTANT = {"river_bridge", "hill_castle", "hill_terrain", "town_far"}
+
+
 class MB:
     """Mesh builder. Geometry accumulates per material and becomes one glTF primitive per material."""
 
@@ -256,8 +260,10 @@ class MB:
         edge so that masonry catches the light. `skip` drops faces: 'x-', 'x+', 'y-', 'y+', 'z-', 'z+'."""
         h = (sx / 2, sy / 2, sz / 2)
         b = min(bevel, min(h) * 0.6)
-        if min(sx, sy, sz) < 0.125 and key in ("timber", "oak", "planks", "iron"):
-            b = 0.0  # a chamfer on a thin lath is not seen, and costs four times the vertices
+        thin = min(sx, sy, sz)
+        if thin < 0.125 and key in ("timber", "oak", "planks", "iron") or thin < 0.2 and key == "timber" \
+                or self.name in DISTANT:
+            b = 0.0  # a chamfer on a thin lath or across the river is not seen, and costs four times the vertices
 
         def place(p):
             x, y, z = p

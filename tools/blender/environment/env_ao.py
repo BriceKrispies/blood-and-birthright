@@ -6,10 +6,9 @@ triangles are halved only where the shading changes across them."""
 import heapq
 import math
 
+from env_common import add, sub, mul, norm, cross, length, dot  # brings in Blender, which holds mathutils
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-
-from env_common import add, sub, mul, norm, cross, length, dot
 
 REACH = 1.4          # metres beyond which nothing shades
 STRENGTH = 1.7
