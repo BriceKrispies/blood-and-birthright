@@ -650,6 +650,12 @@ impl App {
         {
             marks.push(staging::beside(who, self.game.walker.at, self.game.walker.yaw));
         }
+        // Where a place is full, whoever is spoken to steps up to the player.
+        if let (Some(who), Stage::Speaker(_), false) = (speaking, scene_of, sitting)
+            && !marks.iter().any(|m| m.who == who)
+        {
+            marks.push(staging::beside(who, self.game.walker.at, self.game.walker.yaw));
+        }
         // The council stays seated until the player has read the result and risen.
         let risen = sitting && self.game.world.session.is_none();
         if self.waiting || risen {

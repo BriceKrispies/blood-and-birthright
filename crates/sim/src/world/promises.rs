@@ -116,6 +116,9 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
     if w.locate(*to) != w.player_spot {
         return Err(Refusal::NotTogether);
     }
+    if w.now >= term.due() {
+        return Err(Refusal::Requires("The day for that has passed."));
+    }
     if term.pledge() == Pledge::Tolls && w.warden == Some(person::ROLF) {
         return Err(Refusal::Requires("The tolls are Rolf's to give now."));
     }
@@ -194,6 +197,9 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
     make(w, actor, term)
 }
 
+/// The standing a broken promise costs the house.
+pub(crate) const BROKEN_COST: i32 = 10;
+
 /// Settles a promise one way or the other. A quiet bargain stays between the two of them.
 fn settle(w: &mut World, id: PromiseId, kept: bool, cause: Option<EventId>) {
     let Some(p) = w.promises.get_mut(&id) else {
@@ -202,7 +208,7 @@ fn settle(w: &mut World, id: PromiseId, kept: bool, cause: Option<EventId>) {
     p.status = if kept { Status::Kept } else { Status::Broken };
     let (maker, to, silent) = (p.maker, p.to, p.term == Term::KeepSilence);
     if !kept {
-        w.influence -= 10;
+        w.influence -= BROKEN_COST;
         if let Some(person) = w.people.get_mut(&to) {
             person.opinion = (person.opinion - 25).max(-100);
         }

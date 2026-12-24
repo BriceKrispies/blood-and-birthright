@@ -298,8 +298,30 @@ pub fn meanwhile(w: &World, from: usize, grain: i32, treasury: Money) -> Vec<Str
             .to_string(),
         );
     }
+    let broken = w
+        .history
+        .iter()
+        .skip(from)
+        .filter(|e| matches!(e.kind, EventKind::PromiseBroken { .. }))
+        .count() as i32;
+    if broken > 0 {
+        let cost = broken * super::promises::BROKEN_COST;
+        out.push(format!(
+            "A broken word is talked of. It cost you {cost} standing."
+        ));
+    }
     let eaten = grain - w.grain.stock;
-    if eaten > 0 {
+    if years > 0 {
+        let harvest = match w.grain.stock - w.grain.reserve {
+            ..560 => "The last harvest was thin",
+            560..=640 => "The last harvest was fair",
+            _ => "The last harvest was good",
+        };
+        out.push(format!(
+            "{harvest}: Goldacre's barns hold {} measures.",
+            w.grain.stock
+        ));
+    } else if eaten > 0 {
         out.push(format!(
             "{eaten} measures were eaten out of Goldacre's stores; {} are left.",
             w.grain.stock

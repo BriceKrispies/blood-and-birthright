@@ -658,7 +658,7 @@ fn vote_words(w: &bb_sim::World, e: &Event) -> (String, String) {
     // Who named whom, then what weighed. Of Rolf's own name there is nothing to add.
     let why: Vec<&str> = reasons.iter().map(|r| r.text.as_str()).collect();
     let who = match proxy_of {
-        Some(of) => format!("{}, for {}", w.people[by].name, w.people[of].name),
+        Some(of) => format!("{}, for {},", w.people[by].name, w.people[of].name),
         None => w.people[by].name.clone(),
     };
     let why = if *by == bb_sim::ids::person::ROLF {
@@ -666,7 +666,7 @@ fn vote_words(w: &bb_sim::World, e: &Event) -> (String, String) {
     } else {
         format!(" {}", why.join(" "))
     };
-    (words, format!("{who}, named {name}.{why}"))
+    (words, format!("{who} named {name}.{why}"))
 }
 
 fn theme_name(t: bb_sim::world::council::Theme) -> &'static str {

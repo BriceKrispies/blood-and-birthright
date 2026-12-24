@@ -323,6 +323,9 @@ fn endowment(w: &World, c: Charge) -> (Vec<Para>, Vec<Choice>) {
     (paras, choices)
 }
 
+/// The words never stand in less than this, however few.
+const LEAST_WORDS: f32 = 64.0;
+
 pub fn draw(cx: &mut Cx<'_>) {
     let Some(c) = cx.sel.charge else {
         return;
@@ -416,7 +419,7 @@ pub fn draw(cx: &mut Cx<'_>) {
     let body_h = if beside {
         need.max(choices)
     } else {
-        need + 8.0 + choices
+        need.max(LEAST_WORDS) + 10.0 + choices
     };
     let tall = (head + body_h + 2.0 * pad).min(area.h());
     let panel = Rect::new(area.max.x - wide, area.max.y - tall, wide, tall);
@@ -441,7 +444,7 @@ pub fn draw(cx: &mut Cx<'_>) {
             Rect::new(inner.max.x - choice_w, top, choice_w, room),
         )
     } else {
-        let h = need.min(room - choices - 8.0).max(64.0);
+        let h = need.min(room - choices - 8.0).max(LEAST_WORDS);
         (
             Rect::new(inner.min.x, top, words_w, h),
             Rect::new(inner.min.x, top + h + 8.0, inner.w(), room - h - 8.0),

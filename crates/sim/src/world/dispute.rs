@@ -568,11 +568,21 @@ impl World {
         for p in self.table() {
             let told = self.told(p);
             if p != PIERS && Some(p) != self.teller() && !told.is_empty() {
-                out.push(line(
-                    p,
-                    "I told you what I know, and I will say it again at this table.",
-                    told,
-                ));
+                let again = match p {
+                    MASON => "I built them. I'll say it with my hat on or off.",
+                    CLERK => {
+                        "The register is as I described it. I have brought the right spectacles this time."
+                    }
+                    AGNES => "I certified what I saw. I will certify that I still see it.",
+                    YSABEL => "I have said it to you. I would rather enjoy saying it to him.",
+                    ELINOR => "I was in the room when he read it. I am in this one now.",
+                    FERRYMAN => "I counted 'em over once. I can count 'em over again, if he's slow.",
+                    BERAN => "I kept two counts. My nephew has heard about the first.",
+                    SIR_HUGH => "I watched the piers go in. I should have asked then. I am telling you now.",
+                    ROLF => "I'll not call it friendship. I'll call it what I saw.",
+                    _ => "What I told you, I will say again at this table.",
+                };
+                out.push(line(p, again, told));
             }
         }
         out.retain(|l| !l.from.is_empty());

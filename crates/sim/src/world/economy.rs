@@ -296,6 +296,9 @@ pub(crate) fn yearly_accounts(w: &mut World) {
         None,
     );
     collect_days(w, 30);
+    // A year is eaten and a harvest brought in, some better than others.
+    let good = (w.now.year() * 37 + 5).rem_euclid(9) * 25;
+    w.grain.stock = w.grain.reserve + 500 + good;
 }
 
 /// The weekly grain cart. While the tolls run it is held at the booth for a day, and that delay is recorded.
