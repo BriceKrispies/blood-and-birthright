@@ -328,11 +328,11 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     let role = if cx.world.people[&p].alive {
         format!(
             "{}  \u{2022}  Age {}",
-            data::role(p, cx.world.player),
+            super::kit::role(cx.world, p),
             age_of(cx, p)
         )
     } else {
-        data::role(p, cx.world.player).to_string()
+        super::kit::role(cx.world, p)
     };
     let op = cx.world.people[&p].opinion;
     let name = cx.world.people[&p].name.clone();

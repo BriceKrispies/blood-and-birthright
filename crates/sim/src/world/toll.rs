@@ -323,7 +323,9 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
                 return Err(Refusal::Requires("Only the head of the house accuses."));
             }
             match known_claim(w, actor, *subject) {
-                Claim::None => Err(Refusal::Requires("You have no cause to accuse anyone yet.")),
+                Claim::None => Err(Refusal::Requires(
+                    "You have a loss, not yet a thief. Lay one account beside another and see where the silver parted.",
+                )),
                 Claim::Accused | Claim::Proven => Err(Refusal::Requires("That charge is already made.")),
                 Claim::Suspected => Ok(()),
             }

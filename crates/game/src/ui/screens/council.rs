@@ -1,6 +1,5 @@
 //! Council: seven electors around a carved heron table. A seal's shape and colour show where each
 //! stands, as far as the player has learned it and no further.
-use super::super::data;
 use super::super::draw::{Color, Rect};
 use super::super::ornament::{self, Sym};
 use super::super::text::{Align, Face, TextStyle};
@@ -335,7 +334,7 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     } else {
         "Dead".to_string()
     };
-    let role = format!("{}  \u{2022}  {age}", data::role(p, cx.world.player));
+    let role = format!("{}  \u{2022}  {age}", kit::role(cx.world, p));
     let opinion = format!("Opinion {:+}", cx.world.people[&p].opinion);
     let small = cx.t(if phone { 14.0 } else { 17.0 });
     let lh = small * 1.3;
@@ -524,8 +523,8 @@ fn record_card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
         }
     };
     line(cx, &name, if phone { 17.0 } else { 27.0 }, Face::Medium, &mut y);
-    let role = data::role(p, cx.world.player);
-    line(cx, role, 15.0, Face::Italic, &mut y);
+    let role = kit::role(cx.world, p);
+    line(cx, &role, 15.0, Face::Italic, &mut y);
     let (_, _, word) = recorded(cx, p);
     line(cx, word, 16.0, Face::Regular, &mut y);
     let state = if alive {

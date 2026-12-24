@@ -585,7 +585,7 @@ impl BridgeSoFar {
             ],
             wait: [
                 "Put it off until spring.",
-                "Nothing now. Everyone concerned takes it as an answer.",
+                "No coin, but 8 standing. Everyone concerned takes it as an answer.",
                 "He put off the question of the bridge, and it stayed put off.",
             ],
         };
@@ -611,7 +611,7 @@ impl BridgeSoFar {
                 free: lifted,
                 wait: [
                     "Ask me again in spring.",
-                    "Nothing now. Everyone concerned takes it as an answer.",
+                    "No coin, but 8 standing. Everyone concerned takes it as an answer.",
                     "He would not say whether the open count was to last.",
                 ],
             },
@@ -631,7 +631,7 @@ impl BridgeSoFar {
                 free: lifted,
                 wait: [
                     "Let it lie until spring.",
-                    "Nothing now. Everyone concerned takes it as an answer.",
+                    "No coin, but 8 standing. Everyone concerned takes it as an answer.",
                     "He was told the box was light, and let it lie.",
                 ],
             },
@@ -847,7 +847,7 @@ fn opposition_winter(w: &mut World) {
                 ),
                 choice(
                     "Hide the grain in the old malt cellars.",
-                    "No coin. If it is talked of, Rolf will have the law of it.",
+                    "No coin, but 10 standing. If it is talked of, Rolf will have the law of it.",
                     "He hid his tenants' grain under the malt house and met the collectors smiling.",
                     vec![],
                     vec![
@@ -915,7 +915,7 @@ fn opposition_winter(w: &mut World) {
                 ),
                 choice(
                     "Bide, and be seen to bide.",
-                    "Costs standing while others move.",
+                    "Costs 5 standing while others move.",
                     "He kept his head down and let Rolf have the town.",
                     vec![],
                     vec![Effect::Influence(-5)],
@@ -969,7 +969,7 @@ fn opposition_winter(w: &mut World) {
                 ),
                 choice(
                     "Refuse the note to their faces.",
-                    "Costs standing in town. They will keep the note.",
+                    "Costs 12 standing in town. They will keep the note.",
                     "He told Holt & Sons to their faces that he owed them nothing.",
                     vec![],
                     vec![Effect::Influence(-12), likes(BERAN, -15), likes(FERRYMAN, 15)],
@@ -1088,7 +1088,7 @@ pub(crate) fn milestone(w: &mut World, m: Milestone) {
                     choice(
                         "Settle a pension on him for life.",
                         "Twenty-four gold. He lives warm, and remembers.",
-                        "He pensioned the ferryman, who sat by a fire and went on remembering.",
+                        "He pensioned the ferryman, who had a fire to sit by for the years he had left, and somebody to tell.",
                         vec![Need::Funds(gold(24))],
                         vec![
                             Effect::Spend(gold(24)),

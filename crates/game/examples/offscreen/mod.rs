@@ -4,8 +4,19 @@ use bb_game::render::*;
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 
-/// `SEASON=winter`, `SEASON=spring` and `SEASON=indoors` change the light.
+/// `HOUR=21.5` sets the hour of an October day.
 fn light() -> Light {
+    match std::env::var("HOUR").ok().and_then(|h| h.parse::<f32>().ok()) {
+        Some(h) => {
+            let now = bb_sim::calendar::Time::at(1462, 10, 14, 0, 0).plus_minutes((h * 60.0) as i64);
+            season().at(now)
+        }
+        None => season(),
+    }
+}
+
+/// `SEASON=winter`, `SEASON=spring` and `SEASON=indoors` change the light.
+fn season() -> Light {
     match std::env::var("SEASON").as_deref() {
         Ok("winter") => Light::winter(),
         Ok("indoors") => Light::indoors(),

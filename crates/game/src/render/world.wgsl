@@ -100,15 +100,21 @@ fn fbm(p: vec2f) -> f32 {
     return noise(p) * 0.5 + noise(p * 2.03 + 7.1) * 0.25 + noise(p * 4.1 + 3.7) * 0.125 + noise(p * 8.2 + 1.9) * 0.0625;
 }
 
+/// How bright the sky and the far haze are at this hour.
+fn hour() -> vec3f {
+    let day = frame.ground_color.w;
+    return mix(vec3f(0.045, 0.065, 0.13), mix(vec3f(0.62, 0.50, 0.58), vec3f(1.0), smoothstep(0.7, 1.0, day)), smoothstep(0.0, 0.75, day));
+}
+
 fn sky(d: vec3f) -> vec3f {
     let up = max(d.y, 0.0);
     let sun = max(dot(d, frame.sun_dir.xyz), 0.0);
-    var c = mix(vec3f(0.62, 0.66, 0.72), vec3f(0.10, 0.24, 0.55), pow(up, 0.5));
+    var c = mix(vec3f(0.62, 0.66, 0.72), vec3f(0.10, 0.24, 0.55), pow(up, 0.5)) * hour();
     c += frame.sun_color.rgb * (0.10 * pow(sun, 6.0) + 0.25 * pow(sun, 60.0));
     // Low autumn cloud, drawn out toward the horizon.
     let p = d.xz / (up + 0.18) * 1.6 + vec2f(frame.eye.w * 0.004, 0.0);
     let cover = smoothstep(0.42, 0.68, fbm(p)) * smoothstep(0.0, 0.12, up);
-    let lit = mix(vec3f(0.55, 0.58, 0.66), vec3f(1.05, 0.96, 0.86), smoothstep(0.35, 0.8, fbm(p + frame.sun_dir.xz * 0.25)));
+    let lit = mix(vec3f(0.55, 0.58, 0.66), vec3f(1.05, 0.96, 0.86), smoothstep(0.35, 0.8, fbm(p + frame.sun_dir.xz * 0.25))) * hour();
     return mix(c, lit, cover * 0.75);
 }
 
@@ -152,7 +158,7 @@ fn haze(color: vec3f, world: vec3f) -> vec3f {
     let dir = to / max(d, 0.001);
     let amount = 1.0 - exp(-max(d - 12.0, 0.0) * frame.sky_color.w);
     let sun = pow(max(dot(dir, frame.sun_dir.xyz), 0.0), 4.0);
-    let tone = mix(vec3f(0.40, 0.49, 0.64), vec3f(0.95, 0.78, 0.58), sun * 0.6);
+    let tone = mix(vec3f(0.40, 0.49, 0.64), vec3f(0.95, 0.78, 0.58), sun * 0.6) * hour();
     return mix(color, tone, amount);
 }
 
@@ -240,7 +246,9 @@ fn water(world: vec3f) -> vec3f {
     let fill_d = length(to_fill);
     let fill_l = to_fill / fill_d;
     let wrap = clamp((dot(n, fill_l) + 0.35) / 1.35, 0.0, 1.0);
-    let fill = frame.sun_color.rgb * 0.16 * wrap * pow(clamp(1.0 - fill_d / 7.0, 0.0, 1.0), 1.5);
+    // After dark the player carries a light.
+    let carried = mix(vec3f(2.6, 1.5, 0.7), frame.sun_color.rgb * 0.16, smoothstep(0.0, 0.75, frame.ground_color.w));
+    let fill = carried * wrap * pow(clamp(1.0 - fill_d / 7.0, 0.0, 1.0), 1.5);
     color += albedo * (1.0 - metal * 0.6) * fill + f0 * fill * pow(max(dot(n, normalize(view + fill_l)), 0.0), 24.0) * (1.0 - rough) * 4.0;
     let grazing = pow(1.0 - nv, 5.0) * select(1.0, 0.15, cutout);
     let mirror = mix(ambient, sky(reflect(-view, n)), 1.0 - rough);
@@ -267,5 +275,5 @@ struct SkyOut { @builtin(position) clip: vec4f, @location(0) ndc: vec2f }
 @fragment fn fs_sky(v: SkyOut) -> @location(0) vec4f {
     let far = frame.inv_view_proj * vec4f(v.ndc, 1.0, 1.0);
     let d = normalize(far.xyz / far.w - frame.eye.xyz);
-    return vec4f(finish(mix(vec3f(0.55, 0.60, 0.70), sky(d), smoothstep(-0.02, 0.10, d.y))), 1.0);
+    return vec4f(finish(mix(vec3f(0.55, 0.60, 0.70) * hour(), sky(d), smoothstep(-0.02, 0.10, d.y))), 1.0);
 }

@@ -134,7 +134,8 @@ impl World {
         }
         if parts.is_empty() {
             parts.push(
-                "What became of the four missing silver was not established in Edric's lifetime.".into(),
+                "Where the missing four silver in ten had gone was not established in Edric's lifetime."
+                    .into(),
             );
         }
         parts.join(" ")
@@ -189,7 +190,7 @@ impl World {
     fn heir_chapter(&self) -> String {
         let c = charter::case(self);
         let mut text = String::from(
-            "Edric died in the spring of 1476. Hugh had the house, the papers and the quarrel, but not the chain.",
+            "Edric died in March of 1476. Hugh had the house, the papers and the quarrel, but not the chain.",
         );
         let gone: Vec<String> = [person::FERRYMAN, person::MASON, person::CLERK, person::SIR_HUGH]
             .into_iter()

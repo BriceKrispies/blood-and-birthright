@@ -614,6 +614,19 @@ pub fn term_words(term: Term) -> String {
     }
 }
 
+/// The office someone outside the family holds from the Warden who promised it.
+fn office(w: &World, who: PersonId) -> Option<String> {
+    if [MAUD, YSABEL, ELINOR, HUGH_VALE, EDRIC, ROLF].contains(&who) {
+        return None;
+    }
+    w.known_to(w.player).find_map(|e| match e.kind {
+        bb_sim::EventKind::Appointed { by, to, office } if to == who && Some(by) == w.warden => {
+            Some(office.title().to_string())
+        }
+        _ => None,
+    })
+}
+
 /// How the person is known: office or tie to the house for the principals, work for townspeople.
 pub fn role(w: &World, who: PersonId) -> String {
     match who {
@@ -624,7 +637,7 @@ pub fn role(w: &World, who: PersonId) -> String {
         MILLER => "Miller of Crownmarket".into(),
         PIERS => "Master of Holt & Sons".into(),
         _ if who.0 >= FIRST_RESIDENT => format!("{:?}", w.people[&who].trade),
-        _ => super::super::data::role(who, w.player).into(),
+        _ => office(w, who).unwrap_or_else(|| super::super::data::role(who, w.player).into()),
     }
 }
 

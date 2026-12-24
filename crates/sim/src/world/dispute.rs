@@ -592,10 +592,16 @@ impl World {
     /// Piers Holt's answer to the terms last put to him.
     pub fn answer_to_terms(&self) -> Option<Line> {
         self.history.iter().rev().find_map(|e| match e.kind {
-            EventKind::TermsAnswered { accepted, price, .. } => Some(line(
+            EventKind::TermsAnswered { option, accepted, price } => Some(line(
                 PIERS,
                 if accepted {
                     "I would take that. Set your seal to it and it is done.".to_string()
+                } else if option == CharterOption::SharedLease {
+                    format!(
+                        "Share it? With the guild reading over my shoulder? No. My price to be gone is {} gold, and I'd \
+                         sooner go.",
+                        price.whole_gold()
+                    )
                 } else {
                     format!(
                         "Not on those terms. My price to be gone is {} gold.",
@@ -787,7 +793,7 @@ impl World {
         }
         if let Some((Some(0), e)) = self.settled(PIERS_AGAIN) {
             note(
-                "Edric mended the middle pier, so the bridge Hugh came to was sound.",
+                "The pier Edric had mended still held, so the bridge Hugh came to was sound.",
                 vec![e],
             );
         }

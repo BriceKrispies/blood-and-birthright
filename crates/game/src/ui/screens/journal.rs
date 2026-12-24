@@ -201,7 +201,7 @@ fn rows(world: &World) -> Vec<Row<'_>> {
                 "The months pass".to_string(),
                 Art::House,
             ),
-            Census { .. } => ("The census".to_string(), String::new(), Art::House),
+            Census { year, .. } => (format!("The census of {year}"), String::new(), Art::House),
             Appointed { by, to, office } => {
                 let title = if *by == ROLF {
                     format!("Rolf pledges the office of {}", office.title())
@@ -725,7 +725,7 @@ fn list_leaf(cx: &mut Cx<'_>, leaf: Rect, all: &[Row<'_>], shown_id: Option<Even
         let top = rr.min.y + 4.0;
         cx.label(
             Rect::new(x, top, w, date_h),
-            &day(r.at),
+            &r.at.date().to_string(),
             TextStyle::new(cx.t(14.0), Face::Italic, theme::IVORY),
         );
         cx.label(
@@ -811,7 +811,7 @@ fn page(cx: &mut Cx<'_>, r: Rect, row: &Row<'_>, phone: bool) {
     let date_h = cx.t(if phone { 18.0 } else { 23.0 });
     cx.label(
         Rect::new(tx, r.min.y + title_h, tw, date_h),
-        &format!("{} {}", day(row.at), row.at.date().year),
+        &row.at.date().to_string(),
         center(cx.t(if phone { 14.0 } else { 18.0 }), Face::Italic),
     );
     let mut top = r.min.y + (title_h + date_h).max(if letter { pr * 2.0 + 8.0 } else { 0.0 }) + 4.0;
