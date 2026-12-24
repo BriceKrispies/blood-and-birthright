@@ -20,26 +20,26 @@
  "assets": {
   "grove": {
    "file": "assets/environment/grove.glb",
-   "triangles": 108,
-   "bytes": 97808,
+   "triangles": 144,
+   "bytes": 96732,
    "instances": 90
   },
   "keep_1": {
    "file": "assets/environment/keep_1.glb",
-   "triangles": 54295,
-   "bytes": 3811120,
+   "triangles": 73016,
+   "bytes": 3214936,
    "instances": 1
   },
   "keep_2": {
    "file": "assets/environment/keep_2.glb",
-   "triangles": 1884,
-   "bytes": 383400,
+   "triangles": 23281,
+   "bytes": 1727856,
    "instances": 1
   },
   "tree_a": {
    "file": "assets/environment/tree_a.glb",
-   "triangles": 696,
-   "bytes": 141392,
+   "triangles": 884,
+   "bytes": 133648,
    "instances": 1
   }
  },
@@ -2443,10 +2443,11 @@
    "triangles": 256
   }
  ],
+ "moving": [],
  "budget": {
-  "instanced_triangles": 66851,
+  "instanced_triangles": 110397,
   "limit_triangles": 300000,
-  "total_bytes": 4449152,
+  "total_bytes": 5185660,
   "limit_total_bytes": 8388608
  }
 }

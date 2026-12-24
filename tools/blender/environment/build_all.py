@@ -16,7 +16,9 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+import env_ao  # noqa: E402
 import env_common as C  # noqa: E402
+import env_moving  # noqa: E402
 import env_textures  # noqa: E402
 import env_arcade as A  # noqa: E402
 import env_square as S  # noqa: E402
@@ -83,14 +85,15 @@ def trees():
     def put(asset, x, y, z):
         out.append((asset, (x, y, z), rng.uniform(0, 360)))
 
-    for x, z in [(-24.5, -16.0), (-25.0, 8.0), (23.5, -16.6), (24.5, -2.0),
-                                (-9.0, -24.4), (24.0, 9.0), (-6.0, 12.5), (6.0, 13.0)]:
+    for x, z in [(-24.5, -16.0), (-25.0, 8.0), (23.5, -16.6), (24.0, 4.0),
+                                (-9.0, -24.4), (24.0, 9.0), (-6.0, 12.5), (6.0, 13.0), (27.0, -8.5), (33.0, 4.5),
+                                (45.0, -5.0), (49.0, -1.0), (46.0, 4.0)]:
         put("tree_a", x, SQ, z)
     for x, z in [(-27.0, -40.0), (-30.0, -52.0), (34.0, -36.0), (38.0, -52.0), (-40.0, -34.0), (47.0, -40.0)]:
         put("tree_a", x, T.DECK - 0.2, z)
     # woods on the hill and in the gaps of the far town
     placed = 0
-    while placed < 320:
+    while placed < 215:
         x = rng.uniform(-30.0, 115.0)
         z = rng.uniform(-190.0, -100.0)
         d = H.radial(x, z)
@@ -98,7 +101,7 @@ def trees():
             continue
         put("grove", x, H.height(x, z) - 0.5, z)
         placed += 1
-    for _ in range(90):
+    for _ in range(72):
         x = rng.uniform(-190.0, 210.0)
         z = rng.uniform(-240.0, -185.0)
         put("grove", x, H.height(x, z) - 0.6, z)
@@ -162,11 +165,14 @@ def write_json(triangles, sizes, static, town):
         count[i["asset"]] = count.get(i["asset"], 0) + 1
     props = []
     for name, builder, pos, deg in town.props:
-        tris = env_props.export(name, builder)
+        model = env_props.build(name, builder)
+        env_ao.roof_over(model, [(pos, deg)], town.static + town.arcade)
+        tris = model.export()
         props.append({"name": name, "position": [round(v, 3) for v in pos], "rotation_y_deg": round(deg, 2),
                       "file": f"assets/environment/prop_{name}.glb", "triangles": tris})
     prop_bytes = sum(os.path.getsize(os.path.join(C.ASSET_DIR, f"prop_{p['name']}.glb")) for p in props)
-    instanced = sum(triangles[k] * count[k] for k in count) + sum(p["triangles"] for p in props)
+    moving = env_moving.write("crownmarket", town.movers)
+    instanced = sum(triangles[k] * count[k] for k in count) + sum(p["triangles"] for p in props + moving)
     doc = {
         "version": 1,
         "units": "metres",
@@ -189,8 +195,9 @@ def write_json(triangles, sizes, static, town):
         "spots": town.spots,
         "exits": town.exits,
         "props": props,
+        "moving": moving,
         "budget": {"instanced_triangles": instanced, "limit_triangles": 450000,
-                   "total_bytes": sum(sizes.values()) + prop_bytes, "limit_total_bytes": 25 * 1024 * 1024},
+                   "total_bytes": sum(sizes.values()) + prop_bytes + env_moving.bytes_of(moving), "limit_total_bytes": 25 * 1024 * 1024},
     }
     path = os.path.join(C.ASSET_DIR, "crownmarket.json")
     with open(path, "w") as f:
@@ -218,6 +225,9 @@ def main():
     town = E.Place("crownmarket", "open")
     env_town.build(town)
     builders += town.static
+    town.arcade = builders
+    far = {"town_far", "hill_terrain", "hill_castle"}
+    env_ao.bake([b for b in builders if b.name not in far], near=lambda p: abs(p[0]) < 30.0 and -48.0 < p[2] < 30.0, budget=20000)
     triangles = share_out(builders)
     static = sorted(triangles)
     triangles.update(N.build_all())

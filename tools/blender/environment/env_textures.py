@@ -19,7 +19,7 @@ def rng_for(k):
     return np.random.default_rng(SEED + k)
 
 
-def noise(n, seed, beta=2.0, aniso=(1.0, 1.0)):
+def noise(n, seed, beta=2.0, aniso=(1.0, 1.0), cut=0.0):
     """Tileable noise in [0, 1]: white noise shaped in Fourier space."""
     white = rng_for(seed).standard_normal((n, n))
     f = np.fft.fftfreq(n)
@@ -28,6 +28,8 @@ def noise(n, seed, beta=2.0, aniso=(1.0, 1.0)):
     r[0, 0] = 1.0
     amp = r ** -beta
     amp[0, 0] = 0.0
+    if cut:  # drop whatever repeats fewer than `cut` times across: stretched noise makes broad bands of it
+        amp *= 1.0 - np.exp(-((fx * n / cut) ** 2))
     out = np.real(np.fft.ifft2(np.fft.fft2(white) * amp))
     out -= out.min()
     return out / max(out.max(), 1e-9)
@@ -630,11 +632,11 @@ def oak():
 
 def thatch():
     n = 512
-    straw = noise(n, 141, 1.6, (1.0, 9.0))
+    straw = noise(n, 141, 1.2, (1.0, 9.0), cut=14.0)
     clump = noise(n, 142, 2.4)
     yy, _ = np.mgrid[0:n, 0:n]
     lap = ((yy + clump * 30) % 128) / 128.0
-    alb = np.array([0.62, 0.47, 0.22]) * (0.55 + 0.75 * straw)[..., None] * (0.82 + 0.3 * clump)[..., None]
+    alb = np.array([0.62, 0.47, 0.22]) * (0.6 + 0.66 * straw)[..., None] * (0.9 + 0.16 * clump)[..., None]
     alb = alb * (1 - 0.3 * np.clip((lap - 0.82) * 6, 0, 1))[..., None]
     emit("thatch", alb, straw * 0.6 + lap * 0.4, depth=5.0)
 
@@ -649,16 +651,32 @@ def dirt():
     emit("dirt", alb, mott * 0.2 + stones * 0.4 + fine * 0.1, depth=4.0)
 
 
+def verge():
+    """The ragged edge of a track: the same earth, breaking up into crumbs toward the turf (top of the picture
+    solid, bottom clear)."""
+    w, h = 512, 128
+    mott = noise(512, 151, 2.4)[:h]
+    fine = noise(512, 152, 0.8)[:h]
+    alb = np.array([0.40, 0.31, 0.20]) * (0.75 + 0.5 * mott)[..., None] * (0.85 + 0.3 * fine)[..., None]
+    across = np.linspace(0.0, 1.0, h)[:, None] * np.ones((h, w))
+    ragged = (noise(512, 154, 2.0)[:h] - 0.5) * 0.9 + (noise(512, 155, 0.9)[200:200 + h] - 0.5) * 0.7
+    alpha = np.clip((0.55 - across - ragged) * 8 + 0.5, 0, 1)
+    alpha[:3] = 1.0
+    alpha[-3:] = 0.0
+    save(np.concatenate([alb, alpha[..., None]], -1), "verge_alpha.png")
+
+
 def field():
-    """Reaped ground: drills of pale stubble over dark earth, eight to the tile."""
+    """Reaped ground: ragged tufts of stubble over dry earth, loosely in drills."""
     n = 512
     yy, xx = np.mgrid[0:n, 0:n]
-    wob = noise(n, 161, 2.5) * 14
+    wob = noise(n, 161, 1.8) * 60
     drill = 0.5 + 0.5 * np.cos((xx + wob) * math.pi * 2 * 8 / n)
     tuft = noise(n, 162, 0.9, (1.0, 3.0))
     patch = noise(n, 163, 2.6)
-    straw = np.clip((drill - 0.45) * 2.2 + (tuft - 0.5) * 1.6, 0, 1)[..., None]
-    alb = np.array([0.42, 0.31, 0.16]) * (1 - straw) + np.array([0.66, 0.52, 0.25]) * straw
+    fine = noise(n, 164, 0.5)
+    straw = np.clip(0.55 + (drill - 0.5) * 0.45 + (tuft - 0.5) * 2.4 + (fine - 0.5) * 1.4, 0, 1)[..., None]
+    alb = np.array([0.47, 0.36, 0.19]) * (1 - straw) + np.array([0.64, 0.51, 0.25]) * straw
     alb = alb * (0.8 + 0.4 * patch)[..., None]
     emit("field", alb, straw[..., 0] * 0.5 + tuft * 0.2, depth=4.0)
 
@@ -731,6 +749,7 @@ def build_all():
     oak()
     thatch()
     dirt()
+    verge()
     field()
     glass()
     inlay()

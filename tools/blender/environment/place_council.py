@@ -199,6 +199,7 @@ def furnishings(P):
 
 
 def build(P):
+    P.budget = 30000
     shell(P)
     high_seat(P)
     round_table(P)

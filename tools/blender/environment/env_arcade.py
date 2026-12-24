@@ -89,8 +89,7 @@ def leaf_blade(mb, key, c, ang, y, r0, height, reach, width):
     """One carved leaf of a capital: rises up the bell, then curls out at the tip. Smoothly shaded."""
     d = (math.cos(ang), 0.0, math.sin(ang))
     side = (-d[2], 0.0, d[0])
-    stations = [(0.0, 0.0, 0.6), (0.26, 0.02, 1.0), (0.52, 0.10, 0.76), (0.70, 0.22, 0.92), (0.86, 0.48, 0.66),
-                (0.98, 0.80, 0.46), (0.91, 0.98, 0.14)]
+    stations = [(0.0, 0.0, 0.6), (0.34, 0.04, 0.95), (0.68, 0.22, 0.9), (0.96, 0.70, 0.55), (0.91, 0.98, 0.14)]
     verts = []
     for h, out, w in stations:
         p = add(c, add(mul(d, r0 + reach * out), (0, y + height * h, 0)))
