@@ -23,11 +23,14 @@ import env_square as S  # noqa: E402
 import env_city as T  # noqa: E402
 import env_hill as H  # noqa: E402
 import env_nature as N  # noqa: E402
+import env_place as E  # noqa: E402
+import env_props  # noqa: E402
+import env_town  # noqa: E402
 
 SQ = S.SQUARE_Y
 # Everything that is placed once is shared out between a few files by texture, so that each texture ships
 # (and is uploaded) once. A file may not pass 4 MB.
-BIN_LIMIT = 3_700_000
+BIN_LIMIT = 3_550_000
 
 
 def share_out(builders, prefix="set"):
@@ -80,8 +83,8 @@ def trees():
     def put(asset, x, y, z):
         out.append((asset, (x, y, z), rng.uniform(0, 360)))
 
-    for x, z in [(-14.5, -23.8), (-24.5, -16.0), (-25.0, 8.0), (23.5, -16.6), (24.5, -2.0),
-                                (15.5, -3.0), (-9.0, -24.4), (24.0, 9.0), (-6.0, 12.5), (6.0, 13.0)]:
+    for x, z in [(-24.5, -16.0), (-25.0, 8.0), (23.5, -16.6), (24.5, -2.0),
+                                (-9.0, -24.4), (24.0, 9.0), (-6.0, 12.5), (6.0, 13.0)]:
         put("tree_a", x, SQ, z)
     for x, z in [(-27.0, -40.0), (-30.0, -52.0), (34.0, -36.0), (38.0, -52.0), (-40.0, -34.0), (47.0, -40.0)]:
         put("tree_a", x, T.DECK - 0.2, z)
@@ -120,7 +123,7 @@ def layout(static):
     return inst
 
 
-def collision():
+def collision(town):
     boxes = []
 
     def obb(center, size, yaw=0.0):
@@ -133,10 +136,10 @@ def collision():
     for asset, pos, _ in trees():
         if asset != "grove" and abs(pos[1] - SQ) < 0.01:
             obb((pos[0], SQ + 1.5, pos[2]), (0.7, 3.0, 0.7))
-    return boxes
+    return boxes + town.boxes
 
 
-def walkable():
+def walkable(town):
     areas = []
 
     def rect(x0, x1, z0, z1, y, kind):
@@ -149,15 +152,21 @@ def walkable():
     x, z = S.PLATFORM
     # not reachable on foot: recorded so that the herald can be stood on the deck
     rect(x - 1.5, x + 1.5, z - 1.2, z + 1.2, SQ + S.DECK, "herald_platform")
-    return areas
+    return areas + town.areas
 
 
-def write_json(triangles, sizes, static):
+def write_json(triangles, sizes, static, town):
     inst = layout(static)
     count = {}
     for i in inst:
         count[i["asset"]] = count.get(i["asset"], 0) + 1
-    instanced = sum(triangles[k] * count[k] for k in count)
+    props = []
+    for name, builder, pos, deg in town.props:
+        tris = env_props.export(name, builder)
+        props.append({"name": name, "position": [round(v, 3) for v in pos], "rotation_y_deg": round(deg, 2),
+                      "file": f"assets/environment/prop_{name}.glb", "triangles": tris})
+    prop_bytes = sum(os.path.getsize(os.path.join(C.ASSET_DIR, f"prop_{p['name']}.glb")) for p in props)
+    instanced = sum(triangles[k] * count[k] for k in count) + sum(p["triangles"] for p in props)
     doc = {
         "version": 1,
         "units": "metres",
@@ -174,10 +183,14 @@ def write_json(triangles, sizes, static):
         "assets": {k: {"file": f"assets/environment/{k}.glb", "triangles": triangles[k],
                        "bytes": sizes[k], "instances": count.get(k, 0)} for k in sorted(triangles)},
         "instances": inst,
-        "collision_boxes": collision(),
-        "walkable_areas": walkable(),
+        "sky": town.sky,
+        "collision_boxes": collision(town),
+        "walkable_areas": walkable(town),
+        "spots": town.spots,
+        "exits": town.exits,
+        "props": props,
         "budget": {"instanced_triangles": instanced, "limit_triangles": 450000,
-                   "total_bytes": sum(sizes.values()), "limit_total_bytes": 25 * 1024 * 1024},
+                   "total_bytes": sum(sizes.values()) + prop_bytes, "limit_total_bytes": 25 * 1024 * 1024},
     }
     path = os.path.join(C.ASSET_DIR, "crownmarket.json")
     with open(path, "w") as f:
@@ -202,11 +215,14 @@ def main():
     T.river_and_bridge(mb)
     builders.append(mb)
     builders += H.build_all()
+    town = E.Place("crownmarket", "open")
+    env_town.build(town)
+    builders += town.static
     triangles = share_out(builders)
     static = sorted(triangles)
     triangles.update(N.build_all())
     sizes = {k: os.path.getsize(os.path.join(C.ASSET_DIR, k + ".glb")) for k in triangles}
-    doc = write_json(triangles, sizes, static)
+    doc = write_json(triangles, sizes, static, town)
     print(json.dumps(doc["budget"], indent=1))
     for k in sorted(triangles):
         print(f"{k}: {triangles[k]} tris, {sizes[k]} bytes")

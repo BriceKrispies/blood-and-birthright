@@ -138,7 +138,7 @@ _ROUND = _subdivided()
 def fruit(mb, c, r, colour):
     """A small round fruit, smoothly lit; rounder in outline where the opening camera is close."""
     at = mb._xf(c)
-    verts, tris = _ROUND if math.hypot(at[0] - 0.8, at[2] - 2.3) < 8.5 else (_ICO, _ICO_TRIS)
+    verts, tris = _ROUND if math.hypot(at[0] - 0.8, at[2] - 2.3) < 14.0 else (_ICO, _ICO_TRIS)
     mb.mesh("paint", [add(c, mul(d, r * 1.05)) for d in verts], tris, normals=verts, tint=colour)
 
 

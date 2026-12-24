@@ -437,14 +437,14 @@ def wall_with_bays(mb, at, xa, inward, marks, uses):
     top = WALL_TOP + 1.7
     mb.box("stone_in", at(mid, top / 2, -0.25), x1 - x0, top, 0.5, ry=yaw)
     mb.box("trim_in", at(mid, 0.09, 0.03), x1 - x0, 0.18, 0.08, ry=yaw, bevel=0.02)
-    mb.box("timber", at(mid, 0.55, 0.02), x1 - x0, 0.78, 0.05, ry=yaw)
+    mb.box("oak", at(mid, 0.55, 0.02), x1 - x0, 0.78, 0.05, ry=yaw)
     mb.box("trim_in", at(mid, 0.97, 0.05), x1 - x0, 0.08, 0.11, ry=yaw, bevel=0.02)
     for (a, b), use in zip(zip(marks, marks[1:]), uses):
         u = (a + b) / 2
         if use == "door":
             head = arch_path(u - 0.65, u + 0.65, 1.7, 10)
             outline = [(u - 0.65, 0.0), (u + 0.65, 0.0)] + head[::-1]
-            mb.extrude("timber", [outline], at(0, 0, 0.04), xa, (0, 1, 0), 0.06)
+            mb.extrude("oak", [outline], at(0, 0, 0.04), xa, (0, 1, 0), 0.06)
             path = [at(s, y, 0.04) for s, y in [(u - 0.65, 0.0)] + head + [(u + 0.65, 0.0)]]
             mb.sweep("trim_in", path, [(-0.01, -0.07), (0.12, -0.07), (0.12, 0.07), (-0.01, 0.07)], inward)
             for y in (0.55, 1.45):
@@ -460,7 +460,7 @@ def wall_with_bays(mb, at, xa, inward, marks, uses):
             mb.box("trim_in", at(u, 1.02, 0.09), 1.12, 0.10, 0.18, ry=yaw, bevel=0.025)
             mb.box("trim_in", at(u, 1.77, 0.05), 0.07, 1.42, 0.06, ry=yaw)
         if use in ("window", "banner"):
-            mb.box("timber", at(u, 0.46, 0.22), 1.3, 0.07, 0.42, ry=yaw, bevel=0.015)
+            mb.box("oak", at(u, 0.46, 0.22), 1.3, 0.07, 0.42, ry=yaw, bevel=0.015)
             for sg in (-0.5, 0.5):
                 mb.box("trim_in", at(u + sg, 0.21, 0.22), 0.16, 0.43, 0.34, ry=yaw, bevel=0.02)
 
