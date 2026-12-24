@@ -229,7 +229,8 @@ pub fn lines_for(w: &World, actor: PersonId, with: PersonId) -> Vec<Beat> {
     if !w.people.get(&with).is_some_and(|p| p.alive) {
         return Vec::new();
     }
-    lines::LINES
+    let later = guild_grudge(w, actor, with);
+    let written = lines::LINES
         .iter()
         .filter(|l| l.speaker == with && l.player == actor)
         .filter(|l| l.when.iter().all(|c| holds(w, actor, with, *c)))
@@ -247,8 +248,37 @@ pub fn lines_for(w: &World, actor: PersonId, with: PersonId) -> Vec<Beat> {
                     action: s.action.clone(),
                 })
                 .collect(),
-        })
-        .collect()
+        });
+    later.into_iter().chain(written).collect()
+}
+
+/// What Beran has to say once he has heard that the guild's chair went past his cousin.
+fn guild_grudge(w: &World, actor: PersonId, with: PersonId) -> Option<Beat> {
+    let heard = w.knows(with, |k| {
+        matches!(k, EventKind::Appointed { by, to, office: Office::GuildMaster }
+            if *by == person::EDRIC && *to != with)
+    });
+    let reply = |text, answer| Reply {
+        text,
+        answer,
+        by: actor,
+        action: None,
+    };
+    (with == person::BERAN && actor == person::EDRIC && heard).then(|| Beat {
+        speaker: with,
+        text: "I hear the guild has a master. My cousin heard it too, and has had to sit down.",
+        when: &[],
+        replies: vec![
+            reply(
+                "Your cousin was never promised it.",
+                "No. Nothing was promised. That is rather my complaint, my lord.",
+            ),
+            reply(
+                "There will be other offices.",
+                "There will be other votes, too. I merely mention it.",
+            ),
+        ],
+    })
 }
 
 pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), Refusal> {
@@ -326,9 +356,19 @@ pub(crate) fn arrive(w: &mut World, who: PersonId, topic: Topic) {
     }
     let player = w.player;
     let spot = w.player_spot;
-    let comes = who != person::ROLF && w.people[&who].opinion >= -30;
+    // An elector leaves in time to take their seat, and one sent for too near the hour stays away.
+    let opens = w.vote_at.plus_minutes(-60);
+    let sits = !w.council_done
+        && ELECTORS.contains(&who)
+        && spot.place() != crate::ids::place::CROWNMARKET
+        && w.now <= w.vote_at;
+    let comes = who != person::ROLF && w.people[&who].opinion >= -30 && !(sits && w.now >= opens);
     if comes {
-        w.audiences.insert(who, (spot, w.now.plus_minutes(180)));
+        let mut until = w.now.plus_minutes(180);
+        if sits && until > opens {
+            until = opens;
+        }
+        w.audiences.insert(who, (spot, until));
         if topic == Topic::Letter && w.holder.get(&item::YSABEL_LETTER) == Some(&who) {
             w.offers.insert(item::YSABEL_LETTER, player);
             w.record_in(
@@ -413,12 +453,23 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
         }
         Action::Persuade { who, topic } => {
             w.flags.insert(Flag::FamilyAgreed);
-            w.record(
+            let id = w.record(
                 EventKind::Persuaded { who, topic },
                 &[actor, who],
                 &[],
                 &[actor, who],
-            )
+            );
+            // Elinor writes to Goldacre herself, so Maud hears that the house agreed to it.
+            let home = w.people[&person::MAUD].home.place();
+            let ride = crate::geo::news_minutes(w.player_spot.place(), home);
+            w.schedule_at(
+                w.now.plus_minutes(ride),
+                super::schedule::Happening::News {
+                    event: id,
+                    to: person::MAUD,
+                },
+            );
+            id
         }
         Action::SendMessenger { to, topic } => {
             let id = w.record(EventKind::MessengerSent { to, topic }, &[actor], &[], &[actor]);
@@ -429,5 +480,207 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
             id
         }
         _ => unreachable!("dialogue performs only talk, persuasion and riders"),
+    }
+}
+
+/// What the player says as they do something with someone, and what comes back from them. `None` for an act
+/// that has nobody to answer it.
+pub fn answer_to(w: &World, with: PersonId, action: &Action) -> Option<(String, String)> {
+    let (said, answer): (String, &str) = match action {
+        Action::Appoint { office, .. } => (
+            format!("I mean to make you {}.", office.title()),
+            appointed(with, *office),
+        ),
+        Action::Promise { term, .. } => ("You have my word on it.".into(), promised(with, term.pledge())),
+        Action::Present { item, .. } => (
+            format!("Look at {}.", super::journal::item_name(*item)),
+            shown(with, *item),
+        ),
+        Action::Obtain { item } => ("May I have it?".into(), handed_over(*item)),
+        Action::Persuade { topic, .. } => (
+            match topic {
+                Topic::Grain => "Stand with me on the grain stores.".into(),
+                _ => "Open the family archive to me.".into(),
+            },
+            match topic {
+                Topic::Grain => {
+                    "Your father asked me that once, and then forgot he had. The stores are yours. Do not forget."
+                }
+                _ => "The key is on my chain. Read what you like, and put it back in the order you found it.",
+            },
+        ),
+        Action::TakeOfferedItem { .. } => ("I will take it.".into(), "Then it is in your hands, not mine."),
+        Action::DeclineOffer { .. } => ("Not now. Keep it.".into(), "I can keep it. Not for ever."),
+        Action::Talk {
+            topic: Topic::Letter, ..
+        } => (
+            "May I have your letter now?".into(),
+            "So you want it now. Here. Read it before the council, not after.",
+        ),
+        Action::Talk {
+            topic: Topic::Stance, ..
+        } => ("Where do you stand on the vote?".into(), stand(w, with)),
+        _ => return None,
+    };
+    Some((said, answer.to_string()))
+}
+
+fn appointed(who: PersonId, office: Office) -> &'static str {
+    use Office::*;
+    match (who, office) {
+        (person::SIR_HUGH, GuildMaster) => {
+            "Guild Master. Aldren held that back thirty years and called it friendship. I'll take it, lad, and \
+             gladly."
+        }
+        (person::SIR_HUGH, _) => {
+            "Me? I count casks, not that. I'll wear it, since you ask, but don't test me on it."
+        }
+        (person::OREN, Chaplain) => {
+            "Chaplain to the house. I shall try not to look as pleased as I am. The roof still leaks."
+        }
+        (person::OREN, _) => "A priest in that chair. People will talk, and for once they will be right.",
+        (person::MAUD, Steward) => {
+            "I have been steward of Goldacre these thirty years. Now I may be paid for it."
+        }
+        (person::MAUD, _) => "If you must hang a title on your mother, hang it. I wanted the barns.",
+        (person::BERAN, GuildMaster) => "The guild. My cousin will be delighted to hear who sits above him.",
+        (person::BERAN, _) => "Another duty. How kind. I take it this one comes with a stipend.",
+        (person::AGNES, Auditor) => {
+            "Auditor. Understand that I will open your father's books first, and yours after."
+        }
+        (person::AGNES, _) => {
+            "An office, in election week. I will accept it and think the worse of the timing."
+        }
+        (_, Steward) => "Steward. Very well. Somebody in this family should read a receipt.",
+        _ => "You are giving me this so that I will owe you. I will do the work, and owe you nothing.",
+    }
+}
+
+fn promised(who: PersonId, pledge: Pledge) -> &'static str {
+    match (who, pledge) {
+        (_, Pledge::Tolls) => "The tolls. Good. A man who says so plainly can be worked with.",
+        (_, Pledge::Silence) => "Then the boy's account stays shut, and I forget what day you asked.",
+        (_, Pledge::GuildLiberties) => {
+            "Guild carts cross free. I'll tell the yard tonight, so you'd best mean it."
+        }
+        (_, Pledge::GrainReserve) => {
+            "Then I will hold the barn door until there is something to put behind it."
+        }
+        (_, Pledge::Chapel) => "I will move the buckets, then, on the day I see timber and not before.",
+        (_, Pledge::Audit) => "Bring me the pieces. I do not count a promise until it weighs something.",
+    }
+}
+
+fn shown(who: PersonId, object: ItemId) -> &'static str {
+    match (who, object) {
+        (person::BERAN, item::FERRY_BOOK) => "Where did you get that? No. Do not tell me in the street.",
+        (person::BERAN, _) => "Very curious. I should put it somewhere dry, my lord, and leave it there.",
+        (person::AGNES, _) => "Let me have it a moment. Yes. I will remember this, line for line.",
+        (person::MAUD, item::SEALED_ORDER) => {
+            "Put that away. I knew his hand before you could walk. I did not know this."
+        }
+        (person::MAUD, _) => "If it takes grain from Goldacre, say so. If not, take it to Agnes.",
+        (person::SIR_HUGH, item::GUILD_REGISTER) => {
+            "That's our register. Paid for carting, with no licence to cart. I'll have words in the yard."
+        }
+        (person::SIR_HUGH, item::SEALED_ORDER) => {
+            "Aldren's seal. He'll have had a reason. I wish I were sure it was a good one."
+        }
+        (person::SIR_HUGH, _) => "I'm no clerk, lad. But I can see somebody's been careful.",
+        (person::OREN, _) => "I am better with sins than sums. This looks as if it may be both.",
+        (person::YSABEL, item::FERRY_BOOK) => "He kept it dry under the floor all winter. Do not waste it.",
+        (person::YSABEL, _) => "Good. Keep going. Do not stop at the part that suits you.",
+        _ => "I see it. I would want to hear it read before the council.",
+    }
+}
+
+fn handed_over(object: ItemId) -> &'static str {
+    match object {
+        item::FERRY_BOOK => "Take it. Keep it out of the wet. It's been wet.",
+        item::MASON_TALLY => "Sticks and slate. Count the notches yourself, then nobody can say I did.",
+        item::SEALED_ORDER => "It was his. Read it sitting down.",
+        item::GUILD_REGISTER => "Sign here that you had it. I like my margins tidy.",
+        _ => "It is yours now.",
+    }
+}
+
+/// What an elector says of their vote: no more than they will admit to.
+fn stand(w: &World, who: PersonId) -> &'static str {
+    let at = match disclosed(w, who) {
+        Stance::Supports => 0,
+        Stance::Undecided => 1,
+        Stance::Opposes => 2,
+    };
+    let lines = match who {
+        person::AGNES => [
+            "With you, as the figures lie. Figures can be moved.",
+            "I have not finished adding. Do not hurry me.",
+            "Against you. Give me an account I can check and ask again.",
+        ],
+        person::BERAN => [
+            "With the house. The house has been sensible.",
+            "A treasurer stands where he can see all the doors.",
+            "Elsewhere, I am afraid. You have not made it easy.",
+        ],
+        person::MAUD => [
+            "With you. Do not make me sorry in February.",
+            "You are my son and that is not a vote. What about the barns?",
+            "Not with you. I will say it here so you need not hear it first at the table.",
+        ],
+        person::OREN => [
+            "With you, God willing, and you keeping your word.",
+            "I am praying over it. It is slow work with rain coming in.",
+            "I cannot, as things are. I am sorry for it.",
+        ],
+        person::SIR_HUGH => [
+            "With you, lad. Your father's son.",
+            "I'm your father's man. Give me a day.",
+            "Not this time. I'd be lying if I said else.",
+        ],
+        person::YSABEL => [
+            "With you, so long as you bury nothing.",
+            "I do not know yet. That ought to trouble you.",
+            "Against you. You know what I asked.",
+        ],
+        _ => ["With you.", "I have not decided.", "Against you."],
+    };
+    lines[at]
+}
+
+#[cfg(test)]
+mod voices {
+    use super::*;
+    use crate::world::promises::Term;
+
+    #[test]
+    fn an_elector_sent_for_on_the_day_is_back_in_town_for_the_sitting() {
+        let mut w = World::new(1);
+        w.now = w.vote_at.plus_minutes(-150);
+        w.player_spot = crate::Spot::GrainStores;
+        arrive(&mut w, person::AGNES, Topic::Audience);
+        assert_eq!(w.locate(person::AGNES), crate::Spot::GrainStores);
+        w.now = w.vote_at.plus_minutes(-45);
+        assert_eq!(w.locate(person::AGNES).place(), crate::ids::place::CROWNMARKET);
+    }
+
+    #[test]
+    fn whatever_is_done_with_an_elector_is_answered() {
+        let w = World::new(1);
+        for who in ELECTORS {
+            let mut acts: Vec<Action> = Office::ALL
+                .iter()
+                .map(|&office| Action::Appoint { to: who, office })
+                .collect();
+            acts.extend(item::EVIDENCE.map(|item| Action::Present { item, to: who }));
+            acts.extend([Term::RestoreTolls, Term::OpenAudit].map(|term| Action::Promise { to: who, term }));
+            acts.push(Action::Talk {
+                with: who,
+                topic: Topic::Stance,
+            });
+            for act in acts {
+                let answer = answer_to(&w, who, &act);
+                assert!(answer.is_some_and(|(_, a)| !a.is_empty()), "{who:?} {act:?}");
+            }
+        }
     }
 }

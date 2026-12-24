@@ -239,6 +239,8 @@ pub enum Screen {
     Estates,
     Journal,
     Dialogue,
+    /// A promise or the bridge, settled where it is done.
+    Charge,
     Pause,
     Settings,
     /// Who is here, and where others can usually be found.
@@ -314,6 +316,8 @@ pub enum Tap {
     Replace(Screen),
     Pop,
     Person(PersonId),
+    /// Opens the scene of what waits to be paid for or opened.
+    Charge(screens::charges::Charge),
     Place(PlaceId),
     /// Selects a Journal entry, or clears the selection with `None`.
     Entry(Option<EventId>),
@@ -396,6 +400,7 @@ pub struct Selection {
     pub filter: JournalFilter,
     pub item: Option<ItemId>,
     pub talk: Option<PersonId>,
+    pub charge: Option<screens::charges::Charge>,
     pub beat: usize,
     /// What the player just said, and what came back.
     pub answer: Option<(String, String)>,
@@ -437,6 +442,7 @@ impl Default for Selection {
             filter: JournalFilter::All,
             item: None,
             talk: None,
+            charge: None,
             beat: 0,
             answer: None,
             page: 0,
@@ -1034,7 +1040,8 @@ impl Ui {
     /// In a scene the player stands before whoever is speaking.
     fn walk_up_to_the_speaker(&mut self, world: &World, commands: &mut Vec<UiCommand>) {
         use screens::bridge::Stage;
-        let told = self.sel.scene.is_some() || matches!(self.top(), Screen::Heir | Screen::Ending);
+        let told =
+            self.sel.scene.is_some() || matches!(self.top(), Screen::Heir | Screen::Ending | Screen::Charge);
         let (Stage::Speaker(who) | Stage::AtTable(who)) = self.stage(world) else {
             return;
         };
@@ -1288,6 +1295,13 @@ impl Ui {
                 }
             }
             Tap::Person(p) => self.sel.person = Some(p),
+            Tap::Charge(c) => {
+                self.sel.news.clear();
+                self.sel.charge = Some(c);
+                (self.sel.talk, self.sel.scene, self.sel.stood) = (None, None, None);
+                self.stack.push(Screen::Charge);
+                self.fresh_screen();
+            }
             Tap::Place(p) => self.sel.place = Some(p),
             Tap::Entry(e) => self.sel.entry = e,
             Tap::Filter(f) => self.sel.filter = f,

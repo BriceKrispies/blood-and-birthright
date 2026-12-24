@@ -89,7 +89,11 @@ fn heading(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
 
 /// The selected person, or Ysabel if none.
 fn selected(cx: &Cx<'_>) -> PersonId {
-    cx.sel.person.unwrap_or(YSABEL)
+    // Whoever was last spoken to in town has no place in the tree.
+    cx.sel
+        .person
+        .filter(|p| data::TREE.iter().any(|n| n.who == *p))
+        .unwrap_or(YSABEL)
 }
 
 /// Lays the tree out so that the whole of it fits its region at rest.
@@ -299,12 +303,7 @@ fn relations(cx: &Cx<'_>, p: PersonId) -> Vec<String> {
         .known_to(player)
         .find(|e| matches!(e.kind, EventKind::Funeral { of } if of == p));
     if let Some(f) = funeral {
-        let d = f.at.date();
-        out.push(format!(
-            "Laid to rest {} {}",
-            d.day,
-            bb_sim::calendar::MONTHS[(d.month - 1) as usize]
-        ));
+        out.push(format!("Laid to rest {}", f.at.date()));
     }
     out
 }
@@ -328,11 +327,11 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     let role = if cx.world.people[&p].alive {
         format!(
             "{}  \u{2022}  Age {}",
-            data::role(p, cx.world.player),
+            super::kit::role(cx.world, p),
             age_of(cx, p)
         )
     } else {
-        data::role(p, cx.world.player).to_string()
+        super::kit::role(cx.world, p)
     };
     let op = cx.world.people[&p].opinion;
     let name = cx.world.people[&p].name.clone();

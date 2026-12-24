@@ -90,8 +90,8 @@ pub struct Walker {
     /// Facing, 0 toward -Z, growing to the left.
     pub yaw: f32,
     pub speed: f32,
-    /// Metres walked, which drives the step so that feet do not slide.
-    pub distance: f32,
+    /// Strides taken, of two steps each, which drive the clips so that feet do not slide.
+    pub steps: f32,
     pub look_yaw: f32,
     pub look_pitch: f32,
     boom: f32,
@@ -107,7 +107,7 @@ impl Walker {
             at: Vec3::ZERO,
             yaw: 0.0,
             speed: 0.0,
-            distance: 0.0,
+            steps: 0.0,
             look_yaw: 0.0,
             look_pitch: -0.02,
             boom: BOOM,
@@ -140,7 +140,9 @@ impl Walker {
         }
         if self.speed > 0.01 {
             let next = place.walk(self.at, self.facing() * self.speed * dt);
-            self.distance += Vec2::new(next.x - self.at.x, next.z - self.at.z).length();
+            let gone = Vec2::new(next.x - self.at.x, next.z - self.at.z).length();
+            // The clips cover 1.34 m a stride walking and 2.4 m running.
+            self.steps += gone / (1.34 + (2.4 - 1.34) * self.running());
             self.at = next;
         }
         let (pivot, dir) = self.shoulder();
@@ -151,6 +153,11 @@ impl Walker {
         } else {
             self.boom + (free - self.boom) * (1.0 - (-4.0 * dt).exp())
         };
+    }
+
+    /// How much of a run this is: 0 at a walk, 1 at full pace.
+    pub fn running(&self) -> f32 {
+        ((self.speed - 1.8) / 1.8).clamp(0.0, 1.0)
     }
 
     pub fn facing(&self) -> Vec3 {

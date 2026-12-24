@@ -66,6 +66,7 @@ S = EDRIC_STYLE
 def outfit(b, out, P=None):
     global S
     S = HUGH_STYLE if (P or {}).get("style") == "hugh" else EDRIC_STYLE
+    P0 = P          # the person; P is a grid of points further down
     fit = F.Fit(b)
     A = cloth.Atlas("edric_cloth_wool", out, 1024, rough=0.9)
     K = cloth.Atlas("edric_cloak_velvet", out, 1024, rough=0.9)
@@ -112,7 +113,7 @@ def outfit(b, out, P=None):
         rows.append([fit.axis(z) + cloth.direction(t) * (r[i] + 0.016 + 0.030 * k + pleat[i]) for i, t in enumerate(th2)])
     A.add("tunic_skirt", np.array(rows), (0, 512, 1024, 224), bordered(NAVY, 0.032, 0.008,
           base=leather_cloth(S["jerkin"]) if S["jerkin"] else motifs.patterned(BLUEGREY, FIGURE, 0.06, tile_=motifs.lattice_tile(0.06)), period=0.045),
-          lambda V: fit.skirt_weights(V, hip + 0.06, hip - 0.17, 0.8))
+          lambda V: fit.skirt_weights(V, hip + 0.09, hip - 0.08, 0.97))
 
     # --- sleeves
     for i, s in enumerate("lr"):
@@ -138,7 +139,7 @@ def outfit(b, out, P=None):
     # --- hose and boots
     for i, s in enumerate("lr"):
         h, kn, an = (b.bones[f"{n}_{s}"][0] for n in ("thigh", "shin", "foot"))
-        path = np.concatenate([cloth.along([h + [0, 0, 0.05], kn], 9), cloth.along([kn, an], 9)[1:]])
+        path = np.concatenate([cloth.along([h - [0, 0, 0.005], kn], 9), cloth.along([kn, an], 9)[1:]])
         radii = np.interp(np.linspace(0, 1, len(path)), [0, 0.25, 0.5, 0.7, 1], [0.07, 0.065, 0.048, 0.045, 0.032])
         P = cloth.tube(fit.leg[s], path, radii, 14, 0.004)
         # keep each leg on its own side of the middle
@@ -171,6 +172,8 @@ def outfit(b, out, P=None):
 
     # --- sword hanging at the left hip, outside the cloak
     bones = cloak(K, G, b, fit, A.pieces[:2])
+    if S.get("pelt"):
+        P0["fur_locks"] = S.pop("pelt")
     sheet = K.pieces[0][1]
     theta = 1.95
     def outer(z):
@@ -259,6 +262,8 @@ def cloak(K, G, b, fit, under):
     nape = np.array([0, b.bones["neck"][0][1] + 0.004, neck + 0.008])
     els = [1.00, 0.80, 0.58, 0.34, 0.10]
     R = np.array([[cloth.reach(fit.shoulders, centre, cloth.direction(t) * np.cos(e) + np.array([0, 0, np.sin(e)])) or 0.12 for t in th] for e in els])
+    for k, e in enumerate(els):         # the arms hang by the side when it is worn, so it closes in beside them
+        R[k] = np.minimum(R[k], 0.215 + 0.02 * e)
     R = cloth.relax(R, 4, closed=False)
     rows = [np.array([nape + cloth.direction(t) * (0.072 + 0.008 * abs(np.sin(t))) + [0, 0, -0.035 * paint.smooth(0.6, 1.0, abs(u[i]))]
                       for i, t in enumerate(th)])]
@@ -337,13 +342,17 @@ def cloak(K, G, b, fit, under):
             p = a_ + (b_ - a_) * t
             p[2] = z
             out = cloth.norm(p - [0, centre[1], p[2]])
-            row.append(p + out * (0.016 + 0.004 * k))
+            row.append(p + out * (0.011 + 0.007 * k * (1 + np.sin(u[i] * 23.0))))
         cap.append(np.array(row))
     cap = np.array(cap)
     if S["mantle"]:     # pale fur over the shoulders, ragged at its edge
         from folk import fur_paint
         thick = cap + cloth.norm(cap - centre) * 0.012
         K.add("capelet", thick, (0, 768, 1024, 256), fur_paint(S["mantle"]), weights)
+        import cards, finery
+        pelt = cards.Locks()
+        finery.pelt(pelt, thick, S["mantle"], np.random.RandomState(9), 520, length=0.040)
+        S["pelt"] = (pelt, weights)
     else:
         K.add("capelet", cap, (0, 768, 1024, 256), bordered(NAVY, 0.042, 0.010, ("DB", "DL", "DR"), period=0.06), weights)
 

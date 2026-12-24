@@ -1,0 +1,50 @@
+# Builds the browser game and publishes it with GitHub Pages.
+# Needs Settings > Pages > Source set to "GitHub Actions" once.
+name: Browser game
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["crates/**", "assets/**", "web/**", "Cargo.*", "scripts/build-web.sh", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  RUST: 1.97.0
+  WASM_BINDGEN: 0.2.130
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustup toolchain install "$RUST" --profile minimal --target wasm32-unknown-unknown
+          rustup default "$RUST"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin/wasm-bindgen
+            target
+          key: web-${{ env.RUST }}-${{ env.WASM_BINDGEN }}-${{ hashFiles('Cargo.lock') }}
+      - run: test -x ~/.cargo/bin/wasm-bindgen || cargo install wasm-bindgen-cli --version "$WASM_BINDGEN" --locked
+      - run: scripts/build-web.sh release
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/web
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

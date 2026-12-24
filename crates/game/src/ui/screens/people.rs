@@ -334,9 +334,37 @@ pub fn draw(cx: &mut Cx<'_>) {
     let list = Rect::new(body.min.x, body.min.y + 54.0, body.w(), body.h() - 54.0);
     if opts.is_empty() {
         let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Italic, theme::INK);
-        cx.paragraph(list, "There is nobody here to speak to.", st);
+        let text = if elsewhere {
+            "There is nobody to look for elsewhere."
+        } else {
+            quiet(w)
+        };
+        cx.paragraph(list, text, st);
     }
     kit::options(cx, list, opts, if few { 1 } else { 2 });
+}
+
+/// What an empty place shows, and why nobody opens the door.
+fn quiet(w: &World) -> &'static str {
+    use bb_sim::world::promises::{Pledge, Status};
+    let night = !(6..21).contains(&w.now.hour());
+    let roof = w.promises.values().find(|p| p.term.pledge() == Pledge::Chapel);
+    match w.player_spot {
+        Spot::Chapel => match roof.map(|p| p.status) {
+            Some(Status::Kept) => "The door is shut between services. The new roof keeps the rain out.",
+            Some(Status::Made | Status::Due) => {
+                "The door is barred: the roof is not safe to stand under. You promised to pay for its repair, \
+                 and it can be paid here."
+            }
+            _ => {
+                "The door is barred: the roof is not safe to stand under. Bishop Oren says rain comes through it."
+            }
+        },
+        Spot::Mill if night => "The wheel is stopped and the door is barred for the night.",
+        Spot::Mill => "The door is on the latch and the miller is out. Elsewhere shows where people are.",
+        _ if night => "Shutters closed, fires banked. Everyone here has gone to bed. Come back by daylight.",
+        _ => "Nobody is about at this hour. Elsewhere shows where people are.",
+    }
 }
 
 /// What can be done about someone who is not here: go to them, or send a rider.

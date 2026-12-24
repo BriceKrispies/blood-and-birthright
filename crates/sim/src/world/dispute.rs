@@ -227,7 +227,7 @@ impl World {
         }
         out.push(line(
             who,
-            "Piers Holt says the bridge toll is his until his carriage is paid. He is at the tollhouse, waiting to say it to your face.",
+            "Piers Holt says the bridge toll is his until his carriage is paid. His men have stood at the barrier since the funeral. He is at the tollhouse, waiting to say it to your face.",
             self.inherited(Inheritance::Rights),
         ));
         out.retain(|l| !l.from.is_empty());
@@ -568,11 +568,21 @@ impl World {
         for p in self.table() {
             let told = self.told(p);
             if p != PIERS && Some(p) != self.teller() && !told.is_empty() {
-                out.push(line(
-                    p,
-                    "I told you what I know, and I will say it again at this table.",
-                    told,
-                ));
+                let again = match p {
+                    MASON => "I built them. I'll say it with my hat on or off.",
+                    CLERK => {
+                        "The register is as I described it. I have brought the right spectacles this time."
+                    }
+                    AGNES => "I certified what I saw. I will certify that I still see it.",
+                    YSABEL => "I have said it to you. I would rather enjoy saying it to him.",
+                    ELINOR => "I was in the room when he read it. I am in this one now.",
+                    FERRYMAN => "I counted 'em over once. I can count 'em over again, if he's slow.",
+                    BERAN => "I kept two counts. My nephew has heard about the first.",
+                    SIR_HUGH => "I watched the piers go in. I should have asked then. I am telling you now.",
+                    ROLF => "I'll not call it friendship. I'll call it what I saw.",
+                    _ => "What I told you, I will say again at this table.",
+                };
+                out.push(line(p, again, told));
             }
         }
         out.retain(|l| !l.from.is_empty());
@@ -582,10 +592,16 @@ impl World {
     /// Piers Holt's answer to the terms last put to him.
     pub fn answer_to_terms(&self) -> Option<Line> {
         self.history.iter().rev().find_map(|e| match e.kind {
-            EventKind::TermsAnswered { accepted, price, .. } => Some(line(
+            EventKind::TermsAnswered { option, accepted, price } => Some(line(
                 PIERS,
                 if accepted {
                     "I would take that. Set your seal to it and it is done.".to_string()
+                } else if option == CharterOption::SharedLease {
+                    format!(
+                        "Share it? With the guild reading over my shoulder? No. My price to be gone is {} gold, and I'd \
+                         sooner go.",
+                        price.whole_gold()
+                    )
                 } else {
                     format!(
                         "Not on those terms. My price to be gone is {} gold.",
@@ -731,6 +747,12 @@ impl World {
         if let Some((Some(1), e)) = self.settled(GROWTH) {
             note("The contract Edric signed raised Holt's price.", vec![e]);
         }
+        if let Some((Some(0), e)) = self.settled(CREDITOR) {
+            note(
+                "The receipt Edric took from Holt raised his price: it owned that they had carried.",
+                vec![e],
+            );
+        }
         for (&id, p) in &self.promises {
             if p.term == Term::RestoreTolls && p.status == Status::Broken {
                 note(
@@ -771,7 +793,7 @@ impl World {
         }
         if let Some((Some(0), e)) = self.settled(PIERS_AGAIN) {
             note(
-                "Edric mended the middle pier, so the bridge Hugh came to was sound.",
+                "The pier Edric had mended still held, so the bridge Hugh came to was sound.",
                 vec![e],
             );
         }
@@ -889,15 +911,15 @@ pub fn terms(w: &World, option: CharterOption) -> (String, String) {
         ),
         CharterOption::BuyOut => (
             format!("{price}."),
-            format!("{} gold of the {treasury} in the chest.", c.price.whole_gold()),
+            format!("{} gold. The chest holds {treasury}.", c.price.whole_gold()),
         ),
         CharterOption::SharedLease => (
             "Needs the guild beside you and Holt's assent.".into(),
             "Half the bridge and all the bookkeeping to the guild.".into(),
         ),
         CharterOption::FreeBridge => (
-            "Needs the company's register or the audit.".into(),
-            format!("150 gold to the piers of the {treasury} in the chest, and no toll after."),
+            "Needs the guild's register, with Holt's entry, or the audit.".into(),
+            format!("150 gold to the piers, and no toll after. The chest holds {treasury}."),
         ),
     }
 }

@@ -68,6 +68,18 @@ const LATER: [(PersonId, &str); 14] = [
     (PIERS, "characters/piers.glb"),
 ];
 const EDRIC_OLD: &str = "characters/edric_old.glb";
+/// Someone where they stand, with the years gone by since their body was made: 0 not at all, 1 to white hair.
+fn aged(place: Mat4, world: &World, who: PersonId) -> Instance {
+    let year = world.now.date().year;
+    let mut person = Instance::at(place);
+    if let Some(p) = world.people.get(&who) {
+        let age = year - p.born;
+        let grey = if who == EDRIC && age >= GREY { GREY } else { 36 };
+        person.tint.w = ((year - 1462).min(age - grey) as f32 / 22.0).clamp(0.0, 1.0);
+    }
+    person
+}
+
 /// The age from which Edric shows his years, and that at which Hugh is grown.
 const GREY: i32 = 45;
 const GROWN: i32 = 16;
@@ -278,7 +290,7 @@ impl Cast {
                     sheet = held;
                 }
             }
-            r.place(batch, &[Instance::at(place)]);
+            r.place(batch, &[aged(place, world, m.who)]);
             r.pose(batch, &pose.palette(model));
             face(r, batch, model, own, worry);
         }
@@ -295,24 +307,20 @@ impl Cast {
             if let Some(c) = model.clip("idle") {
                 pose.blend(c, seconds, true, 1.0);
             }
-            if let Some(c) = model.clip("walk") {
-                pose.blend(
-                    c,
-                    walker.distance / 1.34 * c.duration,
-                    true,
-                    (walker.speed / 1.2).min(1.0),
-                );
-            }
-            if let Some(c) = model.clip("run") {
-                let run = ((walker.speed - 1.8) / 1.8).clamp(0.0, 1.0);
-                pose.blend(c, walker.distance / 2.4 * c.duration, true, run);
-            }
+            stride(&mut pose, model, walker);
             if let (Some(c), true) = (model.clip("edric_take"), since < PUT_AWAY) {
-                let on = ramp(0.0, 0.25, since) * (1.0 - ramp(PUT_AWAY - 0.8, PUT_AWAY, since));
+                // Walking off, he lets the reach go and carries the letter in a swinging hand.
+                let still = 1.0 - ramp(0.1, 0.9, walker.speed);
+                let on = ramp(0.0, 0.25, since) * (1.0 - ramp(PUT_AWAY - 0.8, PUT_AWAY, since)) * still;
                 pose.blend(c, since, false, on);
                 let target = place.inverse().transform_point3(met);
-                let near =
-                    ramp(0.5, CLOSED - 0.1, since) * (1.0 - ramp(RELEASED + 0.1, RELEASED + 1.1, since));
+                // No arm goes back for her once she is behind him or out of reach.
+                let away = target.with_y(0.0).length();
+                let near = still
+                    * ramp(0.0, 0.25, target.z)
+                    * (1.0 - ramp(1.1, 1.5, away))
+                    * ramp(0.5, CLOSED - 0.1, since)
+                    * (1.0 - ramp(RELEASED + 0.1, RELEASED + 1.1, since));
                 // Shoulders and eyes go with the hand.
                 let aside = target.x.atan2(target.z.max(0.25)).clamp(-0.9, 0.9);
                 for (bone, share) in [("spine2", 0.22), ("chest", 0.22), ("neck", 0.15), ("head", 0.25)] {
@@ -332,7 +340,7 @@ impl Cast {
                 }
             }
             let shown = if unseen { nowhere() } else { place };
-            r.place(batch, &[Instance::at(shown)]);
+            r.place(batch, &[aged(shown, world, world.player)]);
             r.pose(batch, &pose.palette(model));
             face(r, batch, model, seconds, 0.0);
         }
@@ -499,5 +507,82 @@ mod tests {
         let at = |n: usize| g[n].w_axis.truncate();
         assert!(at(3).is_finite() && at(3).distance(at(1)) < 0.56);
         assert!(at(3).z > 0.4, "the arm points at it");
+    }
+}
+
+/// The player's steps over the idle pose. Walk and run share one count of steps, so that where they mix, the same
+/// foot and the same arm are forward in both.
+fn stride(pose: &mut Pose, model: &Model, walker: &Walker) {
+    if let Some(c) = model.clip("walk") {
+        pose.blend(c, walker.steps * c.duration, true, (walker.speed / 1.2).min(1.0));
+    }
+    if let Some(c) = model.clip("run") {
+        pose.blend(c, walker.steps * c.duration, true, walker.running());
+    }
+}
+
+#[cfg(test)]
+mod steps {
+    use super::*;
+    use crate::street::{Ground, Place, Walker};
+    use glam::Vec2;
+
+    /// At every pace a thumb stick can hold, the hands swing once a stride and never faster than an arm can.
+    #[test]
+    fn hands_swing_evenly_at_every_pace() {
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/characters/edric.glb");
+        let model = Model::parse(&std::fs::read(file).unwrap()).unwrap();
+        let hands = ["hand_l", "hand_r"].map(|n| node(&model, n).unwrap());
+        let far = Vec3::new(500.0, 0.0, 500.0);
+        let place = Place {
+            grounds: vec![Ground { min: -far, max: far }],
+            ..Place::default()
+        };
+        for (push, run) in [
+            (0.3, false),
+            (1.0, false),
+            (0.5, true),
+            (0.6, true),
+            (0.75, true),
+            (1.0, true),
+        ] {
+            let mut w = Walker::arriving(Vec3::ZERO, 0.0);
+            let (mut last, mut swung) = ([Vec3::ZERO; 2], [0.0_f32; 2]);
+            let (mut turns, mut way, mut peak, mut began) = (0, 1.0_f32, 0.0, 0.0);
+            for i in 0..600 {
+                w.update(&place, Vec2::new(0.0, push), run, 1.0 / 60.0);
+                let mut pose = Pose::rest(&model);
+                pose.blend(model.clip("idle").unwrap(), i as f32 / 60.0, true, 1.0);
+                stride(&mut pose, &model, &w);
+                let g = pose.globals(&model);
+                let at = hands.map(|h| g[h].w_axis.truncate());
+                if i == 120 {
+                    (began, peak) = (w.steps, at[0].z);
+                }
+                if i > 120 {
+                    for k in 0..2 {
+                        swung[k] = swung[k].max((at[k] - last[k]).length() * 60.0);
+                    }
+                    // A turn counts once the hand has come a centimetre back.
+                    let z = at[0].z;
+                    if (z - peak) * way > 0.0 {
+                        peak = z;
+                    } else if (z - peak).abs() > 0.01 {
+                        (turns, way, peak) = (turns + 1, -way, z);
+                    }
+                }
+                last = at;
+            }
+            let strides = w.steps - began;
+            println!(
+                "push {push} run {run}: speed {:.2}, hands {swung:.2?} m/s, {turns} turns in {strides:.1} strides",
+                w.speed
+            );
+            assert!(swung.iter().all(|v| *v < 4.5), "a hand flies at {swung:?} m/s");
+            assert!(
+                (turns as f32 - 2.0 * strides).abs() < 3.0,
+                "{turns} turns of the hand in {strides} strides"
+            );
+        }
     }
 }

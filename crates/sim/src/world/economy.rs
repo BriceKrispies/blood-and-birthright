@@ -95,7 +95,7 @@ const TOLL_DAY: Money = Money(144);
 const TOLL_COSTS_DAY: Money = Money(12);
 const UPKEEP_MONTH: Money = Money::gold(30);
 /// Grain eaten by the tenants and the town this winter, in measures. The stores alone do not cover it.
-const WINTER_NEED: i32 = 700;
+pub(crate) const WINTER_NEED: i32 = 700;
 
 pub const MEMO_COLLECTED: &str = "toll collected";
 pub const MEMO_DIVERTED: &str = "toll diverted";
@@ -158,6 +158,13 @@ impl World {
         }
     }
 
+    /// What a month of the bridge would come to under an open count or on the old arrangement, as things
+    /// stand: (to the treasury, held for the piers, to Holt & Sons).
+    pub fn toll_month(&self, honest: bool) -> (Money, Money, Money) {
+        let s = split(self, 30, !honest);
+        (s.received, s.repairs, s.holt)
+    }
+
     pub fn grain_free(&self) -> i32 {
         self.grain.stock - self.grain.reserve
     }
@@ -180,6 +187,37 @@ pub(crate) fn open(w: &mut World) {
     );
 }
 
+struct Split {
+    gross: Money,
+    repairs: Money,
+    holt: Money,
+    costs: Money,
+    received: Money,
+}
+
+/// The sharing of so many days' takings.
+fn split(w: &World, days: i64, skimmed: bool) -> Split {
+    let free_guild = w
+        .promises
+        .values()
+        .any(|p| p.term.pledge() == Pledge::GuildLiberties && p.status != promises::Status::Broken);
+    let gross = Money(TOLL_DAY.0 * days * if free_guild { 3 } else { 4 } / 4);
+    let (repairs, holt) = if skimmed {
+        (Money(gross.0 * 3 / 10), Money(gross.0 / 10))
+    } else {
+        (Money(0), Money(0))
+    };
+    let costs = Money(TOLL_COSTS_DAY.0 * days);
+    let received = gross - repairs - holt - costs;
+    Split {
+        gross,
+        repairs,
+        holt,
+        costs,
+        received,
+    }
+}
+
 /// The daily toll cycle. Under the old arrangement three in ten are held for the piers and one goes to Holt &
 /// Sons. A sworn liberty for the guild's carts takes a quarter off the takings.
 pub(crate) fn collect_tolls(w: &mut World) {
@@ -191,18 +229,13 @@ fn collect_days(w: &mut World, days: i64) {
         return;
     }
     let cause = w.last_enacted;
-    let free_guild = w
-        .promises
-        .values()
-        .any(|p| p.term.pledge() == Pledge::GuildLiberties && p.status != promises::Status::Broken);
-    let gross = Money(TOLL_DAY.0 * days * if free_guild { 3 } else { 4 } / 4);
-    let (repairs, holt) = if w.skimmed {
-        (Money(gross.0 * 3 / 10), Money(gross.0 / 10))
-    } else {
-        (Money(0), Money(0))
-    };
-    let costs = Money(TOLL_COSTS_DAY.0 * days);
-    let received = gross - repairs - holt - costs;
+    let Split {
+        gross,
+        repairs,
+        holt,
+        costs,
+        received,
+    } = split(w, days, w.skimmed);
     w.post(Account::Outside, Account::TollBooth, gross, MEMO_COLLECTED, cause);
     w.post(Account::TollBooth, Account::Repairs, repairs, MEMO_REPAIRS, cause);
     w.post(Account::TollBooth, Account::Holt, holt, MEMO_DIVERTED, cause);
@@ -263,6 +296,9 @@ pub(crate) fn yearly_accounts(w: &mut World) {
         None,
     );
     collect_days(w, 30);
+    // A year is eaten and a harvest brought in, some better than others.
+    let good = (w.now.year() * 37 + 5).rem_euclid(9) * 25;
+    w.grain.stock = w.grain.reserve + 500 + good;
 }
 
 /// The weekly grain cart. While the tolls run it is held at the booth for a day, and that delay is recorded.

@@ -134,7 +134,8 @@ impl World {
         }
         if parts.is_empty() {
             parts.push(
-                "What became of the four missing silver was not established in Edric's lifetime.".into(),
+                "Where the missing four silver in ten had gone was not established in Edric's lifetime."
+                    .into(),
             );
         }
         parts.join(" ")
@@ -168,7 +169,7 @@ impl World {
     fn years_chapter(&self) -> String {
         let mut lines = Vec::new();
         if self.happened(|k| matches!(k, EventKind::Famine { .. })) {
-            lines.push("Goldacre buried people that first winter.".to_string());
+            lines.push("At Goldacre they buried people that first winter.".to_string());
         }
         for e in &self.history {
             match &e.kind {
@@ -189,7 +190,7 @@ impl World {
     fn heir_chapter(&self) -> String {
         let c = charter::case(self);
         let mut text = String::from(
-            "Edric died in the spring of 1476. Hugh had the house, the papers and the quarrel, but not the chain.",
+            "Edric died in March of 1476. Hugh had the house, the papers and the quarrel, but not the chain.",
         );
         let gone: Vec<String> = [person::FERRYMAN, person::MASON, person::CLERK, person::SIR_HUGH]
             .into_iter()
@@ -203,14 +204,22 @@ impl World {
             let names: Vec<String> = c.witnesses.iter().map(|p| self.name(*p).to_string()).collect();
             text.push_str(&format!(" He went and asked, and {} told him.", list(&names)));
         }
-        let mut papers = Vec::new();
+        let (mut papers, mut found) = (Vec::new(), Vec::new());
         for object in item::EVIDENCE {
             if self.holder.get(&object) == Some(&person::HUGH_VALE) {
-                papers.push(super::journal::item_name(object).to_string());
+                let his = self.history.iter().any(|e| {
+                    matches!(e.kind, crate::EventKind::Obtained { by, item, .. }
+                        if by == person::HUGH_VALE && item == object)
+                });
+                let name = super::journal::item_name(object).to_string();
+                if his { found.push(name) } else { papers.push(name) }
             }
         }
-        if !papers.is_empty() {
-            text.push_str(&format!(" From his father he had {}.", list(&papers)));
+        for (papers, how) in [(papers, "From his father he had"), (found, "For himself he got")] {
+            if papers.is_empty() {
+                continue;
+            }
+            text.push_str(&format!(" {how} {}.", list(&papers)));
         }
         text
     }
@@ -261,6 +270,7 @@ impl World {
         ]
         .into_iter()
         .filter(|p| !p.is_empty())
+        .map(super::journal::callings_within)
         .collect()
     }
 }

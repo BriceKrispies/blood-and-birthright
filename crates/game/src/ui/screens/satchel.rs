@@ -7,7 +7,7 @@ use super::super::theme;
 use super::super::widgets::{Btn, Cx};
 use super::super::{Screen, Tap};
 use super::kit::{self, Opt};
-use super::people;
+use super::{people, words};
 use bb_sim::ids::{item, person::*};
 use bb_sim::world::dialogue::YSABEL_LETTER_TEXT;
 use bb_sim::world::journal::item_name;
@@ -176,7 +176,7 @@ fn piece(cx: &mut Cx<'_>, r: Rect, object: ItemId, held: &[ItemId]) {
             ));
         }
         match evidence_text(object) {
-            Some(t) if inspected => t.to_string(),
+            Some(t) if inspected => words::kin(w, t),
             _ => "You have not looked at it closely yet.".to_string(),
         }
     };
@@ -198,7 +198,12 @@ fn case(cx: &mut Cx<'_>, r: Rect) {
             } else {
                 ""
             };
-            let mut line = format!("{} and {}: {}.{shown}", item_name(a), item_name(b), link_text(l));
+            let mut line = format!(
+                "{} and {}: {}.{shown}",
+                item_name(a),
+                item_name(b),
+                words::kin(w, link_text(l))
+            );
             line[..1].make_ascii_uppercase();
             line
         })
@@ -212,7 +217,11 @@ fn case(cx: &mut Cx<'_>, r: Rect) {
     kit::text(cx, words, &found, theme::INK);
     let mut opts = Vec::new();
     for (subject, name) in [(Subject::Beran, "Beran Holt"), (Subject::Aldren, "your father")] {
-        let mut o = kit::act(cx, format!("Accuse {name} in public"), Action::Accuse { subject });
+        let mut o = kit::act(
+            cx,
+            format!("Accuse {} in public", words::kin(w, name)),
+            Action::Accuse { subject },
+        );
         let state = match known_claim(w, w.player, subject) {
             Claim::None => "",
             Claim::Suspected => "You suspect him.",

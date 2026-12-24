@@ -71,6 +71,12 @@ impl Graphics {
             })
             .await
             .map_err(|e| e.to_string())?;
+        // A phone may take the graphics back at any time. The page then offers to go on from the saved moment.
+        device.set_device_lost_callback(|why, message| {
+            if why != wgpu::DeviceLostReason::Destroyed {
+                panic!("the graphics device was lost: {message}");
+            }
+        });
         let size = window.inner_size();
         let limit = device.limits().max_texture_dimension_2d;
         let (w, h) = (size.width.clamp(1, limit), size.height.clamp(1, limit));
@@ -198,8 +204,8 @@ impl Campaign {
 
     /// Saves the moment, for a lost focus, a hidden page or a closing window.
     pub fn suspend(&mut self) {
+        // A finished story is kept too: opened again, it opens on its chronicle.
         if self.started
-            && self.world.ending.is_none()
             && let Err(e) = self.store.autosave(&self.world)
         {
             log::error!("autosave: {e}");
@@ -650,6 +656,12 @@ impl App {
         {
             marks.push(staging::beside(who, self.game.walker.at, self.game.walker.yaw));
         }
+        // Where a place is full, whoever is spoken to steps up to the player.
+        if let (Some(who), Stage::Speaker(_), false) = (speaking, scene_of, sitting)
+            && !marks.iter().any(|m| m.who == who)
+        {
+            marks.push(staging::beside(who, self.game.walker.at, self.game.walker.yaw));
+        }
         // The council stays seated until the player has read the result and risen.
         let risen = sitting && self.game.world.session.is_none();
         if self.waiting || risen {
@@ -716,8 +728,9 @@ impl App {
             }
         };
         let view = texture.texture.create_view(&Default::default());
+        let now = self.game.world.now;
         let mut light = match self.sky {
-            Sky::Open => Light::outdoors(self.season, self.game.world.now.date().month as u32),
+            Sky::Open => Light::outdoors(self.season, now.date().month).at(now),
             Sky::Indoors => Light::indoors(),
         };
         light.exposure *= 1.0 - self.veil;

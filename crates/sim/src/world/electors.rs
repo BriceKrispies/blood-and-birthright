@@ -82,8 +82,8 @@ impl Office {
             Office::GuildMaster => "Beran Holt wanted the guild for his own cousin.",
             Office::Auditor => "Beran Holt will take an auditor as an accusation.",
             Office::Steward if to != person::MAUD => "Maud has run Goldacre for thirty years.",
-            Office::Steward => "Elinor expected the stewardship to stay in the household.",
-            Office::Chaplain => "Lady Agnes dislikes church offices handed out in election week.",
+            Office::Steward => "Maud runs Goldacre already. She may ask what the gift is.",
+            Office::Chaplain => "A church office given in election week will be called a price.",
         }
     }
 }
@@ -335,7 +335,7 @@ pub fn judge(w: &World, who: PersonId) -> Verdict {
                 j.add(-8, "It is a hard thing to hear of Aldren, even when it is true.");
             }
             if innocent {
-                j.add(-15, "A guildsman's neighbour was ruined on a half-proved charge.");
+                j.add(-15, "Somebody was ruined on a half-proved charge.");
             }
             j.offices(Office::GuildMaster, 25, 30);
         }

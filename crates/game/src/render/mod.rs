@@ -54,8 +54,69 @@ pub struct Light {
     /// 0 to 1: how much snow lies on what faces the sky. Leaves are bare from the first of it.
     /// -1 is the green half of the year.
     pub snow: f32,
+    /// 1 by day, 0 in the dead of night: how bright the sky itself is.
+    pub day: f32,
 }
 impl Light {
+    /// The same place at another time of day: a low red sun morning and evening, a blue moon between.
+    pub fn at(self, now: bb_sim::calendar::Time) -> Self {
+        // Hours of sunrise and sunset by the month, near enough for the latitude.
+        const RISE: [f32; 12] = [8.0, 7.2, 6.2, 5.2, 4.3, 3.8, 4.1, 4.9, 5.7, 6.5, 7.3, 8.0];
+        let rise = RISE[(now.date().month - 1) as usize];
+        let hour = now.minute_of_day() as f32 / 60.0;
+        // Hours of daylight still to come, or behind us; below nothing the sun is down.
+        let left = (hour - rise).min(24.0 - rise - hour);
+        let day = ((left + 1.0) / 1.0).clamp(0.0, 1.0);
+        let high = (left / 1.2).clamp(0.0, 1.0);
+        let low = Vec3::new(self.sun.x, 0.16, self.sun.z).normalize();
+        let evening = Light {
+            sun: low,
+            sun_color: Vec3::new(1.0, 0.50, 0.25) * 5.5,
+            sky: Vec3::new(0.34, 0.34, 0.52),
+            ground: self.ground * 0.75,
+            day: 0.75,
+            ..self
+        };
+        // Bright enough to play by: night on a stage, not night in a wood.
+        let night = Light {
+            sun: Vec3::new(self.sun.x, 0.62, self.sun.z).normalize(),
+            sun_color: Vec3::new(0.40, 0.55, 0.95) * 1.5,
+            sky: Vec3::new(0.16, 0.22, 0.40),
+            ground: Vec3::new(0.10, 0.11, 0.17),
+            day: 0.0,
+            ..self
+        };
+        if day < 1.0 {
+            // The sun fades out where it stands before the moon has any strength, so shadows never swing.
+            let part = if day > 0.5 { evening.sun } else { night.sun };
+            let strength = (day * 2.0 - 1.0).abs();
+            let mut l = night.toward(evening, day);
+            l.sun = part;
+            l.sun_color = strength
+                * if day > 0.5 {
+                    evening.sun_color
+                } else {
+                    night.sun_color
+                };
+            return l;
+        }
+        evening.toward(self, high)
+    }
+
+    /// Part of the way from this light to another.
+    fn toward(self, to: Light, t: f32) -> Light {
+        Light {
+            sun: self.sun.lerp(to.sun, t).normalize(),
+            sun_color: self.sun_color.lerp(to.sun_color, t),
+            sky: self.sky.lerp(to.sky, t),
+            ground: self.ground.lerp(to.ground, t),
+            haze: self.haze + (to.haze - self.haze) * t,
+            exposure: self.exposure + (to.exposure - self.exposure) * t,
+            snow: to.snow,
+            day: self.day + (to.day - self.day) * t,
+        }
+    }
+
     /// Late October sun over the left shoulder of the opening camera.
     pub fn afternoon() -> Self {
         Light {
@@ -66,6 +127,7 @@ impl Light {
             haze: 0.0042,
             exposure: 0.72,
             snow: 0.0,
+            day: 1.0,
         }
     }
 
@@ -101,6 +163,7 @@ impl Light {
             haze: 0.009,
             exposure: 0.72,
             snow: 1.0,
+            day: 1.0,
         }
     }
 
@@ -134,7 +197,8 @@ struct FrameData {
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct Instance {
     pub transform: Mat4,
-    /// Colour multiplier, and in `w` how far soft vertices move in the wind, in metres.
+    /// Colour multiplier, and in `w` how far soft vertices move in the wind, in metres; on a
+    /// person, how far they have aged since they were painted, 0 to 1.
     pub tint: Vec4,
 }
 impl Instance {
@@ -505,6 +569,9 @@ impl Renderer {
                         match x.surface {
                             Surface::Water => 1.0,
                             _ if ["leaf", "leaves", "canopy"].iter().any(|n| x.name.contains(n)) => 2.0,
+                            _ if x.name.ends_with("_skin") => 3.0,
+                            _ if ["_hair", "_beard", "_lashes"].iter().any(|n| x.name.ends_with(n)) => 4.0,
+                            _ if x.name.ends_with("_eyes") => 5.0,
                             _ => 0.0,
                         },
                         cloth as u32 as f32,
@@ -655,7 +722,7 @@ impl Renderer {
             sun_dir: light.sun.extend(0.0),
             sun_color: light.sun_color.extend(light.exposure),
             sky_color: light.sky.extend(light.haze),
-            ground_color: light.ground.extend(0.0),
+            ground_color: light.ground.extend(light.day),
             shadow: Vec4::new(
                 1.0 / q.shadow_size as f32,
                 q.near_shadows,
@@ -994,6 +1061,27 @@ impl Target {
             depth: make(DEPTH, q.samples, none),
             color,
             group,
+        }
+    }
+}
+
+#[cfg(test)]
+mod hours {
+    use super::Light;
+    use bb_sim::calendar::Time;
+
+    /// The opening keeps its afternoon, night is dark, and no minute makes the light jump.
+    #[test]
+    fn the_light_follows_the_hour() {
+        let noon = Light::afternoon();
+        let at = |h, m| noon.at(Time::at(1462, 10, 14, h, m));
+        assert_eq!(at(15, 30).sun_color, noon.sun_color);
+        assert!(at(21, 43).day < 0.01 && at(21, 43).sun_color.length() < noon.sun_color.length() * 0.3);
+        let start = Time::at(1462, 10, 14, 0, 0);
+        for m in 0..24 * 60 {
+            let (a, b) = (noon.at(start.plus_minutes(m)), noon.at(start.plus_minutes(m + 1)));
+            assert!((a.sun_color - b.sun_color).length() < 0.4, "a jump at minute {m}");
+            assert!((a.sky - b.sky).length() < 0.05, "a jump at minute {m}");
         }
     }
 }

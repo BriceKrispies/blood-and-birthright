@@ -6,7 +6,7 @@
 //! was not there hears the whole of it from a rider. Four of seven elect. Without a majority the sitting
 //! adjourns for a week, at most twice.
 use super::electors::{self, Candidate, Reason};
-use super::promises::{Pledge, Term};
+use super::promises::{Pledge, Status, Term};
 use super::schedule::Happening;
 use super::toll::{self, Claim, Subject};
 use super::{Stance, World};
@@ -17,8 +17,8 @@ use crate::{EventKind, ItemId, PersonId, Spot};
 use serde::{Deserialize, Serialize};
 
 pub const VOTES_NEEDED: usize = 4;
-/// The sitting may adjourn this many times before the seat is left vacant.
-const MAX_ATTEMPTS: u8 = 2;
+/// The sitting may adjourn this many times. After that Rolf keeps the chain in trust, so somebody answers for the town.
+pub const MAX_ATTEMPTS: u8 = 2;
 /// The order in which names are called.
 pub const ROLL: [PersonId; 7] = [
     person::ROLF,
@@ -128,10 +128,17 @@ pub fn tally(w: &World, candidate: Candidate) -> usize {
         .count()
 }
 
-fn challenge_line(who: PersonId) -> &'static str {
+/// The challenger's question, from what that elector has been shown or has heard.
+fn challenge_line(w: &World, who: PersonId) -> &'static str {
+    // Ten and six are known to her only from the ferryman's book or a charge made in public.
+    let counted = w.toll.presented.contains(&item::FERRY_BOOK)
+        || toll::known_claim(w, person::AGNES, Subject::Beran) >= Claim::Accused;
     match who {
-        person::AGNES => {
+        person::AGNES if counted => {
             "Lord Edric. Your father's bridge took ten and your treasury saw six. Before I hear one word about your blood, where did four go?"
+        }
+        person::AGNES => {
+            "Lord Edric. Your father's bridge was busy, his treasury was thin, and his books reached me late. Before I hear one word about your blood, where is the rest?"
         }
         person::MAUD => {
             "You sit where your father sat. He let the barns run low and called it prudence. What will my tenants eat in February?"
@@ -139,8 +146,11 @@ fn challenge_line(who: PersonId) -> &'static str {
         person::SIR_HUGH => {
             "I loved your father, boy. So tell me to my face: will you put a price on every guild cart that crosses his bridge?"
         }
+        person::BERAN if w.toll.response == Some(toll::Response::Repay) => {
+            "I have paid back what the town was told I owed. Will the young lord still call me a thief at this table?"
+        }
         person::BERAN => {
-            "The young lord has been in the lanes asking after my books. Perhaps he will tell the table what he thinks he found."
+            "I have been named to the town. Let him say it here, to my face, and lay down what he has."
         }
         _ => {
             "A dead man's son asks for a living office. What has he ever held that his father did not hand him?"
@@ -378,7 +388,12 @@ fn close(w: &mut World, session: Session) -> EventId {
             w.schedule_at(eve, Happening::Proxy);
             w.schedule_at(w.vote_at, Happening::Sitting);
         }
-        None => w.council_done = true,
+        None => {
+            if w.people[&person::ROLF].alive {
+                w.warden = Some(person::ROLF);
+            }
+            w.council_done = true;
+        }
     }
     super::residents::react_town(w, super::residents::Trigger::Election, result);
     result
@@ -443,6 +458,31 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
             Answer::Pledge if promise_for(session.challenger).is_none() => Err(Refusal::Requires(
                 "There is nothing this challenger would take from you.",
             )),
+            // A promise kept or broken cannot be made over again.
+            Answer::Pledge
+                if promise_for(session.challenger).is_some_and(|term| {
+                    w.promises.values().any(|p| {
+                        p.term.pledge() == term.pledge() && matches!(p.status, Status::Kept | Status::Broken)
+                    })
+                }) =>
+            {
+                Err(Refusal::Requires("That promise has had its answer already."))
+            }
+            Answer::Stand
+                if w.history.iter().any(|e| {
+                    matches!(
+                        e.kind,
+                        EventKind::Accused {
+                            subject: Subject::Aldren,
+                            ..
+                        }
+                    )
+                }) =>
+            {
+                Err(Refusal::Requires(
+                    "You have charged him before the town yourself.",
+                ))
+            }
             _ => Ok(()),
         },
         (Stage::Evidence, CouncilMove::Show(object)) => {
@@ -586,8 +626,20 @@ fn answer_effects(w: &mut World, session: &Session, answer: Answer) {
                 10,
                 "He answered with pieces, not opinions.",
             );
-            impress(w, session, person::SIR_HUGH, 4, "He has done the work.");
-            impress(w, session, person::OREN, 4, "He has done the work.");
+            impress(
+                w,
+                session,
+                person::SIR_HUGH,
+                4,
+                "He has done the work, and looked a man in the eye with it.",
+            );
+            impress(
+                w,
+                session,
+                person::OREN,
+                4,
+                "He came with pieces and not with a sermon.",
+            );
         }
         Answer::Silence => {
             for who in present {
@@ -754,7 +806,7 @@ pub fn view(w: &World) -> Option<View> {
                 "Ask me about particulars. I have two papers that agree with each other.".into(),
             );
             offer(CouncilMove::Answer(Answer::Silence), "Call your vote.".into());
-            (s.challenger, challenge_line(s.challenger).into())
+            (s.challenger, challenge_line(w, s.challenger).into())
         }
         Stage::Evidence => {
             for object in item::EVIDENCE {
@@ -764,10 +816,19 @@ pub fn view(w: &World) -> Option<View> {
                 );
             }
             offer(CouncilMove::Rest, "I have nothing more to show.".into());
-            (person::HERALD, "Is there anything the table should see?".into())
+            // What has just been laid down is answered before the herald asks again.
+            reaction(w)
+                .and_then(|r| r.into_iter().next())
+                .unwrap_or_else(|| (person::HERALD, "Is there anything the table should see?".into()))
         }
         Stage::Voting => {
-            offer(CouncilMove::Call, "Call the next name.".into());
+            let near = VOTES_NEEDED - 1;
+            let call = if s.edric == near && s.rolf == near {
+                "Call the next name. It decides."
+            } else {
+                "Call the next name."
+            };
+            offer(CouncilMove::Call, call.into());
             let line = w
                 .history
                 .iter()
@@ -788,4 +849,380 @@ pub fn view(w: &World) -> Option<View> {
         edric: s.edric,
         rolf: s.rolf,
     })
+}
+
+/// What the herald cries over the count, when the next name can settle it or the last one has.
+pub fn herald_cry(edric: usize, rolf: usize) -> Option<&'static str> {
+    let near = VOTES_NEEDED - 1;
+    Some(if edric == VOTES_NEEDED && rolf == near {
+        "Four names to three! Edric Vale has it!"
+    } else if rolf == VOTES_NEEDED && edric == near {
+        "Four names to three! Rolf has it!"
+    } else if edric >= VOTES_NEEDED || rolf >= VOTES_NEEDED {
+        return None;
+    } else if edric == near && rolf == near {
+        "Three for Edric. Three for Rolf. One name is left, and it makes a Warden. Still, all of you!"
+    } else if edric == near {
+        "Three for Edric Vale. One more gives him the wardenship."
+    } else if rolf == near {
+        "Three for Rolf. One more gives him the wardenship."
+    } else {
+        return None;
+    })
+}
+
+/// The kind of thing that decides an elector's name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ground {
+    Promise,
+    Office,
+    Evidence,
+    Regard,
+    Hunger,
+    Fear,
+}
+
+impl Ground {
+    pub const ALL: [Ground; 6] = [
+        Ground::Promise,
+        Ground::Office,
+        Ground::Evidence,
+        Ground::Regard,
+        Ground::Hunger,
+        Ground::Fear,
+    ];
+
+    /// Which kind a reason of the count is.
+    pub fn of(reason: &str) -> Ground {
+        let has = |words: &[&str]| words.iter().any(|w| reason.contains(w));
+        if has(&[
+            "audit names",
+            "accused him before",
+            "auditor over his",
+            "aimed at him",
+            "offered to his face",
+        ]) {
+            Ground::Fear
+        } else if has(&["office", "has pledged", "stewardship", "guild seat"]) {
+            Ground::Office
+        } else if has(&["order already known", "private order"]) {
+            Ground::Evidence
+        } else if has(&["tenants", "hungry", "Grain was", "sack", "bread"]) {
+            Ground::Hunger
+        } else if has(&[
+            "promis",
+            "sworn",
+            "swore",
+            "his word",
+            "roof",
+            "reserve",
+            "carts cross",
+            "tolls are restored",
+            "agreed to leave",
+            "brought her",
+            "toll bargain",
+            "bargaining",
+            "with tolls",
+            "offered him",
+            "tolls reopened",
+        ]) {
+            Ground::Promise
+        } else if has(&[
+            "ledger",
+            "diversion",
+            "evidence",
+            "accus",
+            "proof",
+            "proven",
+            "innocent",
+            "slander",
+            "hidden",
+            "account",
+            "name",
+            "of Aldren",
+            "wrong person",
+            "pieces",
+        ]) {
+            Ground::Evidence
+        } else {
+            Ground::Regard
+        }
+    }
+}
+
+/// What an elector says as they give a name, in the order of [`Ground::ALL`].
+pub fn vote_line(who: PersonId, name: Candidate, ground: Ground) -> &'static str {
+    let (edric, rolf): ([&str; 6], [&str; 6]) = match who {
+        person::AGNES => (
+            [
+                "Edric. He has bound himself where I can read it. I shall go on reading.",
+                "Edric. He has put the audit in my hand, and I mean to use it on him too.",
+                "Edric. I have added it twice, and it comes out his way.",
+                "Edric. I have watched him, and I find I do not disbelieve him.",
+                "Edric. A town that goes short stops keeping honest books.",
+                "Edric. The other course frightens me more, and I do not frighten well.",
+            ],
+            [
+                "Rolf. A promise is not an account, and I was given promises.",
+                "Rolf. Offices scattered in election week. I know what that costs.",
+                "Rolf. Show me proof next time, young man, not a story.",
+                "Rolf. He at least has no father's books to hide.",
+                "Rolf. Fine talk of bread, and nothing I can weigh.",
+                "Rolf. I will not put my seal where I may be made to regret it.",
+            ],
+        ),
+        person::BERAN => (
+            [
+                "Edric. We understand one another, he and I. He will remember that.",
+                "Edric. He has been generous, in his way.",
+                "Edric. The books are what they are. Better the man who reads them kindly.",
+                "Edric. I served his father. It is a habit.",
+                "Edric. Hungry towns are bad for revenue.",
+                "Edric. A careful man goes where he is least likely to be hanged.",
+            ],
+            [
+                "Rolf. A word was wanted, and I did not get one I could bank.",
+                "Rolf. The young lord gives his seats elsewhere. So be it.",
+                "Rolf. Since we are all reading each other's papers today.",
+                "Rolf. With respect to the house, which is not much.",
+                "Rolf. He talks of loaves. I prefer a man who talks of coin.",
+                "Rolf. A man who accuses me across a table does not get my name.",
+            ],
+        ),
+        person::MAUD => (
+            [
+                "Edric. You gave me your word about that barn. I will be counting.",
+                "Edric. If I am to run Goldacre for you, I had better have you to run it for.",
+                "Edric. Your father was not what I said he was. You told me anyway.",
+                "Edric. He is my son. There, I have said it in public.",
+                "Edric. Because my tenants will eat in February.",
+                "Edric. God help us all if the other one gets the stores.",
+            ],
+            [
+                "Rolf. I was told of a reserve. I have looked, and I see a floor.",
+                "Rolf. You handed my work to somebody else. Handle your vote likewise.",
+                "Rolf. You dragged your father through the square. I was married to him.",
+                "Rolf. I love you, and you are not ready.",
+                "Rolf. My tenants cannot eat your good intentions.",
+                "Rolf. I have buried one man of this house. I will not watch the next.",
+            ],
+        ),
+        person::OREN => (
+            [
+                "Edric. He gave his word, and I have a short list of men who keep theirs.",
+                "Edric. I accept that this looks like a chaplaincy speaking. It partly is.",
+                "Edric. He told the truth when it did not suit him. I preach that.",
+                "Edric. I buried his father. I would like to see the son stand.",
+                "Edric. Feed them first; I can preach at them afterwards.",
+                "Edric. I have prayed on it, mostly from worry.",
+            ],
+            [
+                "Rolf. A roof promised is still rain on my head.",
+                "Rolf. He thought of me. I am weak enough to be grateful.",
+                "Rolf. Something was done here that wants confessing. Not rewarding.",
+                "Rolf, and I take no pleasure in it.",
+                "Rolf. People went without while we made speeches.",
+                "Rolf. I am afraid of what winning would teach that boy.",
+            ],
+        ),
+        person::SIR_HUGH => (
+            [
+                "Edric! Sworn to the guild in front of me, and good enough.",
+                "Edric. He's given the guild its chair. Aldren never managed that.",
+                "Edric. I've seen the papers. The boy did his work.",
+                "Edric. Thirty years with his father. I'll not leave the son in the road.",
+                "Edric. A carter's no use to anyone if the town can't buy.",
+                "Edric. Better him with all his faults than what comes after.",
+            ],
+            [
+                "Rolf. A guild can't haul on a word that was broken, or never given.",
+                "Rolf. He's offered the guild a seat at table, and you haven't, lad.",
+                "Rolf. You'd call your own father a thief on half a proof? Not with my voice.",
+                "Rolf. I loved Aldren. I find I don't owe that to you.",
+                "Rolf. My lads have families, and families eat.",
+                "Rolf. God forgive me. I've the guild to think of.",
+            ],
+        ),
+        person::YSABEL => (
+            [
+                "Edric. He said he would, and for once my brother did.",
+                "Edric. Not for what he gave anyone. Despite it.",
+                "Edric. I found the ledger. He did not bury it.",
+                "Edric. He is my brother, and he listened.",
+                "Edric. Someone has to fill the barns, and he has begun.",
+                "Edric. I am more afraid of what Rolf would leave buried.",
+            ],
+            [
+                "Rolf. My brother has been buying what he should have been proving.",
+                "Rolf. Count the offices, Edric, and then count me.",
+                "Rolf. I gave you the truth and you did not use it.",
+                "Rolf. I am sorry. Being your sister is not a reason.",
+                "Rolf. They went hungry while you managed your name.",
+                "Rolf. I do not trust what you would do to keep it.",
+            ],
+        ),
+        _ => (
+            ["Edric."; 6],
+            ["I name myself. Somebody at this table should be candid."; 6],
+        ),
+    };
+    let lines = match name {
+        Candidate::Edric => edric,
+        Candidate::Rolf => rolf,
+    };
+    lines[ground as usize]
+}
+
+/// What the one who holds another's vote says as they give it, before the absent elector's own reason.
+pub fn proxy_line(w: &World, by: PersonId, of: PersonId, name: Candidate) -> String {
+    // "Lady Maud", not her whole name twice over.
+    let full = &w.people[&of].name;
+    let owner = full.split(' ').take(2).collect::<Vec<_>>().join(" ");
+    let him = match name {
+        Candidate::Edric => "Edric",
+        Candidate::Rolf => "Rolf",
+    };
+    let differs = w.verdict_of(by).candidate != name;
+    match (by, differs) {
+        (person::OREN, true) => {
+            format!("I carry {owner}'s vote, and was not asked to like it: {him}. The word is not mine.")
+        }
+        (person::OREN, false) => {
+            format!("{owner}'s vote first: {him}. For once I need not argue with the person who sent me.")
+        }
+        (_, true) => format!("This is {owner}'s name and not mine: {him}. I give it as it was given to me."),
+        (_, false) => format!("I speak for {owner}, who names {him}, as I would."),
+    }
+}
+
+/// What the table says to the piece last laid on it, while nothing has been said since: first whoever it
+/// touches, then somebody who shows what it changes.
+pub fn reaction(w: &World) -> Option<Vec<(PersonId, String)>> {
+    let s = w.session.as_ref()?;
+    let last = w
+        .history
+        .iter()
+        .rev()
+        .take_while(|e| !matches!(e.kind, EventKind::SessionOpened { .. }))
+        .find(|e| {
+            matches!(
+                e.kind,
+                EventKind::Spoke { .. } | EventKind::Answered { .. } | EventKind::Addressed { .. }
+            )
+        })?;
+    let EventKind::Addressed {
+        with: Some(object), ..
+    } = last.kind
+    else {
+        return None;
+    };
+    // Who sits in this chair now, if anyone.
+    let chair = |p: PersonId| {
+        s.seats
+            .iter()
+            .find(|(who, _)| *who == p)
+            .and_then(|(_, seat)| match seat {
+                Seat::Present => Some(p),
+                Seat::ByProxy(by) => Some(*by),
+                Seat::Absent => None,
+            })
+    };
+    let proven = w.toll.claim(Subject::Beran) == Claim::Proven;
+    let touched = match object {
+        item::SEALED_ORDER => person::MAUD,
+        item::GUILD_REGISTER => person::SIR_HUGH,
+        _ => person::BERAN,
+    };
+    let mut said: Vec<(PersonId, String)> = Vec::new();
+    if let Some(voice) = chair(touched) {
+        let line = if voice != touched {
+            "I hold a chair that is not mine, and I do not care to be the one who reports what was just \
+             laid before it."
+        } else {
+            match (object, proven) {
+                (item::FERRY_BOOK, false) => {
+                    "A ferryman's book, swollen with river water. I put my name to many things at that \
+                     bridge, my lord. One man's sums are not a case."
+                }
+                (item::FERRY_BOOK, true) => {
+                    "My name at the foot of every page. You have been very thorough with a wet book."
+                }
+                (item::MASON_TALLY, false) => {
+                    "Notched sticks from a timber yard. Is this what the council reads now?"
+                }
+                (item::MASON_TALLY, true) => "Three piers. I had hoped nobody would walk out and count them.",
+                (item::SEALED_ORDER, _) => {
+                    "That is his hand. You might have come to me before you read it to a room."
+                }
+                (item::GUILD_REGISTER, _) => {
+                    "That's our own register. Paid as carriers, and no licence to drive a cart. Under my nose."
+                }
+                _ => "Put it where I can see it.",
+            }
+        };
+        said.push((voice, line.to_string()));
+    }
+    let second = [person::AGNES, person::SIR_HUGH, person::YSABEL, person::OREN]
+        .into_iter()
+        .filter_map(chair)
+        .find(|v| said.iter().all(|(who, _)| who != v));
+    if let Some(voice) = second {
+        let line = match (object, proven) {
+            (item::SEALED_ORDER, _) => "So the council was not to be troubled with it. Consider me troubled.",
+            (_, true) => "Two hands that never met, and the same sum. That is not talk any longer.",
+            (item::GUILD_REGISTER, false) => {
+                "A carrier with no cart. I should like to see what it was paid, and by whom."
+            }
+            (_, false) => {
+                "Leave it on the table. One paper accuses; bring a second that agrees with it and I will \
+                 call it proof."
+            }
+        };
+        said.push((voice, line.to_string()));
+    }
+    Some(said)
+}
+
+#[cfg(test)]
+mod voices {
+    use super::*;
+
+    #[test]
+    fn every_elector_has_words_for_either_name_whatever_decides_it() {
+        for who in ROLL {
+            for name in [Candidate::Edric, Candidate::Rolf] {
+                // Rolf has only one name to give.
+                if who == person::ROLF && name == Candidate::Edric {
+                    continue;
+                }
+                for ground in Ground::ALL {
+                    let line = vote_line(who, name, ground);
+                    assert!(line.len() > 8, "{who:?} {name:?} {ground:?}: {line}");
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_council_that_cannot_choose_leaves_somebody_to_answer_for_the_town() {
+        let mut w = World::new(1);
+        w.attempt = MAX_ATTEMPTS;
+        let divided = Session {
+            stage: Stage::Voting,
+            seats: Vec::new(),
+            challenger: person::AGNES,
+            called: ROLL.len(),
+            edric: 3,
+            rolf: 3,
+        };
+        let id = close(&mut w, divided);
+        assert!(w.council_done);
+        assert_eq!(w.phase(), crate::world::succession::Phase::Opposition);
+        assert!(w.describe(&w.history[id.0 as usize]).contains("in trust"));
+    }
 }

@@ -317,6 +317,15 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
                 Err(Refusal::Requires("Both must be at least sixteen."))
             } else if pb.house == w.people[&person::EDRIC].house {
                 Err(Refusal::Requires("Marry outside the house."))
+            } else if b.0 < person::FIRST_RESIDENT {
+                Err(Refusal::Requires("The great houses do not marry on a vote."))
+            } else if !matches!(
+                pb.trade,
+                Trade::Noble | Trade::Clerk | Trade::Merchant | Trade::Miller | Trade::Mason | Trade::Tenant
+            ) {
+                Err(Refusal::Requires(
+                    "Their household has no table to bring to yours.",
+                ))
             } else if w.treasury < Money::gold(30) {
                 Err(Refusal::Requires("The treasury cannot pay the dowry."))
             } else {
@@ -349,11 +358,17 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
             w.people.get_mut(&b).expect("listed").spouse = Some(a);
             let dowry = Money::gold(30);
             w.post(Account::Treasury, Account::Outside, dowry, "dowry", None);
-            w.record(EventKind::Married { a, b, dowry }, &[a, b], &[], &[actor, a, b])
+            let id = w.record(EventKind::Married { a, b, dowry }, &[a, b], &[], &[actor, a, b]);
+            super::residents::react_wedding(w, b, id);
+            w.influence += WEDDING_INFLUENCE;
+            id
         }
         _ => unreachable!("succession performs only milestones, decisions and marriages"),
     }
 }
+
+/// A wedding is talked of, and the house is asked to more tables.
+const WEDDING_INFLUENCE: i32 = 10;
 
 fn apply_effects(w: &mut World, effects: &[Effect], cause: EventId) {
     for effect in effects {
@@ -474,6 +489,16 @@ fn folk(w: &World, trade: Trade, role: &str, says: &str, replies: [&str; 3]) -> 
         .collect()
 }
 
+/// The ferryman's grandson: the youngest grown man who drives a cart.
+fn grandson(w: &World, says: &str, replies: [&str; 3]) -> Option<Voice> {
+    let year = w.now.year();
+    w.residents()
+        .filter(|(_, p)| p.alive && p.trade == Trade::Carter && p.pronoun == super::Pronoun::He)
+        .filter(|(_, p)| (18..=35).contains(&(year - p.born)))
+        .max_by_key(|(_, p)| p.born)
+        .map(|(&who, _)| voice(who, "The ferryman's grandson", says, replies))
+}
+
 impl World {
     /// Who puts a matter: the first of its speakers who lives, is not the head of the house and is not already
     /// putting an earlier one. `None` leaves the place to speak for itself.
@@ -526,24 +551,109 @@ fn gold(n: i64) -> Money {
     Money::gold(n)
 }
 
+/// How the first winter's question about the bridge is put: with the barrier up since the old lord died, or with the
+/// new Warden's own tolls already running.
+struct BridgeSoFar {
+    prompt: &'static str,
+    says: &'static str,
+    replies: [&'static str; 3],
+    /// What is said, what it costs and how it is told afterwards.
+    open: [&'static str; 3],
+    /// What is said and how it is told afterwards.
+    free: [&'static str; 2],
+    wait: [&'static str; 3],
+}
+
+impl BridgeSoFar {
+    fn of(w: &World) -> Self {
+        let shut = BridgeSoFar {
+            prompt: "The carters want an answer before the thaw. So does the man who counted the takings.",
+            says: "Carters want to know before the thaw, my lord. So do I, that did the counting.",
+            replies: [
+                "Then I'll count true, and so will the other one.",
+                "Free, then. There's carts will bless you, and piers that won't.",
+                "Spring. I've waited on lords before.",
+            ],
+            open: [
+                "Tolls again, counted in the open by two clerks.",
+                "Fifteen gold to set up. Carters and the guild will grumble; Beran loses his share.",
+                "He reopened the bridge with two clerks counting and the door left open.",
+            ],
+            free: [
+                "Keep the bridge free and carry the piers ourselves.",
+                "He left the bridge free and paid for its piers out of his own rents.",
+            ],
+            wait: [
+                "Put it off until spring.",
+                "No coin, but 8 standing. Everyone concerned takes it as an answer.",
+                "He put off the question of the bridge, and it stayed put off.",
+            ],
+        };
+        let lifted = [
+            "Lift the toll and carry the piers ourselves.",
+            "He lifted his own toll before the thaw and paid for the piers out of his own rents.",
+        ];
+        match (w.tolls_active, w.skimmed) {
+            (false, _) => shut,
+            (true, false) => BridgeSoFar {
+                prompt: "The open count has run since the vote on borrowed clerks. The carters ask whether it is to last.",
+                says: "Your clerk's count and mine agree, my lord. First time in years. Carters ask if it's to last.",
+                replies: [
+                    "Two clerks, then, and paid. I'll have someone to argue with.",
+                    "You open it and you lift it. There's carts will bless you, and piers that won't.",
+                    "I'll tell them you're thinking. They'll know what that means.",
+                ],
+                open: [
+                    "It is to last. Two clerks of our own, and the door open.",
+                    "Fifteen gold to set up. Carters and the guild will grumble; Beran loses his share.",
+                    "He put two clerks on the bridge for good, counting with the door left open.",
+                ],
+                free: lifted,
+                wait: [
+                    "Ask me again in spring.",
+                    "No coin, but 8 standing. Everyone concerned takes it as an answer.",
+                    "He would not say whether the open count was to last.",
+                ],
+            },
+            (true, true) => BridgeSoFar {
+                prompt: "The tolls have run since the vote on the old arrangement, and the ferryman still counts carts.",
+                says: "I still count them over, my lord. Ten go in the box and six come out. Same as your father's time.",
+                replies: [
+                    "Then I'll count true, and so will the other one.",
+                    "Nothing in the box, nothing out of it. That's one way.",
+                    "Aye. That's what he said, too.",
+                ],
+                open: [
+                    "Then we count in the open, from today, with two clerks.",
+                    "Fifteen gold to set up. Carters and the guild will grumble; Beran loses his share.",
+                    "He was told the box was light, and put two clerks on it with the door left open.",
+                ],
+                free: lifted,
+                wait: [
+                    "Let it lie until spring.",
+                    "No coin, but 8 standing. Everyone concerned takes it as an answer.",
+                    "He was told the box was light, and let it lie.",
+                ],
+            },
+        }
+    }
+}
+
 /// Winter for a Warden: the bridge, the masons' old debt, and bread.
 fn warden_winter(w: &mut World) {
     use person::*;
     use place::*;
+    // What is asked depends on what the bridge has been doing since the vote.
+    let bridge = BridgeSoFar::of(w);
     open_decision(
         w,
         Put {
             title: "The settlement of Heron Bridge",
-            prompt: "The carters want an answer before the thaw. So does the man who counted the takings.",
+            prompt: bridge.prompt,
             at: Spot::Tollhouse,
             weeks: 2,
             by: {
-                let replies = [
-                    "Then I'll count true, and so will the other one.",
-                    "Free, then. There's carts will bless you, and piers that won't.",
-                    "Spring. I've waited on lords before.",
-                ];
-                let says = "Carters want to know before the thaw, my lord. So do I, that did the counting.";
+                let (says, replies) = (bridge.says, bridge.replies);
                 let mut by = vec![voice(FERRYMAN, "", says, replies)];
                 by.extend(folk(
                     w,
@@ -556,9 +666,9 @@ fn warden_winter(w: &mut World) {
             },
             choices: vec![
                 choice(
-                    "Tolls again, counted in the open by two clerks.",
-                    "Fifteen gold to set up. Carters and the guild will grumble; Beran loses his share.",
-                    "He reopened the bridge with two clerks counting and the door left open.",
+                    bridge.open[0],
+                    bridge.open[1],
+                    bridge.open[2],
                     vec![Need::Funds(gold(15))],
                     vec![
                         Effect::Spend(gold(15)),
@@ -570,9 +680,9 @@ fn warden_winter(w: &mut World) {
                     ],
                 ),
                 choice(
-                    "Keep the bridge free and carry the piers ourselves.",
+                    bridge.free[0],
                     "Forty gold now and three a month from the Keep's receipts. The town will remember it.",
-                    "He left the bridge free and paid for its piers out of his own rents.",
+                    bridge.free[1],
                     vec![Need::Funds(gold(40))],
                     vec![
                         Effect::Spend(gold(40)),
@@ -588,9 +698,9 @@ fn warden_winter(w: &mut World) {
                     ],
                 ),
                 choice(
-                    "Put it off until spring.",
-                    "Nothing now. Everyone concerned takes it as an answer.",
-                    "He put off the question of the bridge, and it stayed put off.",
+                    bridge.wait[0],
+                    bridge.wait[1],
+                    bridge.wait[2],
                     vec![],
                     vec![Effect::Influence(-8), likes(BERAN, -10)],
                 ),
@@ -737,7 +847,7 @@ fn opposition_winter(w: &mut World) {
                 ),
                 choice(
                     "Hide the grain in the old malt cellars.",
-                    "No coin. If it is talked of, Rolf will have the law of it.",
+                    "No coin, but 10 standing. If it is talked of, Rolf will have the law of it.",
                     "He hid his tenants' grain under the malt house and met the collectors smiling.",
                     vec![],
                     vec![
@@ -805,7 +915,7 @@ fn opposition_winter(w: &mut World) {
                 ),
                 choice(
                     "Bide, and be seen to bide.",
-                    "Costs standing while others move.",
+                    "Costs 5 standing while others move.",
                     "He kept his head down and let Rolf have the town.",
                     vec![],
                     vec![Effect::Influence(-5)],
@@ -859,7 +969,7 @@ fn opposition_winter(w: &mut World) {
                 ),
                 choice(
                     "Refuse the note to their faces.",
-                    "Costs standing in town. They will keep the note.",
+                    "Costs 12 standing in town. They will keep the note.",
                     "He told Holt & Sons to their faces that he owed them nothing.",
                     vec![],
                     vec![Effect::Influence(-12), likes(BERAN, -15), likes(FERRYMAN, 15)],
@@ -963,10 +1073,8 @@ pub(crate) fn milestone(w: &mut World, m: Milestone) {
                             "The boy'll see to me. He'll not see to what I know.",
                         ],
                     )];
-                    by.extend(folk(
+                    by.extend(grandson(
                         w,
-                        Trade::Carter,
-                        "The ferryman's grandson",
                         "Grandfather is past the pole. He still has things in his head nobody else has.",
                         [
                             "He'll sit warm. I'm obliged to you.",
@@ -980,7 +1088,7 @@ pub(crate) fn milestone(w: &mut World, m: Milestone) {
                     choice(
                         "Settle a pension on him for life.",
                         "Twenty-four gold. He lives warm, and remembers.",
-                        "He pensioned the ferryman, who sat by a fire and went on remembering.",
+                        "He pensioned the ferryman, who had a fire to sit by for the years he had left, and somebody to tell.",
                         vec![Need::Funds(gold(24))],
                         vec![
                             Effect::Spend(gold(24)),
