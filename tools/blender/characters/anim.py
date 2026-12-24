@@ -636,10 +636,15 @@ def sitting(a, breath, lap=True):
     p.turn("spine1", X, -2.0)
     p.turn("chest", X, 2.5)
     for s, sign in (("l", 1), ("r", -1)):
-        ankle = Vector((a.ankle[s].x * 1.2, -0.35, a.ankle[s].z))
+        # short legs do not reach the floor flat: the knees stay up on the seat and the toes go down to it
+        head = a.sk.head
+        shin = (head[f"foot_{s}"] - head[f"shin_{s}"]).length
+        short = max(0.0, (SEAT + 0.092 - 0.085) - (a.ankle[s].z + shin * 0.98))
+        ankle = Vector((a.ankle[s].x * 1.2, -0.35 + min(0.10, short * 0.9), a.ankle[s].z + short))
         p.ik(f"thigh_{s}", f"shin_{s}", f"foot_{s}", ankle, (sign * 0.12, -0.6, 1.0))
-        p.set_global(f"foot_{s}", rot(Z, sign * 5))
-        p.set_global(f"toe_{s}", rot(Z, sign * 5))
+        toes = min(32.0, short * 420.0)
+        p.set_global(f"foot_{s}", rot(Z, sign * 5) @ rot(X, toes))
+        p.set_global(f"toe_{s}", rot(Z, sign * 5) @ rot(X, toes * 0.3))
     a.breathe(p, breath, 0.8)
     if "skirt_f1" in a.sk.head:     # the gown goes over the lap and falls from the knees
         G, _ = p.globals()

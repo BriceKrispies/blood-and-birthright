@@ -365,7 +365,7 @@ def outfit(b, out, P):
             A.add("blade", F.sweep(cloth.along([tip, tip - ax * 0.30], 7), [0.018, 0.034, 0.030, 0.022, 0.015, 0.008, 0.001], 8, 0.22, ref=(0, 1, 0)),
                   (896, 912, 128, 48), steel((0.55, 0.57, 0.60), 0.3), hw)
 
-    objs = A.build(scale=spec.get("scale", 1.0))
+    objs = A.build(scale=spec.get("scale", 1.0), color_quality=76)
     if not (gown or spec.get("length") in ("floor", "calf")):
         bones = {k: v for k, v in bones.items() if not k.startswith("skirt_")}
     return objs, bones, {}, F.keep_skin(b, fit)

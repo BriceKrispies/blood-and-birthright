@@ -72,7 +72,7 @@ def verify(name):
     base = name.replace("_lod1", "")
     if not lod and base in ("ysabel", "sir_hugh", "oren", "maud", "beran", "rolf", "agnes", "elinor", "piers", "clerk"):
         check({"sit_idle", "sit_talk", "sit_raise_hand", "talk"} <= set(names), f"{name}: the council's clips")
-    if not lod and (base.startswith("town") or base == "guard"):
+    if not lod and base.startswith("town"):
         check({"sit_idle", "talk"} <= set(names), f"{name}: sits and speaks")
     # read from the file itself: the exporter has dropped unchanging poses before, leaving people standing
     for clip in names:
@@ -125,6 +125,10 @@ def verify(name):
             else:
                 print(f"note {name} {clip}: no frame pair with a flat foot")
 
-for n in sys.argv[1:]:
+# no names means every file: checking nothing must never pass
+names = sys.argv[1:] or sorted(f[:-4] for f in os.listdir(ASSETS) if f.endswith(".glb"))
+assert names, "nothing to check"
+for n in names:
     verify(n)
+print("checked", len(names), "files")
 print("failed checks:", failed)

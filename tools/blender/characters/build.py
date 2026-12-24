@@ -49,7 +49,11 @@ def build(name):
     eye_objs = skin.eyes(b, P["look"], work, name)
     hair_obj = (hair.folk(b, P["look"]["hair"], work, name, P["hair_style"], P.get("beard", 0.0)) if P["hair"] == "folk" else getattr(hair, P["hair"])(b, P["look"]["hair"], work, name))
     if P.get("budget"):
-        slim(face, P["budget"])
+        # the head gets what the clothes can spare: a face is what people are told apart by
+        hair_tris = scene.tris(hair_obj if isinstance(hair_obj, list) else [hair_obj])
+        slim(cloth_objs, max(3200, 5600 - hair_tris // 2))
+        spent = scene.tris(cloth_objs + eye_objs) + hair_tris
+        slim(face, max(P["budget"] - 1500, min(8200, 11900 - spent)))
 
     bones = dict(b.bones)
     bones.update(cloth_bones)

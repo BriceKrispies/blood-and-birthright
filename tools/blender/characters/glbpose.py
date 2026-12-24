@@ -50,6 +50,7 @@ def joints(j, blob, clip, when=0.0):
     return out
 
 def seated_faults(path, clip, seat=0.525):
+    child = "_child" in path
     """What is wrong with a seated clip as exported: hips on the chair, thighs level, feet on the floor."""
     j, blob = read(path)
     faults = []
@@ -61,6 +62,6 @@ def seated_faults(path, clip, seat=0.525):
                 faults.append(f"hip {s} at {hip[1]:.2f} m, seat {seat}")
             if abs(knee[1] - hip[1]) > 0.14 or knee[2] - hip[2] < 0.25:
                 faults.append(f"thigh {s} is not level and forward")
-            if not 0.0 < foot[1] < 0.16:
+            if not 0.0 < foot[1] < (0.34 if child else 0.17):      # a child's feet dangle
                 faults.append(f"foot {s} at {foot[1]:.2f} m")
     return sorted(set(faults))

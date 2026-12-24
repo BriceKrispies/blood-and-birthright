@@ -162,7 +162,7 @@ class Atlas:
             Image.open(c).resize((int(self.size * scale),) * 2, Image.LANCZOS).save(c, quality=color_quality)
         small = int(self.size * scale) // 2
         n = paint.normal_from_height(self.h, normal_strength)
-        np_ = paint.save(base + "_n.jpg", n)
+        np_ = paint.save(base + "_n.jpg", n, 88)
         o = paint.save(base + "_orm.jpg", self.orm)
         for p in (np_, o):
             Image.open(p).resize((small, small), Image.LANCZOS).save(p, quality=82)

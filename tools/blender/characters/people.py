@@ -1,4 +1,5 @@
 """Who everyone is: build, face, colouring."""
+import faces
 
 EDRIC = {
     "outfit": "edric", "hair": "edric",
@@ -39,7 +40,7 @@ def folk(male, age, height, wear, hair, stance=None, lines=None, skin=(0.76, 0.5
     return dict(stance=stance, outfit="folk", hair="folk", hair_style=style, wear=wear, kind=kind, lod=lod, gown=wear.get("length") in ("floor", "calf"),
                 skin_size=512, budget=extra.pop("budget", 5200), grip_end="near",
                 body=dict(male=float(male), age=age, height=height, muscle=muscle, weight=weight, ideal=0.5, details=details or {}),
-                look=dict(skin=skin, hair=hair, iris=iris, stubble=stubble if male else 0.0, cheek=0.3, age=(min(1.0, max(0.0, (age - 38) / 24)) if lines is None else lines), lips=(0.62, 0.36, 0.33) if male else (0.66, 0.32, 0.31),
+                look=dict(skin=skin, hair=hair, iris=iris, stubble=stubble if male else 0.0, cheek=0.3, age=(min(1.0, max(0.0, (age - 38) / 24)) if lines is None else lines), lips=(0.54, 0.37, 0.33) if male else (0.66, 0.32, 0.31),
                           liner=0.0 if male else 0.2, brow=dict(shape=brow, width=0.0032 if male else 0.0024, count=200, dense=0.45, soft=0.4)),
                 **extra)
 
@@ -62,7 +63,7 @@ FOLK = {
                    details={"head/head-triangular": 0.3, "nose/nose-scale-vert-decr": 0.3}),
     "guard": folk(True, 34, 1.82, dict(body=(0.30, 0.26, 0.20), legs=(0.08, 0.08, 0.09), length="knee", thick=0.022,
                    tabard=((0.72, 0.49, 0.09), (0.72, 0.49, 0.09), "lion"), hat="helmet", boot=0.15), (0.06, 0.045, 0.035), muscle=0.8,
-                   stubble=0.5, skin=(0.70, 0.48, 0.37), hold={"r": ("halberd", 0.018)}, kind="guard",
+                   stubble=0.5, skin=(0.70, 0.48, 0.37), hold={"r": ("halberd", 0.018)}, kind="guard", style="under",
                    details={"chin/chin-width-incr": 0.5, "head/head-rectangular": 0.4, "nose/nose-width2-incr": 0.2}),
 }
 
@@ -113,12 +114,12 @@ PRINCIPALS = {
                        details={"head/head-diamond": 0.3, "cheek/*-cheek-bones-incr": 0.5, "nose/nose-scale-vert-incr": 0.2, "chin/chin-prominent-incr": 0.2}, stance="folded"),
     "oren": principal(True, 66, 1.72, dict(body=(0.74, 0.70, 0.60), legs=(0.5, 0.47, 0.4), length="floor", edge=(0.66, 0.47, 0.22),
                              cloak=(0.70, 0.64, 0.50), hat="mitre", chain=True), (0.62, 0.60, 0.57), style="under", weight=0.72, stubble=0.15,
-                             skin=(0.78, 0.55, 0.46), details={"head/head-round": 0.5, "head/head-fat-incr": 0.6, "nose/nose-width2-incr": 0.4}, stance="folded"),
+                             skin=(0.78, 0.55, 0.46), details={"head/head-round": 0.5, "head/head-fat-incr": 0.6, "nose/nose-width2-incr": 0.4}, stance="folded", budget=5600),
     "sir_hugh": principal(True, 58, 1.85, dict(body=(0.09, 0.09, 0.11), legs=(0.07, 0.07, 0.08), length="knee", plate=True, thick=0.022,
                           cloak=(0.06, 0.09, 0.17)), (0.50, 0.48, 0.46), style="long", budget=5500, beard=0.032, stubble=0.9, muscle=0.75,
                           skin=(0.70, 0.48, 0.38), details={"head/head-rectangular": 0.3, "nose/nose-hump-incr": 0.4, "nose/nose-scale-depth-incr": 0.2}),
     "elinor": principal(False, 30, 1.65, dict(body=(0.07, 0.13, 0.28), legs=(0.1, 0.1, 0.1), length="floor", edge=(0.70, 0.62, 0.45),
-                        chain=True), (0.34, 0.22, 0.10), style="bun", skin=(0.83, 0.63, 0.52), details=ELINOR_FACE, stance="folded"),
+                        chain=True), (0.30, 0.22, 0.12), style="crown", skin=(0.83, 0.63, 0.52), details=ELINOR_FACE, stance="folded"),
     "hugh_child": principal(True, 9, 1.33, dict(body=(0.07, 0.13, 0.26), legs=(0.11, 0.09, 0.08), length="thigh", edge=(0.66, 0.47, 0.22)),
                             (0.17, 0.11, 0.06), style="short", stubble=0.0, skin=(0.80, 0.60, 0.48), iris=(0.20, 0.17, 0.12), details=HUGH_FACE),
 }
@@ -138,3 +139,7 @@ HEIRS = {
 PEOPLE = {"edric": EDRIC, "ysabel": YSABEL, **FOLK, **PRINCIPALS, **HEIRS}
 for _name, _p in PEOPLE.items():
     _p["name"] = _name
+    _f = faces.FACE.get(_name)
+    if _f:
+        _p["body"] = dict(_p["body"], age=_f["age"], details=_f["details"])
+        _p["look"] = dict(_p["look"], **{k: v for k, v in _f.items() if k not in ("age", "details")})
