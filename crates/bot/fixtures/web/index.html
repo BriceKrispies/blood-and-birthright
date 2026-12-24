@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<!-- Throwaway harness fixture. It proves the bot's phone backend, not the game. Everything is drawn on one canvas. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Blood &amp; Birthright fixture</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d1020; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+"use strict";
+const LETTER = "Brother, the ferryman at Heron Bridge keeps the ledger. Come before the vote.";
+const params = new URLSearchParams(location.search);
+const noCard = params.has("nocard");
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+const FONT = "DejaVu Sans, Inter, sans-serif";
+
+let screen = "title";
+let taken = false;
+let streetSince = 0;
+let buttons = [];
+let dirty = true;
+
+function resize() {
+  const dpr = 1;
+  canvas.width = Math.round(window.innerWidth * dpr);
+  canvas.height = Math.round(window.innerHeight * dpr);
+  dirty = true;
+}
+
+function button(rect, label, action) {
+  buttons.push({ id: label, rect, action });
+  ctx.fillStyle = "#2b3a66";
+  roundRect(rect.x, rect.y, rect.w, rect.h, 14, true);
+  ctx.strokeStyle = "#d9b45a";
+  ctx.lineWidth = 3;
+  roundRect(rect.x, rect.y, rect.w, rect.h, 14, false, true);
+  ctx.fillStyle = "#f4ead0";
+  ctx.font = `bold 30px ${FONT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, rect.x + rect.w / 2, rect.y + rect.h / 2);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+}
+
+function roundRect(x, y, w, h, r, fill, stroke) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+  if (fill) ctx.fill();
+  if (stroke) ctx.stroke();
+}
+
+function wrap(text, x, y, maxW, lineH) {
+  const words = text.split(" ");
+  let line = "";
+  for (const w of words) {
+    const test = line ? line + " " + w : w;
+    if (ctx.measureText(test).width > maxW && line) {
+      ctx.fillText(line, x, y);
+      line = w;
+      y += lineH;
+    } else {
+      line = test;
+    }
+  }
+  if (line) ctx.fillText(line, x, y);
+}
+
+function draw() {
+  const W = canvas.width, H = canvas.height;
+  buttons = [];
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (screen === "title") {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#1b2a4a");
+    g.addColorStop(1, "#0b0f1e");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#f0d68a";
+    ctx.font = `bold ${Math.round(H * 0.13)}px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.fillText("Blood & Birthright", W / 2, H * 0.36);
+    ctx.textAlign = "left";
+    button({ x: W / 2 - 170, y: H * 0.56, w: 340, h: 70 }, "New Game", () => { screen = "street"; streetSince = performance.now(); taken = false; });
+  } else if (screen === "street") {
+    ctx.fillStyle = "#3a4a3a";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#c9b98a";
+    ctx.fillRect(0, H * 0.72, W, H * 0.28);
+    ctx.fillStyle = "#f4ead0";
+    ctx.font = `bold 34px ${FONT}`;
+    ctx.fillText("Crownmarket", 24, 56);
+    const cardShown = !noCard && !taken && performance.now() - streetSince > 1500;
+    if (cardShown) {
+      const r = { x: W * 0.36, y: H * 0.36, w: W * 0.36, h: H * 0.32 };
+      ctx.fillStyle = "rgba(14,12,20,0.9)";
+      roundRect(r.x, r.y, r.w, r.h, 12, true);
+      ctx.strokeStyle = "#d9b45a";
+      ctx.lineWidth = 3;
+      roundRect(r.x, r.y, r.w, r.h, 12, false, true);
+      ctx.fillStyle = "#f4ead0";
+      ctx.font = `bold 30px ${FONT}`;
+      ctx.fillText("Lady Ysabel", r.x + 20, r.y + 48);
+      ctx.font = `26px ${FONT}`;
+      ctx.fillText("Take the letter", r.x + 20, r.y + 100);
+      buttons.push({ id: "card", rect: r, action: () => { taken = true; } });
+    }
+    if (taken) {
+      ctx.fillStyle = "#f4ead0";
+      ctx.font = `26px ${FONT}`;
+      ctx.fillText("A sealed letter is in your hand.", 24, H * 0.2);
+    }
+    button({ x: W - 250, y: H - 110, w: 220, h: 64 }, "Journal", () => { screen = "journal"; });
+  } else if (screen === "journal") {
+    ctx.fillStyle = "#efe3c2";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#2b2116";
+    ctx.font = `bold 40px ${FONT}`;
+    ctx.fillText("Journal", W * 0.5 - 60, 70);
+    ctx.font = `34px ${FONT}`;
+    wrap(LETTER, 60, 150, W - 120, 48);
+    button({ x: 24, y: H - 100, w: 200, h: 64 }, "Back", () => { screen = "street"; streetSince = performance.now() - 1000; });
+  }
+  dirty = false;
+}
+
+function hit(x, y) {
+  for (let i = buttons.length - 1; i >= 0; i--) {
+    const r = buttons[i].rect;
+    if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return buttons[i];
+  }
+  return null;
+}
+
+// Pointer events cover touch and mouse. A control fires on release, over the same control it was pressed on.
+let pressed = null;
+canvas.addEventListener("pointerdown", (e) => {
+  pressed = hit(e.clientX, e.clientY);
+});
+canvas.addEventListener("pointerup", (e) => {
+  const b = hit(e.clientX, e.clientY);
+  if (b && pressed && b.id === pressed.id) {
+    b.action();
+    dirty = true;
+  }
+  pressed = null;
+});
+
+window.addEventListener("resize", resize);
+resize();
+function frame() {
+  if (screen === "street" || dirty) {
+    draw();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
