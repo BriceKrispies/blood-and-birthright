@@ -585,7 +585,14 @@ impl App {
         };
         let Some(g) = &mut self.graphics else { return };
         let sitting = self.ui.top() == ui::Screen::Sitting && self.sky == Sky::Indoors;
-        let (speaking, voting) = if sitting {
+        // After the vote someone of the house comes up to the player.
+        let comes = (self.ui.top() == ui::Screen::Aftermath && !self.waiting)
+            .then(|| bb_sim::world::outlook::aftermath(&self.game.world))
+            .flatten()
+            .map(|a| a.speaker);
+        let (speaking, voting) = if let Some(who) = comes {
+            (Some(who), None)
+        } else if sitting {
             staging::floor(&self.game.world).unzip()
         } else {
             let talk = self.ui.sel.talk;
@@ -607,6 +614,11 @@ impl App {
             })
             .collect();
         marks.extend(cast::watch(self.scene));
+        if let Some(who) = comes
+            && !marks.iter().any(|m| m.who == who)
+        {
+            marks.push(staging::beside(who, self.game.walker.at, self.game.walker.yaw));
+        }
         // The council stays seated until the player has read the result and risen.
         let risen = sitting && self.game.world.session.is_none();
         if self.waiting || risen {
