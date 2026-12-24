@@ -1,7 +1,7 @@
 //! Window, graphics device and frame loop, the same for desktop and the browser.
 use crate::{
     asset::Model,
-    audio::Audio,
+    audio::{self, Audio},
     cast::{self, Cast, Mark},
     files,
     input::{Command, Device, Input},
@@ -30,7 +30,7 @@ enum Arrived {
     Graphics(Box<Graphics>),
     File(String, Result<Vec<u8>, String>),
     Failed(String),
-    Sound(Box<Audio>),
+    Sound(audio::Clips),
     /// The page was hidden or is being left.
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     Hidden,
@@ -709,9 +709,13 @@ impl ApplicationHandler<Arrived> for App {
                 }
                 cast::FILES.iter().for_each(|f| self.request(f));
                 let proxy = self.proxy.clone();
-                spawn(async move {
-                    let _ = proxy.send_event(Arrived::Sound(Box::new(Audio::new().await)));
-                });
+                let decode = async move {
+                    let _ = proxy.send_event(Arrived::Sound(audio::load_clips().await));
+                };
+                #[cfg(not(target_arch = "wasm32"))]
+                std::thread::spawn(move || pollster::block_on(decode));
+                #[cfg(target_arch = "wasm32")]
+                spawn(decode);
             }
             Arrived::File(path, data) => {
                 if let Err(e) = data.and_then(|d| self.file(&path, d)) {
@@ -726,7 +730,7 @@ impl ApplicationHandler<Arrived> for App {
                 }
             }
             Arrived::Failed(e) => report(&e),
-            Arrived::Sound(a) => self.sound.arrived(*a),
+            Arrived::Sound(clips) => self.sound.arrived(Audio::with_clips(clips)),
             Arrived::Hidden => {
                 self.input.release_all();
                 self.sound.suspend();
