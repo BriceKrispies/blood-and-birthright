@@ -133,10 +133,17 @@ impl World {
             parts.push("Beran paid sixty gold back into the chest and called it a clerical matter.".into());
         }
         if parts.is_empty() {
-            parts.push(
-                "Where the missing four silver in ten had gone was not established in Edric's lifetime."
-                    .into(),
-            );
+            // The ferryman's book was in the house's hands: what it shows is known, even if no court heard it.
+            let book = self.holder.get(&item::FERRY_BOOK) == Some(&self.player)
+                || self
+                    .history
+                    .iter()
+                    .any(|e| matches!(e.kind, EventKind::Obtained { item: i, .. } if i == item::FERRY_BOOK));
+            parts.push(if book {
+                "The ferryman's book showed where the four in ten went: three to a purse marked with a small heron, and one to Holt and Sons for carriage of stone. No court heard it.".into()
+            } else {
+                "Where the missing four silver in ten had gone was not established in Edric's lifetime.".into()
+            });
         }
         parts.join(" ")
     }
