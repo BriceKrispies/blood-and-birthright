@@ -52,9 +52,9 @@ pub fn identity(cx: &mut Cx<'_>, origin: Vec2, phone: bool) -> f32 {
     let r = if phone { 19.0 } else { 30.0 };
     let c = origin + Vec2::new(r + 3.0, r + 3.0);
     let name = cx.world.people[&who].name.clone();
-    let size = cx.t(if phone { 15.0 } else { 19.0 });
-    let small = cx.t(if phone { 14.0 } else { 16.0 });
-    let x = c.x + r + if phone { 14.0 } else { 20.0 };
+    let size = cx.t(if phone { 16.0 } else { 19.0 });
+    let small = cx.t(if phone { 16.0 } else { 16.0 });
+    let x = c.x + r + if phone { 16.0 } else { 20.0 };
     let style = TextStyle::new(size, Face::Medium, theme::IVORY);
     let w = cx.text.measure(&name, &style, None).x;
     let gold = format!("{} gold", cx.world.treasury.whole_gold());
@@ -91,7 +91,7 @@ pub fn identity(cx: &mut Cx<'_>, origin: Vec2, phone: bool) -> f32 {
 
 /// The sun and the date on a plate whose right edge is `right`. Returns the plate's left edge.
 pub fn date_plate(cx: &mut Cx<'_>, right: f32, top: f32, phone: bool) -> f32 {
-    let size = cx.t(if phone { 14.0 } else { 18.0 });
+    let size = cx.t(if phone { 16.0 } else { 18.0 });
     let date = date_text(cx);
     let st = TextStyle::new(size, Face::Medium, theme::IVORY);
     let w = cx.text.measure(&date, &st, None).x;
@@ -267,7 +267,7 @@ pub fn gesture_hints(cx: &mut Cx<'_>, at: Vec2) {
     } else {
         ["Pinch to zoom", "Drag to pan"]
     };
-    let st = TextStyle::new(cx.t(15.0), Face::Italic, theme::IVORY);
+    let st = TextStyle::new(cx.t(16.0), Face::Italic, theme::IVORY);
     let h = cx.t(20.0);
     let mut x = at.x;
     for (i, s) in text.iter().enumerate() {

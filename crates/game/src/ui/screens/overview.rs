@@ -117,8 +117,8 @@ fn row(cx: &mut Cx<'_>, r: Rect, title: &str, screen: Screen, key: &str, phone: 
     );
     let vx = div + if phone { 8.0 } else { 20.0 };
     let vw = r.max.x - 28.0 - vx;
-    let l1 = TextStyle::new(cx.t(if phone { 15.0 } else { 19.0 }), Face::Medium, theme::IVORY);
-    let l2 = TextStyle::new(cx.t(if phone { 14.0 } else { 16.0 }), Face::Italic, theme::IVORY);
+    let l1 = TextStyle::new(cx.t(if phone { 16.0 } else { 19.0 }), Face::Medium, theme::IVORY);
+    let l2 = TextStyle::new(cx.t(if phone { 16.0 } else { 16.0 }), Face::Italic, theme::IVORY);
     let lh1 = cx.t(if phone { 19.0 } else { 25.0 });
     let lh2 = cx.t(if phone { 18.0 } else { 21.0 });
     let top = r.center().y - (lh1 + lh2) * 0.5;
@@ -132,7 +132,7 @@ fn row(cx: &mut Cx<'_>, r: Rect, title: &str, screen: Screen, key: &str, phone: 
                 cx.label(
                     ribbon,
                     "Heir",
-                    TextStyle::new(cx.t(14.0), Face::Italic, theme::INK_DARK).align(Align::Center),
+                    TextStyle::new(cx.t(16.0), Face::Italic, theme::INK_DARK).align(Align::Center),
                 );
             } else {
                 cx.label(Rect::new(vx, r.min.y, vw, r.h()), "The family tree", l1);
@@ -156,11 +156,11 @@ fn row(cx: &mut Cx<'_>, r: Rect, title: &str, screen: Screen, key: &str, phone: 
                         None => "No Warden was named".to_string(),
                     },
                     (Some(w), _) => format!("{} is Warden", common::short_name(cx, w)),
-                    (None, true) => format!("{secured} pledged, {needed} needed"),
+                    (None, true) => format!("{secured} for Edric, {needed} needed"),
                     (None, false) => {
                         let d = cx.world.vote_at.date();
                         format!(
-                            "{secured} pledged, {needed} needed  \u{2022}  sits {} {}",
+                            "{secured} for Edric, {needed} needed  \u{2022}  sits {} {}",
                             d.day,
                             bb_sim::calendar::MONTHS[(d.month - 1) as usize]
                         )
@@ -259,13 +259,13 @@ fn banner_content(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     cx.label(
         Rect::new(col.min.x, y, col.w(), sub_h),
         data::role(who, who),
-        center(cx.t(if phone { 14.0 } else { 19.0 }), Face::Italic, theme::IVORY),
+        center(cx.t(if phone { 16.0 } else { 19.0 }), Face::Italic, theme::IVORY),
     );
     cx.label(
         Rect::new(col.min.x, y + sub_h, col.w(), sub_h),
         data::MOTTO,
         center(
-            cx.t(if phone { 14.0 } else { 17.0 }),
+            cx.t(if phone { 16.0 } else { 17.0 }),
             Face::Italic,
             theme::INK_MUTED,
         ),
@@ -311,7 +311,7 @@ fn letter_panel(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     cx.label(
         Rect::new(tx, ty + th, tw, cx.t(20.0)),
         "From Lady Ysabel",
-        center(cx.t(if phone { 14.0 } else { 18.0 }), Face::Italic),
+        center(cx.t(if phone { 16.0 } else { 18.0 }), Face::Italic),
     );
     y += pr * 2.0 + 14.0;
     if !phone {
@@ -341,7 +341,7 @@ fn letter_panel(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     } else {
         body.to_string()
     };
-    let mut st = TextStyle::new(cx.t(if phone { 15.0 } else { 18.0 }), Face::Italic, theme::IVORY);
+    let mut st = TextStyle::new(cx.t(if phone { 16.0 } else { 18.0 }), Face::Italic, theme::IVORY);
     let room = (by - y - 6.0).max(0.0);
     while cx.layout(&quoted, &st, Some(r.w())).height > room && st.size > 14.0 {
         st.size -= 0.5;
@@ -419,7 +419,7 @@ fn bridge_panel(cx: &mut Cx<'_>, r: Rect, phone: bool) {
         Some(_) => "The bridge is settled.",
         None => "Holt & Sons claim Heron Bridge.",
     };
-    let mut st = TextStyle::new(cx.t(if phone { 15.0 } else { 18.0 }), Face::Italic, theme::IVORY)
+    let mut st = TextStyle::new(cx.t(if phone { 16.0 } else { 18.0 }), Face::Italic, theme::IVORY)
         .align(Align::Center);
     let room = (by - y - 4.0).max(0.0);
     while cx.layout(body, &st, Some(r.w())).height > room && st.size > 14.0 {

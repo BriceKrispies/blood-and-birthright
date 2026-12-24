@@ -241,7 +241,7 @@ pub fn draw(cx: &mut Cx<'_>) {
             );
         }
         let d = l.at.date();
-        let date = format!("{} {} {}", d.day, &month(d.month)[..3], d.year);
+        let date = d.to_string();
         cx.label(Rect::new(body.min.x + 4.0, y, date_w, row_h), &date, st);
         let at = Rect::new(body.min.x + date_w + 8.0, y, what_w, h);
         if h > row_h {
@@ -284,10 +284,6 @@ pub fn draw(cx: &mut Cx<'_>) {
             cs,
         );
     }
-}
-
-fn month(m: u32) -> &'static str {
-    bb_sim::calendar::MONTHS[(m - 1) as usize]
 }
 
 #[cfg(test)]

@@ -429,6 +429,73 @@ fn the_herald_is_not_heard_away_from_the_streets_of_crownmarket() {
 }
 
 #[test]
+fn the_herald_does_not_say_again_at_the_next_place_what_was_heard_at_the_last() {
+    use super::screens::words::herald_cue;
+    use bb_sim::Spot;
+    let mut world = World::new(1);
+    let mut ui = Ui::new();
+    ui.enter_game();
+    let mut heard = |ui: &mut Ui, spot, seconds: usize| {
+        world.player_spot = spot;
+        let mut lines = Vec::new();
+        for _ in 0..seconds * 4 {
+            let mut i = input(vec![]);
+            i.dt = 0.25;
+            ui.frame(&i, &world, phone());
+            lines.extend(ui.sel.herald.and_then(herald_cue));
+        }
+        lines.dedup();
+        lines
+    };
+    let mut all = heard(&mut ui, Spot::Arcade, 2);
+    for spot in [
+        Spot::Market,
+        Spot::Guildhall,
+        Spot::Cathedral,
+        Spot::RiverStairs,
+        Spot::Arcade,
+    ] {
+        all.extend(heard(&mut ui, spot, 2));
+    }
+    all.extend(heard(&mut ui, Spot::Market, 30));
+    let said = all.len();
+    let mut once = all.clone();
+    once.sort_unstable();
+    once.dedup();
+    assert_eq!(once.len(), said, "{all:?}");
+}
+
+#[test]
+fn a_notice_does_not_outlive_the_night() {
+    let mut world = World::new(1);
+    let mut ui = Ui::new();
+    ui.enter_game();
+    ui.frame(&input(vec![]), &world, phone());
+    ui.sel.news = vec!["Lady Ysabel Vale gave you her sealed letter.".into()];
+    ui.frame(&input(vec![]), &world, phone());
+    assert!(!ui.sel.news.is_empty());
+    world.advance(17 * 60);
+    ui.frame(&input(vec![]), &world, phone());
+    assert!(
+        ui.sel.news.iter().all(|n| !n.contains("sealed letter")),
+        "{:?}",
+        ui.sel.news
+    );
+}
+
+#[test]
+fn hours_are_asked_about_before_they_pass_and_minutes_are_not() {
+    use bb_sim::Action;
+    let world = World::new(1);
+    let wait = |minutes| Action::WaitUntil {
+        at: world.now.plus_minutes(minutes),
+    };
+    let tap = |minutes| super::screens::kit::tap(&world, &wait(minutes), Vec::new());
+    assert!(matches!(tap(30), super::Tap::Seq(_)));
+    assert!(matches!(tap(8 * 60), super::Tap::Ask(_)));
+}
+
+#[test]
 fn between_places_the_street_offers_nothing() {
     let mut world = World::new(1);
     let mut ui = Ui::new();

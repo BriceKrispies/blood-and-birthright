@@ -162,7 +162,6 @@ pub fn credits(cx: &mut Cx<'_>) {
         "Blood & Birthright.",
         "Bodies and faces: built on MakeHuman / MPFB2 body data by the MakeHuman Community, CC0 1.0; reshaped, dressed, retextured and re-rigged.",
         "Lettering: Alegreya. Copyright 2011 The Alegreya Project Authors. SIL Open Font License 1.1.",
-        "The concept pictures used as visual targets are not part of the game.",
     ]
     .map(String::from);
     let body = kit::frame(cx, "Credits", Some(("Close", Tap::Pop)));

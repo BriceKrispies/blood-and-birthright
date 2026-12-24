@@ -122,6 +122,7 @@ impl Player {
             let r = a.rect;
             let at = format!("{:?} {:?} at {:?}", self.ui.top(), r, self.game.world.now.date());
             assert!(r.w() >= 47.5 && r.h() >= 47.5, "too small: {at}");
+            assert!(a.told, "greyed without saying why ({:?}): {at}", a.reason);
             assert!(
                 r.min.x >= -0.5 && r.min.y >= -0.5 && r.max.x <= size.x + 0.5 && r.max.y <= size.y + 0.5,
                 "off the screen: {at}"

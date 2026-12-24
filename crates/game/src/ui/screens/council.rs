@@ -32,9 +32,9 @@ fn electors(cx: &Cx<'_>) -> Vec<PersonId> {
 /// Seal face, emblem and word for a known or unknown stance.
 fn seal(stance: Option<Stance>) -> (Color, Sym, &'static str) {
     match stance {
-        Some(Stance::Supports) => (Color::hex(0x4f7f2c), Sym::Check, "Supports your claim"),
+        Some(Stance::Supports) => (Color::hex(0x4f7f2c), Sym::Check, "Means to name you"),
         Some(Stance::Undecided) => (Color::hex(0xb47c1e), Sym::Question, "Undecided"),
-        Some(Stance::Opposes) => (theme::SEAL_RED, Sym::Cross, "Opposes your claim"),
+        Some(Stance::Opposes) => (theme::SEAL_RED, Sym::Cross, "Means to name Rolf"),
         None => (Color::hex(0x5d6068), Sym::Question, "Not known to you"),
     }
 }
@@ -157,7 +157,7 @@ pub fn draw(cx: &mut Cx<'_>, content: Rect) {
 fn header(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
     let title = TextStyle::new(cx.t(if phone { 19.0 } else { 32.0 }), Face::Medium, theme::IVORY)
         .align(Align::Center);
-    let sub = TextStyle::new(cx.t(if phone { 14.0 } else { 17.0 }), Face::Italic, theme::IVORY)
+    let sub = TextStyle::new(cx.t(if phone { 16.0 } else { 17.0 }), Face::Italic, theme::IVORY)
         .align(Align::Center);
     let mut y = r.min.y + 2.0;
     let th = title.size * 1.25;
@@ -172,8 +172,8 @@ fn header(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
     let loose = electors::loose(cx.world);
     let secured = match cx.world.warden {
         Some(w) => format!("{} is Warden", common::short_name(cx, w)),
-        None if loose > 0 => format!("{s} pledged ({loose} not bound), {VOTES_NEEDED} needed"),
-        None => format!("{s} pledged, {VOTES_NEEDED} needed"),
+        None if loose > 0 => format!("{s} for Edric ({loose} not bound), {VOTES_NEEDED} needed"),
+        None => format!("{s} for Edric, {VOTES_NEEDED} needed"),
     };
     let sh = sub.size * 1.3;
     let line = if past(cx) {
@@ -199,7 +199,7 @@ fn header(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
     if !phone && cx.world.warden.is_none() && !past(cx) {
         let d = cx.world.vote_at.date();
         let when = format!(
-            "The herald: the council sits at noon on {} {}. Four of seven elect the Warden.",
+            "The Warden's office is the council's to give, not blood's: four of seven, at noon on {} {}.",
             d.day,
             bb_sim::calendar::MONTHS[(d.month - 1) as usize]
         );
@@ -313,7 +313,7 @@ fn seat(cx: &mut Cx<'_>, who: PersonId, p: Vec2, pr: f32, lw: f32, phone: bool) 
     if matches!(electors::firmness(cx.world, who), Some(Firmness::Loose { .. })) {
         coin(cx.list, p + Vec2::new(-pr * 0.82, pr * 0.7), pr * 0.3);
     }
-    let st = TextStyle::new(cx.t(if phone { 14.0 } else { 17.0 }), Face::Medium, theme::IVORY)
+    let st = TextStyle::new(cx.t(if phone { 16.0 } else { 17.0 }), Face::Medium, theme::IVORY)
         .align(Align::Center);
     cx.label(Rect::new(p.x - lw * 0.5, p.y + pr + 2.0, lw, name_h), &name, st);
     cx.hit(&key, hit, Tap::Person(who), true);
@@ -400,7 +400,13 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     let stance = common::known(cx, p);
     let bh = if phone { 48.0 } else { 54.0 };
     let gap = if phone { 4.0 } else { 8.0 };
-    let by = r.max.y - (bh + gap) * 2.0;
+    let x = r.min.x + if phone { 0.0 } else { 8.0 };
+    let w = r.w() - if phone { 0.0 } else { 16.0 };
+    // The two buttons are made before what stands over them: one that is greyed grows to say why.
+    let [first, second] = card_buttons(cx, p);
+    let h1 = cx.greyed_height(first.why.as_deref(), w, bh);
+    let h2 = cx.greyed_height(second.why.as_deref(), w, bh);
+    let by = r.max.y - h1 - h2 - gap * 2.0;
     let name = cx.world.people[&p].name.clone();
     let them = &cx.world.people[&p];
     let age = if them.alive {
@@ -466,8 +472,11 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
         );
         y += lh + 2.0;
     }
-    ornament::divider(cx.list, r.min.x + 8.0, r.max.x - 8.0, y + 2.0, theme::GOLD);
-    y += 7.0;
+    // The phone's card is short: no rule under the head, or the buttons stand on the stance.
+    if !phone {
+        ornament::divider(cx.list, r.min.x + 8.0, r.max.x - 8.0, y + 2.0, theme::GOLD);
+        y += 7.0;
+    }
 
     let (face, sym, word) = seal(stance);
     let word = match electors::firmness(cx.world, p) {
@@ -497,14 +506,31 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
         y += h + 2.0;
     }
 
-    let x = r.min.x + if phone { 0.0 } else { 8.0 };
-    let w = r.w() - if phone { 0.0 } else { 16.0 };
-    let first = Rect::new(x, by, w, bh);
-    let second = Rect::new(x, by + bh + gap, w, bh);
-    let me = cx.world.player;
+    for (key, y, h, plate) in [
+        ("council-promise", by, h1, first),
+        ("council-audience", by + h1 + gap, h2, second),
+    ] {
+        let mut b = Btn::tap(plate.tap).icon(plate.icon);
+        if let Some(why) = &plate.why {
+            b = b.disabled(why);
+        }
+        cx.button(key, Rect::new(x, y, w, h), &plate.label, b);
+    }
+}
 
-    // The bargain this elector would take, if any.
-    match talk::terms().into_iter().find(|t| t.to_person() == p) {
+/// One button of an elector's card: what it says, and why not when it is greyed.
+struct Plate {
+    label: String,
+    icon: Icon,
+    tap: Tap,
+    why: Option<String>,
+}
+
+/// The bargain this elector would take, if any, and the way to them.
+fn card_buttons(cx: &Cx<'_>, p: PersonId) -> [Plate; 2] {
+    let me = cx.world.player;
+    let name = &cx.world.people[&p].name;
+    let promise = match talk::terms().into_iter().find(|t| t.to_person() == p) {
         Some(term) => {
             let label = promise_words(term);
             let o = kit::act(cx, label, Action::Promise { to: p, term });
@@ -514,47 +540,44 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
             } else {
                 o.tap
             };
-            let b = Btn::tap(tap).icon(Icon::Waves);
-            let b = if o.enabled { b } else { b.disabled(&o.note) };
-            cx.button("council-promise", first, label, b);
+            Plate {
+                label: label.into(),
+                icon: Icon::Waves,
+                tap,
+                why: (!o.enabled).then_some(o.note),
+            }
         }
-        None => {
-            let why = format!("{name} asks no promise of you.");
-            let b = Btn::tap(Tap::None).icon(Icon::Waves).disabled(&why);
-            cx.button("council-promise", first, "Make a promise", b);
-        }
-    }
-
-    if cx.is_here(p) {
+        None => Plate {
+            label: "Make a promise".into(),
+            icon: Icon::Waves,
+            tap: Tap::None,
+            why: Some(format!("{name} asks no promise of you.")),
+        },
+    };
+    let (label, tap, why) = if cx.is_here(p) {
         let tap = Tap::Seq(vec![Tap::Home, people::speak(p)]);
-        cx.button(
-            "council-audience",
-            second,
-            "Speak with them",
-            Btn::tap(tap).icon(Icon::Crown),
-        );
+        ("Speak with them", tap, None)
     } else {
         let ask = Action::SendMessenger {
             to: p,
             topic: Topic::Audience,
         };
         match cx.world.check(me, &ask) {
-            Ok(()) => {
-                let tap = kit::tap(cx.world, &ask, vec![Tap::Home]);
-                cx.button(
-                    "council-audience",
-                    second,
-                    "Request an audience",
-                    Btn::tap(tap).icon(Icon::Crown),
-                );
-            }
-            Err(why) => {
-                let why = why.to_string();
-                let b = Btn::tap(Tap::None).icon(Icon::Crown).disabled(&why);
-                cx.button("council-audience", second, "Request an audience", b);
-            }
+            Ok(()) => (
+                "Request an audience",
+                kit::tap(cx.world, &ask, vec![Tap::Home]),
+                None,
+            ),
+            Err(why) => ("Request an audience", Tap::None, Some(why.to_string())),
         }
-    }
+    };
+    let audience = Plate {
+        label: label.into(),
+        icon: Icon::Crown,
+        tap,
+        why,
+    };
+    [promise, audience]
 }
 
 /// The same tap, with the price read out first. A question already asked takes the price into it.

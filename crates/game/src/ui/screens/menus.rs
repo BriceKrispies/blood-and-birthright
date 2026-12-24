@@ -399,7 +399,7 @@ pub fn controls(cx: &mut Cx<'_>) {
         let mut y = y0 + hs.size * 1.3 + 2.0;
         ornament::divider(cx.list, x, x + col, y, theme::GOLD_DARK);
         y += 6.0;
-        let st = TextStyle::new(cx.t(if phone { 14.0 } else { 17.0 }), Face::Regular, theme::IVORY);
+        let st = TextStyle::new(cx.t(if phone { 16.0 } else { 17.0 }), Face::Regular, theme::IVORY);
         for line in lines {
             ornament::diamond(cx.list, Vec2::new(x + 5.0, y + st.size * 0.7), 4.0, theme::GOLD);
             let h = cx.paragraph(Rect::new(x + 18.0, y, col - 18.0, 200.0), line, st);
