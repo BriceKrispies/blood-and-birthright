@@ -22,6 +22,7 @@ pub fn open(cx: &Cx<'_>, goto: Goto) -> Vec<Tap> {
         Goto::Time => page(TIME),
         Goto::Bridge => page(BRIDGE),
         Goto::Family => page(FAMILY),
+        Goto::Person(who) if cx.is_here(who) => vec![super::people::speak(who)],
         Goto::Person(who) => vec![Tap::Talk(who)],
         Goto::Things => vec![Tap::Push(Screen::Satchel)],
         Goto::Letter => {

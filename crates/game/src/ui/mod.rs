@@ -523,6 +523,9 @@ pub struct Ui {
     pub text: TextSystem,
     /// The person close enough to deal with, set by the shell each frame.
     pub reach: Option<PersonId>,
+    /// Everyone who can be dealt with from where the player stands, set by the shell each frame. `None` without
+    /// a shell, when it is whoever is at the player's spot.
+    pub company: Option<Vec<PersonId>>,
     /// Where the player is bound while the picture is dark between places, and `None` otherwise. Set by the
     /// shell; while it is set the street shows the journey and offers nothing.
     pub travelling: Option<bb_sim::Spot>,
@@ -594,6 +597,7 @@ impl Ui {
         Ui {
             text: TextSystem::new(),
             reach: None,
+            company: None,
             heading: -0.436,
             position: None,
             plan: plan::Plan::default(),
@@ -770,6 +774,7 @@ impl Ui {
                     time: self.time,
                     stack: &self.stack,
                     reach: self.reach,
+                    company: self.company.as_deref(),
                     heading: self.heading,
                     position: self.position,
                     person_at: self.person_at,

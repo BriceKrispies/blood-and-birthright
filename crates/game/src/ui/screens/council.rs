@@ -440,7 +440,7 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
         }
     }
 
-    if cx.world.locate(p) == cx.world.player_spot && cx.world.people[&p].alive {
+    if cx.is_here(p) {
         let tap = Tap::Seq(vec![Tap::Home, people::speak(p)]);
         cx.button(
             "council-audience",
@@ -534,7 +534,12 @@ fn record_card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     };
     line(cx, &state, 15.0, Face::Regular, &mut y);
     let first = Rect::new(r.min.x, by, r.w(), bh);
-    let speak = Btn::tap(Tap::Seq(vec![Tap::Home, Tap::Talk(p)])).icon(Icon::Crown);
+    let tap = if cx.is_here(p) {
+        people::speak(p)
+    } else {
+        Tap::Talk(p)
+    };
+    let speak = Btn::tap(Tap::Seq(vec![Tap::Home, tap])).icon(Icon::Crown);
     let speak = if alive {
         speak
     } else {

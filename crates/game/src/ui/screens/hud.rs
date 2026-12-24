@@ -652,7 +652,7 @@ fn tracker_rect(cx: &mut Cx<'_>, safe: Rect, phone: bool) -> Rect {
             wide = wide.max(cx.text.measure(s, st, None).x);
         }
         // A dp to spare, so the line that was measured does not wrap by a rounding.
-        let w = (wide + 21.0).clamp(150.0, cx.t(186.0).min(200.0));
+        let w = (wide + 21.0).clamp(150.0, cx.t(204.0).min(218.0));
         let mut tall = 0.0;
         for (s, st) in &lines {
             tall += cx.layout(s, st, Some(w - 20.0)).height;
@@ -674,10 +674,20 @@ fn tracker_rect(cx: &mut Cx<'_>, safe: Rect, phone: bool) -> Rect {
     } else {
         let w = cx.t(310.0);
         let more = lead(cx.world).map_or(0.0, |_| LEAD_DP);
-        (w, cx.t(18.0) * 1.35 + cx.t(16.0) * 1.35 + 56.0 + more)
+        let goal = cx.layout(GOAL, &goal_style(cx), Some(w - BANNER_DP)).height;
+        (w, goal + cx.t(16.0) * 1.35 + 56.0 + more)
     };
     let top = safe.min.y + cx.t(18.0) * 1.32 + 28.0;
     Rect::new(safe.max.x - w - 14.0, top, w, h)
+}
+
+/// What the vote is for.
+const GOAL: &str = "Four of seven votes\nmake Edric Warden";
+/// The width of the desktop's vote plate that its words leave free: the banner and the margins.
+const BANNER_DP: f32 = 70.0;
+
+fn goal_style(cx: &Cx<'_>) -> TextStyle {
+    TextStyle::new(cx.t(18.0), Face::Medium, theme::IVORY)
 }
 
 /// The height of the plate's foot that says what pressing it does.
@@ -729,13 +739,15 @@ fn slim_lines(cx: &Cx<'_>) -> Vec<(String, TextStyle)> {
     if vote_ahead(cx.world) {
         let vote = cx.world.vote_at;
         let by = if vote.date() == now.date() {
-            "noon today".to_string()
+            "vote at noon".to_string()
         } else {
-            short(vote)
+            format!("{}th at noon", vote.date().day)
         };
-        let day = format!("{} \u{b7} vote {by}", short(now));
-        let goal = "Four of seven votes make Edric Warden".to_string();
-        let mut lines = vec![(goal, small), (standing_words(cx), small), (day, small)];
+        let had = pledged(cx).0;
+        let day = format!("{} \u{b7} {had} now, {by}", short(now));
+        // Two short lines, so that the plate stands no lower than it did and the town is seen under it.
+        let goal = format!("{VOTES_NEEDED} of 7 votes make Edric Warden");
+        let mut lines = vec![(goal, small), (day, small)];
         if let Some(aim) = lead(cx.world) {
             lines.push((aim.title, title));
         }
@@ -761,9 +773,8 @@ fn slim_words(cx: &mut Cx<'_>, r: Rect, mut y: f32) {
 
 /// What the aim plate says it will do when pressed.
 fn way_words(cx: &Cx<'_>, goto: Goto) -> String {
-    let w = cx.world;
     match goto {
-        Goto::Person(who) if w.locate(who) == w.player_spot => "Speak".to_string(),
+        Goto::Person(who) if cx.is_here(who) => "Speak".to_string(),
         Goto::Person(_) => "Where to find them".to_string(),
         Goto::Chamber => "Go to the chamber".to_string(),
         Goto::Waiting => "See the matter".to_string(),
@@ -848,7 +859,6 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
         format!("{} {month}", d.day)
     };
     let line = format!("{} by {when}", standing_words(cx));
-    let title_size = cx.t(18.0);
     let line_size = cx.t(16.0);
     let r = tracker_rect(cx, safe, phone);
     cx.plate(r);
@@ -902,12 +912,10 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
             theme::GOLD_LIGHT,
         );
         let x = banner.max.x + 10.0;
-        let tr = Rect::new(x, r.min.y + 6.0, r.max.x - x - 8.0, title_size * 1.35);
-        cx.label(
-            tr,
-            "The Succession Vote",
-            TextStyle::new(title_size, Face::Medium, theme::IVORY),
-        );
+        let wide = r.w() - BANNER_DP;
+        let tall = cx.layout(GOAL, &goal_style(cx), Some(wide)).height;
+        let tr = Rect::new(x, r.min.y + 6.0, wide, tall);
+        cx.paragraph(tr, GOAL, goal_style(cx));
         cx.list.stroke(
             &[
                 Vec2::new(x, tr.max.y + 1.0),
