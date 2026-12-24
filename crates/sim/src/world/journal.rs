@@ -356,7 +356,7 @@ impl World {
             ShipmentDelayed { .. } => "A grain cart was held at the toll.".into(),
             MillerComplained { .. } => "The Crownmarket miller complained of late grain.".into(),
             Famine { measures } => format!(
-                "The winter wanted {measures} measures more than Goldacre had. {} at Goldacre went short first, and the Lanes after them.",
+                "The winter wanted {measures} measures more than Goldacre had. {} at Goldacre went short first, and the lanes in town after them.",
                 self.short_households()
             ),
             Appointed { by, to, office } => {
