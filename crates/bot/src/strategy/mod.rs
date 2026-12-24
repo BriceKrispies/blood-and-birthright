@@ -162,14 +162,14 @@ pub fn by_name(name: &str) -> Option<Box<dyn Scenario>> {
     match name {
         "opening" => Some(Box::new(opening::Opening)),
         "investigation" => Some(Box::new(runs::Skeleton("investigation"))),
-        "bargain" => Some(Box::new(runs::Skeleton("bargain"))),
-        "family" => Some(Box::new(runs::Skeleton("family"))),
-        "defeat" => Some(Box::new(campaign::Defeat)),
+        "bargain" => Some(Box::new(&campaign::BARGAIN)),
+        "family" => Some(Box::new(&campaign::FAMILY)),
+        "defeat" => Some(Box::new(&campaign::DEFEAT)),
         _ => None,
     }
 }
 
 /// Scenarios with a strategy behind them. The rest report that they are not implemented.
-pub const IMPLEMENTED: &[&str] = &["opening", "defeat"];
+pub const IMPLEMENTED: &[&str] = &["opening", "bargain", "family", "defeat"];
 
 pub const SCENARIOS: &[&str] = &["opening", "investigation", "bargain", "family", "defeat"];

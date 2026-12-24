@@ -82,6 +82,36 @@ pub fn grade(dir: &Path) -> Res<(bool, Value)> {
             format!("{}", kinds("matter_answered")),
         );
     }
+    let goals = match outcome["scenario"].as_str() {
+        Some("bargain") => Some((5, ["council_won", "tolls_reopened", "bridge_figures"])),
+        Some("family") => Some((6, ["council_won", "reserve_funded", "first_winter"])),
+        _ => None,
+    };
+    if let Some((count, own)) = goals.filter(|_| status == "success") {
+        check(
+            "every_goal_met",
+            kinds("goal_met") == count,
+            format!("{} of {count}", kinds("goal_met")),
+        );
+        for kind in own.into_iter().chain([
+            "heir_page",
+            "heard_holt",
+            "chronicle",
+            "credits_shown",
+            "returned_to_title",
+        ]) {
+            check(kind, kinds(kind) >= 1, format!("{}", kinds(kind)));
+        }
+    }
+    if outcome["scenario"] == "family" && status == "success" {
+        check(
+            "no_hunger_in_the_first_winter",
+            events
+                .iter()
+                .any(|e| e["kind"] == "first_winter" && e["data"]["hungry"] == false),
+            "read on the page between the seasons".into(),
+        );
+    }
     if status == "success" {
         let stuck = kinds("stuck");
         check(

@@ -1,9 +1,13 @@
-//! The Defeat run of section 9, played by looking at each screen and doing what that screen calls for: take the
-//! letter, let the vote pass without Edric, answer what an opposition winter puts to him, let the years go by, settle
-//! the bridge as Hugh, read the chronicle and the credits, and return to the title.
+//! The runs of section 9, played by looking at each screen and doing what that screen calls for. A route is a short
+//! list of goals in the player's terms (say this to that person, fund that promise, sit at the council), and the
+//! same way of getting about serves every goal: the errands, the list of people, the travel and waiting pages. After
+//! the vote all routes answer what is put to them, let the years go by, settle the bridge as Hugh, read the
+//! chronicle and the credits, and return to the title.
 //!
-//! The strategy is the author's own, written with knowledge of the rules. What it does at any moment depends only on
-//! the words on the screen and on what it has already seen itself do.
+//! The goals are the author's own, written with knowledge of the rules. What the bot does at any moment depends
+//! only on the words on the screen and on what it has already seen itself do.
+
+mod goals;
 
 use super::pilot::{Act, Area, Seen, act, settle, wait_for};
 use super::{Ctx, Outcome, Scenario, opening};
@@ -13,17 +17,24 @@ use crate::perceive::ocr;
 use serde_json::json;
 
 /// More screens than any route needs: beyond this the run is going round in circles.
-const MOST_ACTIONS: u32 = 120;
+const MOST_ACTIONS: u32 = 260;
 
-pub struct Defeat;
+pub use goals::{BARGAIN, DEFEAT, FAMILY};
 
-impl Scenario for Defeat {
+pub struct Route {
+    pub name: &'static str,
+    goals: &'static [goals::Goal],
+    /// Whether the route means to win the vote; the other one means to lose it.
+    win: bool,
+}
+
+impl Scenario for &'static Route {
     fn name(&self) -> &'static str {
-        "defeat"
+        self.name
     }
 
     fn run(&self, ctx: &mut Ctx) -> Outcome {
-        match drive(ctx) {
+        match drive(ctx, self) {
             Ok(reason) => Outcome::success(reason),
             Err(e) => Outcome::failed(e.to_string()),
         }
@@ -33,6 +44,8 @@ impl Scenario for Defeat {
 /// What the run has witnessed, so far.
 #[derive(Default)]
 struct Witnessed {
+    progress: goals::Progress,
+    won: bool,
     vote_lost: bool,
     heir: bool,
     chronicle: bool,
@@ -48,7 +61,7 @@ struct Witnessed {
     lands_after: Option<u32>,
 }
 
-fn drive(ctx: &mut Ctx) -> Res<String> {
+fn drive(ctx: &mut Ctx, route: &Route) -> Res<String> {
     opening::new_game(ctx)?;
     opening::take_the_letter(ctx)?;
     let mut w = Witnessed::default();
@@ -56,7 +69,7 @@ fn drive(ctx: &mut Ctx) -> Res<String> {
     let mut same = 0;
     for _ in 0..MOST_ACTIONS {
         let (seen, screen) = wait_for(ctx, "a screen the strategy knows", classify)?;
-        let signature = signature(&seen);
+        let signature = format!("{} {}", signature(&seen), w.progress.step);
         same = if signature == last { same + 1 } else { 0 };
         last = signature;
         if same >= 4 {
@@ -65,22 +78,32 @@ fn drive(ctx: &mut Ctx) -> Res<String> {
         ctx.ev.event("screen", json!({"kind": format!("{screen:?}")}))?;
         if screen == Screen::Title {
             if w.chronicle && w.credits {
-                if !w.vote_lost {
+                if let Some(goal) = w.progress.open(route.goals) {
+                    return Err(format!("back at the title with a goal not met: {goal}").into());
+                }
+                if route.win && !w.won {
+                    return Err("back at the title without ever having read that the vote was won".into());
+                }
+                if !route.win && !w.vote_lost {
                     return Err("back at the title without ever having read that the vote was lost".into());
                 }
-                if ctx.has_keys() && w.lands_after.is_none() {
+                if !route.win && ctx.has_keys() && w.lands_after.is_none() {
                     return Err("back at the title without having read the Vale lands after the vote".into());
                 }
                 ctx.ev.event("returned_to_title", json!({"method": "ocr"}))?;
                 return Ok(format!(
-                    "defeat run complete: vote lost, {} matters answered, heir played, bridge settled, chronicle \
-                     and credits read, back at the title",
+                    "{} run complete: vote {}, {} matters answered, heir played, bridge settled, chronicle and \
+                     credits read, back at the title",
+                    route.name,
+                    if route.win { "won" } else { "lost" },
                     w.answered
                 ));
             }
             return Err("the title screen came back before the story ended".into());
         }
-        handle(ctx, &seen, screen, &mut w)?;
+        if !goals::pursue(ctx, &seen, screen, route.goals, &mut w)? {
+            handle(ctx, &seen, screen, route, &mut w)?;
+        }
     }
     Err(format!("{MOST_ACTIONS} actions did not reach the end").into())
 }
@@ -95,6 +118,12 @@ enum Screen {
     /// The page that says what went by while time passed.
     Meanwhile,
     Heir,
+    /// The list of people, here or elsewhere.
+    People,
+    Travel,
+    Wait,
+    /// The council in session.
+    Sitting,
     Ending,
     Credits,
     Affairs,
@@ -126,6 +155,14 @@ fn classify(s: &Seen) -> Option<Screen> {
         Screen::Estates
     } else if s.has("All entries") {
         Screen::Journal
+    } else if goals::SITTING.iter().any(|p| s.has(p)) {
+        Screen::Sitting
+    } else if s.has("For an hour") {
+        Screen::Wait
+    } else if s.has("Elsewhere") && !s.has("Go elsewhere") {
+        Screen::People
+    } else if s.has("Oakwood") && s.has("Goldacre") && s.has("Vale Keep") && s.has("Leave") {
+        Screen::Travel
     } else if s.has("Speaking") && s.has("Leave") {
         Screen::Speaking
     } else if s.has("Errands") && s.has("Travel") && s.has("Affairs") {
@@ -161,7 +198,7 @@ fn signature(s: &Seen) -> String {
     format!("{screen:?} screen: {}", words.join(" "))
 }
 
-fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, w: &mut Witnessed) -> Res<()> {
+fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, route: &Route, w: &mut Witnessed) -> Res<()> {
     match screen {
         // The words on the gold button are often read without the "Yes,".
         Screen::Confirm => press(ctx, seen, "confirm", "go on", None),
@@ -190,7 +227,16 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, w: &mut Witnessed) -> Res<
             )
         }
         Screen::Meanwhile => {
-            ctx.ev.event("meanwhile_page", json!({"read": text(seen)}))?;
+            let read = text(seen);
+            if !w.progress.winter_read && read.contains("December 1462") {
+                w.progress.winter_read = true;
+                ctx.ev.event(
+                    "first_winter",
+                    json!({"hungry": read.contains("short and hungry"), "read": read}),
+                )?;
+                ctx.log_decision("read the first winter", &seen.frame, json!({}))?;
+            }
+            ctx.ev.event("meanwhile_page", json!({"read": read}))?;
             press(ctx, seen, "go out into the new season", "Go out into", None)
         }
         Screen::Heir => {
@@ -223,7 +269,9 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, w: &mut Witnessed) -> Res<
         Screen::Errands => press(ctx, seen, "open the affairs of the house", "Affairs", None),
         // The map of the Vale lands is read before the vote and again once it is lost.
         Screen::Street
-            if ctx.has_keys() && (w.lands_before.is_none() || (w.vote_lost && w.lands_after.is_none())) =>
+            if !route.win
+                && ctx.has_keys()
+                && (w.lands_before.is_none() || (w.vote_lost && w.lands_after.is_none())) =>
         {
             press(ctx, seen, "look at the Vale lands", "Estates", Some("m"))
         }
@@ -236,6 +284,9 @@ fn handle(ctx: &mut Ctx, seen: &Seen, screen: Screen, w: &mut Witnessed) -> Res<
         // Opened by a touch that arrived late, on the news at the foot of a page: put it away again.
         Screen::Journal => press(ctx, seen, "close the Journal", "Close", Some("j")),
         Screen::Affairs => affairs(ctx, seen, w),
+        // Pages a goal opened and is done with.
+        Screen::People | Screen::Travel | Screen::Wait => press(ctx, seen, "leave the page", "Leave", None),
+        Screen::Sitting => Err("the council is sitting and no goal of this route attends it".into()),
         Screen::Title => Ok(()),
     }
 }
@@ -325,6 +376,9 @@ fn estates(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
 }
 
 fn affairs(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
+    if seen.has("Collected") && seen.has("Treasury") {
+        ctx.ev.event("bridge_figures", json!({"read": text(seen)}))?;
+    }
     if seen.has("To be settled at") {
         if seen.has("Ride to") {
             return press(ctx, seen, "ride to where the matter is", "Ride to", None);
