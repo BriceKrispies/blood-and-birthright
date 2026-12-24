@@ -10,7 +10,8 @@ struct Frame {
     ground_color: vec4f,
     shadow: vec4f,     // x: texel, y: near range, z: far range, w: snow
     mirror_view_proj: mat4x4f,
-    water: vec4f,      // x: its height, y: 1 if the mirror was drawn
+    water: vec4f,      // x: its height, y: 1 if the mirror was drawn, z: how many lamps there are
+    lamps: array<vec4f, 6>, // where the nearest flames are, w: how brightly they shine
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var shadow_map: texture_depth_2d_array;
@@ -24,9 +25,10 @@ struct Frame {
 struct MaterialData {
     base: vec4f,
     emissive: vec4f, // w: cutoff
-    params: vec4f,   // metallic, roughness, kind (1 water, 2 leaves, 3 skin, 4 hair, 5 eyes, 6 glass), cloth
+    params: vec4f,   // metallic, roughness, kind (1 water, 2 leaves, 3 skin, 4 hair, 5 eyes, 6 glass, 7 painted, 8 wet ground, 9 flame, 10 smoke), cloth
     grain: vec4f,    // layer, repeats, light and dark, slope: see surface.rs
     wear: vec4f,     // stains, dirt from the ground, moss, runs of rain
+    motion: vec4f,   // x: how it moves: 1 hanging cloth, 2 a thing hung up, 3 a boat, 4 a flag, 5 leaves, 6 grass, 7 smoke, 8 fire
 }
 @group(1) @binding(0) var<uniform> mat: MaterialData;
 @group(1) @binding(1) var albedo_tex: texture_2d<f32>;
@@ -51,7 +53,7 @@ struct VIn {
     @location(8) m1: vec4f,
     @location(9) m2: vec4f,
     @location(10) m3: vec4f,
-    @location(11) tint: vec4f, // w: how far cloth and leaves move in the wind
+    @location(11) tint: vec4f, // w: on people, their years
 }
 struct VOut {
     @builtin(position) clip: vec4f,
@@ -64,22 +66,70 @@ struct VOut {
     @location(6) years: f32, // how far a person has aged since they were painted, 0 to 1
 }
 
+/// The way the wind blows, over the ground.
+const WIND = vec2f(0.64, 0.77);
+/// How far a point is moved just now, and in w how much a hanging sheet leans there, for its shading.
+fn motion(p: vec3f, give: f32, uv: vec2f) -> vec4f {
+    let t = frame.eye.w;
+    let k = i32(mat.motion.x + 0.5);
+    if k == 0 { return vec4f(0.0); }
+    // Gusts cross the place, so near things move together and far ones do not.
+    let ph = dot(p.xz, vec2f(0.41, 0.53));
+    let gust = 0.55 + 0.45 * sin(t * 0.43 - ph * 0.35) * sin(t * 0.29 + ph * 0.21);
+    if k == 1 {
+        let run = t * 3.3 - give * 3.4 + dot(p.xz, vec2f(1.9, 1.3));
+        let loose = min(give, 0.7) * 0.055 * gust;
+        let out = 0.085 * give / (1.0 + give) * gust * (0.45 + 0.55 * sin(t * 1.5 + ph)) + loose * sin(run);
+        return vec4f(WIND.x * out, 0.4 * out * out, WIND.y * out, -loose * 3.4 * cos(run));
+    }
+    if k == 2 {
+        let a = gust * (0.055 * sin(t * 1.9 + ph) + 0.025 * sin(t * 2.7 + ph * 2.0));
+        return vec4f(WIND.x * a * give, 0.5 * a * a * give, WIND.y * a * give, 0.0);
+    }
+    if k == 3 {
+        // The swell passes under the hull: it lifts one end before the other.
+        return vec4f(0.0, 0.035 * sin(t * 0.9 + p.x * 0.55 + p.z * 0.4) + 0.02 * sin(t * 1.4 - p.x * 0.3 + p.z * 0.9), 0.0, 0.0);
+    }
+    if k == 4 {
+        let run = t * 5.2 - give * 4.6 + ph;
+        let far = min(give, 1.2);
+        return vec4f(-0.04 * far, 0.05 * give * sin(t * 2.1 - give * 1.5 + ph), 0.11 * far * sin(run), 0.45 * min(give * 2.0, 1.0) * cos(run));
+    }
+    if k == 5 {
+        let a = 0.035 * gust * clamp(give * 2.0 - 2.0, 0.0, 1.0);
+        return vec4f(a * vec3f(sin(t * 1.7 + p.x * 1.3 + p.y), 0.4 * sin(t * 2.9 + p.x * 2.0), sin(t * 1.3 + p.z * 1.7 + p.y)), 0.0);
+    }
+    if k == 6 {
+        let a = (1.0 - uv.y) * 0.06 * gust * (0.5 + sin(t * 2.2 + p.x * 1.4 + p.z * 1.1));
+        return vec4f(WIND.x * a, 0.0, WIND.y * a, 0.0);
+    }
+    if k == 7 {
+        let up = 1.0 - uv.y;
+        let a = up * up * (0.55 * sin(t * 0.45 + ph - up * 2.0) + 0.6 * gust);
+        return vec4f(WIND.x * a, 0.0, WIND.y * a, 0.0);
+    }
+    let a = 0.007 * sin(t * 9.0 + p.y * 24.0 + ph * 9.0);
+    return vec4f(a, 0.5 * abs(a), -a, 0.0);
+}
+
 fn place(v: VIn, skin: mat4x4f) -> VOut {
     let model = mat4x4f(v.m0, v.m1, v.m2, v.m3) * skin;
     var world = (model * vec4f(v.position, 1.0)).xyz;
-    let t = frame.eye.w;
-    // Vertex alpha is stiffness: 1 is fixed, 0 moves freely.
-    let sway = v.tint.w * (1.0 - v.color.a);
-    world += sway * vec3f(sin(t * 1.7 + world.x * 1.3 + world.y), 0.25 * sin(t * 2.9 + world.x), sin(t * 1.3 + world.z * 1.7 + world.y));
+    // Vertex alpha is a length in steps of 5 cm: the height above the ground, less a metre, or how far below its fastening
+    // a hanging thing is.
+    let give = v.color.a * 12.75;
+    let moved = motion(world, give, v.uv);
+    world += moved.xyz;
     var o: VOut;
     o.world = world;
     o.clip = frame.view_proj * vec4f(world, 1.0);
     o.normal = (model * vec4f(v.normal, 0.0)).xyz;
+    o.normal.y += dot(o.normal.xz, WIND) * moved.w;
     o.tangent = vec4f((model * vec4f(v.tangent.xyz, 0.0)).xyz, v.tangent.w);
     o.uv = v.uv;
     o.color = vec4f(v.color.rgb * v.tint.rgb, 1.0);
-    // Where nothing sways, vertex alpha is the height above the ground in steps of 5 cm, from a metre below it.
-    o.high = select(v.color.a * 12.75 - 1.0, 12.0, v.tint.w > 0.0);
+    let hung = mat.motion.x > 0.5 && mat.motion.x < 4.5 && abs(mat.motion.x - 3.0) > 0.5;
+    o.high = select(give - 1.0, 12.0, hung);
     o.years = 0.0;
     return o;
 }
@@ -92,9 +142,7 @@ fn identity() -> mat4x4f {
 }
 @vertex fn vs_static(v: VIn) -> VOut { return place(v, identity()); }
 @vertex fn vs_skinned(v: VIn) -> VOut {
-    var still = v;
-    still.tint.w = 0.0; // On people this holds their years, not the wind.
-    var o = place(still, skin_matrix(v));
+    var o = place(v, skin_matrix(v));
     o.color.a = 0.0; // No snow settles on people.
     o.years = v.tint.w * v.color.a; // Fur does not age with its wearer.
     return o;
@@ -174,6 +222,39 @@ fn finish(color: vec3f) -> vec3f {
     return deep * mix(vec3f(0.93, 0.98, 1.08), vec3f(1.05, 1.0, 0.93), smoothstep(0.0, 0.6, l));
 }
 
+const FLAME = vec3f(1.0, 0.47, 0.15);
+/// What a flame gives and how it wavers.
+fn burning(i: i32) -> f32 {
+    let t = frame.eye.w + f32(i) * 7.3;
+    return frame.lamps[i].w * (0.92 + 0.05 * sin(t * 7.1) + 0.05 * sin(t * 11.7 + 1.0));
+}
+/// The warm light of the lanterns, candles and fires about, falling off softly to nothing at seven metres.
+fn lamplight(world: vec3f, n: vec3f) -> vec3f {
+    var c = 0.0;
+    for (var i = 0; i < i32(frame.water.z); i++) {
+        let to = frame.lamps[i].xyz - world;
+        let d2 = dot(to, to);
+        let reach = max(1.0 - d2 / 49.0, 0.0);
+        let facing = max((dot(n, to) / sqrt(d2 + 1e-4) + 0.3) / 1.3, 0.0);
+        c += burning(i) * facing * reach * reach / (0.7 + d2);
+    }
+    return FLAME * c * 6.0;
+}
+/// The glow a flame leaves in damp air, by how near the line of sight passes it.
+fn glow(world: vec3f) -> vec3f {
+    let to = world - frame.eye.xyz;
+    let far = length(to);
+    let dir = to / max(far, 0.001);
+    var c = 0.0;
+    for (var i = 0; i < i32(frame.water.z); i++) {
+        let lamp = frame.lamps[i].xyz - frame.eye.xyz;
+        let off = lamp - dir * clamp(dot(lamp, dir), 0.0, far);
+        let d2 = dot(off, off);
+        c += burning(i) * (0.55 * 0.012 / (d2 + 0.012) + 0.10 * 0.25 / (d2 + 0.25)) * max(1.0 - d2 / 9.0, 0.0);
+    }
+    return FLAME * c;
+}
+
 fn haze(color: vec3f, world: vec3f) -> vec3f {
     let to = world - frame.eye.xyz;
     let d = length(to);
@@ -181,7 +262,7 @@ fn haze(color: vec3f, world: vec3f) -> vec3f {
     let amount = 1.0 - exp(-max(d - 12.0, 0.0) * frame.sky_color.w);
     let sun = pow(max(dot(dir, frame.sun_dir.xyz), 0.0), 4.0);
     let tone = mix(vec3f(0.40, 0.49, 0.64), vec3f(0.95, 0.78, 0.58), sun * 0.6) * hour();
-    return mix(color, tone, amount);
+    return mix(color, tone, amount) + glow(world);
 }
 
 /// Sky without its clouds, for whatever is too rough to show them.
@@ -432,14 +513,27 @@ fn glass(v: VOut, gn: vec3f, n: vec3f, view: vec3f, pane: vec3f, shade: f32) -> 
         if is_kind(4.0) { cover = clamp(alpha * 1.25 + (grain(v.clip.xy) - 0.5) * 0.24 - 0.06, 0.0, 1.0); }
         if cover <= 0.0 { discard; }
     }
+    if is_kind(10.0) {
+        // Puffs that rise, spread and thin out. A fine grain hides the few steps the edges of a pixel allow.
+        let up = 1.0 - v.uv.y;
+        let t = frame.eye.w;
+        let side = (v.uv.x * 2.0 - 1.0);
+        let at = vec2f(side * (0.7 + up * 0.8) + dot(v.normal.xz, vec2f(3.0)), sqrt(up) * 5.0 - t * 0.55) + floor(v.world.xz * 0.08) * 7.0;
+        let puff = noise(at) * 0.62 + noise(at * 2.3 + vec2f(0.0, -t * 0.3)) * 0.38;
+        let there = smoothstep(0.18 + up * 0.30, 0.75 + up * 0.2, puff * (1.15 - side * side * 0.85));
+        cover = clamp(there * (1.0 - up * up) * smoothstep(0.0, 0.03, up) * 0.55 + (grain(v.clip.xy) - 0.5) * 0.25 * there, 0.0, 1.0);
+        if cover < 0.02 { discard; }
+        let lit = (frame.sky_color.rgb * 0.8 + frame.sun_color.rgb * 0.16) * mix(0.28, 0.48, puff);
+        return vec4f(finish(haze(lit, v.world)), cover);
+    }
     if fallen(v.uv) { discard; }
     if is_kind(1.0) { return vec4f(finish(haze(water(v.world, texel.rgb), v.world)), 1.0); }
 
     // Shade painted into the set is sky that does not reach a corner. The sun, with shadows of its own, still does.
     // People carry their colours whole.
     let painted = max(max(v.color.r, v.color.g), max(v.color.b, 0.01));
-    let shade = mix(1.0, painted, v.color.a);
-    var albedo = texel.rgb * mat.base.rgb * v.color.rgb / shade;
+    let shade = select(mix(1.0, painted, v.color.a), 1.0, is_kind(7.0) || is_kind(8.0));
+    var albedo = texel.rgb * mat.base.rgb * select(v.color.rgb / shade, vec3f(1.0), is_kind(8.0));
     let view = normalize(frame.eye.xyz - v.world);
     // Hair and leaves carry the normals of the mass they belong to, so the side of the strip does not matter.
     var gn = normalize(v.normal);
@@ -458,7 +552,8 @@ fn glass(v: VOut, gn: vec3f, n: vec3f, view: vec3f, pane: vec3f, shade: f32) -> 
         albedo = mix(albedo, texel.rgb * vec3f(0.40, 0.385, 0.365), smoothstep(1.0 - v.years * 1.15, 1.25 - v.years * 0.8, lock) * 0.9);
     }
     if is_kind(3.0) || is_kind(4.0) || is_kind(5.0) {
-        return vec4f(finish(haze(person(v.world, gn, n, along, view, albedo, orm.rgb, luminance(texel.rgb)), v.world)), cover);
+        let own = person(v.world, gn, n, along, view, albedo, orm.rgb, luminance(texel.rgb));
+        return vec4f(finish(haze(own + albedo * lamplight(v.world, gn) * orm.r, v.world)), cover);
     }
     var rough_by = 1.0;
     var near_ground = 1.0;
@@ -474,9 +569,27 @@ fn glass(v: VOut, gn: vec3f, n: vec3f, view: vec3f, pane: vec3f, shade: f32) -> 
         let pane = smoothstep(0.0, 0.004, texel.b - texel.r * 1.05);
         if pane > 0.5 { return vec4f(finish(haze(glass(v, gn, n, view, albedo, shade), v.world)), 1.0); }
     }
+    if is_kind(9.0) {
+        // Bright at the heart, red at the edge, and pale beside the sun.
+        let heart = pow(max(dot(gn, view), 0.0), 2.0);
+        let fire = mat.emissive.rgb * (0.30 + 1.1 * heart) + vec3f(0.9, 0.62, 0.28) * pow(heart, 3.0);
+        return vec4f(finish(haze(fire * mix(1.15, 0.7, frame.ground_color.w), v.world)), 1.0);
+    }
+    var pool = 0.0;
+    if is_kind(8.0) {
+        // Rain left standing. The colour of a vertex is how near the middle of the puddle it is: at the rim this is the
+        // ground itself, then damp stone, then water, out of which the higher stones stand.
+        let near = v.color.r + (noise(v.world.xz * 3.1) - 0.5) * 0.35 + (noise(v.world.xz * 11.0) - 0.5) * 0.12;
+        let damp = smoothstep(0.12, 0.40, near);
+        pool = 0.85 * smoothstep(0.58, 0.72, near - (luminance(texel.rgb) - 0.16) * 1.3);
+        albedo *= 1.0 - 0.55 * damp - 0.2 * pool;
+        rough_by *= mix(1.0, 0.55, damp);
+        n = normalize(mix(n, vec3f(0.0, 1.0, 0.0), pool));
+    }
     // Snow lies on what faces the sky. The painted shade under roofs keeps it out of rooms.
-    let open_sky = smoothstep(0.62, 0.85, dot(v.color.rgb, vec3f(0.333)));
     let ragged = noise(v.world.xz * 1.7 + v.world.y) * 0.25;
+    var open_sky = smoothstep(0.62, 0.85, dot(v.color.rgb, vec3f(0.333)) + (ragged - 0.125) * 0.8);
+    if is_kind(8.0) { open_sky = 1.0; }
     let snow = max(frame.shadow.w, 0.0) * v.color.a * open_sky * smoothstep(0.45 + ragged, 0.72 + ragged, n.y) * smoothstep(0.15, 0.40, gn.y);
     if is_kind(2.0) && frame.shadow.w > 0.0 { albedo = vec3f(0.10, 0.075, 0.06); }
     // The leaves are painted for October. From March to August the same leaf is green, the bright ones youngest.
@@ -488,7 +601,8 @@ fn glass(v: VOut, gn: vec3f, n: vec3f, view: vec3f, pane: vec3f, shade: f32) -> 
     let l = frame.sun_dir.xyz;
     let h = normalize(view + l);
     let metal = orm.b * mat.params.x * (1.0 - snow);
-    let rough = clamp(mix(orm.g * mat.params.y * rough_by, 0.85, snow), 0.08, 1.0);
+    pool *= 1.0 - snow;
+    let rough = clamp(mix(mix(orm.g * mat.params.y * rough_by, 0.06, pool), 0.85, snow), 0.06, 1.0);
     let nl = max(dot(n, l), 0.0);
     let nv = max(dot(n, view), 0.001);
     let nh = max(dot(n, h), 0.0);
@@ -522,9 +636,10 @@ fn glass(v: VOut, gn: vec3f, n: vec3f, view: vec3f, pane: vec3f, shade: f32) -> 
     let grazing = pow(1.0 - nv, 5.0) * select(1.0, 0.15, cutout || mat.params.w > 0.0);
     // Walls and wood are too dull to show a cloud, and cover most of the picture: they get the cheap sky.
     var above = vec3f(0.0);
-    if mat.grain.x >= 0.0 { above = dull_sky(reflect(-view, n)); } else { above = sky(reflect(-view, n)); }
+    if mat.grain.x >= 0.0 && pool <= 0.0 { above = dull_sky(reflect(-view, n)); } else { above = sky(reflect(-view, n)); }
     let mirror = mix(ambient, above, 1.0 - rough);
     color += (albedo * (1.0 - metal) * ambient + (f0 + (max(vec3f(1.0 - rough), f0) - f0) * grazing) * mirror) * orm.r * mix(0.12, 1.0, shade) * near_ground;
+    color += albedo * (1.0 - metal) * lamplight(v.world, n) * mix(0.5, 1.0, shade);
     // Wool and velvet catch light at their edges.
     color += mat.params.w * albedo * pow(1.0 - nv, 3.0) * (ambient * 1.5 + frame.sun_color.rgb * lit * 0.35);
     color += mat.emissive.rgb;
@@ -533,8 +648,9 @@ fn glass(v: VOut, gn: vec3f, n: vec3f, view: vec3f, pane: vec3f, shade: f32) -> 
 
 struct DepthOut { @builtin(position) clip: vec4f, @location(0) uv: vec2f }
 @vertex fn vs_shadow_static(v: VIn) -> DepthOut { let o = place(v, identity()); return DepthOut(o.clip, o.uv); }
-@vertex fn vs_shadow_skinned(v: VIn) -> DepthOut { var still = v; still.tint.w = 0.0; let o = place(still, skin_matrix(v)); return DepthOut(o.clip, o.uv); }
+@vertex fn vs_shadow_skinned(v: VIn) -> DepthOut { let o = place(v, skin_matrix(v)); return DepthOut(o.clip, o.uv); }
 @fragment fn fs_shadow(v: DepthOut) {
+    if is_kind(10.0) { discard; }
     if fallen(v.uv) { discard; }
     if textureSample(albedo_tex, tex_sampler, v.uv).a * mat.base.a < mat.emissive.w { discard; }
 }
@@ -547,7 +663,7 @@ struct SkyOut { @builtin(position) clip: vec4f, @location(0) ndc: vec2f }
 @fragment fn fs_sky(v: SkyOut) -> @location(0) vec4f {
     let far = frame.inv_view_proj * vec4f(v.ndc, 1.0, 1.0);
     let d = normalize(far.xyz / far.w - frame.eye.xyz);
-    return vec4f(finish(mix(vec3f(0.55, 0.60, 0.70) * hour(), sky(d), smoothstep(-0.02, 0.10, d.y))), 1.0);
+    return vec4f(finish(mix(vec3f(0.55, 0.60, 0.70) * hour(), sky(d), smoothstep(-0.02, 0.10, d.y)) + glow(frame.eye.xyz + d * 60.0)), 1.0);
 }
 
 /// The banks as the water throws them back: colour, sun and sky, without grain. Squeezed into 0..1 for the picture.

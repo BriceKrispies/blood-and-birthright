@@ -47,7 +47,7 @@ struct Graphics {
 }
 
 impl Graphics {
-    async fn new(window: Arc<Window>, quality: Quality) -> Result<Self, String> {
+    async fn new(window: Arc<Window>) -> Result<Self, String> {
         let descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
         // Falls back to WebGL2 when the browser offers WebGPU but has no adapter for it.
         let instance = wgpu::util::new_instance_with_webgpu_detection(descriptor).await;
@@ -78,6 +78,9 @@ impl Graphics {
             }
         });
         let size = window.inner_size();
+        let short_side = size.width.min(size.height) as f32 / window.scale_factor() as f32;
+        let webgl = adapter.get_info().backend == wgpu::Backend::Gl;
+        let quality = Quality::start(cfg!(target_arch = "wasm32"), webgl, short_side);
         let limit = device.limits().max_texture_dimension_2d;
         let (w, h) = (size.width.clamp(1, limit), size.height.clamp(1, limit));
         let mut config = surface
@@ -870,14 +873,9 @@ impl ApplicationHandler<Arrived> for App {
         };
         self.window = Some(window.clone());
         self.scale_input();
-        let quality = if cfg!(target_arch = "wasm32") {
-            Quality::PHONE
-        } else {
-            Quality::DESKTOP
-        };
         let proxy = self.proxy.clone();
         spawn(async move {
-            let _ = proxy.send_event(match Graphics::new(window, quality).await {
+            let _ = proxy.send_event(match Graphics::new(window).await {
                 Ok(g) => Arrived::Graphics(Box::new(g)),
                 Err(e) => Arrived::Failed(e),
             });
@@ -1019,6 +1017,9 @@ impl ApplicationHandler<Arrived> for App {
                 self.last = now;
                 self.update(dt);
                 self.draw(dt);
+                if let Some(g) = &mut self.graphics {
+                    g.renderer.pace(dt);
+                }
                 if let Some(w) = &self.window {
                     w.request_redraw();
                 }
