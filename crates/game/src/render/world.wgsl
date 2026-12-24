@@ -62,6 +62,8 @@ struct VOut {
     @location(4) color: vec4f,
     @location(5) high: f32, // metres above the ground at its foot
     @location(6) years: f32, // how far a person has aged since they were painted, 0 to 1
+    @location(7) dye: vec4f, // cloth of another colour than painted: its hue, and how far this part takes it
+    @location(8) colouring: f32, // hair and skin: 0 as painted, 1 dark, 2 red, 3 fair
 }
 
 fn place(v: VIn, skin: mat4x4f) -> VOut {
@@ -82,6 +84,8 @@ fn place(v: VIn, skin: mat4x4f) -> VOut {
     // Where nothing sways, vertex alpha is the height above the ground in steps of 5 cm, from a metre below it.
     o.high = select(v.color.a * 12.75 - 1.0, 12.0, v.tint.w > 0.0);
     o.years = 0.0;
+    o.dye = vec4f(0.0);
+    o.colouring = 0.0;
     return o;
 }
 fn skin_matrix(v: VIn) -> mat4x4f {
@@ -94,10 +98,12 @@ fn identity() -> mat4x4f {
 @vertex fn vs_static(v: VIn) -> VOut { return place(v, identity()); }
 @vertex fn vs_skinned(v: VIn) -> VOut {
     var still = v;
-    still.tint.w = 0.0; // On people this holds their years, not the wind.
+    still.tint = vec4f(1.0, 1.0, 1.0, 0.0); // On people this holds their dyes and years, not shade and wind.
     var o = place(still, skin_matrix(v));
     o.color.a = 0.0; // No snow settles on people.
-    o.years = v.tint.w * v.color.a; // Fur does not age with its wearer.
+    o.years = fract(v.tint.w) * v.color.a; // Fur does not age with its wearer.
+    o.dye = vec4f(v.tint.rgb, select(v.color.a, 0.0, all(v.tint.rgb == vec3f(1.0))));
+    o.colouring = floor(v.tint.w);
     return o;
 }
 // Winter leaves few on the twigs. Steady in space, so nothing flickers.
@@ -460,6 +466,13 @@ fn glass(v: VOut, gn: vec3f, n: vec3f, view: vec3f, pane: vec3f, shade: f32) -> 
         let lock = noise(vec2f(v.uv.x * 70.0 + v.color.r * 90.0, v.uv.y * 0.12));
         albedo = mix(albedo, texel.rgb * vec3f(0.40, 0.385, 0.365), smoothstep(1.0 - v.years * 1.15, 1.25 - v.years * 0.8, lock) * 0.9);
     }
+    if v.colouring > 0.5 && is_kind(4.0) {
+        albedo *= select(select(vec3f(1.55, 1.40, 1.15), vec3f(1.20, 0.72, 0.46), v.colouring < 2.5), vec3f(0.40, 0.38, 0.38), v.colouring < 1.5);
+    }
+    if v.colouring > 0.5 && is_kind(3.0) {
+        albedo *= select(vec3f(1.04, 1.01, 0.99), vec3f(0.86, 0.81, 0.76), v.colouring < 1.5);
+    }
+    if mat.params.w > 0.0 && !cutout { albedo = mix(albedo, v.dye.rgb * luminance(albedo), v.dye.a); }
     if is_kind(3.0) || is_kind(4.0) || is_kind(5.0) {
         return vec4f(finish(haze(person(v.world, gn, n, along, view, albedo, orm.rgb, luminance(texel.rgb)), v.world)), cover);
     }
