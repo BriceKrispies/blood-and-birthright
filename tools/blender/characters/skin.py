@@ -197,6 +197,27 @@ class Skin:
             tint((0.50, 0.27, 0.15), region * d * fr)
             d = paint.smooth(0.66, 0.78, paint.noise3(P, 800, 23))
             tint((0.55, 0.30, 0.18), region * d * fr * 0.6)
+        # the lines of age: beside the nose and mouth, across the brow, at the corners of the eyes
+        creases = np.zeros(n)
+        old = look.get("age", 0.0)
+        if old:
+            seg = []
+            for s_ in (-1, 1):
+                seg.append(((s_ * 0.018, mouth[1] + 0.004, nose[2] + 0.004), (s_ * 0.031, mouth[1] + 0.012, mouth[2] - 0.004), 1.0))
+                seg.append(((s_ * 0.027, mouth[1] + 0.012, mouth[2] - 0.008), (s_ * 0.026, mouth[1] + 0.012, mouth[2] - 0.022), 0.6))
+                for dz in (0.006, -0.001, -0.008):
+                    seg.append(((s_ * 0.050, eye[1] + 0.010, eye[2] + dz * 0.4), (s_ * 0.064, eye[1] + 0.026, eye[2] + dz), 0.6))
+                seg.append(((s_ * 0.014, eye[1] - 0.008, eye[2] - 0.014), (s_ * 0.046, eye[1] + 0.000, eye[2] - 0.012), 0.55))
+            for k_, z_ in enumerate((0.040, 0.052, 0.063)):
+                seg.append(((-0.040 + 0.006 * k_, eye[1] - 0.004, eye[2] + z_), (0.040 - 0.004 * k_, eye[1] - 0.004, eye[2] + z_ + 0.002), 0.7))
+            for a_, b_, w_ in seg:
+                d_, t_ = paint.seg_dist(P, np.array(a_), np.array(b_))
+                # the face is curved, so measure mostly in its own plane
+                d_ = np.hypot(np.hypot(*(P - np.array(a_) - t_[:, None] * (np.array(b_) - np.array(a_)))[:, [0, 2]].T), 0)
+                near = np.abs(P[:, 1] - (a_[1] + (b_[1] - a_[1]) * t_)) < 0.03
+                creases = np.maximum(creases, paint.smooth(0.0022, 0.0002, d_) * near * w_ * np.sin(np.pi * np.clip(t_ * 0.9 + 0.05, 0, 1)) ** 0.5)
+            creases *= old * (1 - lips)
+            col *= (1 - 0.24 * creases)[:, None]
         # brows, drawn hair by hair
         hair = np.array(look["hair"], np.float32)
         rng = np.random.RandomState(5)
@@ -250,7 +271,7 @@ class Skin:
         rough = rough * (1 - seam) + 1.0 * seam
         O = np.zeros((size, size, 3), np.float32)
         O[cov] = np.stack([1 - 0.25 * seam, rough, np.zeros(n)], 1)
-        height = m3 * 0.5 + (paint.noise3(P, 1700, 41) - 0.5) * 0.35 + lips * paint.noise3(P * [3, 1, 0.3], 700, 42) * 1.2 + nails * 1.0
+        height = -creases * 2.2 + m3 * 0.5 + (paint.noise3(P, 1700, 41) - 0.5) * 0.35 + lips * paint.noise3(P * [3, 1, 0.3], 700, 42) * 1.2 + nails * 1.0
         H = np.zeros((size, size), np.float32)
         H[cov] = height
         H = paint.dilate(H, cov, 6)
