@@ -42,9 +42,18 @@ Root manifests, `docs/PROGRESS.md` and everything else belong to the coordinator
 ## The opening set
 
 Origin at Edric's feet on the arcade floor. +X right, -Z away from the camera toward the square, bridge and hill.
-North lies 25 degrees to the right of -Z. Ysabel stands near (0.85, 0, -0.55). The balustrade runs along
-Z = -1.6. The square is 1.2 m below the arcade. The herald's platform is near (5.5, -1.2, -13). The river lies between
-Z = -32 and -62, the bridge crosses it, and the hill with the castle and cathedral rises behind.
+North lies 25 degrees to the right of -Z. Ysabel stands near (0.85, 0, -0.55). The square is 1.2 m below the arcade.
+The herald's platform is near (5.5, -1.2, -13).
+
+The arcade runs at an angle to the opening camera, as in reference 01: its line passes behind Ysabel and comes
+nearer toward the right, so the balustrade rail falls from the middle of the picture to the lower right and a pier
+stands close on the right edge. The turn may be anything up to 40 degrees; pier spacing stays between 2.4 and 3.2 m.
+The set's JSON is the authority for piers, collision and walkable areas. The arcade has a rear wall and a vault, so
+turning round never shows open sky.
+
+The river is a broad reach of water seen over the square. The bridge crosses the view roughly side-on, between 32 and
+62 m away, and both ends meet solid banks. Water shows in front of it and through its arches. The hill with the
+castle and cathedral rises behind the far bank.
 
 ## Interface
 

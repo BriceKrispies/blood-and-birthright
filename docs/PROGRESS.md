@@ -6,16 +6,18 @@ here, with the reason). Record facts, never estimates of duration.
 
 ## Now
 
-- **State:** foundation. Simulation contracts, renderer, input, walking and app shell exist as code. Nothing playable yet.
+- **State:** the desktop game starts, New Game works, and the letter can be taken and found in the Journal, all by real
+  key presses in a virtual display. Edric is still a test cylinder, Ysabel is not drawn, and the opening set is a draft.
 - **Launch command:** desktop `cargo run -p bb-game`; phone `scripts/build-web.sh`, then serve `dist/web`.
-- **Evidence:** none yet.
+- **Evidence:** scripted desktop key presses with screenshots, kept outside git. No playthrough of the campaign on screen yet.
 - **Blockers:** the network allows no texture, sound or image library (see Environment).
 
 ## Next task
 
-1. Finish the parallel work agreed in `docs/CONTRACTS.md`: simulation core, renderer on desktop and in mobile Chrome,
-   characters, opening set, interface, external bot. Merge each when its own checks pass.
-2. Integrate them into the opening encounter, playable by touch and by keyboard, through its first consequence.
+1. Finish the opening: people on the CC0 body, the rebuilt Crownmarket, and the handoff with hand contact.
+2. Show the whole campaign: conversations, the council sitting, later decisions, the ending chronicle, saves.
+3. Bring the interface up to the references, then play the opening by touch in the browser with the external bot.
+4. Then the other four locations, audio, the four required runs and the critics.
 
 ## Environment
 
@@ -34,25 +36,25 @@ here, with the reason). Record facts, never estimates of duration.
 | Brief | Area | Status | Evidence or note |
 | --- | --- | --- | --- |
 | 2 | Visual checklist | in progress | `docs/REFERENCES.md`; no captures to compare yet |
-| 3 | Opening encounter and letter handoff | not started | |
+| 3 | Opening encounter and letter handoff | in progress | letter can be taken by key press; no people drawn |
 | 4 | Five locations, interiors, roads, ferry | not started | |
-| 4 | Toll investigation with four pieces of evidence | not started | |
-| 4 | Routes: Beran, Maud, Agnes, losing or declining | not started | |
-| 4 | Live council and vote, including absence | not started | |
-| 4 | Winter as Warden and in opposition | not started | |
-| 4 | Years between, Edric's death, play as Hugh | not started | |
-| 4 | Three or more endings with causes from the run | not started | |
-| 5 | Simulation, about 200 residents, economy | not started | |
-| 5 | Knowledge, promises, event history | not started | |
+| 4 | Toll investigation with four pieces of evidence | in progress | headless tests in `crates/sim/tests`; not on screen |
+| 4 | Routes: Beran, Maud, Agnes, losing or declining | in progress | headless tests in `crates/sim/tests`; not on screen |
+| 4 | Live council and vote, including absence | in progress | headless tests in `crates/sim/tests`; not on screen |
+| 4 | Winter as Warden and in opposition | in progress | headless tests in `crates/sim/tests`; not on screen |
+| 4 | Years between, Edric's death, play as Hugh | in progress | headless tests in `crates/sim/tests`; conversations thin; not on screen |
+| 4 | Three or more endings with causes from the run | in progress | headless tests in `crates/sim/tests`; six endings; not on screen |
+| 5 | Simulation, about 200 residents, economy | tested | headless tests in `crates/sim/tests`; economy balance untuned |
+| 5 | Knowledge, promises, event history | tested | headless tests in `crates/sim/tests` |
 | 5 | Saves, autosaves, recovery | in progress | round trip and damaged files tested in `crates/sim/tests`; no autosave |
 | 6 | Renderer | in progress | a skinned, textured test model with shadows, sky and water was captured through llvmpipe; no game assets yet |
-| 6 | Title, settings, menus, rebinding, accessibility | not started | |
+| 6 | Title, settings, menus, rebinding, accessibility | in progress | title, pause and settings draw; Continue, Load, Credits and rebinding do nothing yet |
 | 6 | Locomotion, camera, staging | in progress | `crates/game/src/street.rs` |
-| 6 | Street HUD and five interfaces | not started | |
-| 7 | Research, asset licences, Blender pipeline | not started | |
-| 7 | Principal cast, resemblance, portraits | not started | |
+| 6 | Street HUD and five interfaces | in progress | layouts for phone and desktop; ornament, map, heraldry and portraits are crude |
+| 7 | Research, asset licences, Blender pipeline | in progress | `docs/ASSETS.md` |
+| 7 | Principal cast, resemblance, portraits | in progress |  |
 | 7 | Audio | not started | |
-| 9 | External bot and isolated session | not started | |
+| 9 | External bot and isolated session | in progress | works against its own test page only; fails to read some desktop buttons |
 | 9 | Run: Investigation (touch) | not started | |
 | 9 | Run: Bargain | not started | |
 | 9 | Run: Family | not started | |
@@ -61,7 +63,7 @@ here, with the reason). Record facts, never estimates of duration.
 | 10 | Two or more full critique cycles | not started | |
 | 11 | Packages, clean-install check, handoff | not started | |
 | 12 | Mobile Chrome build (WebAssembly) | in progress | starts and draws in emulated phone Chromium on WebGPU and WebGL2; never run on a real phone |
-| 12 | Touch controls and phone layouts | in progress | simultaneous move and look checked with emulated touch; no interface yet |
+| 12 | Touch controls and phone layouts | in progress | simultaneous move and look checked with emulated touch; interface not yet touched in the browser |
 | 12 | Interruption and return | not started | |
 | 12 | Phone performance, heat, battery | not started | needs a real phone |
 
