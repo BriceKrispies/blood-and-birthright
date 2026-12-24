@@ -192,7 +192,7 @@ pub fn draw(cx: &mut Cx<'_>) {
     let each = (body.w() - 8.0 * (tabs.len() - 1) as f32) / tabs.len() as f32;
     for (i, (key, label)) in tabs.into_iter().enumerate() {
         let r = Rect::new(body.min.x + i as f32 * (each + 8.0), body.min.y, each, 48.0);
-        cx.button(key, r, label, Btn::tap(Tap::Section(i)).primary_if(i == book));
+        cx.button(key, r, label, Btn::tap(Tap::Section(i)).tab(i == book));
     }
     let note = reckoning(cx.world, book, place);
     let ns = TextStyle::new(cx.t(16.0), Face::Italic, theme::INK);

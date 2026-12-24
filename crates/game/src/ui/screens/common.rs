@@ -209,7 +209,7 @@ pub fn chrome(cx: &mut Cx<'_>, current: Screen) -> Rect {
                 tw - 4.0,
                 bottom.h() - 4.0,
             );
-            let b = Btn::tap(Tap::Replace(*screen)).primary_if(*screen == current);
+            let b = Btn::tap(Tap::Replace(*screen)).tab(*screen == current);
             cx.button(&format!("tab-{label}"), r, label, b);
         }
         let back = Rect::new(

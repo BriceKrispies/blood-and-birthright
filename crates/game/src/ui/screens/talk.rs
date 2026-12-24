@@ -119,7 +119,7 @@ pub fn draw(cx: &mut Cx<'_>) {
             .enumerate()
         {
             let r = Rect::new(right.min.x + i as f32 * (half + 6.0), right.min.y, half, 48.0);
-            cx.button(key, r, label, Btn::tap(Tap::Section(i)).primary_if(i == section));
+            cx.button(key, r, label, Btn::tap(Tap::Section(i)).tab(i == section));
         }
         right = Rect::new(right.min.x, right.min.y + 54.0, right.w(), right.h() - 54.0);
     }

@@ -34,7 +34,7 @@ pub fn draw(cx: &mut Cx<'_>) {
     let tw = (body.w() - 4.0 * 4.0) / 5.0;
     for (i, (key, label)) in SECTIONS.iter().enumerate() {
         let r = Rect::new(body.min.x + i as f32 * (tw + 4.0), body.min.y, tw, 48.0);
-        cx.button(key, r, label, Btn::tap(Tap::Section(i)).primary_if(i == section));
+        cx.button(key, r, label, Btn::tap(Tap::Section(i)).tab(i == section));
     }
     let r = Rect::new(body.min.x, body.min.y + 54.0, body.w(), body.h() - 54.0);
     match section {

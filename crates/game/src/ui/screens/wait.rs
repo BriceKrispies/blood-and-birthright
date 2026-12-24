@@ -60,7 +60,7 @@ pub fn travel(cx: &mut Cx<'_>) {
     let th = ((body.h() + 4.0) / 5.0 - 4.0).min(48.0);
     for (i, p) in place::ALL.into_iter().enumerate() {
         let r = Rect::new(body.min.x, body.min.y + i as f32 * (th + 4.0), tabs, th);
-        let b = Btn::tap(Tap::Section(i)).primary_if(i == section);
+        let b = Btn::tap(Tap::Section(i)).tab(i == section);
         cx.button(&format!("to-{}", p.0), r, bb_sim::ids::place_name(p), b);
     }
     let list = Rect::new(

@@ -824,7 +824,7 @@ impl Ui {
         if w.age > NEWS_SECONDS {
             self.sel.news.clear();
         }
-        self.sel.news_alpha = ((NEWS_SECONDS - w.age) / 2.0).clamp(0.0, 1.0);
+        self.sel.news_alpha = ((NEWS_SECONDS - w.age) / 0.6).clamp(0.0, 1.0);
         let player = world.player;
         w.events.resize(world.history.len(), false);
         let mut fresh_news = Vec::new();

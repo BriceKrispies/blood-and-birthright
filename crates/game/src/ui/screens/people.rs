@@ -287,7 +287,7 @@ pub fn draw(cx: &mut Cx<'_>) {
             key,
             r,
             label,
-            Btn::tap(Tap::Section(i)).primary_if((i == 1) == elsewhere),
+            Btn::tap(Tap::Section(i)).tab((i == 1) == elsewhere),
         );
     }
     let list = Rect::new(body.min.x, body.min.y + 54.0, body.w(), body.h() - 54.0);
