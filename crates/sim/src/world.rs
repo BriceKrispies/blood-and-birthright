@@ -9,6 +9,7 @@ pub mod electors;
 pub mod journal;
 mod lines;
 pub mod options;
+pub mod outlook;
 pub mod promises;
 pub mod residents;
 pub mod schedule;

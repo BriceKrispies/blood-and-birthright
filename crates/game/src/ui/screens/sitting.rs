@@ -267,7 +267,12 @@ const PAD: f32 = 12.0;
 /// Where the panel stands: its width, and the most height it may take.
 fn panel_room(cx: &Cx<'_>, top: f32) -> (f32, f32) {
     let area = kit::safe(cx).inset(4.0);
-    let x = (cx.size.x * 0.52).max(area.max.x - 520.0);
+    // The result is long reading, and a phone has little height for it: there it takes the width.
+    let from = match cx.layout {
+        Layout::Phone if cx.world.session.is_none() => 0.22,
+        _ => 0.52,
+    };
+    let x = (cx.size.x * from).max(area.max.x - if from < 0.5 { 700.0 } else { 520.0 });
     (area.max.x - x, area.max.y - top - 6.0)
 }
 
@@ -529,12 +534,6 @@ fn result(cx: &mut Cx<'_>, events: &[&Event], hidden: Option<EventId>) {
             .filter(|e| matches!(e.kind, EventKind::VoteCast { .. } | EventKind::Absent { .. }))
             .map(|e| w.describe(e)),
     );
-    // The name called last is heard first, before its seal is set.
-    if hidden.is_some()
-        && let Some(e) = events.iter().rev().find(|e| Some(e.id) == hidden)
-    {
-        paras.insert(0, w.describe(e));
-    }
     if paras.is_empty() {
         paras.push("The council has voted.".to_string());
     }
