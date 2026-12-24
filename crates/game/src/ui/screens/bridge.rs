@@ -240,7 +240,7 @@ const SEALS: [CharterOption; 5] = [
 /// What Hugh says to set this seal.
 fn sentence(o: CharterOption) -> &'static str {
     match o {
-        CharterOption::RenewToHolt => "Holt keeps the booth on the old terms.",
+        CharterOption::RenewToHolt => "I renew the company's lease, on the old terms.",
         CharterOption::ReturnToCrown => "The Crown takes the bridge, and its count.",
         CharterOption::BuyOut => "I will pay Holt to go.",
         CharterOption::SharedLease => "The guild shares the bridge and the books.",
