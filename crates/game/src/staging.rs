@@ -72,6 +72,13 @@ pub fn talk(m: Mark, aspect: f32, clear: impl Fn(Vec3, Vec3, f32) -> f32) -> Opt
     (free > 1.3).then(|| aside(face + out / far * free.min(far), face, FOV, aspect, 0.4))
 }
 
+/// Leaves out whoever stands nearer to the camera than the one who speaks, for they would fill the picture.
+pub fn make_room(marks: &mut Vec<Mark>, camera: &Camera) {
+    let away = |m: &Mark| (m.at - camera.eye).with_y(0.0).length();
+    let near = marks.iter().filter(|m| m.speaking).map(away).fold(0.0, f32::max);
+    marks.retain(|m| m.speaking || away(m) > near + 0.3);
+}
+
 /// Looks at a face so that it stands left of the middle of the picture and `above` it, as a share of half its height.
 fn aside(eye: Vec3, face: Vec3, fov: f32, aspect: f32, above: f32) -> Camera {
     let ahead = face - eye;
@@ -89,6 +96,26 @@ mod tests {
     use super::*;
     use glam::Vec4Swizzles;
     use glam::camera::rh::{proj::directx as proj, view};
+
+    #[test]
+    fn nobody_stands_between_the_camera_and_the_speaker() {
+        let mark = |n: u32, x: f32, z: f32, speaking: bool| Mark {
+            who: PersonId(n),
+            at: Vec3::new(x, 0.0, z),
+            yaw: 0.0,
+            seated: false,
+            speaking,
+            voting: false,
+        };
+        let mut marks = vec![
+            mark(7, 0.0, 0.0, true),
+            mark(8, -0.6, -1.0, false),
+            mark(9, 0.0, 4.0, false),
+        ];
+        let camera = talk(marks[0], 1.8, |_, _, far| far).unwrap();
+        make_room(&mut marks, &camera);
+        assert_eq!(marks.iter().map(|m| m.who.0).collect::<Vec<_>>(), [7, 9]);
+    }
 
     #[test]
     fn the_speaker_is_seen_from_the_front_and_clear_of_the_words() {
