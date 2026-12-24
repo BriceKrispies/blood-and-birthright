@@ -443,11 +443,17 @@ fn affairs(ctx: &mut Ctx, seen: &Seen, w: &mut Witnessed) -> Res<()> {
     if seen.has("Collected") && seen.has("Treasury") {
         ctx.ev.event("bridge_figures", json!({"read": text(seen)}))?;
     }
-    if seen.has("To be settled at") {
+    // A matter waiting shows its title and the day it falls due, or the ride to where it is settled.
+    let other_page = ["Nothing waits", "Today is", "Treasury", "Goldacre stores"]
+        .iter()
+        .any(|t| seen.has(t));
+    if !other_page && (seen.has("Ride to") || seen.has("Next matter") || text(seen).contains(", by ")) {
         if seen.has("Ride to") {
             return press(ctx, seen, "ride to where the matter is", "Ride to", None);
         }
-        let offered = choices(seen);
+        // The row of tabs is not among the answers.
+        let top = seen.find_in("Promises", Area::ALL).map_or(0, |r| r.y + r.h * 2);
+        let offered: Vec<Rect> = choices(seen).into_iter().filter(|r| r.y > top).collect();
         let Some(&at) = offered.get(w.choice) else {
             return Err(format!(
                 "none of the {} choices for this matter could be taken",
