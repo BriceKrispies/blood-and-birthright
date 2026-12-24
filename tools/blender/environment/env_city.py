@@ -32,8 +32,13 @@ HOUSES = [
 ]
 
 
+WINDOWS = []  # (position, yaw in degrees, width, height) of every casement built, for winter shutters
+
+
 def window(mb, x, y, z, w=0.6, h=0.9, shutters=False):
     """A casement set proud of a wall that faces +z."""
+    at, ahead = mb._xf((x, y, z)), mb._xf((x, y, z + 1.0))
+    WINDOWS.append((at, math.degrees(math.atan2(ahead[0] - at[0], ahead[2] - at[2])), w, h))
     mb.box("window", (x, y, z + 0.015), w, h, 0.03, skip=("z-",))
     for dy in (-h / 2 - 0.04, h / 2 + 0.04):
         mb.box("timber", (x, y + dy, z + 0.05), w + 0.2, 0.08, 0.10, skip=("z-", "x-", "x+"))

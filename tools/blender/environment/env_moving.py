@@ -25,7 +25,7 @@ def write(scene, parts):
     for name, builder, pos, deg, extra in parts:
         mb = MB(f"mv_{scene}_{name}")
         builder(mb)
-        tris = mb.export()
+        tris = mb.export()  # (a part listed at several dates is written once over)
         entries.append(dict(name=name, file=f"assets/environment/mv_{scene}_{name}.glb",
                             position=[round(v, 3) for v in pos], rotation_y_deg=round(deg, 2), triangles=tris, **extra))
     return entries
