@@ -23,6 +23,17 @@ Newest last. Each entry gives the decision, the reason, and who made it.
 - **Characters start from the CC0 MakeHuman body.** A first attempt to model people from nothing in scripts gave
   mannequins. The base brings real anatomy, hands, expressions and skin weights; clothes, hair and likeness are ours.
 
+## Made while building; the owner may overrule
+
+- **Published on GitHub Pages** from `main`, at the owner's word. Finished, checked work goes there without asking again.
+- **If no majority is reached, Rolf holds the chain in trust**, so that there is always a Warden to name.
+- **Who can be bought is shown.** A supporter whom nothing binds carries a coin mark, tells Edric of Rolf's offer, and a
+  wait ends when such word comes. A lost vote must be a choice, not a surprise.
+- **A seal is said before it is set.** The table answers each of the five; setting one is a second step.
+- **People can be spoken to within twelve metres in one place**, whichever named spot they stand at.
+- **Children under five are not met in the street**; they stay in the family tree and the count of residents.
+- **Phones start at a lighter picture**, and give up reflections and then resolution if frames come slowly.
+
 ## Open
 
 - **Licence.** None is chosen, so default copyright applies to the code and art.
