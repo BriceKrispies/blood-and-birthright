@@ -115,7 +115,7 @@ BASE = {
     "oak": ("dark_wood", (0.365, 0.305, 0.245), 0.85, 0.3, 0.8, 0.8),
     "planks": ("weathered_planks", (0.40, 0.295, 0.205), 1.3, 0.4, 0.5, 1.0),
     "roof": ("roof_tiles_14", (0.53, 0.285, 0.185), 1.0, 1.0, 0.55, 1.0),
-    "slate": ("roof_slates_02", (0.285, 0.315, 0.365), 0.75, 0.8, 0.7, 1.0),
+    "slate": ("roof_slates_02", (0.285, 0.315, 0.365), 1.1, 1.0, 0.6, 1.3),
     "dirt": ("brown_mud_dry", (0.42, 0.33, 0.235), 0.55, 1.0, 0.95, 0.5),
     "meadow": ("leafy_grass", (0.30, 0.34, 0.165), 1.2, 1.0, 0.8, 0.8),
     "thatch": ("thatch_roof_angled", (0.50, 0.42, 0.285), 1.0, 0.5, 0.7, 1.0),
@@ -154,6 +154,22 @@ def grunge(n=512):
     runs = noise(n, 2, 6, 90, stretch=(1.0, 14.0), fall=0.9)
     speck = noise(n, 3, 8, 200, fall=1.0)
     return np.stack([blotch, runs, speck], -1)
+
+
+def wicker(n=512, across=8, up=16):
+    """Canes woven in and out of upright stakes: red how light, green and blue the slope."""
+    y, x = np.mgrid[0:n, 0:n] / n
+    row = np.floor(y * up)
+    v = y * up - row
+    cane = np.sqrt(np.clip(1 - (2 * v - 1) ** 2, 0, 1))
+    over = np.sin(np.pi * (x * across + row))  # each cane passes before the stakes its neighbour passes behind
+    h = cane * (0.55 + 0.45 * over)
+    stake = np.sqrt(np.clip(1 - ((x * across % 1.0 - 0.5) / 0.22) ** 2, 0, 1)) * 0.55
+    h = blur(np.maximum(h, stake), 1.5)
+    gx, gy = np.roll(h, -1, 1) - np.roll(h, 1, 1), np.roll(h, 1, 0) - np.roll(h, -1, 0)
+    k = 0.32 / np.sqrt((gx ** 2 + gy ** 2).mean()) * 0.5
+    tone = 0.16 + 0.62 * h + (noise(n, 9, 4, 120, stretch=(1.0, 0.2)) - 0.5) * 0.35
+    return np.stack([np.clip(tone, 0, 1), np.clip(0.5 - gx * k, 0, 1), np.clip(0.5 - gy * k, 0, 1)], -1)
 
 
 def ripples(n=512):
@@ -197,6 +213,7 @@ def layers():
         ("turf", layer("leafy_grass", 0.9, 1.0)),
         ("bark", layer("bark_brown_02", 1.0, 1.1)),
         ("metal", layer("rust_coarse_01", 1.0, 0.8)),
+        ("wicker", wicker()),
     ]
 
 
