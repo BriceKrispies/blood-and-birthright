@@ -425,55 +425,61 @@ mod tests {
     /// The speaker is turned three-quarters to the lens, and seen from the chest up at 40 to 50 per cent of the height.
     #[test]
     fn the_speaker_is_three_quarters_to_the_lens_and_framed_from_the_chest_up() {
-        let (scene, _) = loaded("environment/crownmarket.json");
-        let posts = &scene.layout.spots[&Spot::Market];
-        for aspect in ASPECTS {
-            for p in &posts.stand {
-                let m = Mark {
-                    who: PersonId(1),
-                    at: p.at,
-                    yaw: p.yaw,
-                    seated: false,
-                    speaking: true,
-                    voting: false,
-                };
-                let Some(c) = talk(m, aspect, &scene.place) else {
-                    continue;
-                };
-                let front = Vec3::new(-m.yaw.sin(), 0.0, -m.yaw.cos());
-                let face = m.at + Vec3::Y * 1.52;
-                let turn = (c.eye - face)
-                    .with_y(0.0)
-                    .normalize()
-                    .dot(front)
-                    .acos()
-                    .to_degrees();
-                assert!(
-                    (25.0..=60.0).contains(&turn),
-                    "turned {turn:.0} degrees at {:?}",
-                    p.at
-                );
-                let view = proj::perspective(c.fov_y, aspect, 0.1, 50.0)
-                    * view::look_at_mat4(c.eye, c.target, Vec3::Y);
-                let ndc = |at: Vec3| {
-                    let q = view * at.extend(1.0);
-                    q.xyz() / q.w
-                };
-                let (crown, chest) = (ndc(face + Vec3::Y * 0.25), ndc(face - Vec3::Y * 0.35));
-                let share = (crown.y - chest.y) / 2.0;
-                assert!(
-                    (0.38..=0.52).contains(&share),
-                    "{share:.2} of the picture from chest up at {:?}",
-                    p.at
-                );
-                let at_face = ndc(face);
-                assert!(
-                    (-0.6..-0.3).contains(&at_face.x) && (0.0..0.5).contains(&at_face.y),
-                    "face at {at_face} at {:?}",
-                    p.at
-                );
+        let mut checked = 0;
+        for file in FILES {
+            let (scene, _) = loaded(file);
+            for posts in scene.layout.spots.values() {
+                for aspect in ASPECTS {
+                    for p in &posts.stand {
+                        let m = Mark {
+                            who: PersonId(1),
+                            at: p.at,
+                            yaw: p.yaw,
+                            seated: false,
+                            speaking: true,
+                            voting: false,
+                        };
+                        let Some(c) = talk(m, aspect, &scene.place) else {
+                            continue;
+                        };
+                        checked += 1;
+                        let front = Vec3::new(-m.yaw.sin(), 0.0, -m.yaw.cos());
+                        let face = m.at + Vec3::Y * 1.52;
+                        let turn = (c.eye - face)
+                            .with_y(0.0)
+                            .normalize()
+                            .dot(front)
+                            .acos()
+                            .to_degrees();
+                        assert!(
+                            (25.0..=60.0).contains(&turn),
+                            "turned {turn:.0} degrees at {:?}",
+                            p.at
+                        );
+                        let view = proj::perspective(c.fov_y, aspect, 0.1, 50.0)
+                            * view::look_at_mat4(c.eye, c.target, Vec3::Y);
+                        let ndc = |at: Vec3| {
+                            let q = view * at.extend(1.0);
+                            q.xyz() / q.w
+                        };
+                        let (crown, chest) = (ndc(face + Vec3::Y * 0.25), ndc(face - Vec3::Y * 0.35));
+                        let share = (crown.y - chest.y) / 2.0;
+                        assert!(
+                            (0.38..=0.52).contains(&share),
+                            "{share:.2} of the picture from chest up at {:?}",
+                            p.at
+                        );
+                        let at_face = ndc(face);
+                        assert!(
+                            (-0.6..-0.3).contains(&at_face.x) && (0.0..0.5).contains(&at_face.y),
+                            "face at {at_face} at {:?}",
+                            p.at
+                        );
+                    }
+                }
             }
         }
+        assert!(checked > 50, "only {checked} talk looks checked");
     }
 
     /// Each place's ground is what people stand on: the ground under every post is at the post's height.
