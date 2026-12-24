@@ -20,10 +20,32 @@ import walking  # noqa: E402
 from env_common import ASSET_DIR  # noqa: E402
 
 MAX_BYTES = 4 * 1024 * 1024
-MAX_TOTAL = 25 * 1024 * 1024
-MAX_INSTANCED = 450000
 MAX_SCENE = 8 * 1024 * 1024
 MAX_SCENE_TRIANGLES = 300000
+OPENING_BYTES = 13_000_000
+SEASONS = ("autumn", "winter", "later")
+DATED = ("instances", "collision_boxes", "walkable_areas", "props", "moving")
+
+
+def during(doc, season):
+    """The scene as it stands at one date."""
+    out = dict(doc, **{k: [e for e in doc.get(k, []) if e.get("when") in (None, season)] for k in DATED})
+    return out
+
+
+def check_moving(name, doc, failures):
+    for e in doc.get("moving", []):
+        where = f"{name} moving {e.get('name')}"
+        missing = [k for k in ("name", "file", "position", "rotation_y_deg") if k not in e]
+        if missing:
+            failures.append(f"{where}: lacks {missing}")
+            continue
+        if not os.path.exists(os.path.join(ASSET_DIR, os.path.basename(e["file"]))):
+            failures.append(f"{where}: no file")
+        if ("axis" in e) == ("end" in e):
+            failures.append(f"{where}: needs an axis or an end position, and not both")
+        if "axis" in e and abs(math.hypot(*e["axis"]) - 1.0) > 0.01:
+            failures.append(f"{where}: axis is not a unit vector")
 
 
 def triangle_count(doc):
@@ -100,16 +122,16 @@ EXITS = {
 }
 
 
-def check_exits(name, doc, built, failures):
+def check_exits(label, name, doc, built, season, failures):
     """Each way out is on the ground, away from the posts, and whoever comes back through it can walk to the
     arrival post of the spot they asked for."""
     exits = doc.get("exits")
     if exits is None:
         if name != "crownmarket" or "spots" in doc:
-            failures.append(f"{name}: no exits")
+            failures.append(f"{label}: no exits")
         return
     if sorted(e["to"] for e in exits) != sorted(EXITS[name]):
-        failures.append(f"{name}: exits lead to {[e['to'] for e in exits]}, wanted {EXITS[name]}")
+        failures.append(f"{label}: exits lead to {[e['to'] for e in exits]}, wanted {EXITS[name]}")
         return
     ground = walking.Ground(doc)
     posts = [(spot, p["position"]) for spot, v in doc["spots"].items() for p in [v["arrive"]] + v["stand"]]
@@ -118,7 +140,7 @@ def check_exits(name, doc, built, failures):
     for i, e in enumerate(exits):
         x, y, z = e["position"]
         r = e["radius"]
-        where = f"{name} exit to {e['to']}"
+        where = f"{label} exit to {e['to']}"
         if not 1.2 <= r <= 1.8:
             failures.append(f"{where}: radius {r}")
         h = ground.height(x, y, z)
@@ -181,29 +203,29 @@ SPOTS = {
 }
 
 
-def check_places(name, doc, failures):
+def check_places(label, name, doc, failures):
     """Spots, stands and seats: on the ground, clear of everything solid and reachable on foot."""
     if "spots" not in doc:
         if name != "crownmarket":
-            failures.append(f"{name}: no spots")
+            failures.append(f"{label}: no spots")
         return
     missing = [s for s in SPOTS[name] if s not in doc["spots"]]
     extra = [s for s in doc["spots"] if s not in SPOTS[name]]
     if missing or extra:
-        failures.append(f"{name}: spots missing {missing}, unknown {extra}")
+        failures.append(f"{label}: spots missing {missing}, unknown {extra}")
     if doc.get("sky") not in ("open", "indoors"):
-        failures.append(f"{name}: sky is {doc.get('sky')!r}")
+        failures.append(f"{label}: sky is {doc.get('sky')!r}")
     ground = walking.Ground(doc)
     first = [0.0, 0.0, 0.0] if name == "crownmarket" else next(iter(doc["spots"].values()))["arrive"]["position"]
     reached = ground.reachable(first)
     count = 0
     for spot, v in doc["spots"].items():
         if len(v["stand"]) < 4:
-            failures.append(f"{name} {spot}: fewer than four places to stand")
+            failures.append(f"{label} {spot}: fewer than four places to stand")
         places = [("arrive", v["arrive"])] + [(f"stand {i}", s) for i, s in enumerate(v["stand"])]
         for label, place in places:
             x, y, z = place["position"]
-            where = f"{name} {spot} {label} at ({x}, {y}, {z})"
+            where = f"{label} {spot} {label} at ({x}, {y}, {z})"
             count += 1
             h = ground.height(x, y, z)
             if h is None or abs(h - y) > 0.02:
@@ -216,7 +238,7 @@ def check_places(name, doc, failures):
     for seat in doc.get("seats", []):
         x, y, z = seat["position"]
         if ground.height(x, y, z) is None:
-            failures.append(f"{name}: {seat['name']} is not over walkable ground")
+            failures.append(f"{label}: {seat['name']} is not over walkable ground")
     if name == "council" and len(doc.get("seats", [])) != 8:
         failures.append("council: needs seven seats and the challenger's place")
     print(f"  {count} arrival and standing places checked, {sum(map(len, reached.values()))} grid points reached")
@@ -241,37 +263,50 @@ def main():
             doc = json.load(f)
         opening = name == "crownmarket"
         print(f"== {name}")
-        tris, total = {}, 0
+        tris, sizes = {}, {}
         files = [(k, os.path.join(ASSET_DIR, k + ".glb")) for k in sorted(doc["assets"])]
-        files += [("prop_" + p["name"], os.path.join(ASSET_DIR, os.path.basename(p["file"]))) for p in doc.get("props", [])]
+        files += [(e["name"], os.path.join(ASSET_DIR, os.path.basename(e["file"])))
+                  for e in doc.get("props", []) + doc.get("moving", [])]
         for key, file in files:
             if file not in seen:
                 seen[file] = check_one(file, key, None, failures)
-            tris[key], size = seen[file]
-            total += size
+            tris[key], sizes[file] = seen[file]
         props_found += [p["name"] for p in doc.get("props", [])]
-        drawn = sum(tris[i["asset"]] for i in doc["instances"]) + sum(tris["prop_" + p["name"]] for p in doc.get("props", []))
-        limit_bytes = MAX_TOTAL if opening else MAX_SCENE
-        limit_tris = MAX_INSTANCED if opening else MAX_SCENE_TRIANGLES
-        print(f"  total bytes {total} (limit {limit_bytes}); triangles as drawn {drawn} (limit {limit_tris})")
-        if total > limit_bytes:
-            failures.append(f"{name}: {total} bytes is over the limit")
-        if drawn > limit_tris:
-            failures.append(f"{name}: {drawn} triangles is over the limit")
-        snow.check(name, [(os.path.join(ASSET_DIR, i["asset"] + ".glb"), i["position"], i.get("yaw_deg", 0.0))
-                          for i in doc["instances"] if i.get("when") in (None, "winter")]
-                   + [(os.path.join(ASSET_DIR, os.path.basename(p["file"])), p["position"], p.get("yaw_deg", 0.0))
-                      for p in doc.get("props", []) if p.get("when") in (None, "winter")],
-                   [a for a in doc["walkable_areas"] if a.get("when") in (None, "winter")], {}, failures)
-        check_places(name, doc, failures)
-        if "spots" in doc:
-            check_apart(name, doc, failures)
-        check_exits(name, doc, built, failures)
+        check_moving(name, doc, failures)
+        unknown = {e.get("when") for k in DATED for e in doc.get(k, [])} - {None, *SEASONS}
+        if unknown:
+            failures.append(f"{name}: unknown dates {unknown}")
+        limit_bytes = OPENING_BYTES if opening else MAX_SCENE
+        limit_tris = MAX_SCENE_TRIANGLES
+        worst = (0, 0)
+        for season in SEASONS:
+            now = during(doc, season)
+            drawn = sum(tris[i["asset"]] for i in now["instances"]) + sum(
+                e["triangles"] for e in now["props"] + now["moving"])
+            used = {os.path.join(ASSET_DIR, i["asset"] + ".glb") for i in now["instances"]}
+            used |= {os.path.join(ASSET_DIR, os.path.basename(e["file"])) for e in now["props"] + now["moving"]}
+            total = sum(sizes[f] for f in used)
+            worst = (max(worst[0], drawn), max(worst[1], total))
+            label = f"{name} in {season}"
+            print(f"  {season}: {total} bytes (limit {limit_bytes}); {drawn} triangles (limit {limit_tris})")
+            if total > limit_bytes:
+                failures.append(f"{label}: {total} bytes is over the limit")
+            if drawn > limit_tris:
+                failures.append(f"{label}: {drawn} triangles is over the limit")
+            if season == "winter":
+                snow.check(name, [(os.path.join(ASSET_DIR, i["asset"] + ".glb"), i["position"],
+                                   i.get("rotation_y_deg", 0.0)) for i in now["instances"]]
+                           + [(os.path.join(ASSET_DIR, os.path.basename(e["file"])), e["position"],
+                               e.get("rotation_y_deg", 0.0)) for e in now["props"] + now["moving"]],
+                           now["walkable_areas"], {}, failures)
+            check_places(label, name, now, failures)
+            if "spots" in doc:
+                check_apart(label, now, failures)
+            check_exits(label, name, now, built, season, failures)
         if "--write" in sys.argv:
             for key in doc["assets"]:
                 doc["assets"][key]["triangles"] = tris[key]
-            doc["budget"]["instanced_triangles"] = drawn
-            doc["budget"]["total_bytes"] = total
+            doc["budget"]["instanced_triangles"], doc["budget"]["total_bytes"] = worst
             with open(path, "w") as f:
                 json.dump(doc, f, indent=1)
     if len(sys.argv) > 1 and "--all" in sys.argv:

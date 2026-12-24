@@ -2,6 +2,8 @@
 two ochre lion banners."""
 import math
 
+import env_winter
+
 from env_common import MB, rot_y, add, sub, mul, norm, length
 from env_arcade import hang
 from env_city import QUAY_LEFT, QUAY_RIGHT, QUAY_STEP_X
@@ -170,19 +172,43 @@ def basket(mb, x, y, z, w, d, h, kind):
         yy = y + h * (i + 0.5) / 3
         g = 1.0 + 0.08 * i / 3
         for sg in (-1, 1):
-            mb.box("timber", (x, yy, z + sg * d / 2 * g), w * g, h / 3 - 0.02, 0.025, tint=(1.0, 0.95, 0.85))
-            mb.box("timber", (x + sg * w / 2 * g, yy, z), 0.025, h / 3 - 0.02, d * g)
+            mb.box("bark", (x, yy, z + sg * d / 2 * g), w * g, h / 3 - 0.02, 0.025, tint=(1.0, 0.95, 0.85))
+            mb.box("bark", (x + sg * w / 2 * g, yy, z), 0.025, h / 3 - 0.02, d * g)
     for sx in (-1, 1):
         for sz in (-1, 1):
-            mb.box("timber", (x + sx * w / 2 * 1.04, y + h / 2, z + sz * d / 2 * 1.04), 0.05, h + 0.02, 0.05)
-    mb.box("cloth", (x, y + h - 0.06, z), w * 0.96, 0.02, d * 0.96)
+            mb.box("bark", (x + sx * w / 2 * 1.04, y + h / 2, z + sz * d / 2 * 1.04), 0.05, h + 0.02, 0.05)
+    mb.box("paint", (x, y + h - 0.06, z), w * 0.96, 0.02, d * 0.96, tint=(0.1, 0.06, 0.03))
     heap(mb, x, y + h - 0.01, z, w * 0.94, d * 0.94, kind, 0.2)
 
 
-def stall(mb, x, z, yaw, W, kinds):
+def pot(mb, x, y, z, h, tint):
+    mb.lathe("paint", (x, y, z), [(0.0, 0.0), (h * 0.24, 0.01), (h * 0.4, h * 0.34), (h * 0.3, h * 0.66),
+                                  (h * 0.14, h * 0.82), (h * 0.19, h), (0.0, h * 0.93)], seg=8, tint=tint)
+
+
+def wares(mb, x, y, z, w, kind):
+    """What a later year sells: crocks and jugs, or bolts of dyed cloth."""
+    if kind % 2:
+        for i in range(int(w / 0.24)):
+            pot(mb, x - w / 2 + 0.14 + 0.24 * i, y, z + 0.14 * (i % 2) - 0.07, 0.24 + 0.08 * (i % 3),
+                ((0.42, 0.17, 0.08), (0.5, 0.3, 0.14), (0.2, 0.24, 0.22))[i % 3])
+    else:
+        dyes = ((0.16, 0.24, 0.45), (0.5, 0.12, 0.08), (0.6, 0.45, 0.14), (0.2, 0.34, 0.2), (0.72, 0.68, 0.56))
+        for row in range(2):
+            for i in range(int(w / 0.2) - row):
+                px = x - w / 2 + 0.11 + 0.1 * row + 0.2 * i
+                mb.sweep("paint", [(px, y + 0.09 + 0.16 * row, z - 0.34), (px, y + 0.09 + 0.16 * row, z + 0.34)],
+                         [(0.09 * math.cos(a * math.pi / 4), 0.09 * math.sin(a * math.pi / 4)) for a in range(8)],
+                         (0, 1, 0), smooth=True, tint=dyes[(i + 2 * row + kind) % 5])
+
+
+def stall(mb, goods, shut, later, x, z, yaw, W, kinds, trade=0):
     D = 1.9
     front, back = 2.55, 2.95
-    mb.push((x, SQUARE_Y, z), yaw)
+    for part in (mb, goods, later):
+        part.push((x, SQUARE_Y, z), yaw)
+    at = mb._xf((0.0, 1.03, 0.35))
+    env_winter.cover(shut, at[0], at[1], at[2], math.degrees(yaw), W - 0.05, 1.04, 0.42, seed=trade)
     for sx in (-W / 2, W / 2):
         mb.box("timber", (sx, front / 2, D / 2), 0.09, front, 0.09, bevel=0.012)
         mb.box("timber", (sx, back / 2, -D / 2), 0.09, back, 0.09, bevel=0.012)
@@ -193,14 +219,15 @@ def stall(mb, x, z, yaw, W, kinds):
     mb.box("cloth", (0, 0.46, 0.83), W - 0.1, 0.84, 0.03, tint=(0.8, 0.7, 0.62))
     for i, kind in enumerate(kinds):
         bw = (W - 0.15) / len(kinds)
-        basket(mb, -W / 2 + 0.08 + bw * (i + 0.5), 0.96, 0.4, bw - 0.08, 0.62, 0.2, kind)
+        basket(goods, -W / 2 + 0.08 + bw * (i + 0.5), 0.96, 0.4, bw - 0.08, 0.62, 0.2, kind)
+    wares(later, 0.0, 0.96, 0.35, W - 0.4, trade)
     # goods hanging from the front beam
     for i in range(int(W / 0.22)):
         px = -W / 2 + 0.15 + 0.22 * i
         drop = 0.065 * (2 + i % 3) + 0.07
-        mb.box("bark", (px + 0.005, front - 0.07 - drop / 2, D / 2 - 0.04), 0.008, drop, 0.008, skip=("y-", "y+"))
+        goods.box("bark", (px + 0.005, front - 0.07 - drop / 2, D / 2 - 0.04), 0.008, drop, 0.008, skip=("y-", "y+"))
         for j in range(3 + i % 3):
-            fruit(mb, (px + 0.01 * (j % 2), front - 0.12 - 0.065 * j, D / 2 - 0.04), 0.042,
+            fruit(goods, (px + 0.01 * (j % 2), front - 0.12 - 0.065 * j, D / 2 - 0.04), 0.042,
                   (0.62, 0.45, 0.12) if i % 2 else (0.45, 0.12, 0.06))
     # sagging striped awning with a scalloped valance
     cols, rows = 14, 6
@@ -229,7 +256,8 @@ def stall(mb, x, z, yaw, W, kinds):
         pts = [a, (a[0], a[1] - 0.17, a[2] + 0.01), (m[0], m[1] - 0.29, m[2] + 0.015),
                (b[0], b[1] - 0.17, b[2] + 0.01), b]
         mb.mesh("stripe", pts, [(0, 1, 2), (0, 2, 3), (0, 3, 4)], uvs=[(p[0] / 1.6, p[1] / 1.6) for p in pts])
-    mb.pop()
+    for part in (mb, goods, later):
+        part.pop()
 
 
 def cask(mb, x, z):
@@ -262,21 +290,32 @@ def lion_banner(mb, x, z):
          wave_scale=0.6)
 
 
+SEASONAL = {}  # filled by build_all: what of the square changes with the date
+
+
 def build_all():
     ground_mb = MB("square_ground")
     ground(ground_mb)
     mb = MB("square_furniture")
+    goods, shut, later = MB("square_goods"), MB("square_covers"), MB("square_wares")
+    SEASONAL.update({("autumn",): [goods], ("winter",): [shut], ("later",): [later]})
     platform(mb)
     kinds = [[RED, GRAPE, ORANGE], [GREEN, RED, ORANGE], [ORANGE, GREEN], [RED, GRAPE, GREEN], [WHITE_GRAPE, RED],
              [ORANGE, RED, GREEN], [GREEN, GRAPE]]
-    for (x, z, yaw, w), k in zip(STALLS, kinds):
-        stall(mb, x, z, yaw, w, k)
+    for n, ((x, z, yaw, w), k) in enumerate(zip(STALLS, kinds)):
+        stall(mb, goods, shut, later, x, z, yaw, w, k, n)
     for i, (x, z, yaw) in enumerate(CRATES):
         mb.push((x, SQUARE_Y, z), yaw)
         high = (1.48, 1.36, 1.2)[i] if i < 3 else 0.0
         if high:
             mb.box("timber", (0, high / 2, 0), 0.8, high, 0.56, bevel=0.03)
-        basket(mb, 0, high, 0, 0.82, 0.6, 0.36, [RED, GRAPE, WHITE_GRAPE, ORANGE, GREEN, RED][i])
+        goods.push((x, SQUARE_Y, z), yaw)
+        basket(goods, 0, high, 0, 0.82, 0.6, 0.36, [RED, GRAPE, WHITE_GRAPE, ORANGE, GREEN, RED][i])
+        goods.pop()
+        env_winter.cover(shut, x, SQUARE_Y + high + 0.3, z, math.degrees(yaw), 0.86, 0.62, 0.34, seed=20 + i)
+        later.push((x, SQUARE_Y, z), yaw)
+        wares(later, 0.0, high, 0.0, 0.74, i + 1)
+        later.pop()
         mb.pop()
     for x, z in CASKS:
         cask(mb, x, z)

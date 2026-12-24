@@ -23,6 +23,12 @@
    "triangles": 56779,
    "bytes": 2914016,
    "instances": 1
+  },
+  "council_winter_1": {
+   "file": "assets/environment/council_winter_1.glb",
+   "triangles": 2161,
+   "bytes": 92048,
+   "instances": 1
   }
  },
  "instances": [
@@ -34,9 +40,117 @@
     0.0
    ],
    "rotation_y_deg": 0.0
+  },
+  {
+   "asset": "council_winter_1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_y_deg": 0.0,
+   "when": "winter"
   }
  ],
  "collision_boxes": [
+  {
+   "center": [
+    -4.9,
+    0.5,
+    5.2
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -4.9,
+    0.5,
+    5.2
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    -4.9,
+    0.5,
+    5.2
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    4.7,
+    0.5,
+    5.6
+   ],
+   "size": [
+    0.454,
+    1.0,
+    0.454
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    4.7,
+    0.5,
+    5.6
+   ],
+   "size": [
+    0.64,
+    1.0,
+    0.288
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    4.7,
+    0.5,
+    5.6
+   ],
+   "size": [
+    0.288,
+    1.0,
+    0.64
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
+  {
+   "center": [
+    5.55,
+    0.4,
+    2.0
+   ],
+   "size": [
+    0.65,
+    0.8,
+    1.2
+   ],
+   "yaw_deg": 0.0,
+   "when": "winter"
+  },
   {
    "center": [
     -6.2,
@@ -619,9 +733,9 @@
  "props": [],
  "moving": [],
  "budget": {
-  "instanced_triangles": 56779,
+  "instanced_triangles": 58940,
   "limit_triangles": 300000,
-  "total_bytes": 2914016,
+  "total_bytes": 3006064,
   "limit_total_bytes": 8388608
  },
  "seats": [
