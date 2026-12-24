@@ -39,13 +39,17 @@ pub fn title(cx: &mut Cx<'_>) {
         (
             "title-new",
             "New Game",
-            Btn::tap(Tap::Cmd(UiCommand::Start(StartKind::NewGame))).primary(),
+            if saved {
+                Btn::tap(Tap::Cmd(UiCommand::Start(StartKind::NewGame)))
+            } else {
+                Btn::tap(Tap::Cmd(UiCommand::Start(StartKind::NewGame))).primary()
+            },
         ),
         (
             "title-continue",
             "Continue",
             if saved {
-                Btn::tap(Tap::Cmd(UiCommand::Start(StartKind::Continue)))
+                Btn::tap(Tap::Cmd(UiCommand::Start(StartKind::Continue))).primary()
             } else {
                 Btn::tap(Tap::None).disabled("There is no saved game yet.")
             },
