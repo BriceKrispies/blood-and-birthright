@@ -23,15 +23,17 @@ log = "0.4"
 serde.workspace = true
 serde_json.workspace = true
 web-time = "1"
+symphonia = { version = "0.5.5", default-features = false, features = ["ogg", "vorbis"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 pollster = "0.4"
 env_logger = "0.11"
+rodio = { version = "0.23.0", default-features = false, features = ["playback"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "=0.2.130"
 wasm-bindgen-futures = "0.4"
 console_error_panic_hook = "0.1"
 console_log = "1"
-web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlCanvasElement", "Response"] }
+web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlCanvasElement", "Response", "EventTarget", "AudioBuffer", "AudioBufferSourceNode", "AudioContext", "AudioDestinationNode", "AudioNode", "AudioParam", "AudioScheduledSourceNode", "GainNode", "StereoPannerNode"] }
 js-sys = "0.3"
