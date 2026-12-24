@@ -30,7 +30,7 @@ SQ = S.SQUARE_Y
 BIN_LIMIT = 3_700_000
 
 
-def share_out(builders):
+def share_out(builders, prefix="set"):
     """Merge the builders' geometry by material, then pack materials that share textures into the files."""
     parts = {}
     for mb in builders:
@@ -66,7 +66,7 @@ def share_out(builders):
             bins.append([size, list(keys)])
     triangles = {}
     for i, (_, keys) in enumerate(bins):
-        name = f"set_{i + 1}"
+        name = f"{prefix}_{i + 1}"
         C.write_glb(os.path.join(C.ASSET_DIR, name + ".glb"), name, {k: parts[k] for k in keys})
         triangles[name] = sum(len(parts[k]["idx"]) // 3 for k in keys)
     return triangles
@@ -189,7 +189,7 @@ def main():
     os.makedirs(C.ASSET_DIR, exist_ok=True)
     env_textures.build_all()
     for f in os.listdir(C.ASSET_DIR):
-        if f.endswith(".glb"):
+        if f.endswith(".glb") and (f.startswith("set_") or f in ("tree_a.glb", "grove.glb")):
             os.remove(os.path.join(C.ASSET_DIR, f))
     builders = A.build_all() + S.build_all()
     mb = C.MB("town_near")

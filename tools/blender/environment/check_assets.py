@@ -1,8 +1,9 @@
-"""Re-import every environment GLB and check scale, normals, textures, triangle counts and file sizes.
+"""Re-import every environment GLB and check the scenes against the contract.
 
 Run with:  /opt/bb-blender/bin/python tools/blender/environment/check_assets.py [--write]
---write stores the re-import triangle counts in crownmarket.json.
-Prints one line per asset and a summary. Exits non-zero if a hard limit from the contract is broken.
+--write stores the triangle counts in the scene files; --all also requires the four props.
+Checks every scene: files, textures, limits, and that each spot, standing place and seat can be used.
+Exits non-zero if something is broken.
 """
 import json
 import os
@@ -13,11 +14,14 @@ import bpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import walking  # noqa: E402
 from env_common import ASSET_DIR  # noqa: E402
 
 MAX_BYTES = 4 * 1024 * 1024
 MAX_TOTAL = 25 * 1024 * 1024
 MAX_INSTANCED = 450000
+MAX_SCENE = 8 * 1024 * 1024
+MAX_SCENE_TRIANGLES = 300000
 
 
 def triangle_count(doc):
@@ -83,32 +87,100 @@ def check_one(path, name, doc_asset, failures):
     return tris, size
 
 
+# The spots each scene must hold (docs/CONTRACTS.md, "The other places").
+SPOTS = {
+    "crownmarket": ["Arcade", "Market", "Guildhall", "Cathedral", "RiverStairs", "Lanes", "Mill"],
+    "council": ["CouncilChamber"],
+    "keep": ["Keep", "Archive"],
+    "heron_bridge": ["Tollhouse", "FerryLanding", "Crossing", "Cottages"],
+    "goldacre": ["GrainStores", "Farms"],
+    "oakwood": ["Village", "TimberYard", "Chapel"],
+}
+
+
+def check_places(name, doc, failures):
+    """Spots, stands and seats: on the ground, clear of everything solid and reachable on foot."""
+    if "spots" not in doc:
+        if name != "crownmarket":
+            failures.append(f"{name}: no spots")
+        return
+    missing = [s for s in SPOTS[name] if s not in doc["spots"]]
+    extra = [s for s in doc["spots"] if s not in SPOTS[name]]
+    if missing or extra:
+        failures.append(f"{name}: spots missing {missing}, unknown {extra}")
+    if doc.get("sky") not in ("open", "indoors"):
+        failures.append(f"{name}: sky is {doc.get('sky')!r}")
+    ground = walking.Ground(doc)
+    first = [0.0, 0.0, 0.0] if name == "crownmarket" else next(iter(doc["spots"].values()))["arrive"]["position"]
+    reached = ground.reachable(first)
+    count = 0
+    for spot, v in doc["spots"].items():
+        if len(v["stand"]) < 4:
+            failures.append(f"{name} {spot}: fewer than four places to stand")
+        places = [("arrive", v["arrive"])] + [(f"stand {i}", s) for i, s in enumerate(v["stand"])]
+        for label, place in places:
+            x, y, z = place["position"]
+            where = f"{name} {spot} {label} at ({x}, {y}, {z})"
+            count += 1
+            h = ground.height(x, y, z)
+            if h is None or abs(h - y) > 0.02:
+                failures.append(f"{where}: ground is {h}")
+                continue
+            if ground.clearance(x, y, z) < walking.RADIUS + 0.02:
+                failures.append(f"{where}: not clear ({ground.clearance(x, y, z):.2f} m)")
+            if not walking.got_to(reached, (x, y, z)):
+                failures.append(f"{where}: cannot be reached on foot")
+    for seat in doc.get("seats", []):
+        x, y, z = seat["position"]
+        if ground.height(x, y, z) is None:
+            failures.append(f"{name}: {seat['name']} is not over walkable ground")
+    if name == "council" and len(doc.get("seats", [])) != 8:
+        failures.append("council: needs seven seats and the challenger's place")
+    print(f"  {count} arrival and standing places checked, {sum(map(len, reached.values()))} grid points reached")
+
+
 def main():
     failures = []
-    with open(os.path.join(ASSET_DIR, "crownmarket.json")) as f:
-        doc = json.load(f)
-    tris = {}
-    total = 0
-    for name in sorted(doc["assets"]):
-        path = os.path.join(ASSET_DIR, name + ".glb")
-        t, s = check_one(path, name, doc["assets"][name], failures)
-        tris[name] = t
-        total += s
-    instanced = sum(tris[i["asset"]] for i in doc["instances"] if i["asset"] in tris)
-    print(f"total bytes {total} (limit {MAX_TOTAL}); instanced triangles {instanced} (limit {MAX_INSTANCED})")
-    if total > MAX_TOTAL:
-        failures.append("total over 25 MB")
-    if instanced > MAX_INSTANCED:
-        failures.append("instanced triangles over 450k")
-    if "--write" in sys.argv:
-        # Record the re-import triangle counts, which are the ones that ship, back into the layout JSON.
-        for name, t in tris.items():
-            doc["assets"][name]["triangles"] = t
-        doc["budget"]["instanced_triangles"] = instanced
-        doc["budget"]["total_bytes"] = total
-        with open(os.path.join(ASSET_DIR, "crownmarket.json"), "w") as f:
-            json.dump(doc, f, indent=1)
-        print("counts written to crownmarket.json")
+    seen = {}
+    props_found = []
+    for name in SPOTS:
+        path = os.path.join(ASSET_DIR, name + ".json")
+        if not os.path.exists(path):
+            print(f"{name}: not built")
+            continue
+        with open(path) as f:
+            doc = json.load(f)
+        opening = name == "crownmarket"
+        print(f"== {name}")
+        tris, total = {}, 0
+        files = [(k, os.path.join(ASSET_DIR, k + ".glb")) for k in sorted(doc["assets"])]
+        files += [("prop_" + p["name"], os.path.join(ASSET_DIR, os.path.basename(p["file"]))) for p in doc.get("props", [])]
+        for key, file in files:
+            if file not in seen:
+                seen[file] = check_one(file, key, None, failures)
+            tris[key], size = seen[file]
+            total += size
+        props_found += [p["name"] for p in doc.get("props", [])]
+        drawn = sum(tris[i["asset"]] for i in doc["instances"]) + sum(tris["prop_" + p["name"]] for p in doc.get("props", []))
+        limit_bytes = MAX_TOTAL if opening else MAX_SCENE
+        limit_tris = MAX_INSTANCED if opening else MAX_SCENE_TRIANGLES
+        print(f"  total bytes {total} (limit {limit_bytes}); triangles as drawn {drawn} (limit {limit_tris})")
+        if total > limit_bytes:
+            failures.append(f"{name}: {total} bytes is over the limit")
+        if drawn > limit_tris:
+            failures.append(f"{name}: {drawn} triangles is over the limit")
+        check_places(name, doc, failures)
+        if "--write" in sys.argv:
+            for key in doc["assets"]:
+                doc["assets"][key]["triangles"] = tris[key]
+            doc["budget"]["instanced_triangles"] = drawn
+            doc["budget"]["total_bytes"] = total
+            with open(path, "w") as f:
+                json.dump(doc, f, indent=1)
+    if len(sys.argv) > 1 and "--all" in sys.argv:
+        for prop in ("ferry_book", "mason_tally", "sealed_order", "guild_register"):
+            if prop not in props_found:
+                failures.append(f"prop {prop} is in no scene")
     if failures:
         print("FAILURES:")
         for x in failures:

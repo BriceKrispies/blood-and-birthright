@@ -489,7 +489,7 @@ def walls(mb):
         mb.lathe("iron", (x, y + 0.14, z), [(0.14, 0.0), (0.0, 0.13)], seg=4, smooth=False)
 
 
-def hang(mb, key, top, right, width, height, point=0.0, notch=0.0, fringe=True, rod=True, back=0.0, wave_scale=1.0):
+def hang(mb, key, top, right, width, height, point=0.0, notch=0.0, fringe=True, rod=True, back=0.0, wave_scale=1.0, tint=None):
     """A banner hanging from `top` (middle of its rod), `right` being the direction of its texture's right.
     `point` drops a tip below the middle, `notch` cuts a swallowtail up into the foot."""
     right = norm(right)
@@ -516,7 +516,7 @@ def hang(mb, key, top, right, width, height, point=0.0, notch=0.0, fringe=True, 
             b, c, d = a + 1, a + cols + 2, a + cols + 1
             tris += [(a, c, b), (a, d, c)]
     old, mb.shade = mb.shade, None
-    mb.mesh(key, verts, tris, uvs=uvs)
+    mb.mesh(key, verts, tris, uvs=uvs, tint=tint)
     if fringe:
         n = int(width / 0.022)
         for i in range(n + 1):

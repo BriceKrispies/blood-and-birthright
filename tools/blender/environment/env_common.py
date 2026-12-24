@@ -68,6 +68,16 @@ SPECS = {
     "gold": _flat((0.55, 0.36, 0.08, 1.0), 0.35),
     "paint": _flat((1.0, 1.0, 1.0, 1.0), 0.6),
     "bark": _flat((0.085, 0.055, 0.035, 1.0), 0.95),
+    # the other places
+    "flag": _pbr("paving", 2.4, 0.85),
+    "planks": _pbr("planks", 2.0, 0.75),
+    "oak": _pbr("oak", 1.3, 0.62),
+    "thatch": _pbr("thatch", 1.6, 0.98),
+    "dirt": _pbr("dirt", 3.0, 0.96),
+    "field": _pbr("field", 4.0, 0.98),
+    "glass": dict(albedo="glass_albedo.jpg", tile=(0.8, 1.6), roughness=0.3, glow=(0.20, 0.19, 0.16)),
+    "inlay": _pbr("inlay", 3.4, 0.72),
+    "flame": _flat((1.0, 0.62, 0.2, 1.0), 0.8, glow=(1.6, 0.75, 0.2)),
 }
 
 
