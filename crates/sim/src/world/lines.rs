@@ -1062,7 +1062,7 @@ pub(crate) const LINES: &[Line] = &[
         "You've got it now. If they ask who gave it you, you found it floating.",
         &[say(
             "What was the heron mark?",
-            "“The man who had those purses showed a little ring. Never gave a name. Didn't need to.”",
+            "“The man who had those purses showed me a seal, a little heron cut in it. Never gave a name. Didn't need to.”",
         )],
     ),
     to_edric(
