@@ -2,6 +2,7 @@
 //! decisions due before a milestone must be answered first. Winter as Warden and winter out of office put
 //! different questions. What is chosen is remembered, and much of it decides what Hugh can do later. At Edric's
 //! death his rights, property, debts, records and evidence pass to Hugh, but not the office.
+use super::Trade;
 use super::dialogue::Flag;
 use super::economy::{self, Account};
 use super::{Spot, World};
@@ -138,6 +139,18 @@ pub struct Choice {
     pub effects: Vec<Effect>,
 }
 
+/// Who may put a matter to the house, what they say, and what they answer to each choice.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Voice {
+    pub who: PersonId,
+    /// What they are in this matter, where that says more than their own standing. Empty otherwise.
+    pub role: String,
+    /// The question in their words.
+    pub says: String,
+    /// One line for each choice, in the choices' order.
+    pub replies: Vec<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Decision {
     pub title: String,
@@ -150,6 +163,12 @@ pub struct Decision {
     pub answer: Option<u8>,
     /// What happens if the deadline passes unanswered.
     pub lapse_to: u8,
+    /// Who puts it, the fittest first. Empty in saves made before matters had speakers.
+    #[serde(default)]
+    pub by: Vec<Voice>,
+    /// When it was answered. Whoever put it stays until time moves on.
+    #[serde(default)]
+    pub answered: Option<Time>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -317,10 +336,10 @@ pub(crate) fn perform(w: &mut World, actor: PersonId, action: Action) -> EventId
         }
         Action::Decide { id, option } => {
             let effects = w.decisions[&id].choices[option as usize].effects.clone();
-            w.decisions
-                .get_mut(&id)
-                .expect("checked before performing")
-                .answer = Some(option);
+            let now = w.now;
+            let d = w.decisions.get_mut(&id).expect("checked before performing");
+            d.answer = Some(option);
+            d.answered = Some(now);
             let event = w.record(EventKind::DecisionMade { id, option }, &[actor], &[], &[actor]);
             apply_effects(w, &effects, event);
             event
@@ -406,6 +425,7 @@ struct Put {
     at: Spot,
     weeks: i64,
     choices: Vec<Choice>,
+    by: Vec<Voice>,
 }
 
 fn open_decision(w: &mut World, put: Put) {
@@ -417,17 +437,73 @@ fn open_decision(w: &mut World, put: Put) {
         id,
         Decision {
             title: put.title.into(),
-            prompt: put.prompt.into(),
+            prompt: put
+                .by
+                .first()
+                .map_or_else(|| put.prompt.into(), |v| v.says.clone()),
             at: put.at,
             choices: put.choices,
             deadline,
             answer: None,
             lapse_to,
+            by: put.by,
+            answered: None,
         },
     );
     let player = w.player;
     w.record(EventKind::DecisionOpened { id }, &[], &[], &[player]);
     w.schedule_at(deadline, super::schedule::Happening::DecisionLapse { id });
+}
+
+fn voice(who: PersonId, role: &str, says: &str, replies: [&str; 3]) -> Voice {
+    Voice {
+        who,
+        role: role.into(),
+        says: says.into(),
+        replies: replies.map(String::from).to_vec(),
+    }
+}
+
+/// Two townspeople of a calling, the second to stand in if the first cannot.
+fn folk(w: &World, trade: Trade, role: &str, says: &str, replies: [&str; 3]) -> Vec<Voice> {
+    let year = w.now.year();
+    w.residents()
+        .filter(|(_, p)| p.alive && p.trade == trade && year - p.born >= 18)
+        .take(2)
+        .map(|(&who, _)| voice(who, role, says, replies))
+        .collect()
+}
+
+impl World {
+    /// Who puts a matter: the first of its speakers who lives, is not the head of the house and is not already
+    /// putting an earlier one. `None` leaves the place to speak for itself.
+    pub fn speaker(&self, id: DecisionId) -> Option<&Voice> {
+        let mut taken = Vec::new();
+        for (&other, d) in &self.decisions {
+            let waits = d.answer.is_none() || d.answered == Some(self.now);
+            if other != id && !waits {
+                continue;
+            }
+            let voice = d.by.iter().find(|v| {
+                v.who != self.player
+                    && !taken.contains(&v.who)
+                    && self.people.get(&v.who).is_some_and(|p| p.alive)
+            });
+            if other == id {
+                return voice;
+            }
+            taken.extend(voice.map(|v| v.who));
+        }
+        None
+    }
+
+    /// Where a matter holds someone: at its place while it waits, and until time moves on once answered.
+    pub fn held_by_a_matter(&self, who: PersonId) -> Option<Spot> {
+        self.decisions.iter().find_map(|(&id, d)| {
+            let waits = d.answer.is_none() || d.answered == Some(self.now);
+            (waits && self.speaker(id).is_some_and(|v| v.who == who)).then_some(d.at)
+        })
+    }
 }
 
 fn choice(label: &str, cost: &str, tale: &str, needs: Vec<Need>, effects: Vec<Effect>) -> Choice {
@@ -461,6 +537,23 @@ fn warden_winter(w: &mut World) {
             prompt: "The carters want an answer before the thaw. So does the man who counted the takings.",
             at: Spot::Tollhouse,
             weeks: 2,
+            by: {
+                let replies = [
+                    "Then I'll count true, and so will the other one.",
+                    "Free, then. There's carts will bless you, and piers that won't.",
+                    "Spring. I've waited on lords before.",
+                ];
+                let says = "Carters want to know before the thaw, my lord. So do I, that did the counting.";
+                let mut by = vec![voice(FERRYMAN, "", says, replies)];
+                by.extend(folk(
+                    w,
+                    Trade::Tollkeeper,
+                    "Who counted the takings",
+                    says,
+                    replies,
+                ));
+                by
+            },
             choices: vec![
                 choice(
                     "Tolls again, counted in the open by two clerks.",
@@ -511,6 +604,18 @@ fn warden_winter(w: &mut World) {
             prompt: "The yard is still owed for the last pointing of your father's piers. No paper says so but yours.",
             at: Spot::TimberYard,
             weeks: 3,
+            by: {
+                let replies = [
+                    "In daylight, too. The yard will remember that.",
+                    "No paper. We'll remember there was none.",
+                    "Looking. My lads can't eat that.",
+                ];
+                let says =
+                    "We pointed your father's piers, and the last of it is not paid. No paper says so.";
+                let mut by = vec![voice(MASON, "", says, replies)];
+                by.extend(folk(w, Trade::Mason, "Of the yard", says, replies));
+                by
+            },
             choices: vec![
                 choice(
                     "Pay it, and thank them in daylight.",
@@ -552,6 +657,17 @@ fn warden_winter(w: &mut World) {
             prompt: "Lanes families are at the guildhall door by seven. Goldacre has what there is.",
             at: Spot::GrainStores,
             weeks: 2,
+            by: {
+                let replies = [
+                    "God keep you. I'll have the stones turning tonight.",
+                    "Downriver grain. Dear, but they'll eat.",
+                    "The town eats, then. Goldacre won't thank you.",
+                ];
+                let says = "There's Lanes folk at the guildhall door by seven. Goldacre has what there is.";
+                let mut by = vec![voice(MILLER, "", says, replies)];
+                by.extend(folk(w, Trade::Carter, "From the grain stores", says, replies));
+                by
+            },
             choices: vec![
                 choice(
                     "Open the reserve.",
@@ -600,6 +716,17 @@ fn opposition_winter(w: &mut World) {
             prompt: "Rolf's collectors want grain for the watch from every Vale farm, by Twelfth Night.",
             at: Spot::Farms,
             weeks: 2,
+            by: folk(
+                w,
+                Trade::Guard,
+                "Rolf's collector",
+                "The Warden wants grain for his watch from every Vale farm, by Twelfth Night.",
+                [
+                    "Paid in full. I'd not have thought it of you.",
+                    "Thin barns this year. I'll take your word, for now.",
+                    "The farms it is. They'll not love either of us.",
+                ],
+            ),
             choices: vec![
                 choice(
                     "Pay the levy for the tenants.",
@@ -637,6 +764,17 @@ fn opposition_winter(w: &mut World) {
             prompt: "Three councillors will dine with you if you ask. Asking is noticed.",
             at: Spot::Guildhall,
             weeks: 4,
+            by: {
+                let replies = [
+                    "Then lay the table. We will come, and be seen coming.",
+                    "The Crown is slow, but it reads. I will not say I advised it.",
+                    "As you like. Others will not sit still.",
+                ];
+                let says = "Three of us on the council would dine with you, if you asked. Asking is noticed.";
+                let mut by = vec![voice(OREN, "", says, replies), voice(SIR_HUGH, "", says, replies)];
+                by.extend(folk(w, Trade::Priest, "Of the council", says, replies));
+                by
+            },
             choices: vec![
                 choice(
                     "Host them, and keep hosting them.",
@@ -682,6 +820,17 @@ fn opposition_winter(w: &mut World) {
             prompt: "Holt & Sons present your father's note for flood carriage, now that no chain protects you.",
             at: Spot::Keep,
             weeks: 3,
+            by: {
+                let replies = [
+                    "Paid, and here is your receipt. So we did carry.",
+                    "Selling trees to be rid of me? They grow slowly.",
+                    "We'll keep the note, then. Paper is patient.",
+                ];
+                let says = "Your father's note for flood carriage, my lord. No chain to hide behind now.";
+                let mut by = vec![voice(PIERS, "", says, replies)];
+                by.extend(folk(w, Trade::Carter, "Holt's man", says, replies));
+                by
+            },
             choices: vec![
                 choice(
                     "Pay it and take their receipt.",
@@ -744,6 +893,17 @@ pub(crate) fn milestone(w: &mut World, m: Milestone) {
                 prompt: "The reeve wants to know what goes in the ground, and who pays for it.",
                 at: Spot::Farms,
                 weeks: 2,
+                by: folk(
+                    w,
+                    Trade::Tenant,
+                    "The reeve",
+                    "What goes in the ground, my lord, and who pays for it?",
+                    [
+                        "Seed from the house. They'll not forget that spring.",
+                        "Sold? Then we sow thin and pray.",
+                        "Same as last year, then.",
+                    ],
+                ),
                 choices: vec![
                     choice(
                         "Lend the tenants seed.",
@@ -792,6 +952,30 @@ pub(crate) fn milestone(w: &mut World, m: Milestone) {
                 prompt: "His legs are gone and his grandson works the pole. He still has things in his head nobody else has.",
                 at: Spot::FerryLanding,
                 weeks: 8,
+                by: {
+                    let mut by = vec![voice(
+                        FERRYMAN,
+                        "",
+                        "My legs are gone and the boy works the pole. There's things in my head nobody else has.",
+                        [
+                            "A fire and a chair. I'll go on remembering for you.",
+                            "Take it, then, before the damp does.",
+                            "The boy'll see to me. He'll not see to what I know.",
+                        ],
+                    )];
+                    by.extend(folk(
+                        w,
+                        Trade::Carter,
+                        "The ferryman's grandson",
+                        "Grandfather is past the pole. He still has things in his head nobody else has.",
+                        [
+                            "He'll sit warm. I'm obliged to you.",
+                            "Have the book. It's no use to a pole.",
+                            "I'll see to him, then.",
+                        ],
+                    ));
+                    by
+                },
                 choices: vec![
                     choice(
                         "Settle a pension on him for life.",
@@ -833,6 +1017,18 @@ pub(crate) fn milestone(w: &mut World, m: Milestone) {
                 prompt: "Piers Holt has six wagons now and offers to carry all the Vale's goods on a long contract.",
                 at: Spot::Guildhall,
                 weeks: 6,
+                by: {
+                    let replies = [
+                        "Your own wagons. We shall be neighbours on the road.",
+                        "Done. You will not regret the ready money.",
+                        "By the load, then. I can wait.",
+                    ];
+                    let says =
+                        "Six wagons now. Holt and Sons will carry all the Vale's goods, on a long contract.";
+                    let mut by = vec![voice(PIERS, "", says, replies)];
+                    by.extend(folk(w, Trade::Carter, "Holt's man", says, replies));
+                    by
+                },
                 choices: vec![
                     choice(
                         "Build our own carriers instead.",
@@ -877,6 +1073,25 @@ pub(crate) fn milestone(w: &mut World, m: Milestone) {
                 prompt: "He is eighteen. He will hold all this, and you will not always be there to tell him what it is.",
                 at: Spot::Keep,
                 weeks: 6,
+                by: {
+                    let says = "He is eighteen. He will hold all this, and we will not always be by to tell him what it is.";
+                    let replies = [
+                        "Candles and old paper, then. He will know what we signed.",
+                        "He will come home muddy, and knowing their names.",
+                        "The guild will have him. See that they give him back.",
+                        "His own way, then. I hope it is a good one.",
+                    ]
+                    .map(String::from);
+                    [ELINOR, YSABEL]
+                        .into_iter()
+                        .map(|who| Voice {
+                            who,
+                            role: String::new(),
+                            says: says.into(),
+                            replies: replies.to_vec(),
+                        })
+                        .collect()
+                },
                 choices: vec![
                     choice(
                         "The archive: every paper, and what it means.",
@@ -931,6 +1146,17 @@ pub(crate) fn milestone(w: &mut World, m: Milestone) {
                 prompt: "A wet spring. The mason's apprentice says the middle pier is drinking.",
                 at: Spot::Crossing,
                 weeks: 6,
+                by: folk(
+                    w,
+                    Trade::Mason,
+                    "The mason's apprentice",
+                    "A wet spring, my lord, and the middle pier is drinking.",
+                    [
+                        "Done right and written down. Master would have liked that.",
+                        "A patch. I'll be back to it.",
+                        "It has stood. So had the last one, till it didn't.",
+                    ],
+                ),
                 choices: vec![
                     choice(
                         "Repair it properly, and write down who was paid what.",

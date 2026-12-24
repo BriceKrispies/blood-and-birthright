@@ -41,7 +41,7 @@ pub fn at_spot(w: &World, spot: Spot) -> Vec<PersonId> {
         if !p.alive || id == w.player || w.locate(id) != spot {
             continue;
         }
-        if id.0 < FIRST_RESIDENT {
+        if id.0 < FIRST_RESIDENT || w.held_by_a_matter(id).is_some() {
             principals.push(id);
         } else if others.len() < CROWD {
             others.push(id);
@@ -53,7 +53,8 @@ pub fn at_spot(w: &World, spot: Spot) -> Vec<PersonId> {
             .offers
             .iter()
             .any(|(i, to)| *to == w.player && w.holder.get(i) == Some(id));
-        (!offering, id.0)
+        // So does whoever is waiting to put a matter.
+        (w.held_by_a_matter(*id).is_none(), !offering, id.0)
     });
     principals.extend(others);
     principals
@@ -251,6 +252,9 @@ pub fn speak(who: PersonId) -> Tap {
 
 /// Where the public knows someone to be at this hour.
 pub fn usually(w: &World, who: PersonId) -> Spot {
+    if let Some(spot) = w.held_by_a_matter(who) {
+        return spot;
+    }
     let hour = w.now.hour();
     w.whereabouts(who)
         .into_iter()
@@ -374,6 +378,47 @@ mod tests {
             }
         }
         assert!(sat.iter().all(|s| s.who != w.player));
+    }
+
+    #[test]
+    fn whoever_puts_a_matter_is_on_the_ground_where_it_is_settled() {
+        use bb_sim::ids::person::{EDRIC, ROLF};
+        use bb_sim::world::succession::Milestone;
+        for warden in [EDRIC, ROLF] {
+            let mut w = World::new(1);
+            let after = w.vote_at.plus_minutes(24 * 60);
+            w.apply(EDRIC, Action::WaitUntil { at: after }).unwrap();
+            (w.warden, w.council_done) = (Some(warden), true);
+            for m in Milestone::ALL {
+                if w.now < m.time() {
+                    w.apply(w.player, Action::AdvanceTo { to: m }).unwrap();
+                }
+                let open: Vec<_> = w
+                    .decisions
+                    .iter()
+                    .filter(|(_, d)| d.answer.is_none())
+                    .map(|(&id, d)| (id, d.at, d.choices.len()))
+                    .collect();
+                for (id, at, choices) in open {
+                    if w.player_spot != at {
+                        w.apply(w.player, Action::Travel { to: at }).unwrap();
+                    }
+                    let file = format!(
+                        "{}/../../assets/{}",
+                        env!("CARGO_MANIFEST_DIR"),
+                        crate::scene::file(at)
+                    );
+                    let scene = Scene::parse(&std::fs::read(file).unwrap(), Season::Autumn).unwrap();
+                    let who = w.speaker(id).expect("a speaker").who;
+                    assert!(
+                        standing(&w, &scene.layout).iter().any(|s| s.who == who),
+                        "nobody to see at {at:?}"
+                    );
+                    let option = (choices - 1) as u8;
+                    w.apply(w.player, Action::Decide { id, option }).unwrap();
+                }
+            }
+        }
     }
 
     #[test]

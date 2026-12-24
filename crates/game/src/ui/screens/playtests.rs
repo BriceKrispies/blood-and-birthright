@@ -359,8 +359,20 @@ impl Player {
                 return;
             };
             let (spot, count) = (d.at, d.choices.len() as u8);
-            self.travel(spot);
+            // Ridden to from the list, the matter is put on arrival; standing there, the street puts it.
+            if self.game.world.player_spot == spot {
+                self.home();
+                self.press("interact");
+            } else {
+                self.errand("affairs");
+                self.press("aff-waiting");
+                self.press("ride-there");
+            }
+            assert_eq!(self.ui.top(), Screen::Dialogue, "the matter is heard at once");
+            assert_eq!(self.ui.sel.matter, Some(decision));
             let w = &self.game.world;
+            let speaker = w.speaker(decision).map(|v| v.who);
+            assert_eq!(self.ui.sel.talk, speaker, "the camera has the speaker");
             let option = std::iter::once(prefer)
                 .chain((0..count).rev())
                 .find(|o| {
@@ -374,11 +386,10 @@ impl Player {
                     .is_ok()
                 })
                 .expect("the last choice is always open");
-            // Riding there is enough: the street puts the matter.
-            self.home();
-            self.press("interact");
-            assert_eq!(self.ui.top(), Screen::Affairs, "the matter opens at once");
             self.does(Action::Decide { id: decision, option });
+            // Their one line, then the street.
+            self.press("say-leave");
+            assert_eq!(self.ui.top(), Screen::Hud);
         }
     }
 
