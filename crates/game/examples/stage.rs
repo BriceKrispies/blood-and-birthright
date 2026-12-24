@@ -9,6 +9,7 @@ mod offscreen;
 use bb_game::{
     asset::Model,
     cast::{self, *},
+    dressing,
     render::*,
     scene::{Scene, Season},
     staging,
@@ -16,7 +17,7 @@ use bb_game::{
     ui::screens::people,
 };
 use bb_sim::{Action, PersonId, Spot, World, ids::person::EDRIC};
-use glam::{Vec2, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 use std::f32::consts::PI;
 
 const SPOTS: [Spot; 19] = [
@@ -72,6 +73,14 @@ fn main() {
         let batch = r.add_batch(id, instances, false);
         if let Some(i) = moving.iter().position(|m| m.file == file) {
             moved.push((i, batch));
+        }
+    }
+    // `SET_OUT=Table,Vale` with SCENE=heron_bridge: pieces of the last scene.
+    let set_out = std::env::var("SET_OUT").unwrap_or_default();
+    for piece in dressing::PIECES {
+        if set_out.split(',').any(|n| n == format!("{piece:?}")) {
+            let id = r.add_model(&dressing::model(piece));
+            r.add_batch(id, vec![Instance::at(Mat4::IDENTITY)], false);
         }
     }
     let mut birds = open.then(|| bb_game::birds::Birds::new(&mut r, &scene_file));

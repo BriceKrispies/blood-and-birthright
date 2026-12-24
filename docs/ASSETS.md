@@ -26,6 +26,8 @@ the licence line on the pages below still wants a look by a person.
 to the game's palette and shrinks them to 512 px. The layers keep only lightness and slope. `grunge`, `ripples` and `wicker`
 use no photograph. The props (pots, fruit, sacks, baskets, cloth, sheaves, the mill wheel) carry their whole colour on the
 vertices and borrow only the grain of a layer, so they add no picture of their own.
+The charter table, the barrier, the standards and the bunting of the last scene are made the same way by
+`tools/blender/environment/dressing.py` and built into the program from `crates/game/src/dressing/`.
 
 | Item | Page | Author | Used for |
 | --- | --- | --- | --- |
