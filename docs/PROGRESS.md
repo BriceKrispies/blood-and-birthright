@@ -6,23 +6,23 @@ here, with the reason). Record facts, never estimates of duration.
 
 ## Now
 
-- **State:** the desktop game draws the opening with Edric, Ysabel and the letter passing between their hands, and the
-  campaign can be reached on screen. The Crownmarket set is committed. So are Edric, Ysabel, the herald, the
-  guard and four townspeople; other named people wear a townsperson's model until their own is made. The other places are being built to
-  the format in `docs/CONTRACTS.md`; travel by menu was played to the council chamber and
-  Heron Bridge in a desktop window, and to Heron Bridge by touch in emulated phone Chromium (WebGL2). Leaving the council
-  chamber on foot into the guildhall was played in the desktop window.
-- **Known failing tests:** none. `bb-game` 29 and `bb-sim` 33 pass.
+- **State:** all six scenes, the whole cast, the interface and the campaign are in the game. In a desktop window the
+  letter was followed to the ferryman and his book, and one succession vote was played to a defeat. On an emulated phone
+  the opening, its conversation and the council chamber were played by touch. What follows the vote is played only by
+  scripted tests.
+- **Known failing tests:** none at the last full run (`bb-game` 46 before the conversation layout was merged; its author
+  ran 47 after).
 - **Launch command:** desktop `cargo run -p bb-game`; phone `scripts/build-web.sh`, then serve `dist/web`.
-- **Evidence:** scripted desktop key presses with screenshots, kept outside git. No playthrough of the campaign on screen yet.
+- **Evidence:** scripted desktop key presses with screenshots, kept outside git. No playthrough of a whole campaign on screen yet.
 - **Blockers:** the network allows no texture, sound or image library (see Environment).
 
 ## Next task
 
-1. Finish the opening: people on the CC0 body, the rebuilt Crownmarket, and the handoff with hand contact.
-2. Show the whole campaign: conversations, the council sitting, later decisions, the ending chronicle, saves.
-3. Bring the interface up to the references, then play the opening by touch in the browser with the external bot.
-4. Then the other four locations, audio, the four required runs and the critics.
+1. Answer the first critics: art director, and first player with agency and continuity.
+2. Play on after the vote in a window: the talk with Ysabel, winter, the years between, Hugh, an ending.
+3. The bot's opening on both builds, then the four required runs.
+4. Distinct faces, grown Hugh, cloth and the herald's lion.
+5. A second critique cycle, then packages from the final source and the clean-install check.
 
 ## Environment
 
