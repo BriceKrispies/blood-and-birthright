@@ -34,6 +34,44 @@ pub struct Standing {
     pub seated: bool,
 }
 
+/// Whether two spots are drawn in one scene. Spots of a place share a scene, but the council has a room of its own.
+pub fn same_scene(a: Spot, b: Spot) -> bool {
+    crate::scene::file(a) == crate::scene::file(b)
+}
+
+/// The people in the scene of a spot, wherever in it they stand: anyone in sight is here. Who is at each spot
+/// is decided by `at_spot` alone.
+pub fn in_scene(w: &World, spot: Spot) -> Vec<PersonId> {
+    SPOTS
+        .into_iter()
+        .filter(|s| same_scene(*s, spot))
+        .flat_map(|s| at_spot(w, s))
+        .collect()
+}
+
+/// Every spot the game has, for gathering the people of a scene.
+const SPOTS: [Spot; 19] = [
+    Spot::Arcade,
+    Spot::Market,
+    Spot::Guildhall,
+    Spot::CouncilChamber,
+    Spot::Cathedral,
+    Spot::RiverStairs,
+    Spot::Lanes,
+    Spot::Mill,
+    Spot::Keep,
+    Spot::Archive,
+    Spot::Tollhouse,
+    Spot::FerryLanding,
+    Spot::Crossing,
+    Spot::Cottages,
+    Spot::GrainStores,
+    Spot::Farms,
+    Spot::Village,
+    Spot::TimberYard,
+    Spot::Chapel,
+];
+
 /// The living people at a spot: the principals first, then townspeople. The player is not listed.
 pub fn at_spot(w: &World, spot: Spot) -> Vec<PersonId> {
     let mut principals = Vec::new();
@@ -219,7 +257,7 @@ fn as_usual(w: &World, l: &Layout) -> Vec<Standing> {
 pub fn in_reach(w: &World, l: &Layout, at: Vec3, facing: Vec3) -> Option<PersonId> {
     standing(w, l)
         .into_iter()
-        .filter(|s| s.spot == w.player_spot)
+        .filter(|s| same_scene(s.spot, w.player_spot))
         .filter_map(|s| {
             let to = s.at - at;
             let flat = Vec3::new(to.x, 0.0, to.z);
@@ -255,7 +293,7 @@ pub fn greeting(w: &World, l: &Layout, at: Vec3) -> Option<f32> {
 pub fn beside(w: &World, l: &Layout, who: PersonId) -> Option<(Vec3, f32)> {
     let s = standing(w, l)
         .into_iter()
-        .find(|s| s.who == who && s.spot == w.player_spot)?;
+        .find(|s| s.who == who && same_scene(s.spot, w.player_spot))?;
     let (sin, cos) = s.yaw.sin_cos();
     Some((
         // A little to the left, so that the player's back does not hide them.
@@ -290,7 +328,7 @@ pub fn draw(cx: &mut Cx<'_>) {
     if elsewhere {
         for (&id, p) in &w.people {
             let known = id.0 < FIRST_RESIDENT && ![ALDREN, HUGH_VALE, HERALD].contains(&id);
-            if !known || !p.alive || id == w.player || w.locate(id) == w.player_spot {
+            if !known || !p.alive || id == w.player || same_scene(w.locate(id), w.player_spot) {
                 continue;
             }
             let note = format!("At this hour, usually at {}.", usually(w, id).name());
@@ -302,7 +340,7 @@ pub fn draw(cx: &mut Cx<'_>) {
             ));
         }
     } else {
-        for id in at_spot(w, w.player_spot) {
+        for id in in_scene(w, w.player_spot) {
             let note = kit::role(w, id);
             let name = w.people[&id].name.clone();
             opts.push(Opt::new(format!("person-{}", id.0), name, note, speak(id)));

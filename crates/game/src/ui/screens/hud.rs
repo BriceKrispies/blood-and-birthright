@@ -710,7 +710,7 @@ fn pledged(cx: &Cx<'_>) -> (usize, usize) {
 
 /// What the house has and what it needs.
 fn standing_words(cx: &Cx<'_>) -> String {
-    format!("{} pledged, {VOTES_NEEDED} needed", pledged(cx).0)
+    format!("{} for Edric, {VOTES_NEEDED} needed", pledged(cx).0)
 }
 
 /// The words of the phone's slim plate: what is at stake, and the day.
@@ -734,7 +734,8 @@ fn slim_lines(cx: &Cx<'_>) -> Vec<(String, TextStyle)> {
             short(vote)
         };
         let day = format!("{} \u{b7} vote {by}", short(now));
-        let mut lines = vec![(standing_words(cx), small), (day, small)];
+        let goal = "Four of seven votes make Edric Warden".to_string();
+        let mut lines = vec![(goal, small), (standing_words(cx), small), (day, small)];
         if let Some(aim) = lead(cx.world) {
             lines.push((aim.title, title));
         }

@@ -100,12 +100,15 @@ pub fn heading(cx: &mut Cx<'_>, r: Rect, title: &str) {
     }
 }
 
+/// The room kept at the strip's end for the count of news that waits behind it.
+const NEWS_TAIL: f32 = 72.0;
+
 /// How tall the news strip must be for what it has to say in a width: never cut off.
 pub fn news_height(cx: &mut Cx<'_>, w: f32, least: f32) -> f32 {
     let Some(line) = cx.sel.news.first().cloned() else {
         return least;
     };
-    let tail = if cx.sel.news.len() > 1 { 44.0 } else { 0.0 };
+    let tail = if cx.sel.news.len() > 1 { NEWS_TAIL } else { 0.0 };
     let st = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Medium, theme::IVORY).align(Align::Center);
     let need = cx.layout(&line, &st, Some(w - 24.0 - tail)).height;
     least.max(need + 8.0)
@@ -125,7 +128,7 @@ pub fn news(cx: &mut Cx<'_>, r: Rect) {
     cx.list.rect(r, theme::PANEL_LO.alpha(alpha));
     ornament::gold_frame(cx.list, r, 7.0, theme::GOLD.alpha(alpha));
     let more = cx.sel.news.len() - 1;
-    let tail = if more > 0 { 44.0 } else { 0.0 };
+    let tail = if more > 0 { NEWS_TAIL } else { 0.0 };
     let room = Rect::new(r.min.x + 12.0, r.min.y + 2.0, r.w() - 24.0 - tail, r.h() - 4.0);
     let mut st = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Medium, theme::IVORY.alpha(alpha))
         .align(Align::Center);
@@ -142,7 +145,7 @@ pub fn news(cx: &mut Cx<'_>, r: Rect) {
         let st = TextStyle::new(cx.t(16.0), Face::Medium, theme::GOLD_LIGHT.alpha(alpha));
         cx.label(
             Rect::new(r.max.x - tail - 4.0, r.min.y, tail, r.h()),
-            &format!("+{more}"),
+            &format!("{more} more"),
             st,
         );
     }
