@@ -2,10 +2,13 @@
 pub mod anim;
 pub mod app;
 pub mod asset;
+pub mod audio;
+pub mod cast;
 pub mod files;
 pub mod input;
 pub mod render;
 pub mod scene;
+pub mod soundscape;
 pub mod store;
 pub mod street;
 pub mod ui;

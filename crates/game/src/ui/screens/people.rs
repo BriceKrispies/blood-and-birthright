@@ -13,6 +13,8 @@ use glam::Vec3;
 
 /// How near a person must be to deal with them, in metres.
 pub const REACH: f32 = 2.2;
+/// The nearest person turns a little toward the player's side, which keeps what they hand over in sight.
+const OFFERING_TURN: f32 = 0.25;
 /// Townspeople shown at one spot.
 const CROWD: usize = 10;
 
@@ -55,7 +57,7 @@ pub fn at_spot(w: &World, spot: Spot) -> Vec<PersonId> {
 /// The floor slot of the `n`th person at the player's own spot.
 fn slot(n: usize) -> Vec3 {
     const NEAR: [(f32, f32); 6] = [
-        (0.85, -0.55),
+        (0.92, -0.42),
         (-1.9, -0.7),
         (2.9, -0.3),
         (-3.6, 0.6),
@@ -80,7 +82,7 @@ pub fn standing(w: &World) -> Vec<Standing> {
             who,
             spot: w.player_spot,
             at: slot(n),
-            yaw: std::f32::consts::PI,
+            yaw: std::f32::consts::PI + if n == 0 { OFFERING_TURN } else { 0.0 },
         })
         .collect();
     if w.player_spot.place() == place::CROWNMARKET && w.player_spot != Spot::Market {

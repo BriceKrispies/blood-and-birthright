@@ -1,18 +1,20 @@
 //! Window, graphics device and frame loop, the same for desktop and the browser.
 use crate::{
-    anim::{Pose, express},
     asset::Model,
+    audio::Audio,
+    cast::{self, Cast, Mark},
     files,
     input::{Command, Device, Input},
     render::{Instance, Light, Quality, Renderer},
     scene::Scene,
+    soundscape::Soundscape,
     store::Store,
     street::{Place, Walker},
     ui::{self, StartKind, Ui, UiCommand, UiInput, Viewport, gpu::UiRenderer, screens::people},
 };
 use bb_sim::{Action, World};
 use glam::camera::rh::{proj::directx as proj, view};
-use glam::{Mat4, Vec2, Vec3};
+use glam::{Vec2, Vec3};
 use std::sync::Arc;
 use web_time::Instant;
 use winit::{
@@ -28,6 +30,7 @@ enum Arrived {
     Graphics(Box<Graphics>),
     File(String, Result<Vec<u8>, String>),
     Failed(String),
+    Sound(Box<Audio>),
     /// The page was hidden or is being left.
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     Hidden,
@@ -99,11 +102,6 @@ impl Graphics {
 }
 
 /// A person standing in the world, drawn from their model and moved by clips.
-struct Actor {
-    model: Model,
-    batch: usize,
-}
-
 /// The running campaign and what the shell keeps beside it. It carries out what the interface asks, so that
 /// the same code serves the window and the tests.
 pub struct Campaign {
@@ -294,7 +292,8 @@ struct App {
     place: Place,
     /// Where to put models that are still on their way.
     expected: Vec<(String, Vec<Instance>)>,
-    player: Option<Actor>,
+    cast: Cast,
+    sound: Soundscape,
     started: Instant,
     last: Instant,
     focused: bool,
@@ -333,11 +332,8 @@ impl App {
         let Some(g) = &mut self.graphics else {
             return Ok(());
         };
-        if path == "characters/edric.glb" {
-            let model = Model::parse(&data)?;
-            let id = g.renderer.add_model(&model);
-            let batch = g.renderer.add_batch(id, vec![Instance::at(Mat4::IDENTITY)], true);
-            self.player = Some(Actor { model, batch });
+        if cast::FILES.contains(&path) {
+            self.cast.add(&mut g.renderer, path, Model::parse(&data)?);
         } else if path == SCENE {
             let scene = Scene::parse(&data)?;
             self.place = scene.place;
@@ -368,6 +364,13 @@ impl App {
     }
 
     fn update(&mut self, dt: f32) {
+        self.sound.update(
+            &self.game.world,
+            &self.game.walker,
+            self.ui.top(),
+            &self.ui.settings,
+            self.focused,
+        );
         let look = self.input.take_look();
         self.game.walker.look(look);
         self.game.tell(&mut self.ui);
@@ -418,40 +421,21 @@ impl App {
             ui::Device::Keyboard
         };
         let Some(g) = &mut self.graphics else { return };
-        if let Some(a) = &self.player {
-            let w = &self.game.walker;
-            let mut pose = Pose::rest(&a.model);
-            if let Some(c) = a.model.clip("idle") {
-                pose.blend(c, seconds, true, 1.0);
-            }
-            if let Some(c) = a.model.clip("walk") {
-                // One walk cycle covers two steps, about 1.4 metres.
-                pose.blend(c, w.distance / 1.4 * c.duration, true, (w.speed / 1.2).min(1.0));
-            }
-            if let Some(c) = a.model.clip("run") {
-                pose.blend(
-                    c,
-                    w.distance / 2.6 * c.duration,
-                    true,
-                    ((w.speed - 1.8) / 1.8).clamp(0.0, 1.0),
-                );
-            }
-            let at = Mat4::from_translation(w.at) * Mat4::from_rotation_y(w.yaw + std::f32::consts::PI);
-            g.renderer.place(a.batch, &[Instance::at(at)]);
-            g.renderer.pose(a.batch, &pose.palette(&a.model));
-            // A blink every few seconds keeps a still face alive.
-            let blink = 1.0 - ((seconds % 4.3) - 0.09).abs() / 0.09;
-            for (i, p) in a
-                .model
-                .primitives
-                .iter()
-                .enumerate()
-                .filter(|(_, p)| !p.morphs.is_empty())
-            {
-                g.renderer
-                    .express(a.batch, i, &express(p, &[("blink", blink.max(0.0))]));
-            }
-        }
+        let marks: Vec<Mark> = ui::screens::people::standing(&self.game.world)
+            .into_iter()
+            .map(|s| Mark {
+                who: s.who,
+                at: s.at,
+                yaw: s.yaw,
+            })
+            .collect();
+        self.cast.draw(
+            &mut g.renderer,
+            &self.game.world,
+            &self.game.walker,
+            &marks,
+            seconds,
+        );
         use wgpu::CurrentSurfaceTexture as T;
         let texture = match g.surface.get_current_texture() {
             T::Success(t) => t,
@@ -589,8 +573,12 @@ impl ApplicationHandler<Arrived> for App {
                     self.graphics.as_mut().unwrap().resize(s.width, s.height);
                     w.request_redraw();
                 }
-                self.request("characters/edric.glb");
+                cast::FILES.iter().for_each(|f| self.request(f));
                 self.request(SCENE);
+                let proxy = self.proxy.clone();
+                spawn(async move {
+                    let _ = proxy.send_event(Arrived::Sound(Box::new(Audio::new().await)));
+                });
             }
             Arrived::File(path, data) => {
                 if let Err(e) = data.and_then(|d| self.file(&path, d)) {
@@ -598,8 +586,10 @@ impl ApplicationHandler<Arrived> for App {
                 }
             }
             Arrived::Failed(e) => report(&e),
+            Arrived::Sound(a) => self.sound.arrived(*a),
             Arrived::Hidden => {
                 self.input.release_all();
+                self.sound.suspend();
                 self.game.suspend();
             }
         }
@@ -626,11 +616,13 @@ impl ApplicationHandler<Arrived> for App {
                 if !on {
                     self.input.release_all();
                     self.grab(false);
+                    self.sound.suspend();
                     self.game.suspend();
                 }
             }
             WindowEvent::Occluded(true) => {
                 self.input.release_all();
+                self.sound.suspend();
                 self.game.suspend();
             }
             WindowEvent::Touch(t) => {
@@ -727,7 +719,8 @@ pub fn run() {
         game,
         place: opening_ground(),
         expected: vec![],
-        player: None,
+        cast: Cast::default(),
+        sound: Soundscape::default(),
         started: Instant::now(),
         last: Instant::now(),
         focused: true,

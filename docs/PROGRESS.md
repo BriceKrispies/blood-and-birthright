@@ -6,8 +6,12 @@ here, with the reason). Record facts, never estimates of duration.
 
 ## Now
 
-- **State:** the desktop game starts, New Game works, and the letter can be taken and found in the Journal, all by real
-  key presses in a virtual display. Edric is still a test cylinder, Ysabel is not drawn, and the opening set is a draft.
+- **State:** the desktop game draws the opening with Edric, Ysabel and the letter passing between their hands, and the
+  campaign can be reached on screen. The Crownmarket set is committed. The character files are not yet, because
+  their next versions are still being made; without them the street is empty of people. The other places are being built to
+  the format in `docs/CONTRACTS.md`; the shell can read them but does not switch between them yet.
+- **Known failing tests:** three in `bb-game`, all from joining the restyled interface with the campaign screens: both
+  playtests (controls overlap on the street) and breaking the seal in the Journal. Being fixed.
 - **Launch command:** desktop `cargo run -p bb-game`; phone `scripts/build-web.sh`, then serve `dist/web`.
 - **Evidence:** scripted desktop key presses with screenshots, kept outside git. No playthrough of the campaign on screen yet.
 - **Blockers:** the network allows no texture, sound or image library (see Environment).
@@ -36,7 +40,7 @@ here, with the reason). Record facts, never estimates of duration.
 | Brief | Area | Status | Evidence or note |
 | --- | --- | --- | --- |
 | 2 | Visual checklist | in progress | `docs/REFERENCES.md`; no captures to compare yet |
-| 3 | Opening encounter and letter handoff | in progress | letter can be taken by key press; no people drawn |
+| 3 | Opening encounter and letter handoff | in progress | handoff drawn and inspected at exact moments with `examples/stage.rs`; arm reach tested in `cast.rs`; no herald, crowd or guard yet |
 | 4 | Five locations, interiors, roads, ferry | not started | |
 | 4 | Toll investigation with four pieces of evidence | in progress | headless tests in `crates/sim/tests`; not on screen |
 | 4 | Routes: Beran, Maud, Agnes, losing or declining | in progress | headless tests in `crates/sim/tests`; not on screen |
@@ -46,14 +50,14 @@ here, with the reason). Record facts, never estimates of duration.
 | 4 | Three or more endings with causes from the run | in progress | headless tests in `crates/sim/tests`; six endings; not on screen |
 | 5 | Simulation, about 200 residents, economy | tested | headless tests in `crates/sim/tests`; economy balance untuned |
 | 5 | Knowledge, promises, event history | tested | headless tests in `crates/sim/tests` |
-| 5 | Saves, autosaves, recovery | in progress | round trip and damaged files tested in `crates/sim/tests`; no autosave |
+| 5 | Saves, autosaves, recovery | in progress | round trip and damaged files tested; autosave files seen on desktop; browser storage not run |
 | 6 | Renderer | in progress | a skinned, textured test model with shadows, sky and water was captured through llvmpipe; no game assets yet |
 | 6 | Title, settings, menus, rebinding, accessibility | in progress | title, pause and settings draw; Continue, Load, Credits and rebinding do nothing yet |
 | 6 | Locomotion, camera, staging | in progress | `crates/game/src/street.rs` |
 | 6 | Street HUD and five interfaces | in progress | layouts for phone and desktop; ornament, map, heraldry and portraits are crude |
 | 7 | Research, asset licences, Blender pipeline | in progress | `docs/ASSETS.md` |
 | 7 | Principal cast, resemblance, portraits | in progress |  |
-| 7 | Audio | not started | |
+| 7 | Audio | in progress | 36 generated sounds, checked only by measurement; nobody has listened to them; not run in a browser |
 | 9 | External bot and isolated session | in progress | works against its own test page only; fails to read some desktop buttons |
 | 9 | Run: Investigation (touch) | not started | |
 | 9 | Run: Bargain | not started | |

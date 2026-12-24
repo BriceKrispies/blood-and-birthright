@@ -132,7 +132,10 @@ fn finish(color: vec3f) -> vec3f {
     let x = color * frame.sun_color.w;
     let m = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3f(0.0), vec3f(1.0));
     let l = dot(m, vec3f(0.2126, 0.7152, 0.0722));
-    return m * mix(vec3f(0.93, 0.98, 1.08), vec3f(1.04, 1.0, 0.95), smoothstep(0.0, 0.6, l));
+    // A little more weight in the darks and richer colour, as in the references.
+    let rich = max(mix(vec3f(l), m, 1.16), vec3f(0.0));
+    let deep = mix(rich, rich * rich * (3.0 - 2.0 * rich), 0.35);
+    return deep * mix(vec3f(0.93, 0.98, 1.08), vec3f(1.05, 1.0, 0.93), smoothstep(0.0, 0.6, l));
 }
 
 fn haze(color: vec3f, world: vec3f) -> vec3f {
@@ -167,15 +170,24 @@ fn water(world: vec3f) -> vec3f {
     let texel = textureSample(albedo_tex, tex_sampler, v.uv);
     let nm = textureSample(normal_tex, tex_sampler, v.uv).xyz * 2.0 - 1.0;
     let orm = textureSample(orm_tex, tex_sampler, v.uv);
-    if texel.a * mat.base.a < mat.emissive.w { discard; }
+    // Hair, leaves and tracery: the edge covers part of a pixel instead of ending in steps.
+    let cutout = mat.emissive.w > 0.0;
+    let alpha = texel.a * mat.base.a;
+    let edge = fwidth(alpha);
+    var cover = 1.0;
+    if cutout {
+        cover = clamp((alpha - mat.emissive.w) / max(edge, 0.001) + 0.5, 0.0, 1.0);
+        if cover <= 0.0 { discard; }
+    }
     if mat.params.z > 0.5 { return vec4f(finish(haze(water(v.world), v.world)), 1.0); }
 
     let albedo = texel.rgb * mat.base.rgb * v.color.rgb;
-    let flip = select(-1.0, 1.0, front);
-    let gn = normalize(v.normal) * flip;
+    let view = normalize(frame.eye.xyz - v.world);
+    // Hair and leaves carry the normals of the mass they belong to, so the side of the strip does not matter.
+    var gn = normalize(v.normal);
+    if cutout { gn = normalize(gn + view * max(0.15 - dot(gn, view), 0.0)); } else if !front { gn = -gn; }
     let tg = normalize(v.tangent.xyz - gn * dot(gn, v.tangent.xyz) + vec3f(1e-5));
     let n = normalize(tg * nm.x + cross(gn, tg) * v.tangent.w * nm.y + gn * nm.z);
-    let view = normalize(frame.eye.xyz - v.world);
     let l = frame.sun_dir.xyz;
     let h = normalize(view + l);
     let metal = orm.b * mat.params.x;
@@ -198,13 +210,20 @@ fn water(world: vec3f) -> vec3f {
     let sky_part = 0.5 + 0.5 * n.y;
     let bounce = max(dot(n, normalize(vec3f(-l.x, 0.1, -l.z))), 0.0);
     let ambient = mix(frame.ground_color.rgb, frame.sky_color.rgb, sky_part) + frame.ground_color.rgb * bounce * 0.5;
-    let grazing = pow(1.0 - nv, 5.0);
+    // Warm light thrown back onto the faces near the player, as a painter would place it: soft, short and without a shadow.
+    let to_fill = frame.eye.xyz + frame.sun_dir.xyz * 1.6 - v.world;
+    let fill_d = length(to_fill);
+    let fill_l = to_fill / fill_d;
+    let wrap = clamp((dot(n, fill_l) + 0.35) / 1.35, 0.0, 1.0);
+    let fill = frame.sun_color.rgb * 0.16 * wrap * pow(clamp(1.0 - fill_d / 7.0, 0.0, 1.0), 1.5);
+    color += albedo * (1.0 - metal * 0.6) * fill + f0 * fill * pow(max(dot(n, normalize(view + fill_l)), 0.0), 24.0) * (1.0 - rough) * 4.0;
+    let grazing = pow(1.0 - nv, 5.0) * select(1.0, 0.15, cutout);
     let mirror = mix(ambient, sky(reflect(-view, n)), 1.0 - rough);
     color += (albedo * (1.0 - metal) * ambient + (f0 + (max(vec3f(1.0 - rough), f0) - f0) * grazing) * mirror) * orm.r;
     // Wool and velvet catch light at their edges.
     color += mat.params.w * albedo * pow(1.0 - nv, 3.0) * (ambient * 1.5 + frame.sun_color.rgb * lit * 0.35);
     color += mat.emissive.rgb;
-    return vec4f(finish(haze(color, v.world)), 1.0);
+    return vec4f(finish(haze(color, v.world)), cover);
 }
 
 struct DepthOut { @builtin(position) clip: vec4f, @location(0) uv: vec2f }

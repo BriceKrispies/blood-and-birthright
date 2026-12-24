@@ -55,6 +55,25 @@ The river is a broad reach of water seen over the square. The bridge crosses the
 62 m away, and both ends meet solid banks. Water shows in front of it and through its arches. The hill with the
 castle and cathedral rises behind the far bank.
 
+## The other places
+
+One JSON per loaded scene in `assets/environment/`, in the same format as `crownmarket.json`. A scene is loaded when the
+player arrives, so each is at most 8 MB with its own models, 300k triangles as drawn, and no model file over 4 MB.
+
+| Scene file | Spots it holds (`bb_sim::Spot`) |
+| --- | --- |
+| `crownmarket.json` | Arcade, Market, Guildhall, Cathedral, RiverStairs, Lanes, Mill |
+| `council.json` | CouncilChamber |
+| `keep.json` | Keep, Archive |
+| `heron_bridge.json` | Tollhouse, FerryLanding, Crossing, Cottages |
+| `goldacre.json` | GrainStores, Farms |
+| `oakwood.json` | Village, TimberYard, Chapel |
+
+Every scene has `spots`: the `Spot` name to `arrive` (`position`, `yaw_deg`) and `stand`, at least four places
+(`position`, `yaw_deg`) where people wait, all on walkable ground and clear of collision. Yaw 0 faces +Z and turns
+counter-clockwise seen from above. `council.json` also has `seats`: seven places at the table, and the challenger's place.
+`sky` is `"open"` or `"indoors"`. Objects the player inspects are listed in `props`: name, position and file.
+
 ## Interface
 
 - `Ui::frame(&mut self, &UiInput, &World, Viewport) -> UiOutput` builds one frame and returns a draw list and commands.
