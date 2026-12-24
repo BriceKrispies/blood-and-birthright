@@ -2,6 +2,7 @@
 //! never claims something that did not happen.
 use crate::{
     audio::{Ambience, Audio, Piece, Sound, Surface},
+    scene::Sky,
     street::Walker,
     ui::{Screen, Settings},
 };
@@ -53,7 +54,15 @@ impl Soundscape {
         }
     }
 
-    pub fn update(&mut self, world: &World, walker: &Walker, screen: Screen, s: &Settings, awake: bool) {
+    pub fn update(
+        &mut self,
+        world: &World,
+        walker: &Walker,
+        screen: Screen,
+        s: &Settings,
+        awake: bool,
+        sky: Sky,
+    ) {
         // Everything already in the record when sound arrives, or after a load, stays silent.
         let fresh = if self.heard <= world.history.len() && self.audio.is_some() && self.heard > 0 {
             self.heard
@@ -79,14 +88,22 @@ impl Soundscape {
             Screen::Hud | Screen::Title | Screen::Dialogue => 1.0,
             _ => 0.35,
         };
+        let (near, inside) = if sky == Sky::Indoors {
+            (near * 0.25, true)
+        } else {
+            (near, false)
+        };
+        let town = world.player_spot.place() == bb_sim::ids::place::CROWNMARKET;
         a.ambience(&[
-            (Ambience::Market, 0.7 * near),
+            (Ambience::Market, if town { 0.7 * near } else { 0.0 }),
             (Ambience::River, 0.4 * near),
             (Ambience::Birds, 0.3 * near),
             (Ambience::Wind, 0.25 * near),
         ]);
         if stepped {
-            let ground = if walker.at.y > -0.1 {
+            let ground = if inside {
+                Surface::Timber
+            } else if walker.at.y > -0.1 {
                 Surface::Stone
             } else {
                 Surface::Cobble

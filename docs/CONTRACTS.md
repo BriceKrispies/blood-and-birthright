@@ -72,6 +72,9 @@ player arrives, so each is at most 8 MB with its own models, 300k triangles as d
 Every scene has `spots`: the `Spot` name to `arrive` (`position`, `yaw_deg`) and `stand`, at least four places
 (`position`, `yaw_deg`) where people wait, all on walkable ground and clear of collision. Yaw 0 faces +Z and turns
 counter-clockwise seen from above. `council.json` also has `seats`: seven places at the table, and the challenger's place.
+`exits` lists the ways out on foot: `to` (a `Spot` in another scene), `position` and `radius`. Walking within the radius
+leaves for that scene, where the player appears at the exit that leads back, so an exit lies at least 1 m inside walkable
+ground. The ways are Crownmarket to CouncilChamber, Keep and Crossing; Keep to Farms; Farms to Village; and back.
 `sky` is `"open"` or `"indoors"`. Objects the player inspects are listed in `props`: name, position and file.
 
 ## Interface

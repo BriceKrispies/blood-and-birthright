@@ -6,13 +6,13 @@ use crate::{
     files,
     input::{Command, Device, Input},
     render::{Instance, Light, Quality, Renderer},
-    scene::Scene,
+    scene::{self, Layout, Scene, Sky},
     soundscape::Soundscape,
     store::Store,
     street::{Place, Walker},
     ui::{self, StartKind, Ui, UiCommand, UiInput, Viewport, gpu::UiRenderer, screens::people},
 };
-use bb_sim::{Action, World};
+use bb_sim::{Action, Spot, World};
 use glam::camera::rh::{proj::directx as proj, view};
 use glam::{Vec2, Vec3};
 use std::sync::Arc;
@@ -107,6 +107,10 @@ impl Graphics {
 pub struct Campaign {
     pub world: World,
     pub walker: Walker,
+    /// The ground the player is on. Empty until its scene has been read.
+    pub layout: Layout,
+    /// Where the player set out from on foot, while the next scene is on its way.
+    came_from: Option<Spot>,
     pub store: Store,
     /// A campaign has been started or loaded, so there is something worth saving.
     started: bool,
@@ -128,6 +132,8 @@ impl Campaign {
         Campaign {
             world: World::new(1462),
             walker: Walker::opening(),
+            layout: Layout::default(),
+            came_from: None,
             store,
             started: false,
             unspent: 0.0,
@@ -145,7 +151,7 @@ impl Campaign {
 
     /// What the interface needs to know from outside the world: who is faced, and what is saved.
     pub fn tell(&self, ui: &mut Ui) {
-        ui.reach = people::in_reach(&self.world, self.walker.at, self.walker.facing());
+        ui.reach = people::in_reach(&self.world, &self.layout, self.walker.at, self.walker.facing());
         // The compass runs clockwise from north, which lies 25 degrees right of -Z; yaw grows to the left.
         ui.heading = -25f32.to_radians() - self.walker.look_yaw;
         ui.position = Some(Vec2::new(self.walker.at.x, self.walker.at.z));
@@ -158,7 +164,7 @@ impl Campaign {
     pub fn point(&self, ui: &mut Ui, viewport: Viewport) {
         let card = ui::cards::card(&self.world, ui.reach, ui.selection().letter_later);
         let standing = card.and_then(|c| c.who).and_then(|who| {
-            people::standing(&self.world)
+            people::standing(&self.world, &self.layout)
                 .into_iter()
                 .find(|s| s.who == who && s.spot == self.world.player_spot)
         });
@@ -200,8 +206,44 @@ impl Campaign {
         }
     }
 
-    fn arrive(&mut self) {
-        self.walker = Walker::opening();
+    /// Stands the player where they arrive. The campaign opens at the exact spot of its first picture.
+    pub fn arrive(&mut self) {
+        let spot = self.world.player_spot;
+        if !self.layout.spots.is_empty() && !self.layout.spots.contains_key(&spot) {
+            // Their next scene is still on its way.
+            return;
+        }
+        let from = self.came_from.take();
+        self.walker = match self.layout.arrival(from, spot) {
+            Some(post) if from.is_some() || spot != Spot::Arcade => Walker::arriving(post.at, post.yaw),
+            _ => Walker::opening(),
+        };
+    }
+
+    /// Notices when the player has walked to another spot, or out of this place toward the next.
+    fn walk_on(&mut self, ui: &mut Ui) {
+        let here = self.world.player_spot;
+        let Some(to) = self.layout.walked_to(here, self.walker.at) else {
+            return;
+        };
+        let player = self.world.player;
+        match self.world.apply(player, Action::Travel { to }) {
+            Ok(_) => {
+                if scene::file(here) != scene::file(to) {
+                    self.came_from = Some(here);
+                    // The ground here no longer counts, so that nobody leaves twice.
+                    self.layout = Layout::default();
+                    self.suspend();
+                }
+            }
+            Err(refusal) => {
+                // Turned back at the way out.
+                self.came_from = self.layout.exits.iter().any(|e| e.to == to).then_some(to);
+                self.arrive();
+                ui.refused(refusal.to_string());
+            }
+        }
+        self.tell(ui);
     }
 
     fn open(&mut self, ui: &mut Ui, world: World) {
@@ -246,9 +288,8 @@ impl Campaign {
                 Err(why) => ui.say(format!("Not saved: {why}.")),
             },
             UiCommand::Approach(who) => {
-                if let Some(at) = people::beside(&self.world, who) {
-                    self.walker.at = at;
-                    (self.walker.yaw, self.walker.look_yaw, self.walker.speed) = (0.0, 0.0, 0.0);
+                if let Some((at, yaw)) = people::beside(&self.world, &self.layout, who) {
+                    self.walker = Walker::arriving(at, yaw);
                 }
             }
             UiCommand::Settings(settings) => {
@@ -290,6 +331,17 @@ struct App {
     input: Input,
     game: Campaign,
     place: Place,
+    /// The scene file shown or being fetched.
+    scene: &'static str,
+    sky: Sky,
+    /// The batches of the present scene, to be freed on leaving.
+    scenery: Vec<usize>,
+    /// The next scene, read but not yet shown.
+    next: Option<Scene>,
+    /// 1 when the picture is dark between two places.
+    veil: f32,
+    /// Between leaving one place and having read the next.
+    waiting: bool,
     /// Where to put models that are still on their way.
     expected: Vec<(String, Vec<Instance>)>,
     cast: Cast,
@@ -311,7 +363,8 @@ struct App {
 const HEAD: f32 = 1.62;
 const CHEST: f32 = 1.25;
 
-const SCENE: &str = "environment/crownmarket.json";
+/// Seconds for the picture to go dark, or come back, when the player changes places.
+const VEIL: f32 = 0.45;
 /// The mouse, among the touch identities.
 const MOUSE: u64 = u64::MAX;
 /// Real seconds to one minute of the world's day while walking.
@@ -334,19 +387,46 @@ impl App {
         };
         if cast::FILES.contains(&path) {
             self.cast.add(&mut g.renderer, path, Model::parse(&data)?);
-        } else if path == SCENE {
-            let scene = Scene::parse(&data)?;
-            self.place = scene.place;
-            for (file, _) in &scene.models {
-                self.request(file);
-            }
-            self.expected = scene.models;
+        } else if path == self.scene {
+            self.next = Some(Scene::parse(&data)?);
         } else if let Some(i) = self.expected.iter().position(|(f, _)| f == path) {
             let (_, instances) = self.expected.swap_remove(i);
             let id = g.renderer.add_model(&Model::parse(&data)?);
-            g.renderer.add_batch(id, instances, false);
+            self.scenery.push(g.renderer.add_batch(id, instances, false));
         }
         Ok(())
+    }
+
+    /// Goes from one place to the next: dark, exchange, light again. True while the player must wait.
+    fn change_place(&mut self, dt: f32) -> bool {
+        let wanted = scene::file(self.game.world.player_spot);
+        if self.graphics.is_some() && self.scene != wanted {
+            self.scene = wanted;
+            (self.next, self.expected) = (None, vec![]);
+            self.waiting = true;
+            self.request(wanted);
+        }
+        if self.waiting {
+            self.veil = (self.veil + dt / VEIL).min(1.0);
+            if self.veil == 1.0
+                && let Some(scene) = self.next.take()
+                && let Some(g) = &mut self.graphics
+            {
+                self.scenery.drain(..).for_each(|b| g.renderer.remove(b));
+                (self.place, self.sky) = (scene.place, scene.sky);
+                self.game.layout = scene.layout;
+                self.game.arrive();
+                scene.models.iter().for_each(|(file, _)| self.request(file));
+                self.expected = scene.models;
+                self.waiting = false;
+            }
+            return true;
+        }
+        if !self.expected.is_empty() {
+            return true;
+        }
+        self.veil = (self.veil - dt / VEIL).max(0.0);
+        false
     }
 
     fn grab(&mut self, on: bool) {
@@ -370,7 +450,9 @@ impl App {
             self.ui.top(),
             &self.ui.settings,
             self.focused,
+            self.sky,
         );
+        let waiting = self.change_place(dt);
         let look = self.input.take_look();
         self.game.walker.look(look);
         self.game.tell(&mut self.ui);
@@ -403,9 +485,13 @@ impl App {
             }
             return;
         }
+        if waiting {
+            return;
+        }
         self.game.pass(&self.ui, dt);
         let (want, run) = self.input.movement();
         self.game.walker.update(&self.place, want, run, dt);
+        self.game.walk_on(&mut self.ui);
     }
 
     fn draw(&mut self, dt: f32) {
@@ -421,7 +507,7 @@ impl App {
             ui::Device::Keyboard
         };
         let Some(g) = &mut self.graphics else { return };
-        let marks: Vec<Mark> = ui::screens::people::standing(&self.game.world)
+        let marks: Vec<Mark> = ui::screens::people::standing(&self.game.world, &self.game.layout)
             .into_iter()
             .map(|s| Mark {
                 who: s.who,
@@ -450,8 +536,13 @@ impl App {
             }
         };
         let view = texture.texture.create_view(&Default::default());
+        let mut light = match self.sky {
+            Sky::Open => Light::afternoon(),
+            Sky::Indoors => Light::indoors(),
+        };
+        light.exposure *= 1.0 - self.veil;
         g.renderer
-            .render(&view, &self.game.walker.camera(), &Light::afternoon(), seconds);
+            .render(&view, &self.game.walker.camera(), &light, seconds);
         let size = (g.config.width, g.config.height);
         self.game.point(&mut self.ui, viewport);
         let out = self.ui.frame(&self.ui_input, &self.game.world, viewport);
@@ -574,7 +665,6 @@ impl ApplicationHandler<Arrived> for App {
                     w.request_redraw();
                 }
                 cast::FILES.iter().for_each(|f| self.request(f));
-                self.request(SCENE);
                 let proxy = self.proxy.clone();
                 spawn(async move {
                     let _ = proxy.send_event(Arrived::Sound(Box::new(Audio::new().await)));
@@ -583,6 +673,13 @@ impl ApplicationHandler<Arrived> for App {
             Arrived::File(path, data) => {
                 if let Err(e) = data.and_then(|d| self.file(&path, d)) {
                     log::error!("{path}: {e}");
+                    self.expected.retain(|(f, _)| *f != path);
+                    if path == self.scene {
+                        // Without this place the campaign goes on where the player already stands.
+                        self.waiting = false;
+                        self.game.layout = Layout::default();
+                        self.game.arrive();
+                    }
                 }
             }
             Arrived::Failed(e) => report(&e),
@@ -718,6 +815,12 @@ pub fn run() {
         input: Input::default(),
         game,
         place: opening_ground(),
+        scene: "",
+        sky: Sky::Open,
+        scenery: vec![],
+        next: None,
+        veil: 1.0,
+        waiting: false,
         expected: vec![],
         cast: Cast::default(),
         sound: Soundscape::default(),

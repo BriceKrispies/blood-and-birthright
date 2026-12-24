@@ -40,7 +40,7 @@ fn main() {
     );
     const TAKEN: f32 = 100.0;
     let marks = |w: &World| -> Vec<Mark> {
-        people::standing(w)
+        people::standing(w, &Default::default())
             .into_iter()
             .map(|s| Mark {
                 who: s.who,

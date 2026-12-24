@@ -19,6 +19,8 @@ struct File {
     #[serde(default)]
     props: Vec<Prop>,
     #[serde(default)]
+    exits: Vec<Exit>,
+    #[serde(default)]
     sky: Sky,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -64,6 +66,71 @@ pub struct Prop {
     pub name: String,
     pub position: [f32; 3],
     pub file: String,
+}
+
+/// A way out on foot, to a spot in another scene.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Exit {
+    pub to: Spot,
+    pub position: [f32; 3],
+    pub radius: f32,
+}
+/// What is known of the ground the player is on: who may stand where, and the ways out.
+#[derive(Clone, Debug, Default)]
+pub struct Layout {
+    pub spots: BTreeMap<Spot, Posts>,
+    pub seats: Vec<Post>,
+    pub exits: Vec<Exit>,
+}
+/// How much nearer another spot must be before the player counts as having walked there, in metres.
+const CROSSING: f32 = 3.0;
+
+fn apart(a: Vec3, b: Vec3) -> f32 {
+    (a - b).length()
+}
+impl Layout {
+    /// The spot the player has walked to, if it is no longer `here`: through an exit, or plainly nearer another's posts.
+    pub fn walked_to(&self, here: Spot, at: Vec3) -> Option<Spot> {
+        if let Some(e) = self
+            .exits
+            .iter()
+            .find(|e| apart(e.position.into(), at) < e.radius)
+        {
+            return Some(e.to);
+        }
+        let near = |p: &Posts| {
+            p.stand
+                .iter()
+                .chain([&p.arrive])
+                .map(|s| apart(s.at, at))
+                .fold(f32::MAX, f32::min)
+        };
+        let now = near(self.spots.get(&here)?);
+        let (spot, d) = self
+            .spots
+            .iter()
+            .map(|(s, p)| (*s, near(p)))
+            .min_by(|a, b| a.1.total_cmp(&b.1))?;
+        (spot != here && d + CROSSING < now).then_some(spot)
+    }
+
+    /// Where someone coming from `from` to `to` appears. On foot that is just inside the way back.
+    pub fn arrival(&self, from: Option<Spot>, to: Spot) -> Option<Post> {
+        let main = self.spots.get(&to)?.arrive;
+        let back = from.and_then(|f| self.exits.iter().find(|e| file(e.to) == file(f)));
+        Some(match back {
+            Some(e) => {
+                let door = Vec3::from(e.position);
+                let inward = main.at - door;
+                let inward = Vec3::new(inward.x, 0.0, inward.z).normalize_or_zero();
+                Post {
+                    at: door + inward * (e.radius + 0.4),
+                    yaw: (-inward.x).atan2(-inward.z),
+                }
+            }
+            None => main,
+        })
+    }
 }
 
 /// The scene file that holds a spot.
@@ -114,8 +181,7 @@ pub struct Scene {
     pub place: Place,
     /// Model files, relative to the asset root, with every spot each one stands on.
     pub models: Vec<(String, Vec<Instance>)>,
-    pub spots: BTreeMap<Spot, Posts>,
-    pub seats: Vec<Post>,
+    pub layout: Layout,
     pub props: Vec<Prop>,
     pub sky: Sky,
 }
@@ -159,21 +225,24 @@ impl Scene {
                 grounds: grounds.collect(),
             },
             models: models.into_iter().map(|(f, i)| (f.to_string(), i)).collect(),
-            spots: f
-                .spots
-                .into_iter()
-                .map(|(spot, p)| {
-                    let stand = p.stand.into_iter().map(Post::from).collect();
-                    (
-                        spot,
-                        Posts {
-                            arrive: p.arrive.into(),
-                            stand,
-                        },
-                    )
-                })
-                .collect(),
-            seats: f.seats.into_iter().map(Post::from).collect(),
+            layout: Layout {
+                spots: f
+                    .spots
+                    .into_iter()
+                    .map(|(spot, p)| {
+                        let stand = p.stand.into_iter().map(Post::from).collect();
+                        (
+                            spot,
+                            Posts {
+                                arrive: p.arrive.into(),
+                                stand,
+                            },
+                        )
+                    })
+                    .collect(),
+                seats: f.seats.into_iter().map(Post::from).collect(),
+                exits: f.exits,
+            },
             props: f.props,
             sky: f.sky,
         })
@@ -204,10 +273,40 @@ mod tests {
         assert_eq!(s.place.height(Vec3::new(0.0, 0.5, 0.0)), Some(0.5));
         // Turned half round in the file is straight ahead, toward -Z, for the walker.
         assert!(
-            s.spots[&Spot::Archive].arrive.yaw.sin().abs() < 1e-5
-                && s.spots[&Spot::Archive].arrive.yaw.cos() > 0.99
+            s.layout.spots[&Spot::Archive].arrive.yaw.sin().abs() < 1e-5
+                && s.layout.spots[&Spot::Archive].arrive.yaw.cos() > 0.99
         );
         assert_eq!(s.sky, Sky::Indoors);
         assert!(Scene::parse(make("tower").as_bytes()).is_err());
+    }
+
+    #[test]
+    fn walking_far_enough_or_through_an_exit_changes_the_spot() {
+        let posts = |x: f32| Posts {
+            arrive: Post {
+                at: Vec3::X * x,
+                yaw: 0.0,
+            },
+            stand: vec![],
+        };
+        let l = Layout {
+            spots: [(Spot::Tollhouse, posts(0.0)), (Spot::Crossing, posts(20.0))].into(),
+            seats: vec![],
+            exits: vec![Exit {
+                to: Spot::RiverStairs,
+                position: [30.0, 0.0, 0.0],
+                radius: 1.5,
+            }],
+        };
+        let walk = |here, x: f32| l.walked_to(here, Vec3::X * x);
+        assert_eq!(walk(Spot::Tollhouse, 10.5), None);
+        assert_eq!(walk(Spot::Tollhouse, 12.0), Some(Spot::Crossing));
+        assert_eq!(walk(Spot::Crossing, 9.5), None);
+        assert_eq!(walk(Spot::Crossing, 29.0), Some(Spot::RiverStairs));
+        // Coming back in, the player stands clear of the exit and looks away from it.
+        let p = l.arrival(Some(Spot::Arcade), Spot::Crossing).unwrap();
+        assert_eq!(walk(Spot::Crossing, p.at.x), None);
+        assert!(-p.yaw.sin() < -0.99);
+        assert_eq!(l.arrival(None, Spot::Crossing).unwrap().at.x, 20.0);
     }
 }

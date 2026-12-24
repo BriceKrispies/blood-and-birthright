@@ -7,6 +7,7 @@ use super::super::theme;
 use super::super::widgets::{Btn, Cx};
 use super::super::{Tap, UiCommand};
 use super::kit::{self, Opt};
+use crate::scene::Layout;
 use bb_sim::ids::{person::*, place};
 use bb_sim::{Action, PersonId, Spot, World};
 use glam::Vec3;
@@ -73,8 +74,35 @@ fn slot(n: usize) -> Vec3 {
     }
 }
 
-/// Everyone to be seen: those at the player's spot, and from the arcade, those in the square below.
-pub fn standing(w: &World) -> Vec<Standing> {
+/// The post of the `n`th person at a spot, where the place gives one. In the arcade the first two posts belong to the
+/// opening, which is staged by hand. At the council, seats come before the floor.
+fn post(l: &Layout, spot: Spot, n: usize) -> Option<(Vec3, f32)> {
+    let stand = &l.spots.get(&spot)?.stand;
+    let post = match spot {
+        Spot::Arcade if n == 0 => None,
+        Spot::Arcade => stand.get(n - 1),
+        Spot::CouncilChamber => l.seats.iter().take(7).chain(stand).nth(n),
+        _ => stand.get(n),
+    }?;
+    Some((post.at, post.yaw))
+}
+
+/// Everyone to be seen: those at the player's spot, and those at the other spots of the same place.
+pub fn standing(w: &World, l: &Layout) -> Vec<Standing> {
+    if l.spots.contains_key(&w.player_spot) {
+        let mut out = Vec::new();
+        for &spot in l.spots.keys() {
+            for (n, who) in at_spot(w, spot).into_iter().enumerate() {
+                let first = spot == Spot::Arcade && n == 0;
+                let by_hand = first.then(|| (slot(0), std::f32::consts::PI + OFFERING_TURN));
+                // Without a post there is no room; the People screen still lists them.
+                if let Some((at, yaw)) = by_hand.or_else(|| post(l, spot, n)) {
+                    out.push(Standing { who, spot, at, yaw });
+                }
+            }
+        }
+        return out;
+    }
     let mut out: Vec<Standing> = at_spot(w, w.player_spot)
         .into_iter()
         .enumerate()
@@ -102,8 +130,8 @@ pub fn standing(w: &World) -> Vec<Standing> {
 }
 
 /// The nearest person in front of the player, close enough to deal with and at the same spot.
-pub fn in_reach(w: &World, at: Vec3, facing: Vec3) -> Option<PersonId> {
-    standing(w)
+pub fn in_reach(w: &World, l: &Layout, at: Vec3, facing: Vec3) -> Option<PersonId> {
+    standing(w, l)
         .into_iter()
         .filter(|s| s.spot == w.player_spot)
         .filter_map(|s| {
@@ -116,14 +144,16 @@ pub fn in_reach(w: &World, at: Vec3, facing: Vec3) -> Option<PersonId> {
         .map(|(_, who)| who)
 }
 
-/// Where the player steps to in order to speak with someone at their spot.
-pub fn beside(w: &World, who: PersonId) -> Option<Vec3> {
-    standing(w)
+/// Where the player steps to in order to face someone at their spot, and which way they then look.
+pub fn beside(w: &World, l: &Layout, who: PersonId) -> Option<(Vec3, f32)> {
+    let s = standing(w, l)
         .into_iter()
-        .find(|s| s.who == who && s.spot == w.player_spot)
-        // As the opening frames Ysabel: a step back and to their left, so that they stand clear of the
-        // player's own back.
-        .map(|s| s.at - slot(0))
+        .find(|s| s.who == who && s.spot == w.player_spot)?;
+    let (sin, cos) = s.yaw.sin_cos();
+    Some((
+        s.at + Vec3::new(-sin, 0.0, -cos) * 1.2,
+        s.yaw + std::f32::consts::PI,
+    ))
 }
 
 /// The tap that walks up to someone and speaks.
