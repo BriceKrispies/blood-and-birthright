@@ -5,7 +5,7 @@ use crate::Res;
 use crate::frame::Rect;
 use crate::perceive::ocr;
 use crate::strategy::Ctx;
-use crate::strategy::pilot::{Act, Area, Seen, act, settle};
+use crate::strategy::pilot::{Act, Area, Seen, act, settle, wait_for};
 use serde_json::json;
 
 #[derive(Clone, Copy)]
@@ -239,13 +239,13 @@ fn say(ctx: &mut Ctx, seen: &Seen, screen: Screen, who: &str, words: &[&str], w:
                 Ok(())
             } else if seen.has("More choices") && p.pages < 3 {
                 p.pages += 1;
-                press(ctx, seen, "see more choices", "More choices", None)
+                turn(ctx, seen, "see more choices", "More choices")
             } else if seen.has("Something else on your mind") && p.beats < 3 {
                 p.beats += 1;
-                press(ctx, seen, "ask what else", "Something else on your mind", None)
+                turn(ctx, seen, "ask what else", "Something else on your mind")
             } else if seen.has("Other matters") && !p.other {
                 p.other = true;
-                press(ctx, seen, "look at other matters", "Other matters", None)
+                turn(ctx, seen, "look at other matters", "Other matters")
             } else {
                 Err(format!("{who} offers nothing about '{}'", words.join(" ")).into())
             }
@@ -267,6 +267,32 @@ fn say(ctx: &mut Ctx, seen: &Seen, screen: Screen, who: &str, words: &[&str], w:
         }
         _ => errand(ctx, seen, screen, "People"),
     }
+}
+
+/// What is written in the column of choices, long and surely read lines only.
+fn offered(seen: &Seen) -> Vec<String> {
+    ocr::text_lines(&seen.words)
+        .into_iter()
+        .filter(|l| l.conf > 80.0 && l.rect.center().x as u32 * 100 > seen.frame.w * 47)
+        .filter(|l| l.text.len() >= 12)
+        .map(|l| l.text.to_lowercase())
+        .collect()
+}
+
+/// Presses a control that turns the list of choices over, and waits until most of what was offered is gone. One
+/// word read differently is not a turned page.
+fn turn(ctx: &mut Ctx, seen: &Seen, why: &str, target: &str) -> Res<()> {
+    let before = offered(seen);
+    let at = seen
+        .find_in(target, Area::ALL)
+        .ok_or_else(|| format!("'{target}' is not on the screen to {why}"))?;
+    act(ctx, seen, why, target, at, Act::Tap)?;
+    wait_for(ctx, "other choices", |s| {
+        let now = offered(s);
+        let kept = before.iter().filter(|l| now.contains(l)).count();
+        (!now.is_empty() && kept * 2 <= before.len()).then_some(())
+    })?;
+    Ok(())
 }
 
 fn fund(ctx: &mut Ctx, seen: &Seen, screen: Screen, w: &mut Witnessed) -> Res<()> {
