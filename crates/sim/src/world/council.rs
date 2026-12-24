@@ -17,8 +17,8 @@ use crate::{EventKind, ItemId, PersonId, Spot};
 use serde::{Deserialize, Serialize};
 
 pub const VOTES_NEEDED: usize = 4;
-/// The sitting may adjourn this many times before the seat is left vacant.
-const MAX_ATTEMPTS: u8 = 2;
+/// The sitting may adjourn this many times. After that Rolf keeps the chain in trust, so somebody answers for the town.
+pub const MAX_ATTEMPTS: u8 = 2;
 /// The order in which names are called.
 pub const ROLL: [PersonId; 7] = [
     person::ROLF,
@@ -378,7 +378,12 @@ fn close(w: &mut World, session: Session) -> EventId {
             w.schedule_at(eve, Happening::Proxy);
             w.schedule_at(w.vote_at, Happening::Sitting);
         }
-        None => w.council_done = true,
+        None => {
+            if w.people[&person::ROLF].alive {
+                w.warden = Some(person::ROLF);
+            }
+            w.council_done = true;
+        }
     }
     super::residents::react_town(w, super::residents::Trigger::Election, result);
     result
@@ -1150,5 +1155,28 @@ mod voices {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_council_that_cannot_choose_leaves_somebody_to_answer_for_the_town() {
+        let mut w = World::new(1);
+        w.attempt = MAX_ATTEMPTS;
+        let divided = Session {
+            stage: Stage::Voting,
+            seats: Vec::new(),
+            challenger: person::AGNES,
+            called: ROLL.len(),
+            edric: 3,
+            rolf: 3,
+        };
+        let id = close(&mut w, divided);
+        assert!(w.council_done);
+        assert_eq!(w.phase(), crate::world::succession::Phase::Opposition);
+        assert!(w.describe(&w.history[id.0 as usize]).contains("in trust"));
     }
 }

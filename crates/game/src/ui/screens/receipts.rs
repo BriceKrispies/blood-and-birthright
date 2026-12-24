@@ -48,7 +48,12 @@ fn cause_of(w: &World, e: &Entry) -> Option<String> {
         return None;
     }
     match &cause.kind {
-        EventKind::DecisionMade { .. } if e.memo == "decision" => Some(w.describe(cause)),
+        // The book says what was done, not what the choice was called.
+        EventKind::DecisionMade { id, option } if e.memo == "decision" => w
+            .decisions
+            .get(id)
+            .and_then(|d| d.choices.get(usize::from(*option)))
+            .map(|c| c.tale.clone()),
         EventKind::Obtained { from, item, .. } if e.memo == "fee" => {
             Some(format!("Fee to {} for {}", w.people[from].name, item_name(*item)))
         }

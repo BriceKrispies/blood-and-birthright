@@ -116,6 +116,9 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
     if w.locate(*to) != w.player_spot {
         return Err(Refusal::NotTogether);
     }
+    if term.pledge() == Pledge::Tolls && w.warden == Some(person::ROLF) {
+        return Err(Refusal::Requires("The tolls are Rolf's to give now."));
+    }
     if *term == Term::KeepSilence {
         if w.toll.response != Some(super::toll::Response::AskSilence) {
             return Err(Refusal::Requires("He has not asked for silence."));

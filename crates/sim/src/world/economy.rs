@@ -95,7 +95,7 @@ const TOLL_DAY: Money = Money(144);
 const TOLL_COSTS_DAY: Money = Money(12);
 const UPKEEP_MONTH: Money = Money::gold(30);
 /// Grain eaten by the tenants and the town this winter, in measures. The stores alone do not cover it.
-const WINTER_NEED: i32 = 700;
+pub(crate) const WINTER_NEED: i32 = 700;
 
 pub const MEMO_COLLECTED: &str = "toll collected";
 pub const MEMO_DIVERTED: &str = "toll diverted";

@@ -220,7 +220,7 @@ pub(crate) fn check(w: &World, actor: PersonId, action: &Action) -> Result<(), R
             fail("Keeping the piers free needs a hundred and fifty gold in hand.")
         }
         CharterOption::FreeBridge if !(c.has_register || c.audited) => {
-            fail("Without the company's own register, Holt will simply sue for the toll.")
+            fail("Without Holt's entry in the guild's register, he will simply sue for the toll.")
         }
         CharterOption::FreeBridge
             if !w.flags.contains(&Flag::BridgeKeptUp) && w.mood_of(place::HERON_BRIDGE) < 0 =>

@@ -527,7 +527,7 @@ fn mortality(w: &mut World, year: i32) {
                 continue;
             }
             w.holder.remove(&object);
-            w.record_in(place, EventKind::ItemLost { item: object }, &[], &[], &[]);
+            w.record_in(place, EventKind::ItemLost { item: object }, &[], &[], &[player]);
         }
     }
 }
@@ -680,6 +680,63 @@ fn reaction(w: &World, h: &Household, holding: PlaceId, trigger: Trigger) -> i32
     }
 }
 
+/// A wedding into the house binds the other household to it and warms their neighbours.
+pub(crate) fn react_wedding(w: &mut World, spouse: PersonId, cause: EventId) {
+    let (house, holding) = {
+        let p = &w.people[&spouse];
+        (p.house, p.home.place())
+    };
+    let near: Vec<u32> = w
+        .residents()
+        .filter(|(_, p)| p.alive && p.home.place() == holding)
+        .map(|(_, p)| p.house)
+        .collect();
+    for h in std::collections::BTreeSet::from_iter(near) {
+        if let Some(h) = w.households.get_mut(&h) {
+            h.mood = (h.mood + 8).min(100);
+        }
+    }
+    if let Some(h) = w.households.get_mut(&house) {
+        h.mood = (h.mood + 30).min(100);
+        h.belief = Belief::ValesKeepFaith;
+    }
+    w.record_in(
+        holding,
+        EventKind::TownMood {
+            holding,
+            delta: 8,
+            why: "the wedding".into(),
+        },
+        &[],
+        &[cause],
+        &[],
+    );
+    spread(w, cause);
+}
+
+/// The grown people of the valley hear of what touches them all: at once where it happened, elsewhere as fast as
+/// a rider goes.
+fn spread(w: &mut World, event: EventId) {
+    let from = w.history[event.0 as usize].place;
+    let year = w.now.year();
+    let folk: Vec<(PersonId, PlaceId)> = w
+        .residents()
+        .filter(|(_, p)| p.alive && year - p.born >= GROWN)
+        .map(|(&id, p)| (id, p.home.place()))
+        .collect();
+    for (to, home) in folk {
+        if home == from {
+            w.learn(to, event);
+        } else {
+            let at = w.now.plus_minutes(crate::geo::news_minutes(from, home));
+            w.schedule_at(at, super::schedule::Happening::News { event, to });
+        }
+    }
+}
+
+/// The age from which people have opinions about bridges.
+const GROWN: i32 = 14;
+
 /// Every household takes the news by its own need and belief; each holding's shift is recorded.
 pub(crate) fn react_town(w: &mut World, trigger: Trigger, cause: EventId) {
     let mut shift: BTreeMap<PlaceId, (i32, i32)> = BTreeMap::new();
@@ -726,6 +783,7 @@ pub(crate) fn react_town(w: &mut World, trigger: Trigger, cause: EventId) {
             );
         }
     }
+    spread(w, cause);
 }
 
 impl World {
@@ -750,6 +808,22 @@ impl World {
         else {
             return String::new();
         };
+        // The young talk of their own affairs.
+        let born = self.people[&who].born;
+        let age = self.now.year() - born;
+        if age < 5 {
+            return "Up!".into();
+        }
+        if age < GROWN {
+            let lines = [
+                "I counted nine herons. Nobody believes me.",
+                "I'm to carry this and not run.",
+                "Mam says bow to the blue coat. Is this it?",
+                "When I'm big I'll work the pole.",
+            ];
+            return lines[who.0 as usize % lines.len()].into();
+        }
+        let hungry = self.knows(who, |k| matches!(k, EventKind::Famine { .. }));
         let tolls = self.tolls_active && self.knows(who, |k| matches!(k, EventKind::TollsEnacted { .. }));
         let elected = self.knows(who, |k| {
             matches!(k, EventKind::CouncilResult { elected: Some(_), .. })
@@ -760,12 +834,22 @@ impl World {
             (Need::Work, _) if tolls => "Tolls mean repairs, and repairs mean me. I'll not grumble loudly.",
             (_, Some(person::ROLF)) if elected => "New Warden. Same mud.",
             (_, Some(person::EDRIC)) if elected && h.mood >= 0 => {
-                "The young lord has it. His father would be pleased."
+                if self.now.year() < 1466 {
+                    "The young lord has it. His father would be pleased."
+                } else {
+                    "He's kept the chair warm. Warmer than most."
+                }
             }
             (_, Some(person::EDRIC)) if elected => "So it stays with the Vales. Naturally.",
             _ => match h.belief {
+                Belief::ValesKeepFaith if hungry => {
+                    "It was a thin winter, and they saw it was. I'll say no more than that."
+                }
                 Belief::ValesKeepFaith => "The Vales have never let us starve. Not yet.",
                 Belief::FreeRoads => "God made rivers. Who said a man should pay to cross one?",
+                Belief::AldrenWasHonest if 1460 - born < GROWN => {
+                    "My father saw old Aldren up to his knees in the flood, shouting at masons."
+                }
                 Belief::AldrenWasHonest => {
                     "I saw old Aldren up to his knees in the flood, shouting at masons."
                 }
