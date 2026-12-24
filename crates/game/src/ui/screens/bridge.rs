@@ -59,6 +59,10 @@ impl Ui {
                     return speaker(Told::LastWords).unwrap_or(Stage::Bridge(end));
                 }
                 Screen::Heir => return speaker(Told::News).unwrap_or(Stage::Street),
+                Screen::Charge => {
+                    let who = self.sel.charge.and_then(|c| super::charges::speaker(w, c));
+                    return who.map_or(Stage::Street, Stage::Speaker);
+                }
                 Screen::Dialogue => {
                     return match self.sel.scene {
                         Some(Told::Table) => match speaker(Told::Table) {

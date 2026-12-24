@@ -7,6 +7,7 @@ use super::super::theme;
 use super::super::widgets::{Btn, Cx};
 use super::super::{Tap, UiCommand};
 use super::bridge::Told;
+use super::charges::Charge;
 use super::kit::{self, Opt};
 use bb_sim::ids::{item, person::*};
 use bb_sim::world::charter::{self, WITNESSES};
@@ -195,8 +196,15 @@ fn promises(cx: &mut Cx<'_>, r: Rect) {
         if w.check(w.player, &action).is_err() && w.player_spot != spot {
             let go = Action::Travel { to: spot };
             opts.push(kit::act(cx, format!("Go to {}", spot.name()), go));
+        } else {
+            let c = if what == Pledge::Chapel {
+                Charge::Chapel
+            } else {
+                Charge::Grain
+            };
+            let open = Tap::Seq(vec![Tap::Home, Tap::Charge(c)]);
+            opts.push(Opt::new(label, label, "", open));
         }
-        opts.push(kit::act(cx, label, action));
     }
     lead_and(cx, r, &lead, 0.5, opts, 2);
 }
@@ -409,9 +417,11 @@ fn bridge(cx: &mut Cx<'_>, r: Rect) {
             go(cx, &mut opts, Spot::Tollhouse);
         }
         let honest = Action::EnactTolls { honest: true };
-        let old = Action::EnactTolls { honest: false };
-        opts.push(kit::act(cx, "Reopen the tolls with an open count", honest));
-        opts.push(kit::act(cx, "Reopen the tolls on the old arrangement", old));
+        if w.check(w.player, &honest).is_ok() {
+            let open = Tap::Seq(vec![Tap::Home, Tap::Charge(Charge::Tolls)]);
+            let how = "Hear what each way means.";
+            opts.push(Opt::new("open-tolls", "Open the tolls", how, open).primary());
+        }
     }
     lead_and(cx, r, &lead, 0.5, opts, 1);
 }

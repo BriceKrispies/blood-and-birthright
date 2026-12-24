@@ -1,7 +1,7 @@
 //! The street's one card: who or what is before the player, and what can be done about it. The card draws it
 //! and the interact keys carry it out, so both always agree.
 use super::screens::bridge::Told;
-use super::screens::{affairs, kit, people, satchel};
+use super::screens::{affairs, charges, kit, people, satchel};
 use super::{Screen, Tap, UiCommand, widgets::Icon};
 use bb_sim::ids::person::PIERS;
 use bb_sim::ids::{item, person::YSABEL};
@@ -201,6 +201,22 @@ pub fn card(w: &World, reach: Option<PersonId>, near: Option<ItemId>, letter_lat
             who: None,
             title,
             sub,
+            opinion: false,
+            acts,
+        });
+    }
+    // What the house has to open or pay for is offered where it is done.
+    if let Some(c) = charges::here(w).filter(|_| w.session.is_none()) {
+        let (title, sub, first) = c.card();
+        let open = Tap::Charge(c);
+        let mut acts = vec![act("interact", first, Some(Icon::Book), open)];
+        if let Some(who) = who {
+            acts.push(act("card-second", "Speak", None, people::speak(who)));
+        }
+        return Some(Card {
+            who: None,
+            title: title.into(),
+            sub: sub.into(),
             opinion: false,
             acts,
         });

@@ -100,6 +100,17 @@ pub fn heading(cx: &mut Cx<'_>, r: Rect, title: &str) {
     }
 }
 
+/// How tall the news strip must be for what it has to say in a width: never cut off.
+pub fn news_height(cx: &mut Cx<'_>, w: f32, least: f32) -> f32 {
+    let Some(line) = cx.sel.news.first().cloned() else {
+        return least;
+    };
+    let tail = if cx.sel.news.len() > 1 { 44.0 } else { 0.0 };
+    let st = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Medium, theme::IVORY).align(Align::Center);
+    let need = cx.layout(&line, &st, Some(w - 24.0 - tail)).height;
+    least.max(need + 8.0)
+}
+
 /// What has just changed, on one small framed strip: the weightiest first and a count of the rest. It fades,
 /// and tapping it opens the Journal.
 pub fn news(cx: &mut Cx<'_>, r: Rect) {

@@ -831,9 +831,15 @@ fn by_mouse_the_tolls_buy_the_vote_and_the_company_keeps_the_bridge() {
     p.home();
     assert_eq!(p.game.world.warden, Some(EDRIC), "elected without being there");
     p.travel(Spot::Tollhouse);
-    p.errand("affairs");
-    p.press("aff-bridge");
+    p.press("interact");
+    assert_eq!(
+        p.ui.top(),
+        Screen::Charge,
+        "the tollhouse is a scene, not a button"
+    );
+    p.shows("Holt");
     p.does(Action::EnactTolls { honest: false });
+    p.press("say-leave");
     p.live_out(2);
     p.follow_the_aim();
     p.hugh_asks(PIERS);
@@ -865,8 +871,8 @@ fn by_touch_the_family_wins_the_vote_and_the_heir_shares_the_bridge() {
         },
     );
     p.travel(Spot::GrainStores);
-    p.errand("affairs");
-    p.press("aff-promises");
+    p.press("interact");
+    assert_eq!(p.ui.top(), Screen::Charge);
     p.does(Action::Endow {
         what: Pledge::GrainReserve,
     });
