@@ -115,7 +115,7 @@ PRINCIPALS = {
     "oren": principal(True, 66, 1.72, dict(body=(0.74, 0.70, 0.60), legs=(0.5, 0.47, 0.4), length="floor", edge=(0.66, 0.47, 0.22),
                              cloak=(0.70, 0.64, 0.50), cope=True, hat="mitre", chain=True), (0.62, 0.60, 0.57), style="under", weight=0.72, stubble=0.15,
                              skin=(0.78, 0.55, 0.46), details={"head/head-round": 0.5, "head/head-fat-incr": 0.6, "nose/nose-width2-incr": 0.4}, stance="folded", budget=5600),
-    "sir_hugh": principal(True, 58, 1.85, dict(body=(0.09, 0.09, 0.11), legs=(0.07, 0.07, 0.08), length="knee", plate=True, thick=0.022,
+    "sir_hugh": principal(True, 58, 1.85, dict(body=(0.09, 0.09, 0.11), skirt=(0.10, 0.13, 0.24), edge=(0.55, 0.45, 0.28), legs=(0.07, 0.07, 0.08), length="knee", plate=True, thick=0.022,
                           cloak=(0.06, 0.09, 0.17)), (0.50, 0.48, 0.46), style="long", budget=5500, beard="elder", muscle=0.75,
                           skin=(0.70, 0.48, 0.38), details={"head/head-rectangular": 0.3, "nose/nose-hump-incr": 0.4, "nose/nose-scale-depth-incr": 0.2}),
     "elinor": principal(False, 30, 1.65, dict(body=(0.07, 0.13, 0.28), stuff="blue_damask", legs=(0.1, 0.1, 0.1), length="floor", edge=(0.70, 0.62, 0.45),
@@ -140,7 +140,7 @@ PEOPLE = {"edric": EDRIC, "ysabel": YSABEL, **FOLK, **PRINCIPALS, **HEIRS}
 for _name, _p in PEOPLE.items():
     _p["name"] = _name
     _f = faces.FACE[_name]
-    _p["body"] = dict(_p["body"], age=_f["age"], details=_f["details"])
-    _p["look"] = dict(_p["look"], **{k: v for k, v in _f.items() if k not in ("age", "details", "lines")}, age=_f["lines"])
+    _p["body"] = dict(_p["body"], age=_f["age"], details=_f["details"], sculpt=_f.get("sculpt", ()), lids=_f.get("lids", 0.08), lopsided=1 + sum(map(ord, _name)))
+    _p["look"] = dict(_p["look"], **{k: v for k, v in _f.items() if k not in ("age", "details", "lines", "sculpt", "lids")}, age=_f["lines"])
     if _p.get("beard"):
         _p["look"].update(cut=beard.CUTS[_p["beard"]], stubble=0.9)

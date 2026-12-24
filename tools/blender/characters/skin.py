@@ -232,7 +232,16 @@ class Skin:
                 tip = b.bones[f"{f}3_{s}"][1]
                 times((1.05, 0.84, 0.80), np.exp(-(((P - tip) / 0.012) ** 2).sum(1)) * 0.5)
         nails = mask("fingernails", U)
-        tint(base * (1.02, 0.88, 0.86), nails * 0.6)
+        tint(base * (1.16, 1.02, 0.98), nails * 0.65)
+        times((0.62, 0.48, 0.44), np.clip(nails * (1 - nails) * 4, 0, 1) * 0.6)
+        for s in ("l", "r"):       # the skin folds over each joint
+            for f in ("index", "middle", "ring", "little", "thumb"):
+                for k in (2, 3):
+                    j = b.bones[f"{f}{k}_{s}"][0]
+                    way = b.bones[f"{f}{k}_{s}"][1] - j
+                    way = way / np.linalg.norm(way)
+                    d2 = np.exp(-(((P - j) / 0.0085) ** 2).sum(1))
+                    times((0.70, 0.55, 0.50), d2 * S(0.35, 0.95, np.sin(((P - j) @ way) * 2300 + 1.2)) * (0.45 + 0.4 * old))
 
         # --- lines of age: broad and shallow, with a thin core, never ruled
         crease = np.zeros(n)
@@ -279,9 +288,10 @@ class Skin:
         tint(lc, lips * (0.62 if male else 0.80))
         times((0.94, 0.90, 0.90), lips * upper * 0.6)
         col *= (1 + lips * (paint.noise3(P * [3, 1, 0.4], 420, 12) - 0.5) * 0.18)[:, None]
-        seam = np.clip(S(0.0017, 0.0004, np.abs(z + 0.0750)) * lips * S(0.028, 0.022, ax), 0, 1)
+        seam = np.clip(S(0.0013, 0.0003, np.abs(z + 0.0750)) * lips * S(0.028, 0.022, ax), 0, 1)
         times((0.45, 0.32, 0.30), seam * 0.8)
-        tint((0.20, 0.07, 0.06), inside)
+        tint((0.20, 0.07, 0.06), inside * S(0.026, 0.018, ax))
+        tint(base * (0.62, 0.44, 0.42), inside * S(0.018, 0.026, ax))
         fr = look.get("freckles", 0.0)
         if fr:
             region = np.clip(blob((0.0, -0.03, -0.026), (0.02, 0.05, 0.015)) * 1.3 + blob((0.043, 0.0, -0.026), (0.028, 0.04, 0.020)) + blob((0, -0.02, 0.05), (0.05, 0.04, 0.03)) * 0.3, 0, 1) * (1 - lips)
@@ -300,7 +310,7 @@ class Skin:
         cut = look.get("cut")
         st = look.get("stubble", 0.0)
         if male and st:
-            region = beard.cover(C, {}) * head * (1 - lips)
+            region = beard.cover(C, {"cheek_line": -0.004, "loose": 1.0}) * head * (1 - lips)
             region = region * (0.65 + 0.35 * N(240, 74))
             tint(col * 0.80 + 0.20 * roots * 0.8, region * st * 0.75)
             times((0.90, 0.955, 0.985), region * st * 0.8)
@@ -308,9 +318,10 @@ class Skin:
             tint(roots * 0.85, region * dots * st * 0.55)
         if cut:
             full = beard.cover(C, cut) * head * (1 - lips)
+            full = full * S(0.0, 0.85, full)
             hairs = N(1000, 13, P * [1, 0.5, 0.22])
-            solid = S(0.10, 0.75, full + (hairs - 0.5) * 0.55)
-            tint(roots * (0.50 + 0.36 * g + 0.40 * hairs[:, None]), solid * 0.88)
+            solid = S(0.25, 1.05, full + (hairs - 0.5) * 0.9)
+            tint(roots * (0.52 + 0.42 * g + 0.40 * hairs[:, None]), solid * 0.88)
 
         # --- brows, hair by hair
         spec = look["brow"]
@@ -344,7 +355,8 @@ class Skin:
 
         # --- the scalp under the hair, fading out between the first hairs
         up = heads.above(C, male, look.get("recede", 0.0)) + (N(420, 51, P * [1, 1, 0.35]) - 0.5) * 0.010
-        crown = S(0.002, 0.015, up) * ~heads.ear(C) * (head > 0) * look.get("scalp", 1.0)
+        crown = S(0.004, 0.019, up) * ~heads.ear(C) * (head > 0) * look.get("scalp", 1.0)
+        crown = crown * np.maximum(S(0.050, 0.064, z), S(0.084, 0.098, y))      # bare skin at the temples, where single hairs lie
         hg = look.get("greying", 0.0)
         hc = np.array(look["hair"], np.float32) * (1 - hg) + np.array(look.get("grey", (0.60, 0.585, 0.565)), np.float32) * hg
         tint(hc * (0.55 + 0.30 * hg + 0.35 * N(900, 31, P * [1.6, 1, 0.3])[:, None]), crown * 0.92)
@@ -358,7 +370,10 @@ class Skin:
         rough -= np.clip(blob((0.0, -0.02, 0.045), (0.040, 0.03, 0.024)) * 0.11 + blob((0.0, -0.045, -0.034), (0.012, 0.02, 0.02)) * 0.14 + bone * 0.05, 0, 0.2)
         rough = rough * (1 - lips) + 0.42 * lips
         rough = rough + (0.85 - rough) * np.clip(crown + (soft_full(cut, beard, C, head)), 0, 1)
-        rough -= nails * 0.2
+        rough -= nails * 0.32
+        # the wet line along the lower lid
+        wet = S(0.16, 0.03, np.abs(np.hypot((ax - 0.0305) / 0.0155, (z + 0.0005) / 0.0060) - 1)) * S(0.0, -0.003, z) * (y < 0.0) * head
+        rough = rough * (1 - wet) + 0.30 * wet
         rough = rough + (1 - rough) * np.clip(seam + inside, 0, 1)
         O = np.zeros((size, size, 3), np.float32)
         O[cov] = np.stack([np.clip(AO * 1.12, 0.12, 1) * (1 - 0.4 * seam), np.clip(rough, 0.3, 1), np.zeros(n)], 1)
@@ -404,7 +419,7 @@ def eyes(body, look, out, name):
     col = paint.mix(col, ic, paint.smooth(R * 1.05, R * 0.90, r))
     col = paint.mix(col, (0.012, 0.010, 0.010), paint.smooth(R * 0.46, R * 0.37, r))
     # the lid and its lashes shade the upper half; the game adds the wet highlight
-    col *= (1 - 0.72 * paint.smooth(0.02, 0.46, py) - 0.18 * paint.smooth(-0.22, -0.45, py))[..., None]
+    col *= (1 - 0.55 * paint.smooth(0.08, 0.50, py) - 0.18 * paint.smooth(-0.22, -0.45, py))[..., None]
     mat = scene.material(f"{name}_eyes", image=paint.save(f"{out}/{name}_eyes.jpg", col), rough=0.10)
     objs = []
     for s in ("l", "r"):

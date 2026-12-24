@@ -21,7 +21,7 @@ EXPRESSIONS = {
 }
 
 # What the face does at rest.
-REST = {"eye-left-closure": 0.10, "eye-right-closure": 0.10, "mouth-compression": 0.6, "mouth-parling": -0.5}
+REST = {"eye-left-closure": 0.10, "eye-right-closure": 0.10, "mouth-compression": 0.28, "mouth-parling": -0.5}
 
 _canon = None
 def canon():
@@ -34,11 +34,11 @@ def canon():
     return _canon
 
 class Body:
-    def __init__(self, male, age, height, muscle=0.5, weight=0.5, ideal=0.5, details=None, expressions=None, mix=None):
+    def __init__(self, male, age, height, muscle=0.5, weight=0.5, ideal=0.5, details=None, expressions=None, mix=None, sculpt=(), lids=0.10, lopsided=0):
         v = BASE.verts.copy()
         mh.macro(v, male, age, muscle, weight, 0.5, ideal)
         mh.details(v, details or {})
-        for unit, w in REST.items():
+        for unit, w in dict(REST, **{"eye-left-closure": lids, "eye-right-closure": lids}).items():
             mh.apply(v, _X + unit, w)
         ground = mh.joint(BASE, v, "joint-ground")
         body = BASE.group_verts("body")
@@ -58,6 +58,8 @@ class Body:
         M = np.stack([self.W[n] for n in self.names], 1)
         self.dom = np.array(self.names)[M.argmax(1)]
         self._relax()
+        if len(sculpt) or lopsided:
+            self._sculpt(sculpt, lopsided)
         self.keys = {}
         for key, units in EXPRESSIONS.items():
             units = (mix or {}).get(key, units)
@@ -65,11 +67,29 @@ class Body:
             for unit, w in units.items():
                 i, off = mh.target(_X + unit)
                 d[i] += off * w * self.scale
-            gain = (expressions or {}).get(key, 0.87 if key == "blink" else 1.0)
+            gain = (expressions or {}).get(key, 0.97 - lids if key == "blink" else 1.0)
             self.keys[key] = d * gain
         self.normals = self._normals()
         self._landmarks()
 
+    def _sculpt(self, sculpt, lopsided):
+        """What the shape targets cannot say: a broken bridge, hollow temples. Each entry is (place on the reference
+        head, reach, push, sides), sides being "both" (mirrored), "l", "r" or "mid". No face is the same on both sides."""
+        ids = np.array([i for i in BASE.group_verts("body") if self.dom[i] in ("head", "jaw", "neck")])
+        C = canon()[ids]
+        rng = np.random.RandomState(lopsided)
+        some = lambda k: (rng.rand() * 0.6 + 0.4) * k * (1 if rng.rand() < 0.5 else -1)
+        own = [((0, -0.045, -0.035), (0.016, 0.02, 0.018), (some(0.0014), 0, 0), "mid"),
+               ((0.024, -0.02, -0.076), (0.014, 0.02, 0.010), (0, 0, some(0.0011)), "l"),
+               ((0.034, -0.02, 0.018), (0.022, 0.02, 0.009), (0, 0, some(0.0015)), "r"),
+               ((0.055, 0.03, -0.075), (0.03, 0.04, 0.03), (some(0.0016), 0, 0), "l"),
+               ((0.0, -0.02, -0.105), (0.03, 0.03, 0.02), (some(0.0014), 0, 0), "mid")] if lopsided else []
+        move = np.zeros_like(C)
+        for c, r, d, sides in list(sculpt) + own:
+            for s in {"both": (1, -1), "l": (1,), "r": (-1,), "mid": (1,)}[sides]:
+                q = (C - np.array(c) * [s, 1, 1]) / np.array(r)
+                move += np.exp(-(q ** 2).sum(1))[:, None] * np.array(d) * [s, 1, 1]
+        self.v[ids] += move
     def _relax(self):
         """Lower the arms to hang beside the body and bring the feet under the hips; this is the bind pose."""
         def chain(prefixes, s):

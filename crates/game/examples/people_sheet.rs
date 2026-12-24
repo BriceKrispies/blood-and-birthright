@@ -1,13 +1,17 @@
 //! Photographs people as the talk camera sees them, for judging faces: `[SEASON=indoors] people_sheet ASSETS OUTDIR NAME...`
-//! For each person: `NAME_front`, `NAME_three`, `NAME_side` (heads), `NAME_talk`, `NAME_body`, `NAME_hand_l`, `NAME_hand_r`.
+//! For each person: `NAME_front`, `NAME_three`, `NAME_side` (heads), `NAME_talk`, `NAME_body`, `NAME_hand_l`, `NAME_hand_r`, and
+//! `NAME_game`, the game's own look at a speaker.
 //! `VIEWS=front,three` keeps only those. `CLIP=talk@1.0` changes the pose. `PLAIN=1` leaves the scenery out.
 mod offscreen;
 use bb_game::{
     anim::Pose,
     asset::Model,
+    cast::Mark,
     render::*,
     scene::{Scene, Season},
+    staging,
 };
+use bb_sim::ids::person::BERAN;
 use glam::{Mat4, Vec3};
 
 fn main() {
@@ -54,7 +58,7 @@ fn main() {
             ("other", head, -0.75, 1.5, 13.0, (720, 720)),
             ("side", head, 1.5, 1.5, 13.0, (720, 720)),
             ("talk", head - Vec3::Y * 0.22, 0.45, 2.0, 24.0, (560, 720)),
-            ("body", head - Vec3::Y * 0.75, 0.45, 4.5, 24.0, (400, 720)),
+            ("body", head - Vec3::Y * 0.75, 0.45, 2.9, 36.0, (400, 720)),
             ("hand_l", joint("middle1_l"), -0.6, 1.2, 13.0, (480, 480)),
             ("hand_r", joint("middle1_r"), 0.6, 1.2, 13.0, (480, 480)),
         ];
@@ -78,6 +82,32 @@ fn main() {
                 &camera,
                 0.0,
                 &format!("{}/{name}_{view}.png", args[1]),
+            );
+        }
+        // The look the game itself takes at someone who speaks.
+        if views.as_ref().is_none_or(|v| v.iter().any(|x| x == "game")) {
+            if let Some(c) = model.clip("talk") {
+                pose.blend(c, 1.0, true, 1.0);
+            }
+            r.pose(batch, &pose.palette(&model));
+            r.place(batch, &[Instance::at(Mat4::from_translation(feet))]);
+            let mark = Mark {
+                who: BERAN,
+                at: feet,
+                yaw: std::f32::consts::PI,
+                seated: false,
+                speaking: true,
+                voting: false,
+            };
+            let size = (1280, 720);
+            let camera = staging::talk(mark, 16.0 / 9.0, |_, _, far| far).expect("open ground");
+            r.resize(size);
+            offscreen::save(
+                &mut r,
+                size,
+                &camera,
+                0.0,
+                &format!("{}/{name}_game.png", args[1]),
             );
         }
         r.batches[batch].visible = false;

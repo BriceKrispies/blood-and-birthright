@@ -21,7 +21,7 @@ def slim(objs, budget, floor=0.0):
     total = scene.tris(objs)
     if total <= budget:
         return
-    big = [o for o in objs if scene.tris([o]) > 500 and "_net_" not in o.name]
+    big = [o for o in objs if scene.tris([o]) > 500 and "_net_" not in o.name and o.name not in ("hat", "hood", "veil_cap")]
     spare = budget - (total - scene.tris(big))
     ratio = max(floor, spare / scene.tris(big))
     for o in big:
@@ -48,7 +48,7 @@ def build(name):
     cloth_objs, cloth_bones, sockets, skin_faces = mod.outfit(b, work, P) if P["outfit"] in ("folk", "edric") else mod.outfit(b, work)
     factors = P["factors"] = {}
     hair_obj, brow_obj = hair.make(b, P, work, name, factors)
-    cover = [([v.co[:] for v in o.data.vertices], [list(p.vertices) for p in o.data.polygons]) for o in cloth_objs + hair_obj]
+    cover = [([v.co[:] for v in o.data.vertices], [list(p.vertices) for p in o.data.polygons]) for o in cloth_objs + hair_obj if not o.name.endswith("_beard")]
     face = skin.Skin(b, skin_faces, P["look"], work, name, P.get("skin_size", 1024), cover).objs
     face += skin.teeth(b, work, name)
     face += skin.lashes(b, P["look"], work, name, P.get("lash", 1.0))

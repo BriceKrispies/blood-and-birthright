@@ -1,7 +1,7 @@
 """Clothes for everyone who is not a lead, from one description: tunic or gown, legs, hat, and what they hold."""
 import numpy as np
 from mathutils import Vector
-import cloth, motifs, paint, scene, finery, fit as F
+import cards, cloth, motifs, paint, scene, finery, fit as F
 from body import is_torso, is_arm, is_leg
 from edric import leather, steel, foot_shoe, bordered, mitred
 from ysabel import skirt_weights, gown_bones
@@ -47,7 +47,23 @@ def party(a, b_, device=False, zc=0.0):
         return col, r, met, h + band
     return f
 
-def head_shell(b, edge_el, offset, top=1.50, drop=0.0, nt=28, ne=8):
+def gathered(base, n=7, deep=0.20):
+    """Soft folds down a cloth worn on the head."""
+    def f(q):
+        col, r, met, h = base(q)
+        u, v = q["U"] * TAU, q["V"]
+        s = (0.7 * np.sin(n * u + 2.2 * np.sin(v * 4 + u)) + 0.3 * np.sin(2.3 * n * u + 5 * v)) * paint.smooth(0.05, 0.4, v)
+        edge = np.exp(-((q["DB"] - 0.007) / 0.0022) ** 2)      # the stitched hem
+        return col * (1 + deep * s - 0.25 * edge)[..., None], r, met, h + s * 5 - edge * 3
+    return f
+
+def hemmed(shell, outward=0.0035):
+    """Turn the lower edge in on itself, so cloth has a thickness."""
+    low = shell[-1]
+    out = cloth.norm((low - low[:-1].mean(0)) * [1, 1, 0])
+    return np.concatenate([shell, [low + out * outward - [0, 0, 0.003], low - out * 0.002 - [0, 0, 0.001], low - out * 0.004 + [0, 0, 0.008]]])
+
+def head_shell(b, edge_el, offset, top=1.50, drop=0.0, nt=44, ne=9):
     """A covering over the head. edge_el(theta): elevation of its lower edge; drop: cloth falling below that at the back."""
     eye = b.L["eyes"]
     centre = np.array([0.0, eye[1] + 0.085, eye[2] + 0.012])
@@ -55,12 +71,16 @@ def head_shell(b, edge_el, offset, top=1.50, drop=0.0, nt=28, ne=8):
     th = np.linspace(0, TAU, nt + 1)
     rows = []
     for k in np.linspace(1, 0, ne):
-        row = []
+        ds, rs = [], []
         for t in th:
             el = edge_el(t) + (top - edge_el(t)) * k
-            d = cloth.direction(t) * np.cos(el) + np.array([0, 0, np.sin(el)])
-            r = cloth.reach(bvh, centre, d, 0.25) or 0.10
-            row.append(centre + d * (min(r, 0.135) + offset))
+            ds.append(cloth.direction(t) * np.cos(el) + np.array([0, 0, np.sin(el)]))
+            rs.append(min(cloth.reach(bvh, centre, ds[-1], 0.25) or 0.10, 0.135))
+        # cloth bridges an ear instead of showing it
+        ring = np.array(rs[:-1])
+        wide = np.max([np.roll(ring, i) for i in range(-3, 4)], 0)
+        ring = np.maximum(ring, np.mean([np.roll(wide, i) for i in range(-4, 5)], 0))
+        row = [centre + d * (r + offset) for d, r in zip(ds, np.append(ring, ring[0]))]
         rows.append(row)
     rows.insert(0, [centre + [0, 0, rows[0][0][2] - centre[2] + 0.004]] * (nt + 1))
     if drop:
@@ -171,7 +191,10 @@ def outfit(b, out, P):
     top = cloth.body_loft(fit.shoulders, [c] * len(els), th, thick + 0.001, up=els, passes=2)
     collar = []
     nb = b.bvh(lambda x: x in ("neck", "head", "jaw"))
-    for z, extra in ((neck + 0.004, 0.012), (neck + 0.022, 0.008)):
+    yoke = b.bvh(lambda x: x in ("neck", "head", "jaw", "chest", "clavicle_l", "clavicle_r"))
+    under = [np.array([0, b.bones["neck"][0][1], neck - 0.014]) + cloth.direction(t) * (min(cloth.reach(yoke, np.array([0, b.bones["neck"][0][1], neck - 0.014]), cloth.direction(t), 0.3) or 0.07, 0.135) + 0.018) for t in th]
+    collar.append(under)
+    for z, extra in ((neck + 0.004, 0.013), (neck + 0.022, 0.008)):
         ring = []
         for t in th:
             cen = np.array([0, b.bones["neck"][0][1] * 0.5 + b.bones["head"][0][1] * 0.5 - 0.004, z])
@@ -222,7 +245,7 @@ def outfit(b, out, P):
         sleeve = sleeve + cloth.norm(sleeve - path[:, None, :]) * ripple[..., None]
         ring = F.shoulder_join(b, s, next(V for n_, V, *_ in A.pieces if n_ == "body"), sleeve)
         arm_w = fit.near_weights(lambda d, s=s: (is_arm(d) or d in (f"clavicle_{s}", "chest")) and (not str(d)[-2:] in ("_l", "_r") or str(d).endswith("_" + s)))
-        A.add(f"sleeve_{s}", sleeve, (384 + i * 160, 0, 160, 384), creased(cloth_of(spec, "sleeve", spec.get("edge"))) if not spec.get("plate") else armoured(cloth_of(spec, "sleeve", spec.get("edge"))), arm_w)
+        A.add(f"sleeve_{s}", sleeve, (384 + i * 160, 0, 160, 384), creased(cloth_of(spec, "sleeve", spec.get("edge"))) if not spec.get("plate") else armoured(mail()), arm_w)
         if not spec.get("stuff"):
             A.add(f"roll_{s}", F.sweep(ring, 0.013 + thick * 0.3, 6, 0.8, ref=(0, -1, 0)), (768, 752 + i * 64, 128, 64), wool(spec.get("roll", spec["body"])), arm_w)
         h, kn, an = (b.bones[f"{n}_{s}"][0] for n in ("thigh", "shin", "foot"))
@@ -287,14 +310,22 @@ def outfit(b, out, P):
     # --- a short cloak behind
     if spec.get("cloak"):
         angles = np.linspace(np.pi - (2.55 if spec.get("cope") else 1.3), np.pi + (2.55 if spec.get("cope") else 1.3), 29 if spec.get("cope") else 19)
-        rows = []
-        for k, z in enumerate(np.concatenate([[neck + 0.01, sh + 0.02], np.linspace(sh - 0.08, fit.knee + 0.05, 8)])):
-            if k == 0:
-                rows.append([np.array([0, b.bones["neck"][0][1], z]) + cloth.direction(t) * 0.085 for t in angles])
-                continue
-            fall = max(0.0, (sh - z) / (sh - fit.knee))
-            base = [cloth.reach(fit.shoulders, fit.axis(min(z, sh - 0.02)), cloth.direction(t)) or 0.16 for t in angles]
-            rows.append([fit.axis(z) + cloth.direction(t) * (min(max(base[i], 0.17), 0.22) + 0.035 + 0.04 * fall + np.sin(t * 9) * 0.022 * min(1, fall * 3)) for i, t in enumerate(angles)])
+        # laid over the shoulders as a dome, then falling from its edge
+        centre = fit.axis(sh - 0.10)
+        els_ = [1.0, 0.78, 0.55, 0.32, 0.12]
+        R_ = np.array([[min(cloth.reach(fit.shoulders, centre, cloth.direction(t) * np.cos(e_) + np.array([0, 0, np.sin(e_)])) or 0.13, 0.235) for t in angles] for e_ in els_])
+        R_ = cloth.relax(R_, 3, closed=False)
+        rows = [[np.array([0, b.bones["neck"][0][1], neck + 0.012 - 0.03 * max(0.0, np.cos(t))]) + cloth.direction(t) * 0.082 for t in angles]]
+        for e_, r_ in zip(els_, R_):
+            rows.append([centre + (cloth.direction(t) * np.cos(e_) + np.array([0, 0, np.sin(e_)])) * (r_[i] + 0.022 + thick) for i, t in enumerate(angles)])
+        edge_ = np.array(rows[-1])
+        for k in np.linspace(0, 1, 7)[1:]:
+            row = []
+            for i, t in enumerate(angles):
+                z = edge_[i][2] + (fit.knee + 0.05 - edge_[i][2]) * k
+                r_ = np.hypot(edge_[i][0], edge_[i][1] - centre[1]) + 0.05 * k + np.sin(t * 9) * 0.022 * min(1, k * 3)
+                row.append(np.array([0, centre[1], z]) + cloth.direction(t) * r_)
+            rows.append(row)
         def cloak_w(V):
             k = paint.smooth(sh - 0.02, sh - 0.22, V[:, 2])
             W = {n_: v * (1 - k) for n_, v in fit.torso_weights(V).items()}
@@ -317,7 +348,7 @@ def outfit(b, out, P):
     if spec.get("fur"):
         rows = []
         rng = np.random.RandomState(5)
-        for j, out_ in ((1, 0.010), (2, 0.020), (3, 0.026), (4, 0.022), (5, 0.010)):
+        for j, out_ in ((1, 0.006), (2, 0.014), (3, 0.018), (4, 0.015), (5, 0.006)):
             ring = shoulders_at[j]
             centre = np.stack([np.zeros(nt + 1), np.full(nt + 1, fit.axis(sh)[1]), ring[:, 2] - 0.03], -1)
             row = ring + cloth.norm(ring - centre) * (out_ + rng.rand(nt + 1)[:, None] * 0.008)
@@ -329,8 +360,9 @@ def outfit(b, out, P):
         A.add("fur_collar", np.array(rows), (896, 752, 128, 96), finery.fur(spec["fur"]), fit.torso_weights)
         cover.append(cloth.grid_mesh(np.array(rows)))
         outward = lambda p: (p - [0, fit.axis(sh)[1], p[2] - 0.06])
-        quads = finery.tufts(rows[-1], outward, np.array([0, 0, -1.0]), rng, 70)
-        quads += finery.tufts(rows[0], outward, np.array([0, 0, 1.0]), rng, 36, 0.018)
+        pelt = cards.Locks()
+        P["fur_locks"] = (pelt, fit.torso_weights)
+        finery.pelt(pelt, np.array(rows)[:, :-1], spec["fur"], rng, 640, closed=True)
         if spec.get("lapels"):      # the pelt turned back down the front of the gown
             grid = np.concatenate([garment[4:], skirt[1:, :1].repeat(nt + 1, 1)]) if False else None
             for k_, side_ in enumerate((-1, 1)):
@@ -350,10 +382,10 @@ def outfit(b, out, P):
                     band.append(row[::side_])
                 band = np.array(band)
                 cover.append(cloth.grid_mesh(band))
+                finery.pelt(pelt, band, spec["fur"], rng, 150)
                 lap_w = lambda V: _blend(fit, V, hip) if not robe else skirt_weights(V, waist, hip)
                 A.add(f"lapel_{k_}", band, (896 + k_ * 64, 704 - 320, 64, 320), finery.fur(spec["fur"]), lap_w) if False else \
                     A.add(f"lapel_{k_}", band, (320 - 64 * (k_ + 1) + 704, 0, 64, 384), finery.fur(spec["fur"]), lap_w)
-        A.add_cards("fur_tufts", quads, (896, 752, 128, 96), fit.torso_weights)
     if spec.get("chain"):
         verts, faces = [], []
         for v_, f_ in cover:
@@ -382,11 +414,13 @@ def outfit(b, out, P):
             side = cloth.norm(np.cross(axis_, (0, 1.0, 0))) * -sgn
             front = cloth.norm(np.cross(side, axis_))
             pw = fit.near_weights(lambda d, s=s: d in (f"upperarm_{s}", f"clavicle_{s}"))
-            for k_ in range(3):
+            for k_ in range(4):         # a domed cop over the joint, then plates that slide under one another
                 lame = []
-                for u_, r_ in ((0.0, 0.050), (0.055, 0.062), (0.075, 0.064)):
-                    c_ = sho + axis_ * (u_ - 0.035 + 0.045 * k_) + side * 0.004
-                    lame.append([c_ + (side * np.cos(a_) + front * np.sin(a_)) * (r_ + thick - 0.004 * k_) for a_ in np.linspace(-2.1, 2.1, 11)])
+                shape = ((-0.052, 0.034), (-0.040, 0.060), (-0.018, 0.076), (0.012, 0.083), (0.034, 0.085)) if k_ == 0 else \
+                    ((0.0, 0.074), (0.030, 0.080 - 0.002 * k_), (0.036, 0.082 - 0.002 * k_))
+                for u_, r_ in shape:
+                    c_ = sho + axis_ * (u_ + 0.030 * k_) + side * 0.003
+                    lame.append([c_ + (side * np.cos(a_) + front * np.sin(a_)) * (r_ + thick * 0.55) for a_ in np.linspace(-2.25, 2.25, 15)])
                 A.add(f"pauldron_{s}{k_}", np.array(lame), (896 + i_ * 64, 896 - 768 + 640 + k_ * 0, 64, 64) if False else (768, 896 + i_ * 64, 128, 64),
                       finery.plate(), pw)
 
@@ -401,47 +435,63 @@ def outfit(b, out, P):
         return f
     if hat == "coif":
         shell, _ = head_shell(b, edge(0.55, -0.45, -0.55), 0.011)
-        A.add("coif", shell, rect, wool(spec["hat_colour"]), rigid)
+        A.add("coif", hemmed(shell), rect, gathered(wool(spec["hat_colour"]), 5, 0.12), rigid)
     elif hat == "headcloth":
         shell, _ = head_shell(b, edge(0.66, -0.30, -0.42), 0.015, drop=0.12)
-        A.add("headcloth", shell, rect, wool(spec["hat_colour"]), rigid)
+        A.add("headcloth", hemmed(shell), rect, gathered(wool(spec["hat_colour"])), rigid)
     elif hat == "hood":
         shell, _ = head_shell(b, edge(0.50, -0.55, -0.60), 0.024, drop=0.16)
-        A.add("hood", shell, rect, wool(spec["hat_colour"]), rigid)
+        A.add("hood", hemmed(shell, 0.006), rect, gathered(wool(spec["hat_colour"]), 6, 0.28), rigid)
     elif hat in ("cap", "plumed"):
-        shell, centre = head_shell(b, edge(0.58, 0.20, -0.05), 0.016 if hat == "plumed" else 0.027)
+        shell, centre = head_shell(b, edge(0.58, 0.20, -0.05), 0.016 if hat == "plumed" else 0.021)
+        # cloth gathered to the middle of the crown
+        th_ = np.linspace(0, TAU, shell.shape[1])
+        for j_, row in enumerate(shell[1:-1]):
+            k_ = 1 - (j_ + 1) / (len(shell) - 1)       # 0 at the band, 1 at the top
+            puff = np.sin(np.pi * min(1.0, k_ * 1.25)) ** 0.7        # full above the band, then flat, and slouched to one side
+            row += cloth.norm((row - centre) * [1, 1, 0.15]) * (puff * (0.024 + 0.012 * np.sin(th_ - 0.4) + 0.0032 * np.sin(18 * th_ + 0.8 * np.sin(3 * th_))))[:, None]
+            row[:, 2] -= puff * 0.010 * np.clip(np.sin(th_ - 0.4), 0, 1)
+        shell[1:-1, -1] = shell[1:-1, 0]
         A.add("hat", shell, rect, wool(spec["hat_colour"]), rigid)
         rim = shell[-1]
         mid = rim[:-1].mean(0)
         outward = cloth.norm((rim - mid) * [1, 1, 0])
         width = 0.055 if hat == "plumed" else 0.022
-        brim = np.array([rim, rim + outward * width * 0.6 + [0, 0, 0.004], rim + outward * width + [0, 0, 0.022]])
-        A.add("brim", brim, (896, 704, 128, 48), wool(spec["hat_colour"], GOLD), rigid)
+        up_ = np.array([0, 0, 1.0])       # a rolled brim with a thickness, starting against the hair
+        if hat == "cap":       # a turned-up band, soft crown spilling over it
+            brim = np.array([rim - outward * 0.030 + up_ * 0.012, rim + outward * 0.006 + up_ * 0.001, rim + outward * 0.013 + up_ * 0.016, rim + outward * 0.014 + up_ * 0.034, rim + outward * 0.008 + up_ * 0.038, rim + outward * 0.002 + up_ * 0.030])
+        else:
+            brim = np.array([rim - outward * 0.010 - up_ * 0.001, rim + outward * width * 0.6 + up_ * 0.002, rim + outward * width + up_ * 0.016, rim + outward * (width - 0.001) + up_ * 0.021,
+                         rim + outward * (width - 0.006) + up_ * 0.019, rim + outward * 0.004 + up_ * 0.008])
+        A.add("brim", brim, (896, 704, 128, 48), wool(spec["hat_colour"], GOLD if spec.get("chain") or hat == "plumed" else tuple(min(1.0, c * 1.5 + 0.03) for c in spec["hat_colour"])), rigid)
         if hat == "plumed":
             top = shell[1].mean(0)
-            start = rim[7] + [0, 0, 0.02]
+            start = rim[11] + [0, 0, 0.02]
             path = np.array([start + np.array([0.012 * k, 0.17 * k, 0.15 * np.sin(k * 2.3)]) for k in np.linspace(0, 1, 12)])
             A.add("plume", F.sweep(path, 0.004 + 0.030 * np.sin(np.pi * np.linspace(0.08, 0.96, 12)) ** 0.8, 8, 0.28, ref=(1, 0, 0)),
                   (896, 752, 128, 48), wool((0.80, 0.74, 0.64)), rigid)
     elif hat == "mitre":
-        centre = np.array([0.0, eye[1] + 0.088, eye[2] + 0.066])
-        th_ = np.linspace(0, TAU, 25)
+        centre = np.array([0.0, eye[1] + 0.088, eye[2] + 0.050])
+        th_ = np.linspace(0, TAU, 33)
+        skull = b.bvh(lambda d: d in ("head", "jaw"))
+        fitting = [(cloth.reach(skull, centre, cloth.direction(t), 0.25) or 0.09) + 0.015 for t in th_]
         rows = []
-        for k in np.linspace(1, 0, 7):
+        for k in np.linspace(1, 0, 8):
             row = []
-            for t in th_:
+            for t, w in zip(th_, fitting):
                 peak = abs(np.cos(t)) ** 0.7       # two peaks, before and behind
-                z = k * (0.085 + 0.085 * peak) if k > 0.5 else k * 0.17
-                w = 0.100 * (1 - 0.15 * k)
-                d_ = w * (1 - 0.82 * paint.smooth(0.45, 1.0, k))
-                row.append(centre + np.array([np.sin(t) * w, -np.cos(t) * d_ * 1.12, z]))
+                z = k * (0.100 + 0.085 * peak) if k > 0.5 else k * 0.185
+                narrow = 1 - 0.82 * paint.smooth(0.45, 1.0, k)
+                row.append(centre + np.array([np.sin(t) * w * (1 - 0.10 * k), -np.cos(t) * w * narrow, z]))
             rows.append(row)
+        rows.append([centre + cloth.direction(t) * (w - 0.007) + [0, 0, 0.001] for t, w in zip(th_, fitting)])       # its stiffened edge
+        rows.append([centre + cloth.direction(t) * (w - 0.010) + [0, 0, 0.020] for t, w in zip(th_, fitting)])
         A.add("mitre", np.array(rows), rect, mitre_paint(centre[2]), rigid)
         shell, _ = head_shell(b, edge(0.55, -0.35, -0.45), 0.010)
         A.add("skullcap", shell, (896, 704, 128, 48), wool((0.78, 0.74, 0.64)), rigid)
     elif hat == "net":
         shell, centre = head_shell(b, edge(0.80, 0.02, -0.30), 0.017)
-        jewels += finery.pearl_net(name, shell, centre, rigid)
+        P["net"] = (shell, centre)
     elif hat == "veil":
         shell, centre = head_shell(b, edge(0.68, -0.20, -0.35), 0.017)
         A.add("veil_cap", shell, rect, finery.linen_veil(spec["hat_colour"]), rigid)
@@ -457,7 +507,7 @@ def outfit(b, out, P):
                 base = rim[i] * (1 - k) + (np.array([0, rim[:, 1].mean(), z]) + cloth.direction(t) * 0.0) * k
                 base[2] = z
                 reach_ = max(0.10, (cloth.reach(fit.shoulders, fit.axis(min(z, sh - 0.03)), cloth.direction(t)) or 0.12) + 0.035) if k > 0.55 else 0.105 + 0.02 * k
-                p = fit.axis(min(z, sh)) * [1, 1, 0] + [0, 0, z] + cloth.direction(t) * (min(reach_, 0.19) + 0.010 * np.sin(t * 9) * k)
+                p = fit.axis(min(z, sh)) * [1, 1, 0] + [0, 0, z] + cloth.direction(t) * (min(reach_, 0.19) + 0.017 * np.sin(t * 9 + 2 * k) * k)
                 row.append(rim[i] if k == 0 else p * min(1, k * 2.5) + (rim[i] * [1, 1, 0] + [0, 0, z]) * (1 - min(1, k * 2.5)))
             rows.append(row)
         def veil_w(V):
@@ -470,8 +520,10 @@ def outfit(b, out, P):
         centre = np.array([0.0, eye[1] + 0.088, eye[2] + 0.055])
         coif, _ = head_shell(b, edge(0.52, -0.75, -0.75), 0.008)
         A.add("mail_coif", coif, rect, mail(), rigid)
+        wide = max((cloth.reach(b.bvh(lambda d: d in ("head", "jaw")), centre - [0, 0, 0.012], cloth.direction(t), 0.25) or 0.09) for t in np.linspace(0, TAU, 16)) + 0.011
         prof = [(0.004, 0.105), (0.040, 0.100), (0.072, 0.083), (0.094, 0.055), (0.103, 0.022), (0.106, 0.004), (0.140, -0.016), (0.158, -0.030)]
-        A.add("helmet", revolve(centre, prof, 28, 1.08), (896, 960, 128, 64), steel((0.46, 0.47, 0.50), 0.42), rigid)
+        prof = [(r_ * wide / 0.103, z_ + 0.014) for r_, z_ in prof]
+        A.add("helmet", revolve(centre, prof, 28, 1.08), (896, 960, 128, 64), steel((0.52, 0.485, 0.43), 0.46), rigid)
 
     # --- what is in the hands
     for s, (what, radius) in P.get("hold", {}).items():

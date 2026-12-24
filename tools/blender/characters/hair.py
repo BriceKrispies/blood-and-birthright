@@ -45,13 +45,16 @@ def tint(look):
         g = np.clip(share + (early if share > 0.02 else 0) + min(0.13, share * 0.8) * rng.randn(), 0, 1)
         col = base + (warm - base) * rng.rand() ** 2 * 0.8
         col = col * (1 - g) + pale * g
-        return col * np.clip(1 + 0.13 * rng.randn(), 0.65, 1.4)
+        return col * np.clip(1 + 0.17 * (1 - 0.5 * g) * rng.randn(), 0.6, 1.5)
     return one
 
 def shell(K, b, surf, male, recede, thick, colour, line=0.0):
     """The dark mass next to the skull, cut along the hairline."""
     C = surf.C
     up = above(C, male, recede) - line
+    # single hairs lie over bare skin at the temples and the nape; a sheet there would read as a smudge
+    y, z = C[:, 1], C[:, 2]
+    up = up - 0.045 * S(0.028, 0.044, y) * S(0.082, 0.072, y) * S(0.058, 0.046, z) - 0.016 * S(-0.050, -0.066, z)
     up = np.where(ear(C), -0.02, up)
     index = {}
     def vertex(key, p, n, a):
@@ -100,7 +103,7 @@ class Head:
         hit = self.surf.bvh.ray_cast(Vector(self.centre + d * 0.3), Vector(-d), 0.3)
         return self.centre + d * ((0.3 - hit[3] if hit[0] is not None else 0.085) + lift)
     def layer(self, n, where, goal, length, width, high, steps=5, wave=0.05, curl=0.1, kind=FULL + SPLIT, tone=1.0, start=None, turn=0.55, root=0.55,
-              tip=1.12, taper=0.75, low=0.0034, flat=False, v_range=(1.0, 0.0), spread=0.55, falloff=0.35):
+              tip=1.12, taper=0.75, low=0.0034, flat=False, v_range=(1.0, 0.0), spread=0.55, falloff=0.35, stray=0.13):
         """n locks rooted where `where(C)` allows, each combed along goal(q, t) with q measured from between the eyes."""
         rng = self.rng
         P, N, C = self.surf.sample(n, where, rng)
@@ -111,12 +114,16 @@ class Head:
             ln = length(c) if callable(length) else length
             ln *= 0.82 + 0.36 * rng.rand()
             h = (high(c) if callable(high) else high) * (0.65 + 0.7 * rng.rand())
-            g = lambda q, t: goal(q - self.eye, t)
+            tilt = np.clip(rng.randn(), -1.3, 1.3) * stray * (1.0 if self.male else 0.45)
+            def g(q, t):            # no two locks run quite alike
+                a = goal(q - self.eye, t)
+                return a + np.cross(a, norm(q - self.centre)) * tilt
             first = g(p, 0.0) if start is None else start(c)
             hold = lambda t: low + h * np.sin(np.pi * min(1 - falloff * 0.8, 0.01 + 0.85 * t))
             pts, nr = path(self.surf, p, nn, norm(first) + nn * 0.25 + (rng.rand(3) - 0.5) * 0.18, g, ln, steps, hold, rng, turn=turn, wave=wave, curl=curl, cling=hug)
             if any(self.in_ear(q) for q in pts):
                 continue
+            nr = norm(np.asarray(nr) + (rng.rand(3) - 0.5) * 0.5)
             w = width * (0.75 + 0.5 * rng.rand())
             self.K.add(pts, nr, w, self.colour(c, rng) * tone, rng, kind=kind, bulge=w * 0.16, root=root, tip=tip, taper=taper, flat=flat, v_range=v_range, spread=spread)
     def in_ear(self, p):
@@ -126,7 +133,7 @@ class Head:
     def baby(self, n, goal, length=0.018, tone=0.9, band=(0.0, 0.010)):
         """Fine short hairs that start on the bare side of the hairline and lie back over the edge."""
         edge = lambda C: (S(-0.005, 0.0005, above(C, self.male, self.recede)) * S(band[1], band[0] + 0.002, above(C, self.male, self.recede))
-                          * (C[:, 1] < 0.066) * ~ear(C))
+                          * (C[:, 1] < 0.066) * ~ear(C) * (1.0 if self.male else S(0.008, 0.020, np.abs(C[:, 0]))))
         self.layer(n, edge, goal, length, 0.0095, 0.0022, steps=2, kind=SHORT + WISP, tone=tone, root=0.85, tip=1.0, low=0.0005, flat=True, taper=0.35, curl=0.0, spread=0.2)
     def object(self, name, image, factors):
         return self.K.object(name, image, self.weights, factors=factors)
@@ -153,7 +160,7 @@ def fringe_comb(part=0.02):
         s = 1.0 if q[0] > part else -1.0
         front = S(0.10, 0.04, q[1]) * S(0.02, 0.06, q[2])
         sides = S(0.045, 0.066, abs(q[0])) * S(0.085, 0.04, q[2])
-        g = np.array([s * 0.55, -0.75, 0.05]) * front + (1 - front) * np.array([q[0] * 6, (q[1] - 0.11) * 6, -0.55])
+        g = np.array([s * (0.35 + 6.0 * abs(q[0])), -0.75, 0.05 - 14.0 * max(0.0, abs(q[0]) - 0.02)]) * front + (1 - front) * np.array([q[0] * 6, (q[1] - 0.11) * 6, -0.55])
         return g * (1 - sides) + np.array([0.0, -0.05 + 0.35 * S(0.05, 0.09, q[1]), -1.0]) * sides
     return goal
 
@@ -175,8 +182,8 @@ def man(h, style, hat):
         h.shell(0.0028)
         clear = lambda c: long_ * 1.15 * (1 - 0.55 * S(0.030, 0.015, abs(c[1] - 0.084)) * S(0.050, 0.025, c[2]) * S(-0.03, 0.0, c[2]))      # cut round the ear
         g = fringe_comb()
-        h.layer(150, shown, g, clear, 0.024, high(0.0040), steps=2, tone=0.80, flat=True, root=0.8)
-        h.layer(330, shown, g, clear, 0.0135, high(0.0070), steps=2, wave=0.06, curl=0.10, kind=FULL + SPLIT + AIRY, root=0.8, tip=1.05, taper=0.6, flat=True)
+        h.layer(150, shown, g, clear, 0.018, high(0.0030), steps=2, tone=0.80, flat=True, root=0.8)
+        h.layer(560, shown, g, clear, 0.0135, high(0.0045), steps=2, wave=0.05, curl=0.06, kind=AIRY + SHORT, root=0.92, tip=1.0, taper=0.6, flat=True)
     else:
         long_ = h.look.get("hair_length", 0.110)
         w = h.look.get("wave", 0.12)
@@ -184,10 +191,11 @@ def man(h, style, hat):
         g = back_comb(h.look.get("part", 0.0), h.look.get("back", 0.75))
         ln = lambda c: long_ * (0.70 + 0.45 * S(0.02, 0.08, c[2]) + 0.15 * S(0.10, 0.05, c[1]))
         h.shell(0.003)
-        h.layer(90, shown, g, ln, 0.026, high(0.007), steps=4, wave=w * 0.5, tone=0.75, flat=True)
-        h.layer(int(110 * more), shown, g, ln, 0.0200, high(0.0095), steps=5, wave=w, curl=0.20)
-        h.layer(int(46 * more), lambda C: shown(C) * (C[:, 2] > 0.0), g, ln, 0.0150, high(0.0120), steps=5, wave=w * 1.3, curl=0.35, tone=1.06)
-        h.layer(16, shown, g, ln, 0.012, high(0.013), steps=4, wave=w * 1.6, curl=0.5, kind=AIRY, flat=True, root=0.8)
+        h.layer(90, shown, g, ln, 0.024, high(0.006), steps=4, wave=w * 0.5, tone=0.75, flat=True)
+        h.layer(int(230 * more), shown, g, ln, 0.0125, high(0.0095), steps=4, wave=w, curl=0.20, flat=True, tip=1.2)
+        h.layer(int(80 * more), lambda C: shown(C) * (C[:, 2] > 0.0), g, ln, 0.0100, high(0.0115), steps=4, wave=w * 1.3, curl=0.35, tone=1.06, flat=True, tip=1.25)
+        h.layer(34, lambda C: shown(C) * S(0.016, 0.008, np.abs(C[:, 0])) * (C[:, 1] < 0.10), g, ln, 0.0135, high(0.0085), steps=4, wave=w, curl=0.15, flat=True)
+        h.layer(46, shown, g, ln, 0.011, high(0.015), steps=4, wave=w * 1.8, curl=0.5, kind=WISP + AIRY, flat=True, root=0.8)
     h.baby(60, lambda q, t: np.array([np.sign(q[0]) * 0.55, 0.8, 0.2]) if q[2] > 0.045 else np.array([0, 0.25, -1.0]))
 
 def braid(K, h, line, centre, radius, turns, strands=3):
@@ -227,8 +235,8 @@ def woman(h, style, hat):
     h.shell(0.004 if capped else 0.007)
     wave = h.look.get("wave", 0.05)
     keep = (lambda C: grown(C) * (C[:, 1] < 0.09)) if capped else grown
-    h.layer(60 if capped else 80, keep, goal, parting, 0.028, lift * 0.6, steps=4, wave=wave * 0.5, curl=0, tone=0.66, flat=True, taper=0.45, v_range=(1.0, 0.25))
-    h.layer(70 if capped else 120, keep, goal, parting, 0.0180, lift, steps=5, wave=wave, curl=0.0, taper=0.5, v_range=(1.0, 0.2), root=0.55)
+    h.layer(60 if capped else 80, keep, goal, parting, 0.028, lift * 0.6, steps=4, stray=0.05, wave=wave * 0.5, curl=0, tone=0.66, flat=True, taper=0.45, v_range=(1.0, 0.25))
+    h.layer(80 if capped else 150, keep, goal, parting, 0.0150, lift, steps=5, stray=0.06, wave=wave, curl=0.0, taper=0.5, v_range=(1.0, 0.2), root=0.55)
     # from the parting itself, over everything
     line = lambda C: grown(C) * S(0.008, 0.002, np.abs(C[:, 0])) * (C[:, 1] < 0.12)
     h.layer(36, line, goal, parting, 0.0160, lift * 1.3, steps=6, wave=wave, curl=0.0, taper=0.5, v_range=(1.0, 0.2), root=0.50)
@@ -270,8 +278,10 @@ def tied(h):
     h.shell(0.003)
     h.layer(110, grown, goal, ln, 0.024, 0.006, steps=5, wave=0.04, curl=0, tone=0.62, flat=True, taper=0.5, v_range=(1, 0.2))
     h.layer(190, grown, goal, ln, 0.0165, 0.012, steps=6, wave=0.06, curl=0.05, taper=0.5, v_range=(1, 0.15), root=0.5)
+    h.layer(60, lambda C: grown(C) * (np.abs(C[:, 0]) > 0.052) * (C[:, 1] < 0.070), goal, ln, 0.010, 0.004, steps=6, wave=0.05, curl=0.0, taper=0.5, flat=True, root=0.7)
     h.layer(24, grown, goal, ln, 0.010, 0.017, steps=6, wave=0.2, curl=0.5, kind=WISP, flat=True, root=0.8)
     h.baby(90, lambda q, t: np.array([np.sign(q[0]) * 0.45, 0.85, 0.25]) if q[2] > 0.04 else np.array([0, 0.5, -0.8]))
+    h.layer(26, lambda C: scalp(C, True) * (C[:, 1] > 0.10) * (C[:, 2] < -0.045), lambda q, t: np.array([q[0] * 2, 0.12, -1.0]), 0.045, 0.009, 0.004, steps=2, wave=0.25, kind=WISP + SHORT, flat=True, root=0.8)
     for k in range(26):
         a = TAU * k / 26
         spread = np.array([np.cos(a) * 0.016, 0.009 * np.sin(a), 0.0])
@@ -320,6 +330,24 @@ def make(b, P, out, name, factors):
         at = np.array(at)
         at[1:-1] = (at[:-2] + at[2:] + 2 * at[1:-1]) / 4
         extra.append(beads(f"{name}_pearl", at, 0.0040, (0.66, 0.60, 0.50), 0.3))
+    if P.get("net"):         # the caul is drawn over the finished hair
+        import finery
+        net, centre = P.pop("net")
+        surface = h.K.surface()
+        net = net.copy()
+        for row in net:
+            for i, p in enumerate(row):
+                d = norm(p - centre)
+                hit = surface.ray_cast(Vector(centre + d * 0.3), Vector(-d), 0.3)
+                if hit[0] is not None:
+                    row[i] = centre + d * (0.3 - hit[3] + 0.0012)
+        net[1:-1] = (net[:-2] + net[2:] + 2 * net[1:-1]) / 4
+        for o in finery.pearl_net(name, net, centre, lambda V: scene.rigid("head", len(V))):
+            scene.colour(o, 1.0)
+            extra.append(o)
+    if P.get("fur_locks"):
+        fur, hold = P.pop("fur_locks")
+        extra.append(fur.object(f"{name}_fur_hair", image, hold, factors=factors))
     if P.get("beard"):
         cut = beard.CUTS[P["beard"]]
         own = dict(look, **look.get("beard_look", {}))

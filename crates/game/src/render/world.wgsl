@@ -201,13 +201,13 @@ fn person(world: vec3f, gn: vec3f, n: vec3f, along: vec3f, view: vec3f, albedo: 
 
     if is_kind(4.0) {
         // Kajiya's two highlights: one from the surface of the strands, one tinted from inside them, each shifted along the lock.
-        let t1 = normalize(along + n * (0.10 + (strand - 0.4) * 0.35));
-        let t2 = normalize(along + n * (-0.16 + (strand - 0.4) * 0.35));
+        let t1 = normalize(along + n * (0.10 + (strand - 0.4) * 0.6));
+        let t2 = normalize(along + n * (-0.16 + (strand - 0.4) * 0.6));
         let soft = clamp((raw + 0.35) / 1.35, 0.0, 1.0);
         var c = albedo / 3.14159 * key * soft * soft * sun;
-        c += ((vec3f(0.006) + albedo * 0.10) * lobe(t1, l, view, 60.0) + albedo * 0.30 * lobe(t2, l, view, 14.0)) * key * soft * sun;
+        c += ((vec3f(0.006) + albedo * 0.07) * lobe(t1, l, view, 60.0) + albedo * 0.18 * lobe(t2, l, view, 14.0)) * key * soft * sun;
         let warm = clamp((dot(n, fill_l) + 0.3) / 1.3, 0.0, 1.0);
-        c += (albedo * warm + ((vec3f(0.012) + albedo * 0.2) * lobe(t1, fill_l, view, 40.0) + albedo * 0.5 * lobe(t2, fill_l, view, 10.0))) * fill * 1.4;
+        c += (albedo * warm + ((vec3f(0.012) + albedo * 0.10) * lobe(t1, fill_l, view, 40.0) + albedo * 0.18 * lobe(t2, fill_l, view, 10.0))) * fill * 1.4;
         c += albedo * ambient * (0.45 + 0.55 * up) + rim * (0.05 + albedo * 0.8);
         return c;
     }
@@ -217,7 +217,7 @@ fn person(world: vec3f, gn: vec3f, n: vec3f, along: vec3f, view: vec3f, albedo: 
         let window = normalize(view + vec3f(0.0, 0.55, 0.0) + cross(vec3f(0.0, 1.0, 0.0), view) * -0.45);
         var c = albedo * (key / 3.14159 * max(raw, 0.0) * sun + ambient * 0.75 + fill * 1.2);
         c += key * pow(max(dot(wet, l), 0.0), 400.0) * sun * 1.2;
-        c += (frame.sky_color.rgb + key * 0.10) * (smoothstep(0.972, 0.984, dot(wet, window)) * 1.1 + 0.015 * up);
+        c += (frame.sky_color.rgb + key * 0.10) * (smoothstep(0.962, 0.980, dot(wet, window)) * 1.7 + 0.015 * up);
         return c;
     }
     // Skin. Red light travels farther under it: the edge of a shadow glows and never ends in grey.
