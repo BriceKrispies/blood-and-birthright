@@ -352,3 +352,42 @@ fn no_letter_goes_missing_when_the_glyph_atlas_fills() {
     }
     assert!(emptied, "the atlas was never filled, so nothing was tested");
 }
+
+#[test]
+fn an_object_is_offered_only_when_the_simulation_allows_it() {
+    use bb_sim::{Action, Spot, ids::item};
+    let mut world = World::new(1);
+    let book = Some(item::FERRY_BOOK);
+    let first = |w: &World| super::cards::card(w, None, book, true).map(|c| c.acts[0].label);
+    world.player_spot = Spot::FerryLanding;
+    assert_eq!(first(&world), None, "the ferryman will not part with it unread");
+    let letter = item::YSABEL_LETTER;
+    let from = world.holder[&letter];
+    world.player_spot = Spot::Arcade;
+    for action in [
+        Action::TakeOfferedItem { item: letter, from },
+        Action::ReadItem { item: letter },
+    ] {
+        world.apply(world.player, action).unwrap();
+    }
+    world.player_spot = Spot::FerryLanding;
+    assert_eq!(first(&world), Some("Take it up"));
+    let obtain = Action::Obtain {
+        item: item::FERRY_BOOK,
+    };
+    world.apply(world.player, obtain).unwrap();
+    assert_eq!(first(&world), Some("Look at it"));
+}
+
+#[test]
+fn the_herald_cries_the_whole_announcement_and_then_stops() {
+    let heard: Vec<_> = (0..10)
+        .map_while(|n| super::screens::words::herald_cue(n as f32 * 4.0 + 1.0))
+        .collect();
+    assert_eq!(heard.join(" "), bb_sim::world::dialogue::HERALD_ANNOUNCEMENT);
+    let mut ui = Ui::new();
+    let world = World::new(1);
+    ui.enter_game();
+    ui.frame(&input(vec![]), &world, phone());
+    assert!(ui.sel.herald.is_some(), "he is heard as the campaign opens");
+}

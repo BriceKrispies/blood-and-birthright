@@ -23,6 +23,8 @@ pub struct Cx<'a> {
     pub safe: Insets,
     pub text_scale: f32,
     pub hits: Vec<Hit>,
+    /// Where text and faces have been drawn, so that a passing notice can find room between them.
+    pub inked: Vec<Rect>,
     pub focus: Option<u64>,
     pub hover: Option<u64>,
     pub pressed: Option<u64>,
@@ -40,6 +42,8 @@ pub struct Cx<'a> {
     pub heading: f32,
     /// The player's feet in the opening set's metres, x and z, when the shell knows them.
     pub position: Option<Vec2>,
+    pub plan: &'a super::plan::Plan,
+    pub near_prop: Option<bb_sim::ItemId>,
     pub person_at: Option<[Vec2; 2]>,
 }
 
@@ -141,6 +145,7 @@ impl<'a> Cx<'a> {
         let laid = self.text.layout(s, &style, Some(r.w()));
         let h = laid.height;
         self.text.draw(self.list, r.min, &laid, &style, Some(r.w()));
+        self.inked.push(Rect::new(r.min.x, r.min.y, r.w(), h));
         h
     }
 
@@ -153,6 +158,7 @@ impl<'a> Cx<'a> {
         let y = r.min.y + ((r.h() - laid.height) * 0.5).max(0.0);
         self.text
             .draw(self.list, Vec2::new(r.min.x, y), &laid, &style, Some(r.w()));
+        self.inked.push(Rect::new(r.min.x, y, r.w(), laid.height));
     }
 
     /// The largest size, not below the minimum, at which `s` fits in `max_w`.
@@ -436,6 +442,7 @@ impl<'a> Cx<'a> {
         let has = self.portraits.contains_key(&who);
         let sitter = self.sitter(who);
         portrait::portrait(self.list, c, r, has, sitter);
+        self.inked.push(Rect::new(c.x - r, c.y - r, r * 2.0, r * 2.0));
     }
 
     /// The heading strip of a panel, centred.
@@ -450,8 +457,8 @@ impl<'a> Cx<'a> {
         self.label(r, s, style);
     }
 
-    /// Draws a notice (a disabled control's reason, or a message) on a small framed plate at the top of
-    /// `r`, clear of the controls under it.
+    /// Draws a notice (a disabled control's reason, or a message) on a small framed plate in the lower half
+    /// of `r`, in the lowest room that no control takes. Titles and the compass are all along the top.
     pub fn notice_line(&mut self, r: Rect) {
         let Some(s) = self.notice else {
             return;
@@ -463,8 +470,25 @@ impl<'a> Cx<'a> {
         let one = self.text.measure(&s, &style, None).x;
         let w = (one + 30.0).min(most);
         let tall = self.text.measure(&s, &style, Some(w - 24.0)).y + 12.0;
-        let top = r.min.y + 4.0;
-        let plate = Rect::new(r.center().x - w * 0.5, top, w, tall);
+        let columns = [r.center().x - w * 0.5, r.min.x + 8.0, r.max.x - w - 8.0];
+        let lowest = r.max.y - tall - 4.0;
+        let pressed = |plate: &Rect| {
+            self.hits
+                .iter()
+                .any(|h| h.kind == HitKind::Button && !h.rect.intersect(plate).is_empty())
+        };
+        let written = |plate: &Rect| self.inked.iter().any(|i| !i.intersect(plate).is_empty());
+        let places = || {
+            (0..)
+                .map(|i| lowest - i as f32 * 8.0)
+                .take_while(|y| *y > r.center().y)
+                .flat_map(|y| columns.map(|x| Rect::new(x, y, w, tall)))
+        };
+        // Clear of controls, and if it can be of words and faces too.
+        let plate = places()
+            .find(|p| !pressed(p) && !written(p))
+            .or_else(|| places().find(|p| !pressed(p)))
+            .unwrap_or_else(|| Rect::new(columns[0], lowest, w, tall));
         self.list.rect(plate, theme::PANEL_LO.alpha(0.95));
         ornament::gold_frame(self.list, plate, 7.0, theme::GOLD);
         let room = Rect::new(

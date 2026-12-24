@@ -46,3 +46,23 @@ pub fn news_line(w: &World, e: &Event) -> Option<String> {
         _ => w.describe(e),
     })
 }
+
+/// Seconds each part of the herald's cry stays up.
+const CUE: f32 = 4.0;
+/// The herald's announcement in captions of one or two sentences.
+const CUES: [usize; 4] = [2, 1, 2, 1];
+
+/// The part of the herald's cry heard `after` seconds from its start, or `None` once he has finished.
+pub fn herald_cue(after: f32) -> Option<&'static str> {
+    let text = bb_sim::world::dialogue::HERALD_ANNOUNCEMENT;
+    let mut ends = text.match_indices(['.', '!']).map(|(i, _)| i + 1);
+    let mut from = 0;
+    for (n, sentences) in CUES.into_iter().enumerate() {
+        let to = ends.nth(sentences - 1).unwrap_or(text.len());
+        if after < CUE * (n + 1) as f32 {
+            return Some(text[from..to].trim());
+        }
+        from = to;
+    }
+    None
+}

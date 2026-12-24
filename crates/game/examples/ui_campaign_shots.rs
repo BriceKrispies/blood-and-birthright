@@ -1,17 +1,22 @@
 //! Pictures of the campaign screens, reached by pressing their controls, in the phone (also with large text)
 //! and 720p layouts, through the installed Vulkan driver (lavapipe on the test machine). The world is not
-//! drawn here: a picture of the opening at 16:9 may be given to lie behind.
+//! drawn here: a picture of the opening at 16:9 may be given to lie behind. A directory of scene
+//! descriptions adds pictures of the plans, signs and cards of the other places.
 //!
-//! Usage: `cargo run -p bb-game --example ui_campaign_shots -- <output directory> [background.png]`
+//! Usage: `cargo run -p bb-game --example ui_campaign_shots -- <out> [background.png [scenes]]`
 use bb_game::app::Campaign;
+use bb_game::scene::Scene;
 use bb_game::store::{Memory, Store};
+use bb_game::street::Walker;
 use bb_game::ui::input::{Phase, PointerEvent};
+use bb_game::ui::plan::Plan;
 use bb_game::ui::{Device, Nav, Screen, Ui, UiInput, Viewport, gpu::UiRenderer, id};
 use bb_sim::ids::{item, person::*};
 use bb_sim::world::council::{Answer, CouncilMove, Theme};
 use bb_sim::world::dialogue::Topic;
 use bb_sim::world::succession::{CharterOption, Milestone};
 use bb_sim::{Action, PersonId, Spot, Time};
+use glam::Vec3;
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
@@ -193,6 +198,13 @@ impl Shooter<'_> {
         self.press("interact");
         self.shot("06-letter");
         self.press("leave");
+        self.press("minimap");
+        self.press("est-receipts");
+        self.shot("06e-receipts");
+        self.press("book-treasury");
+        self.shot("06f-treasury");
+        self.press("leave");
+        self.frame_back();
         for (open, name) in [
             ("minimap", "06a-estates"),
             ("vote-tracker", "06b-council"),
@@ -333,6 +345,44 @@ impl Shooter<'_> {
         self.shot("30-credits");
     }
 
+    /// The signs, plans and cards of the places beyond the opening, from their scene descriptions.
+    fn places(&mut self, dir: &str) {
+        self.game.world = bb_sim::World::new(1462);
+        let letter = item::YSABEL_LETTER;
+        let from = self.game.world.holder[&letter];
+        self.skip(Action::TakeOfferedItem { item: letter, from });
+        self.skip(Action::ReadItem { item: letter });
+        for (spot, file, name) in [
+            (Spot::CouncilChamber, "council", "40-council"),
+            (Spot::Tollhouse, "heron_bridge", "41-tollhouse"),
+            (Spot::FerryLanding, "heron_bridge", "42-ferry"),
+            (Spot::Keep, "keep", "43-keep"),
+        ] {
+            let Ok(bytes) = std::fs::read(format!("{dir}/{file}.json")) else {
+                continue;
+            };
+            let scene = Scene::parse(&bytes).expect("a scene");
+            self.game.world.player_spot = spot;
+            self.game.plan = Plan::new(Some(&scene.place), &scene.layout);
+            (self.game.layout, self.game.props) = (scene.layout, scene.props);
+            self.ui = Ui::new();
+            self.ui.enter_game();
+            self.frame(Vec::new());
+            // By the object or a way out if the place has one, else where one arrives.
+            let at = match (spot, self.game.props.first(), self.game.plan.exits.first()) {
+                (Spot::FerryLanding, Some(p), _) => Vec3::from(p.position) + Vec3::new(0.9, -0.78, 0.0),
+                (Spot::Keep, _, Some((_, e, _))) => Vec3::new(e.x, 0.0, e.y - 3.0),
+                _ => self.game.layout.spots[&spot].arrive.at,
+            };
+            let yaw = self.game.layout.spots[&spot].arrive.yaw;
+            self.game.walker = Walker::arriving(at, yaw);
+            self.shot(name);
+        }
+        // Walking from one spot to another names it.
+        self.game.world.player_spot = Spot::Archive;
+        self.shot("44-entered");
+    }
+
     /// The remaining years, answering whatever must be answered with its last choice.
     fn act_until_hugh(&mut self) {
         for m in Milestone::ALL {
@@ -404,6 +454,9 @@ async fn run(out: &str, background: Option<&image::RgbaImage>) {
             renderer: UiRenderer::new(&device, FORMAT, 2048),
         };
         shooter.campaign();
+        if let Some(dir) = std::env::args().nth(3) {
+            shooter.places(&dir);
+        }
     }
 }
 

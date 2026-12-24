@@ -7,7 +7,7 @@ use super::super::text::{Align, Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx, Icon};
 use super::super::{JournalFilter, Layout, Screen, Tap, UiCommand};
-use super::common;
+use super::{common, receipts};
 use bb_sim::action::Action;
 use bb_sim::ids::{item, person::*};
 use bb_sim::{Event, EventId, EventKind, PlaceId, Time};
@@ -403,7 +403,8 @@ fn list_leaf(cx: &mut Cx<'_>, leaf: Rect, all: &[Row<'_>], shown_id: Option<Even
         ("Letters", JournalFilter::Letters, "Letters"),
         ("Events", JournalFilter::Events, "Events"),
     ];
-    let fw = inner.w() / 3.0;
+    // The fourth opens the household book, where the dated entries are.
+    let fw = inner.w() / 4.0;
     let fh = if phone { 48.0 } else { 40.0 };
     for (i, (label, f, key)) in filters.into_iter().enumerate() {
         let r = Rect::new(inner.min.x + fw * i as f32, inner.min.y, fw - 6.0, fh);
@@ -425,13 +426,32 @@ fn list_leaf(cx: &mut Cx<'_>, leaf: Rect, all: &[Row<'_>], shown_id: Option<Even
         cx.hot(&key_s, r);
         let ink = if on { theme::INK_DARK } else { theme::IVORY };
         let size = cx.t(if phone { 15.0 } else { 18.0 });
-        cx.label(
-            r.inset(4.0),
-            label,
-            TextStyle::new(size, Face::Italic, ink).align(Align::Center),
-        );
+        let st = TextStyle::new(size, Face::Italic, ink).align(Align::Center);
+        let st = cx.fit(label, st, r.w() - 8.0);
+        cx.label(r.inset(4.0), label, st);
         cx.hit(&key_s, r, Tap::Filter(f), true);
     }
+    let r = Rect::new(inner.min.x + fw * 3.0, inner.min.y, fw, fh);
+    cx.list.stroke(
+        &[
+            Vec2::new(r.min.x - 3.0, r.min.y + 10.0),
+            Vec2::new(r.min.x - 3.0, r.max.y - 10.0),
+        ],
+        1.0,
+        theme::GOLD,
+        false,
+    );
+    cx.hot("jf-Accounts", r);
+    let st = TextStyle::new(cx.t(if phone { 15.0 } else { 18.0 }), Face::Italic, theme::IVORY)
+        .align(Align::Center);
+    let at = r.inset(2.0);
+    let st = cx.fit("Accounts", st, at.w());
+    cx.label(at, "Accounts", st);
+    let tap = Tap::Seq(vec![
+        Tap::Push(Screen::Receipts),
+        Tap::Section(receipts::TREASURY),
+    ]);
+    cx.hit("jf-Accounts", r, tap, true);
     let mut y = inner.min.y + fh + 4.0;
     ornament::divider(cx.list, inner.min.x + 10.0, inner.max.x - 10.0, y, theme::GOLD);
     y += 6.0;

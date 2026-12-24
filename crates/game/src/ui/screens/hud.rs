@@ -4,12 +4,14 @@ use super::super::cards::{self, Card};
 use super::super::data;
 use super::super::draw::{Color, Rect};
 use super::super::ornament::{self, Mark};
+use super::super::plan::Plan;
 use super::super::text::{Align, Face, TextStyle};
 use super::super::theme;
 use super::super::widgets::{Btn, Cx, Icon};
 use super::super::{Layout, Screen, Tap};
 use super::common::{self, known};
 use super::kit;
+use super::words;
 use bb_sim::Stance;
 use bb_sim::world::council::VOTES_NEEDED;
 use glam::Vec2;
@@ -78,14 +80,18 @@ pub fn draw(cx: &mut Cx<'_>) {
     );
     cx.hit("minimap", mm_r, Tap::Push(Screen::Estates), true);
 
-    if let Some(card) = cards::card(cx.world, cx.reach, cx.sel.letter_later) {
-        interaction_card(cx, safe, phone, card);
+    // A screen lying over the street tells the news in its own place.
+    let card = cards::card(cx.world, cx.reach, cx.near_prop, cx.sel.letter_later);
+    let above = if cx.top() == Screen::Hud {
+        let wide = card.as_ref().map(|c| card_width(cx, c));
+        signs(cx, safe, phone, wide)
+    } else {
+        Rect::new(0.0, 0.0, 0.0, 0.0)
+    };
+    if let Some(card) = card {
+        interaction_card(cx, safe, phone, card, above);
     }
     shortcuts(cx, safe, phone);
-    // A screen lying over the street tells the news in its own place.
-    if cx.top() == Screen::Hud {
-        news(cx, safe, phone);
-    }
 }
 
 /// A line with the bearings and the landmarks, turning with the player, and the place name beneath.
@@ -163,12 +169,24 @@ fn compass(cx: &mut Cx<'_>, safe: Rect, id_right: f32, date_left: f32, phone: bo
     );
 }
 
-fn interaction_card(cx: &mut Cx<'_>, safe: Rect, phone: bool, card: Card) {
+/// Where the card begins to the right of a person, judging the width of their shoulders from how far the
+/// chest is below the face.
+fn card_left(head: Vec2, chest: Vec2) -> f32 {
+    chest.x + (chest.y - head.y).abs().max(24.0) + 26.0
+}
+
+fn card_width(cx: &mut Cx<'_>, card: &Card) -> f32 {
+    let name = TextStyle::new(cx.t(19.0), Face::Medium, theme::IVORY);
+    let sub = TextStyle::new(cx.t(16.0), Face::Regular, theme::IVORY);
+    let nw = cx.text.measure(&card.title, &name, None).x;
+    let sw = cx.text.measure(&card.sub, &sub, None).x + if card.opinion { 70.0 } else { 0.0 };
+    (nw.max(sw) + 92.0).max(cx.t(250.0))
+}
+
+fn interaction_card(cx: &mut Cx<'_>, safe: Rect, phone: bool, card: Card, above: Rect) {
     let name_st = TextStyle::new(cx.t(19.0), Face::Medium, theme::IVORY);
     let sub = TextStyle::new(cx.t(16.0), Face::Regular, theme::IVORY);
-    let nw = cx.text.measure(&card.title, &name_st, None).x;
-    let sw = cx.text.measure(&card.sub, &sub, None).x + if card.opinion { 70.0 } else { 0.0 };
-    let w = (nw.max(sw) + 92.0).max(cx.t(250.0));
+    let w = card_width(cx, &card);
     let row1 = cx.t(19.0) * 1.35 + cx.t(16.0) * 1.35 + 14.0;
     let act_h = theme::MIN_TARGET_DP.max(cx.t(if phone { 36.0 } else { 44.0 }));
     let h = row1 + (act_h + 4.0) * card.acts.len() as f32 + 8.0;
@@ -178,8 +196,7 @@ fn interaction_card(cx: &mut Cx<'_>, safe: Rect, phone: bool, card: Card) {
     let (x, y, pointer) = match cx.person_at {
         Some([head, chest]) => {
             // Half the width of their shoulders, judged from how far the chest is below the face.
-            let half = (chest.y - head.y).abs().max(24.0);
-            let x = (chest.x + half + 26.0).min(safe.max.x - w - 8.0);
+            let x = card_left(head, chest).min(safe.max.x - w - 8.0);
             // Lifted only where the shortcuts lie under it.
             let y = chest.y - row1 * 0.5;
             let y = if x + w > shortcuts_left {
@@ -198,7 +215,19 @@ fn interaction_card(cx: &mut Cx<'_>, safe: Rect, phone: bool, card: Card) {
     } else {
         y
     };
+    // And below the signs under the compass.
+    let y = if x < above.max.x && x + w > above.min.x {
+        y.max(above.max.y + 4.0)
+    } else {
+        y
+    };
     let y = y.max(safe.min.y + 8.0).min(safe.max.y - h - 8.0);
+    // Never on the shortcuts, whatever else it has had to make room for.
+    let y = if x + w > shortcuts_left {
+        y.min(shortcuts_top - h - 4.0)
+    } else {
+        y
+    };
     let r = Rect::new(x, y, w, h);
     // The thin gold pointer to them.
     if let Some(chest) = pointer.filter(|c| c.x < x - 12.0) {
@@ -257,17 +286,103 @@ fn interaction_card(cx: &mut Cx<'_>, safe: Rect, phone: bool, card: Card) {
 }
 
 /// What has just changed, under the compass: over the sky, never over the people.
-fn news(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
-    // Narrow enough on a phone to stay clear of the vote tracker.
-    let w = if phone { 356.0 } else { 520.0 };
-    let h = if phone { 48.0 } else { cx.t(54.0) };
+/// What is said or shown under the compass, one below another: the herald's cry, the news, a way out being
+/// come up to and the name of a spot just entered. Returns the room they took.
+fn signs(cx: &mut Cx<'_>, safe: Rect, phone: bool, card: Option<f32>) -> Rect {
+    // Narrow enough on a phone to stay clear of the vote tracker and of the player's head.
+    let w = if phone { 340.0 } else { 520.0 };
     let top = safe.min.y
         + if phone {
             cx.t(14.0) * 1.35 + 40.0
         } else {
             cx.t(17.0) * 1.35 + 44.0
         };
-    kit::news(cx, Rect::new(safe.center().x - w * 0.5, top, w, h));
+    // Left of where the card will stand beside the person, so that neither lies on the other, and clear of
+    // the minimap on a phone.
+    // Only where the card rises as high as the signs do.
+    let beside = cx
+        .person_at
+        .zip(card)
+        // A phone is so short that the card always does.
+        .filter(|([_, chest], _)| phone || chest.y - 40.0 < top + 140.0)
+        .map(|([head, chest], wide)| card_left(head, chest).min(safe.max.x - wide - 8.0));
+    let least = safe.min.x + if phone { 116.0 } else { 8.0 };
+    let x = safe.center().x - w * 0.5;
+    let x = beside.map_or(x, |b| x.min(b - 8.0 - w).max(least));
+    let w = beside.map_or(w, |b| w.min((b - 8.0 - x).max(260.0)));
+    let mid = x + w * 0.5;
+    let mut y = top;
+    // What the player has just done takes the herald's room; he cries on behind it.
+    let news = !cx.sel.news.is_empty() && cx.sel.news_alpha > 0.0;
+    let cue = cx.sel.herald.and_then(words::herald_cue);
+    if let Some(line) = cue.filter(|_| cx.settings.captions && !news) {
+        y += caption(cx, Rect::new(x, y, w, 0.0), "The herald", line) + 4.0;
+    }
+    if news {
+        let h = if phone { 48.0 } else { cx.t(54.0) };
+        kit::news(cx, Rect::new(x, y, w, h));
+        y += h + 4.0;
+    }
+    let at = cx.position.unwrap_or(Vec2::ZERO);
+    if let Some(to) = cx.plan.way_out(at) {
+        let minutes = bb_sim::geo::travel_minutes(cx.world.player_spot, to);
+        let line = format!("To {} \u{b7} {}", to.name(), kit::span(minutes));
+        y += sign(cx, Vec2::new(mid, y), &line, true) + 4.0;
+    }
+    if cx.sel.spot_age.is_some() {
+        let mut name = cx.world.player_spot.name().to_string();
+        name[..1].make_ascii_uppercase();
+        y += sign(cx, Vec2::new(mid, y), &name, false) + 4.0;
+    }
+    if y > top {
+        Rect::new(x, top, w, y - top - 4.0)
+    } else {
+        Rect::new(0.0, 0.0, 0.0, 0.0)
+    }
+}
+
+/// A short caption with the speaker's name. It takes no input. Returns its height.
+fn caption(cx: &mut Cx<'_>, r: Rect, speaker: &str, line: &str) -> f32 {
+    let name = TextStyle::new(cx.t(16.0), Face::Bold, theme::GOLD_LIGHT).align(Align::Center);
+    let st = TextStyle::new(cx.t(16.0), Face::Italic, theme::IVORY).align(Align::Center);
+    let name_h = cx.t(16.0) * 1.3;
+    let line_h = cx.layout(line, &st, Some(r.w() - 20.0)).height;
+    let h = name_h + line_h + 8.0;
+    cx.list
+        .rect(Rect::new(r.min.x, r.min.y, r.w(), h), theme::PANEL_LO.alpha(0.86));
+    cx.label(Rect::new(r.min.x, r.min.y + 3.0, r.w(), name_h), speaker, name);
+    cx.paragraph(
+        Rect::new(r.min.x + 10.0, r.min.y + 3.0 + name_h, r.w() - 20.0, line_h),
+        line,
+        st,
+    );
+    h
+}
+
+/// A small plate centred under `top`, with a pin for a way out. Returns its height.
+fn sign(cx: &mut Cx<'_>, top: Vec2, line: &str, way: bool) -> f32 {
+    let st = TextStyle::new(cx.t(16.0), Face::Medium, theme::IVORY).align(Align::Center);
+    let icon = if way { 22.0 } else { 0.0 };
+    let w = cx.text.measure(line, &st, None).x + 40.0 + icon;
+    let h = cx.t(16.0) * 1.35 + 10.0;
+    let r = Rect::new(top.x - w * 0.5, top.y, w, h);
+    cx.list.rect(r, theme::PANEL_LO.alpha(0.9));
+    ornament::gold_frame(cx.list, r, 6.0, theme::GOLD);
+    if way {
+        super::super::widgets::draw_icon(
+            cx.list,
+            Icon::Pin,
+            Vec2::new(r.min.x + 18.0, r.center().y),
+            7.0,
+            theme::GOLD_LIGHT,
+        );
+    }
+    cx.label(
+        Rect::new(r.min.x + 16.0 + icon, r.min.y + 5.0, w - 32.0 - icon, h - 10.0),
+        line,
+        st,
+    );
+    h
 }
 
 /// Where the shortcuts begin, from the left and from the top.
@@ -446,20 +561,81 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
     cx.hit("vote-tracker", r, Tap::Push(Screen::Council), true);
 }
 
-/// The minimap: Crownmarket as the opening set lays it out, north up, on a parchment disc.
-fn minimap(cx: &mut Cx<'_>, c: Vec2, r: f32) {
-    cx.list
-        .circle(c + Vec2::new(0.0, 3.0), r + 5.0, Color::rgba(0, 0, 0, 100));
-    cx.list.circle(c, r + 4.0, theme::GOLD_DARK);
-    cx.list.circle(c, r + 2.4, theme::GOLD);
-    cx.list.circle(c, r, Color::hex(0xd9c393));
+/// The centre of a scene's ground and the scale that fits all of it into a disc of radius `r`.
+fn fit(plan: &Plan, r: f32) -> (Vec2, f32) {
+    let points: Vec<Vec2> = plan
+        .floors
+        .iter()
+        .flat_map(|[a, b]| [*a, *b, Vec2::new(a.x, b.y), Vec2::new(b.x, a.y)])
+        .chain(plan.spots.iter().map(|s| s.1))
+        .chain(plan.exits.iter().map(|e| e.1))
+        .collect();
+    if points.is_empty() {
+        return (Vec2::ZERO, r / 30.0);
+    }
+    let low = points.iter().fold(Vec2::MAX, |a, b| a.min(*b));
+    let high = points.iter().fold(Vec2::MIN, |a, b| a.max(*b));
+    let middle = (low + high) * 0.5;
+    let far = points.iter().map(|q| q.distance(middle)).fold(6.0, f32::max);
+    (middle, (r - 7.0) / far)
+}
+
+/// A scene drawn from its own floors and walls: a yard and its ways out of doors, a room plan indoors.
+fn ground_plan(cx: &mut Cx<'_>, c: Vec2, r: f32, k: f32, p: &dyn Fn(f32, f32) -> Vec2) {
     let ring = ornament::ring_points(c, r);
-    // Metres to the disc: the middle of the map is on the river's near bank.
-    let k = r / 88.0;
-    let p = |x: f32, z: f32| {
-        let d = east_north(Vec2::new(x, z + 34.0));
-        c + Vec2::new(d.x, -d.y) * k
+    let area = |cx: &mut Cx<'_>, [a, b]: [Vec2; 2], col: Color| {
+        let q = vec![p(a.x, a.y), p(b.x, a.y), p(b.x, b.y), p(a.x, b.y)];
+        cx.list.fill_poly(&ornament::clip_convex(q, &ring), col);
     };
+    let file = crate::scene::file(cx.world.player_spot);
+    let indoors = file == crate::scene::file(bb_sim::Spot::CouncilChamber);
+    cx.list
+        .circle(c, r, Color::hex(if indoors { 0x7d6a4c } else { 0xaab07a }));
+    // The river under Heron Bridge, as the set lays it.
+    if file == crate::scene::file(bb_sim::Spot::Crossing) {
+        let water = [Vec2::new(-170.0, -44.0), Vec2::new(170.0, 0.0)];
+        area(cx, water, Color::hex(0x6f9fb5));
+    }
+    // Floors are drawn twice so that neighbouring pieces join under one outline.
+    let edge = Color::hex(0x6e5330);
+    for &[a, b] in &cx.plan.floors {
+        let out = Vec2::splat(1.4 / k);
+        area(cx, [a.min(b) - out, a.max(b) + out], edge);
+    }
+    for &floor in &cx.plan.floors {
+        area(cx, floor, Color::hex(0xead7a6));
+    }
+    for &wall in &cx.plan.walls {
+        area(cx, wall, Color::hex(0x8d6a45));
+    }
+}
+
+/// The spots where people are to be found, and the ways out.
+fn plan_marks(cx: &mut Cx<'_>, c: Vec2, r: f32, p: &dyn Fn(f32, f32) -> Vec2) {
+    let within = |q: Vec2, room: f32| c + (q - c).clamp_length_max(r - room);
+    for &(spot, at) in &cx.plan.spots {
+        let q = p(at.x, at.y);
+        if q.distance(c) < r - 4.0 {
+            let here = spot == cx.world.player_spot;
+            cx.list.circle(q, 3.6, theme::INK_DARK);
+            let fill = if here {
+                theme::GOLD_LIGHT
+            } else {
+                Color::hex(0xfffbee)
+            };
+            cx.list.circle(q, 2.2, fill);
+        }
+    }
+    for &(_, at, _) in &cx.plan.exits {
+        let q = within(p(at.x, at.y), 6.0);
+        ornament::diamond(cx.list, q, 7.0, theme::INK_DARK);
+        ornament::diamond(cx.list, q, 4.6, theme::SEAL_RED);
+    }
+}
+
+/// The opening set as a map-maker would paint it: river, bridge, square, roofs and the hill.
+fn crownmarket_plan(cx: &mut Cx<'_>, c: Vec2, r: f32, k: f32, p: &dyn Fn(f32, f32) -> Vec2) {
+    let ring = ornament::ring_points(c, r);
     let area = |cx: &mut Cx<'_>, x0: f32, z0: f32, x1: f32, z1: f32, col: Color| {
         let q = vec![p(x0, z0), p(x1, z0), p(x1, z1), p(x0, z1)];
         let q = ornament::clip_convex(q, &ring);
@@ -557,6 +733,33 @@ fn minimap(cx: &mut Cx<'_>, c: Vec2, r: f32) {
             ornament::tower_mark(cx.list, at, (s * k).max(4.0), mark, theme::INK_DARK);
         }
     }
+}
+
+/// The minimap: Crownmarket as the opening set lays it out, north up, on a parchment disc.
+fn minimap(cx: &mut Cx<'_>, c: Vec2, r: f32) {
+    cx.list
+        .circle(c + Vec2::new(0.0, 3.0), r + 5.0, Color::rgba(0, 0, 0, 100));
+    cx.list.circle(c, r + 4.0, theme::GOLD_DARK);
+    cx.list.circle(c, r + 2.4, theme::GOLD);
+    cx.list.circle(c, r, Color::hex(0xd9c393));
+    // Each place has its own plan; Crownmarket's is painted, the others are drawn from their own ground.
+    let scene = crate::scene::file(cx.world.player_spot);
+    let (middle, k) = if scene == crate::scene::file(bb_sim::Spot::Arcade) {
+        // Metres to the disc: the middle of the map is on the river's near bank.
+        (Vec2::new(0.0, -34.0), r / 88.0)
+    } else {
+        fit(cx.plan, r)
+    };
+    let p = |x: f32, z: f32| {
+        let d = east_north(Vec2::new(x, z) - middle);
+        c + Vec2::new(d.x, -d.y) * k
+    };
+    if scene == crate::scene::file(bb_sim::Spot::Arcade) {
+        crownmarket_plan(cx, c, r, k, &p);
+    } else {
+        ground_plan(cx, c, r, k, &p);
+    }
+    plan_marks(cx, c, r, &p);
     cx.list.ring(c, r - 1.0, 2.0, Color::rgba(90, 60, 20, 90));
 
     // The player: an arrow pointing the way they face.

@@ -34,7 +34,12 @@ pub fn draw(cx: &mut Cx<'_>, content: Rect) {
             ornament::corner_foliage(cx.list, c + d * 4.0, d, s);
         }
     }
-    let head_h = heading(cx, inner, phone);
+    // With large lettering on a phone the family needs the whole panel; their names say whose it is.
+    let head_h = if phone && cx.t(1.0) > 1.15 {
+        0.0
+    } else {
+        heading(cx, inner, phone)
+    };
     tree(cx, inner.split_top(head_h).1, phone);
     cx.panel(card_r);
     card(
@@ -95,8 +100,11 @@ fn tree(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     let ribbon_h = cx.t(18.0);
     // A short screen has no room under the name, so the ribbon sits on the portrait's rim.
     let below = name_h + 6.0 + if phone { 0.0 } else { ribbon_h };
-    let pr = ((r.h() - 2.0 * (name_h + 18.0) - below) / 6.0).clamp(16.0, 50.0);
-    let gy = ((r.h() - 2.0 * pr - below - 8.0) / 2.0).clamp(2.0 * pr + name_h + 12.0, 200.0);
+    // Where there is little height the portraits and the rows close up, so that all three generations show.
+    let pr = ((r.h() - 2.0 * (name_h + 18.0) - below) / 6.0).clamp(11.0, 50.0);
+    let gy = ((r.h() - 2.0 * pr - below - 8.0) / 2.0)
+        .min(200.0)
+        .max(2.0 * pr + name_h + 4.0);
     let used = 2.0 * pr + 2.0 * gy + below;
     let y0 = pr + ((r.h() - used) * 0.5).max(4.0);
     let ux = ((r.w() - 120.0) / 3.8).min(gy * 1.25);

@@ -15,6 +15,7 @@ pub mod overview;
 pub mod people;
 #[cfg(test)]
 mod playtests;
+pub mod receipts;
 pub mod satchel;
 pub mod saves;
 pub mod sitting;
@@ -54,6 +55,7 @@ pub fn draw(cx: &mut Cx<'_>) {
         // A conversation leaves the street and its people in view.
         Screen::Dialogue => talk::draw(cx),
         Screen::Errands => over(cx, errands::draw),
+        Screen::Receipts => over(cx, receipts::draw),
         Screen::People => over(cx, people::draw),
         Screen::Satchel => over(cx, satchel::draw),
         Screen::Letter => over(cx, satchel::letter),

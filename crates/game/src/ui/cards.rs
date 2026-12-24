@@ -4,7 +4,8 @@ use super::screens::{kit, people, satchel};
 use super::{Screen, Tap, UiCommand, widgets::Icon};
 use bb_sim::ids::{item, person::YSABEL};
 use bb_sim::world::council::CouncilMove;
-use bb_sim::{Action, PersonId, World};
+use bb_sim::world::journal::item_name;
+use bb_sim::{Action, ItemId, PersonId, World};
 
 pub struct CardAct {
     pub key: &'static str,
@@ -33,7 +34,36 @@ fn act(key: &'static str, label: &'static str, icon: Option<Icon>, tap: Tap) -> 
     }
 }
 
-pub fn card(w: &World, reach: Option<PersonId>, letter_later: bool) -> Option<Card> {
+/// Looking at an object close by: taking it up if its keeper will part with it, or reading it once held.
+/// Nothing is offered that the simulation would refuse.
+fn look(w: &World, object: ItemId) -> Option<(CardAct, String)> {
+    let me = w.player;
+    let run = |action: Action| Tap::Cmd(UiCommand::Act { actor: me, action });
+    let inspect = Action::Inspect { item: object };
+    let obtain = Action::Obtain { item: object };
+    if w.check(me, &inspect).is_ok() && !w.toll.inspected.contains(&object) {
+        // Its place among the things carried, so that the page opens on it.
+        let held = std::iter::once(item::YSABEL_LETTER)
+            .chain(item::EVIDENCE)
+            .filter(|i| w.holder.get(i) == Some(&me))
+            .position(|i| i == object)?;
+        let tap = Tap::Seq(vec![run(inspect), Tap::Push(Screen::Satchel), Tap::Pick(held)]);
+        Some((
+            act("interact", "Look at it", Some(Icon::Journal), tap),
+            "You have it.".into(),
+        ))
+    } else if w.check(me, &obtain).is_ok() {
+        let keeper = w.people[w.holder.get(&object)?].name.clone();
+        Some((
+            act("interact", "Take it up", Some(Icon::Journal), run(obtain)),
+            format!("{keeper} will let you."),
+        ))
+    } else {
+        None
+    }
+}
+
+pub fn card(w: &World, reach: Option<PersonId>, near: Option<ItemId>, letter_later: bool) -> Option<Card> {
     let me = w.player;
     let run = |action: Action| Tap::Cmd(UiCommand::Act { actor: me, action });
     let person = |who: PersonId, sub: String, acts| Card {
@@ -96,7 +126,23 @@ pub fn card(w: &World, reach: Option<PersonId>, letter_later: bool) -> Option<Ca
         ];
         return Some(person(YSABEL, "Her letter is in your hand.".into(), acts));
     }
-    let who = reach.filter(|_| w.session.is_none())?;
+    let who = reach.filter(|_| w.session.is_none());
+    if let Some((object, (first, sub))) = near.and_then(|o| Some((o, look(w, o)?))) {
+        let mut acts = vec![first];
+        if let Some(who) = who {
+            acts.push(act("card-second", "Speak", None, people::speak(who)));
+        }
+        let mut title = item_name(object).to_string();
+        title[..1].make_ascii_uppercase();
+        return Some(Card {
+            who: None,
+            title,
+            sub,
+            opinion: false,
+            acts,
+        });
+    }
+    let who = who?;
     let acts = vec![act("interact", "Speak", None, people::speak(who))];
     Some(Card {
         opinion: true,
