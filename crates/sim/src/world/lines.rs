@@ -681,6 +681,23 @@ pub(crate) const LINES: &[Line] = &[
             talk(BERAN, T::Charter),
         )],
     ),
+    // The boy of ten or eleven, who asks whose bridge it is. He is said to be asked by the card of the years
+    // between, and here he can be talked to in person while he is young enough to ask.
+    to_edric(
+        HUGH_VALE,
+        &[After(M::Lent1463), Not(&After(M::Years1465))],
+        "Whose bridge is it? Everyone says it is ours, and nobody will say what that means.",
+        &[
+            say(
+                "The house's. Your grandfather built the piers.",
+                "“Then why does everyone go quiet when I ask about the piers?”",
+            ),
+            say(
+                "Ask me when you are older.",
+                "“You said that about the horses, and I am still waiting.”",
+            ),
+        ],
+    ),
     // Hugh, grown, with his father in the house. Each beat is offered only for what Edric really did, and only
     // once Hugh knows of it. None of them depends on the office, so the Warden and the opposition both get them.
     to_edric(
