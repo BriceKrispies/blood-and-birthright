@@ -572,7 +572,9 @@ impl App {
             })
             .collect();
         marks.extend(cast::watch(self.scene));
-        if self.waiting {
+        // The council stays seated until the player has read the result and risen.
+        let risen = sitting && self.game.world.session.is_none();
+        if self.waiting || risen {
             // The clock is already at the next place, the picture not yet.
             marks.clone_from(&self.seen);
         } else {
