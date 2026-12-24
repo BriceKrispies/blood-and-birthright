@@ -31,7 +31,7 @@ def stone_wet(mb, k=1.0):
 def arches(P, mb):
     """The bridge's piers and arch rings. The repaired ones are built twice: fresh and shored while Edric lives,
     weathered and grown with creeper in Hugh's time."""
-    with P.during("autumn", "winter"):
+    with P.during("spring", "autumn", "winter"):
         fresh_work = P.mb("pier_new")
     with P.during("later"):
         old_work = P.mb("pier_old")
@@ -112,7 +112,7 @@ def arches(P, mb):
 def deck(P, mb):
     E.floor(mb, "cobble", -HALF, HALF, SPAN1, SPAN0, 0.005, 1.6, tint=(1.0, 0.96, 0.9))
     pitch = (SPAN0 - SPAN1) / BAYS
-    with P.during("autumn", "winter"):
+    with P.during("spring", "autumn", "winter"):
         pale = P.mb("parapet_new")
     with P.during("later"):
         grey = P.mb("parapet_old")
@@ -301,6 +301,61 @@ def ferry(mb):
         mb.box("oak", (1.2, 1.05, pz), 0.2, 0.24, 0.14, bevel=0.04)
 
 
+def ferry_way(P, mb, x):
+    """What leads the eye down to the ferry: a rail along the quay with one gap, a lantern on each side of the
+    gap, flagstones worn pale from the road to the head of the stair, boat signs, and a mast at the landing that
+    stands up above the quay."""
+    west, east = x - 0.3, x + 1.45
+    for a, b in ((HALF + 0.35, west), (east, 18.0)):
+        n = max(1, int((b - a) / 1.45 + 0.5))
+        for i in range(n + 1):
+            px = a + (b - a) * i / n
+            mb.box("oak", (px, 0.52, 0.34), 0.13, 1.04, 0.13, bevel=0.025)
+        for y in (0.58, 0.96):
+            mb.box("oak", ((a + b) / 2, y, 0.34), b - a, 0.09, 0.07, bevel=0.015)
+        P.block((a + b) / 2, 0.34, b - a, 0.16, 0.0, 1.1)
+    for px in (west, east):
+        mb.box("oak", (px, 1.4, 0.36), 0.2, 2.8, 0.2, bevel=0.04)
+        mb.box("oak", (px, 2.86, 0.36), 0.3, 0.1, 0.3, bevel=0.03)
+        E.lantern(mb, px, 3.04, 0.36)
+        mb.lathe("iron", (px, 3.26, 0.36), [(0.19, 0.0), (0.0, 0.16)], seg=4, smooth=False, phase=math.pi / 4)
+        mb.box("paint", (px, 0.3, 0.36), 0.23, 0.5, 0.23, tint=(0.82, 0.78, 0.68))
+        P.block(px, 0.36, 0.24, 0.24, 0.0, 1.5)
+    # the boat on a board: one at the gap, one where the quay leaves the road
+    E.beam(mb, "iron", (east, 2.55, 0.36), (east + 0.95, 2.55, 0.36), 0.025, caps=True)
+    E.beam(mb, "iron", (east, 2.1, 0.36), (east + 0.55, 2.55, 0.36), 0.015)
+    R.sign_board(mb, (east + 0.56, 2.1, 0.36), (0.0, 1.0), "ferry", 0.68, 0.68)
+    post = (HALF + 0.75, 1.0)
+    mb.box("oak", (post[0], 1.2, post[1]), 0.14, 2.4, 0.14, bevel=0.03)
+    R.sign_board(mb, (post[0], 2.2, post[1] + 0.02), (-0.75, 0.66), "ferry", 0.9, 0.9, 0.16)
+    mb.push((post[0] + 0.12, 1.58, post[1] - 0.04), math.atan2(0.34, x - post[0]))
+    mb.box("planks", (0.34, 0.0, 0.0), 0.68, 0.16, 0.05)
+    mb.extrude("planks", [[(0.68, -0.14), (0.92, 0.0), (0.68, 0.14)]], (0.0, 0.0, 0.025), (1, 0, 0), (0, 1, 0), 0.05)
+    mb.pop()
+    P.block(post[0], post[1], 0.2, 0.2, 0.0, 1.5)
+    # worn flags: pale in the middle where feet go
+    rng = random.Random(44)
+    a, b = (HALF + 0.1, 2.3), (x + 0.55, 0.95)
+    steps = 13
+    for i in range(steps):
+        t = (i + 0.5) / steps
+        cx, cz = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+        cut = rng.uniform(-0.18, 0.18)
+        for side, (lo, hi) in enumerate(((-0.62, cut), (cut, 0.62))):
+            w = hi - lo - 0.04
+            k = 0.82 - 0.12 * abs(side - 0.5) + rng.uniform(-0.14, 0.04)
+            mb.box("flag", (cx + rng.uniform(-0.03, 0.03), 0.004, cz + (lo + hi) / 2), 0.42 + rng.uniform(-0.04, 0.02),
+                   0.04, w, bevel=0.012, ry=rng.uniform(-0.05, 0.05), tint=(k, k * 0.97, k * 0.91))
+    for i, dx in enumerate((0.05, 0.62, 1.2)):
+        mb.box("flag", (x + dx, 0.004, 0.66), 0.54, 0.04, 0.34, bevel=0.012, tint=(0.9, 0.87, 0.8))
+    # a mast at the far end of the stage, its pennant well above the quay
+    mx, mz = x + 8.0, -4.25
+    mb.lathe("oak", (mx, -5.4, mz), [(0.13, 0.0), (0.07, 8.9)], seg=8)
+    mb.face("cloth", [(mx, 3.4, mz), (mx + 1.25, 3.18, mz + 0.1), (mx, 2.86, mz)], tint=(0.72, 0.1, 0.06))
+    mb.face("cloth", [(mx, 2.86, mz), (mx + 1.25, 3.18, mz + 0.1), (mx, 3.4, mz)], tint=(0.72, 0.1, 0.06))
+    mb.lathe("gold", (mx, 3.5, mz), [(0.0, 0.0), (0.09, 0.08), (0.0, 0.18)], seg=8)
+
+
 def landing(P, mb):
     """Steps down the quay to the ferry stage, the flat ferry and its rope to the far bank."""
     x = 8.6
@@ -312,16 +367,12 @@ def landing(P, mb):
                skip=("y-",), tint=(0.8, 0.78, 0.72))
         P.walk(x + 0.36 * i - 0.01, x + 0.36 * (i + 1) + 0.01, -1.6, 0.6 if i < 3 else -0.02, y, "steps")
     end = x + 0.36 * steps
-    E.beam(mb, "iron", (x + 0.1, 0.65, -1.62), (end, LANDING + 0.95, -1.62), 0.025)
-    for i in (1, 6, 11):
-        E.beam(mb, "iron", (x + 0.36 * i, -0.3 * i - 0.3, -1.62), (x + 0.36 * i, -0.3 * i + 0.64, -1.62), 0.022)
-    # two tall posts and a lamp at the head of the stair, so that it shows from the road
-    for px in (x - 0.2, x + 1.0):
-        mb.box("oak", (px, 1.15, 0.45), 0.16, 2.3, 0.16, bevel=0.03)
-        P.block(px, 0.45, 0.2, 0.2, 0.0, 1.5)
-    E.beam(mb, "oak", (x - 0.35, 2.25, 0.45), (x + 1.2, 2.25, 0.45), 0.06, caps=True)
-    E.lantern(mb, x + 0.4, 1.68, 0.45)
-    E.beam(mb, "iron", (x + 0.4, 2.18, 0.45), (x + 0.4, 2.25, 0.45), 0.01)
+    # a stout handrail on the river side, its head standing up where the road can see it
+    E.beam(mb, "oak", (x - 0.1, 1.05, -1.64), (end, LANDING + 1.0, -1.64), 0.055, caps=True)
+    for i in (0, 3, 6, 9, 12):
+        top = 1.05 - 0.3 * i * (1.05 - LANDING - 1.0 + 0.0) / (0.3 * steps) if i < 12 else LANDING + 1.0
+        mb.box("oak", (x + 0.36 * i, (top - 0.3 * i - 0.4) / 2, -1.64), 0.11, top + 0.3 * i + 0.4, 0.11, bevel=0.02)
+    ferry_way(P, mb, x)
     # the stage
     for i in range(20):
         px = end + 0.15 + 0.3 * i
@@ -428,7 +479,7 @@ def distance(P, mb):
         E.cottage(P, mb, x, z, 4.2, 4.8, yaw, roof="thatch" if i % 2 else "roof", seed=40 + i, collide=False)
     cx, cz = 74.0, -150.0
     E.shade_ground(mb, 0.55, 0.85, 0.09)
-    mb.lathe("grass", (cx, -1.0, cz), [(52.0, 0.0), (38.0, 7.0), (27.0, 11.0), (20.0, 17.0), (0.0, 18.0)], seg=20,
+    mb.lathe("canopy_hill", (cx, -1.0, cz), [(52.0, 0.0), (38.0, 7.0), (27.0, 11.0), (20.0, 17.0), (0.0, 18.0)], seg=20,
              cap=False)
     mb.shade = None
     mb.push((cx - H.TOWER[0], 17.0 - H.TOP, cz - H.TOWER[1]))
@@ -509,6 +560,12 @@ def build(P):
     landing(P, mb)
     cottages(P, mb)
     distance(P, P.mb("far"))
+    greens = [(3.8, 20.0, 3.9, 15.0), (-24.0, -3.8, 9.8, 24.0), (-24.0, -3.8, 0.8, 6.0), (3.8, 24.0, 15.0, 30.0),
+              (-20.0, -4.0, -60.0, -46.0), (4.0, 20.0, -60.0, -46.0)]
+    built = [(8.0, 18.0, 3.8, 10.4), (-7.8, -3.0, 0.6, 5.0), (-25.0, -17.0, 2.0, 20.0), (-14.5, -9.8, 1.2, 6.2),
+             (-10.8, -6.4, 13.0, 18.0), (-16.5, -10.5, 9.0, 15.0)]
+    R.litter(P, greens, 220, seed=2, y=-0.005, avoid=built)
+    R.spring_cover(P, greens, 200, seed=3, y=-0.005, avoid=built)
     winter(P)
     later(P)
     P.exit("RiverStairs", (0.0, 0.0, SPAN1 - 3.0), 1.5)

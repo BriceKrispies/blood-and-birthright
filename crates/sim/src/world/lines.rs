@@ -213,6 +213,36 @@ pub(crate) const LINES: &[Line] = &[
     ),
     to_edric(
         YSABEL,
+        &[CAMPAIGN, Inspected(item::SEALED_ORDER)],
+        "You have Father's face on. The bad-post one. What was under the seal?",
+        &[
+            say(
+                "Three parts for the piers, and nobody told.",
+                "She sits. “Then he wasn't robbed of those. He hid them. That's worse and better, isn't it?”",
+            ),
+            say(
+                "Three, Ysa. Not four.",
+                "“So one of them walked off by itself.” She looks towards the guildhall. “On Beran's legs.”",
+            ),
+        ],
+    ),
+    to_edric(
+        YSABEL,
+        &[CAMPAIGN, Inspected(item::FERRY_BOOK)],
+        "You've river mud to the knee, so he gave it to you. Does it say what mine says?",
+        &[
+            say(
+                "Ten and six, every week. And a small heron.",
+                "“A heron. That's not Beran's mark.” She is quiet. “That's ours.”",
+            ),
+            say(
+                "It says H. and S., for carriage.",
+                "“Every carrier in the valley signs the guild register. Ask Wenlow, and mind his spectacles.”",
+            ),
+        ],
+    ),
+    to_edric(
+        YSABEL,
         &[CAMPAIGN, LetterRead],
         "You've read it. Good. The ferryman trusts nobody who arrives in a hurry, so walk.",
         &[
@@ -280,6 +310,21 @@ pub(crate) const LINES: &[Line] = &[
             "“Then leave him the papers where a man would find them.”",
             talk(YSABEL, T::Aldren),
         )],
+    ),
+    to_hugh(
+        YSABEL,
+        &[],
+        "He taught me to skip stones and told everyone I'd taught him. Nobody else alive knows that. You'll have to know it for me.",
+        &[
+            say(
+                "Was he any good?",
+                "“Dreadful. Two skips.” She laughs, and it goes wrong halfway. “Put that in your book, not the tolls.”",
+            ),
+            say(
+                "I will.",
+                "“Good. Now ask me the other thing. He'd have wanted it done before dinner.”",
+            ),
+        ],
     ),
     to_hugh(
         YSABEL,
@@ -381,6 +426,21 @@ pub(crate) const LINES: &[Line] = &[
             talk(MAUD, T::Winter),
         )],
     ),
+    to_hugh(
+        MAUD,
+        &[],
+        "I have buried a husband and now a son, and the reeve still wants to know about the lower field. Sit by me. Say nothing useful.",
+        &[
+            say(
+                "I'll sit.",
+                "She takes your hand and looks at the fire until the log falls.",
+            ),
+            say(
+                "What shall I tell the reeve?",
+                "“Barley.” A breath. “Edric would have said barley.”",
+            ),
+        ],
+    ),
     // Elinor.
     to_edric(
         ELINOR,
@@ -397,7 +457,7 @@ pub(crate) const LINES: &[Line] = &[
             ),
             act(
                 "If Maud wants grain, can we bear it?",
-                "“If we eat plainly and Hugh's tutor waits till spring. Yes. I'll tell the tenants myself.”",
+                "“If we eat plainly and Hugh's tutor waits till spring. Yes. I'll tell the tenants myself.” The keys go on the table between you. “All of them. The archive too.”",
                 Action::Persuade {
                     who: ELINOR,
                     topic: T::Grain,
@@ -424,6 +484,18 @@ pub(crate) const LINES: &[Line] = &[
             say(
                 "Not yet.",
                 "“It's waited a year. It can wait for you to be ready.”",
+            ),
+        ],
+    ),
+    to_edric(
+        ELINOR,
+        &[CAMPAIGN, Not(&Inspected(item::SEALED_ORDER))],
+        "You're carrying it about like a hot dish. Read it, Edric, or give it back to the chest.",
+        &[
+            say("Tonight.", "“You've said tonight since you were nine.”"),
+            say(
+                "Did he ever speak of it?",
+                "“He said there was a paper. He said it the way other men say there is a dog.”",
             ),
         ],
     ),
@@ -458,6 +530,21 @@ pub(crate) const LINES: &[Line] = &[
             "“We will. You'll manage it on a ladder.”",
             talk(ELINOR, T::Winter),
         )],
+    ),
+    to_hugh(
+        ELINOR,
+        &[],
+        "I laid out two cups this morning. Don't say anything kind, or I'll have to sit down.",
+        &[
+            say(
+                "Then I'll have the second one.",
+                "She pours it. Her hand is quite steady until the end. “He took honey. You don't. I'll learn it.”",
+            ),
+            say(
+                "What was he like, at my age?",
+                "“Thinner. Worse at listening, better at horses. He grew into you.”",
+            ),
+        ],
     ),
     to_hugh(
         ELINOR,
@@ -552,6 +639,21 @@ pub(crate) const LINES: &[Line] = &[
             "You'll have your answer by January.",
             "“I'll have my tolls by January, or your answer will be very expensive.”",
         )],
+    ),
+    to_edric(
+        BERAN,
+        &[WARDEN, Promise(P::Tolls, S::Broken)],
+        "January came. I looked at the bridge, and it was very peaceful. I have been explaining it to people since.",
+        &[
+            say(
+                "I thought better of the bargain.",
+                "“One does, afterwards. I shall think better of the next one beforehand.”",
+            ),
+            say(
+                "You'll have no share of that bridge.",
+                "“No. I shall have an opinion of it instead, and I am asked for those.”",
+            ),
+        ],
     ),
     to_edric(
         BERAN,

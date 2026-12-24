@@ -8,7 +8,9 @@ use super::super::theme;
 use super::super::widgets::{Btn, Cx};
 use super::super::{Layout, Tap};
 use super::{common, kit};
-use bb_sim::world::council::{CouncilMove, ROLL, Seat, Stage, VOTES_NEEDED, view};
+use bb_sim::world::council::{
+    CouncilMove, Ground, ROLL, Seat, Stage, VOTES_NEEDED, herald_cry, proxy_line, reaction, view, vote_line,
+};
 use bb_sim::world::electors::{Candidate, profile};
 use bb_sim::world::journal::item_name;
 use bb_sim::{Action, Event, EventId, EventKind, PersonId, Stance};
@@ -298,6 +300,9 @@ fn strip(
     r.max.y
 }
 
+/// The share of a phone's width kept clear of panels on the left, for the face of whoever has the floor.
+const FLOOR_FACE: f32 = 0.36;
+
 /// The room around the panel's content.
 const PAD: f32 = 12.0;
 
@@ -307,9 +312,12 @@ fn panel_room(cx: &Cx<'_>, top: f32) -> (f32, f32) {
     // The result is long reading, and a phone has little height for it: there it takes the width.
     let from = match cx.layout {
         Layout::Phone if cx.world.session.is_none() => 0.22,
+        // Whoever has the floor is seen a quarter of the way across: the words have the rest.
+        Layout::Phone => FLOOR_FACE,
         _ => 0.52,
     };
-    let x = (cx.size.x * from).max(area.max.x - if from < 0.5 { 700.0 } else { 520.0 });
+    let most = if cx.world.session.is_none() { 700.0 } else { 520.0 };
+    let x = (cx.size.x * from).max(area.max.x - most);
     (area.max.x - x, area.max.y - top - 6.0)
 }
 
@@ -409,9 +417,13 @@ pub fn draw(cx: &mut Cx<'_>) {
     };
     // Who speaks: while names are called, the one whose vote was last heard.
     let voter = (v.stage == Stage::Voting)
-        .then(|| events.iter().rev().find_map(|e| vote_of(e)))
-        .flatten()
-        .map(|(p, _)| p);
+        .then(|| {
+            events.iter().rev().find_map(|e| match e.kind {
+                EventKind::VoteCast { by, .. } => Some(by),
+                _ => None,
+            })
+        })
+        .flatten();
     let speaker = voter.unwrap_or(v.speaker);
     let seats: Vec<(PersonId, Option<Seat>)> = v.seats.iter().map(|(p, s)| (*p, Some(*s))).collect();
     let foot = strip(cx, &seats, cx.sel.seat.or(Some(speaker)), &events, hidden);
@@ -426,10 +438,38 @@ pub fn draw(cx: &mut Cx<'_>) {
     let mut said = match vote.filter(|_| voter.is_some()) {
         Some(e) => {
             let (words, reason) = vote_words(w, e);
-            vec![(words, spoken), (reason, beneath)]
+            let mut said = vec![(format!("\u{201c}{words}\u{201d}"), spoken)];
+            // A phone has room for the weightiest reason only.
+            let reason = if phone {
+                reason
+                    .split_inclusive(". ")
+                    .take(2)
+                    .collect::<String>()
+                    .trim_end()
+                    .to_string()
+            } else {
+                reason
+            };
+            // The herald cries the count when the next name can settle it, and when it is settled.
+            let (edric, rolf) = count(&events, hidden);
+            let cry = herald_cry(edric, rolf).filter(|_| hidden.is_none());
+            if let Some(cry) = cry {
+                let loud = TextStyle::new(spoken.size, Face::Bold, theme::GOLD_LIGHT);
+                said.insert(0, (format!("Herald: \u{201c}{cry}\u{201d}"), loud));
+            }
+            if !reason.is_empty() {
+                said.push((reason, beneath));
+            }
+            said
         }
         None => vec![(format!("\u{201c}{}\u{201d}", v.line), spoken)],
     };
+    // What the rest of the table makes of the piece just laid down.
+    let answered = (v.stage == Stage::Evidence).then(|| reaction(w)).flatten();
+    for (who, words) in answered.iter().flatten().skip(1) {
+        let name = &w.people[who].name;
+        said.push((format!("{name}: \u{201c}{words}\u{201d}"), spoken));
+    }
     // Changes of mind since the last word was spoken.
     let since = events
         .iter()
@@ -457,13 +497,46 @@ pub fn draw(cx: &mut Cx<'_>) {
         let mut o = kit::act_then(cx, words.clone(), action, vec![Tap::Page(0), Tap::Leaf(0)]);
         // With large lettering the words of an address say enough, and two of them fit a page.
         let terse = matches!(step, CouncilMove::Speak(_)) && cx.t(1.0) > 1.15;
-        o.note = if terse { String::new() } else { note };
+        // A phone sets the answers side by side, and leaves out what only says an answer over again.
+        let echo = matches!(
+            step,
+            CouncilMove::Speak(_)
+                | CouncilMove::Answer(
+                    bb_sim::world::council::Answer::Admit
+                        | bb_sim::world::council::Answer::Stand
+                        | bb_sim::world::council::Answer::Silence
+                )
+        );
+        let phone = cx.layout == Layout::Phone;
+        o.note = if terse || phone && echo && o.enabled {
+            String::new()
+        } else {
+            note
+        };
         opts.push(o);
+    }
+
+    if phone && opts.len() > 1 {
+        // The herald is not looked at, so his business may have the whole width.
+        let seen = (v.stage != Stage::Address && speaker != bb_sim::ids::person::HERALD)
+            .then_some(cx.size.x * FLOOR_FACE);
+        return answers_across(
+            cx,
+            (foot, seen),
+            &w.people[&speaker].name,
+            title,
+            &events,
+            hidden,
+            said,
+            opts,
+        );
     }
 
     // Who speaks and at which step, on one line: the choices need the room.
     let head = format!("{} \u{b7} {title}", w.people[&speaker].name);
-    let near = match_point(&events, hidden);
+    // Where the herald cries the count, the heading need not say it too.
+    let cried = said.iter().any(|(s, _)| s.starts_with("Herald:"));
+    let near = match_point(&events, hidden).filter(|_| !cried);
     let (wide, most) = panel_room(cx, foot);
     let inner = wide - 2.0 * PAD;
     let mut heads = 0.0;
@@ -473,9 +546,25 @@ pub fn draw(cx: &mut Cx<'_>) {
             heads += cx.layout(s, &st, Some(inner)).height + 3.0;
         }
     }
-    let need = kit::text_height(cx, &said, inner);
     let choices = kit::options_height(cx, &opts, inner);
     let room = most - 2.0 * PAD - heads - 6.0;
+    // Words that would not stand on one page are set at the size of the answers, the reasons smaller still.
+    if kit::text_height(cx, &said, inner) > room - choices {
+        let body = cx.t(theme::BODY_DP);
+        let small = cx.t(theme::MIN_TEXT_DP);
+        for (_, st) in &mut said {
+            st.size = if st.face == Face::Italic { small } else { body };
+        }
+    }
+    // Where even that will not do, the reason is left to the seat, which tells it when pressed: what is said
+    // and what the herald cries stand on the first page.
+    if voter.is_some()
+        && said.last().is_some_and(|(_, st)| st.face == Face::Italic)
+        && kit::text_height(cx, &said, inner) + 10.0 > room - choices
+    {
+        said.pop();
+    }
+    let need = kit::text_height(cx, &said, inner);
     // With one thing to do, everything but its button is the words'. With several they leave the choices
     // most of the room.
     let keep = if opts.len() <= 1 {
@@ -496,7 +585,57 @@ pub fn draw(cx: &mut Cx<'_>) {
     kit::options(cx, list, opts, 1);
 }
 
-/// What was said as a name was given, and why.
+/// A phone's sitting where there is a choice to make: the panel takes the width under the strip, the words
+/// that have been spoken fold to the size of the answers, and every answer stands in view, two across.
+#[allow(clippy::too_many_arguments)]
+fn answers_across(
+    cx: &mut Cx<'_>,
+    (top, face_at): (f32, Option<f32>),
+    speaker: &str,
+    title: &str,
+    events: &[&Event],
+    hidden: Option<EventId>,
+    mut said: Vec<(String, TextStyle)>,
+    mut opts: Vec<kit::Opt>,
+) {
+    let mut area = kit::safe(cx).inset(4.0);
+    let pad = 8.0;
+    for (_, st) in &mut said {
+        st.size = cx.t(theme::BODY_DP);
+    }
+    // Beside the speaker's face where the words and answers stand there whole, across the screen if not.
+    if let Some(x) = face_at {
+        let narrow = area.max.x - x.max(area.min.x) - 2.0 * pad;
+        let tall = kit::text_height(cx, &said, narrow) + kit::height_across(cx, &opts, narrow, 0.0);
+        if tall + 50.0 <= area.max.y - top {
+            area = Rect::new(x, area.min.y, area.max.x - x, area.h());
+        }
+    }
+    let wide = area.w() - 2.0 * pad;
+    // One line of heading: who speaks, and what is at stake if the next name settles it.
+    let at = match_point(events, hidden).unwrap_or_else(|| title.to_string());
+    let head = format!("{speaker} \u{b7} {at}");
+    let heading = TextStyle::new(cx.t(theme::BODY_DP), Face::Medium, theme::GOLD_LIGHT);
+    let heading_h = cx.layout(&head, &heading, Some(wide)).height + 3.0;
+    let room = area.max.y - top - 4.0 - 2.0 * pad - heading_h;
+    let need = kit::text_height(cx, &said, wide);
+    // The notes under the answers are kept only while they cost the words nothing.
+    if need + 6.0 + kit::height_across(cx, &opts, wide, 0.0) > room {
+        opts.iter_mut().for_each(|o| o.note.clear());
+    }
+    let choices = kit::height_across(cx, &opts, wide, (room - need - 6.0).max(0.0));
+    let tall = need.min((room - choices - 6.0).max(48.0));
+    let h = (2.0 * pad + heading_h + tall + 6.0 + choices).min(area.max.y - top - 4.0);
+    let panel = Rect::new(area.min.x, area.max.y - h, area.w(), h);
+    cx.panel(panel);
+    let r = panel.inset(pad);
+    let r = line(cx, r, &head, theme::BODY_DP, Face::Medium, theme::GOLD_LIGHT);
+    kit::text_styled(cx, Rect::new(r.min.x, r.min.y, r.w(), tall), &said, theme::INK);
+    let y = r.min.y + tall + 6.0;
+    kit::options(cx, Rect::new(r.min.x, y, r.w(), r.max.y - y), opts, 1);
+}
+
+/// What was said as a name was given, and why, as the count has it.
 fn vote_words(w: &bb_sim::World, e: &Event) -> (String, String) {
     let EventKind::VoteCast {
         by,
@@ -507,18 +646,27 @@ fn vote_words(w: &bb_sim::World, e: &Event) -> (String, String) {
     else {
         return (w.describe(e), String::new());
     };
-    let for_other = proxy_of
-        .map(|o| format!(", speaking for {},", w.people[&o].name))
-        .unwrap_or_default();
     let name = match candidate {
         Candidate::Edric => "Edric",
         Candidate::Rolf => "Rolf",
     };
+    let leading = reasons.first().map_or("", |r| r.text.as_str());
+    let words = match proxy_of {
+        Some(of) => proxy_line(w, *by, *of, *candidate),
+        None => vote_line(*by, *candidate, Ground::of(leading)).to_string(),
+    };
+    // Who named whom, then what weighed. Of Rolf's own name there is nothing to add.
     let why: Vec<&str> = reasons.iter().map(|r| r.text.as_str()).collect();
-    (
-        format!("{}{for_other} named {name}.", w.people[by].name),
-        why.join(" "),
-    )
+    let who = match proxy_of {
+        Some(of) => format!("{}, for {},", w.people[by].name, w.people[of].name),
+        None => w.people[by].name.clone(),
+    };
+    let why = if *by == bb_sim::ids::person::ROLF {
+        String::new()
+    } else {
+        format!(" {}", why.join(" "))
+    };
+    (words, format!("{who} named {name}.{why}"))
 }
 
 fn theme_name(t: bb_sim::world::council::Theme) -> &'static str {
@@ -560,10 +708,21 @@ fn result(cx: &mut Cx<'_>, events: &[&Event], hidden: Option<EventId>) {
     let large = match decided {
         Some((_, Some(Candidate::Edric), ..)) => "Edric is Warden",
         Some((_, Some(Candidate::Rolf), ..)) => "Rolf is Warden",
+        Some((_, None, ..)) if w.council_done => "Rolf keeps the chain",
         Some((_, None, ..)) => "Nobody is Warden yet",
         None => "Word has not reached you",
     };
-    let mut paras = Vec::new();
+    // A wardenship that hung on the last name is told as one.
+    let close = decided.and_then(|(_, _, e, r)| herald_cry(e.into(), r.into()));
+    let large = match close {
+        Some(_) => format!("Four to three: {large}"),
+        None => large.to_string(),
+    };
+    let large = large.as_str();
+    let mut paras: Vec<String> = close
+        .iter()
+        .map(|c| format!("Herald: \u{201c}{c}\u{201d}"))
+        .collect();
     if let Some((e, ..)) = decided {
         paras.push(w.describe(e));
     }

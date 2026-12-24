@@ -17,6 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import env_ao  # noqa: E402
+import env_wear  # noqa: E402
+import env_market  # noqa: E402
 import env_common as C  # noqa: E402
 import env_moving  # noqa: E402
 import env_seasons  # noqa: E402
@@ -94,7 +96,7 @@ def trees():
         put("tree_a", x, T.DECK - 0.2, z)
     # woods on the hill and in the gaps of the far town
     placed = 0
-    while placed < 215:
+    while placed < 180:
         x = rng.uniform(-30.0, 115.0)
         z = rng.uniform(-190.0, -100.0)
         d = H.radial(x, z)
@@ -102,11 +104,11 @@ def trees():
             continue
         put("grove", x, H.height(x, z) - 0.5, z)
         placed += 1
-    for _ in range(72):
+    for _ in range(58):
         x = rng.uniform(-190.0, 210.0)
         z = rng.uniform(-240.0, -185.0)
         put("grove", x, H.height(x, z) - 0.6, z)
-    for _ in range(110):
+    for _ in range(94):
         x = rng.uniform(-90.0, 110.0)
         z = rng.uniform(-112.0, -66.0)
         if H.radial(x, z) > 1.0:
@@ -125,7 +127,7 @@ def layout(static):
     for asset, pos, deg in trees():
         # the big trees about the town are a size larger in Hugh's years
         if asset == "tree_a":
-            for when, scale in (("autumn", 1.0), ("winter", 1.0), ("later", 1.28)):
+            for when, scale in (("spring", 1.0), ("autumn", 1.0), ("winter", 1.0), ("later", 1.28)):
                 add(asset, pos, deg)
                 inst[-1]["when"] = when
                 if scale != 1.0:
@@ -169,6 +171,8 @@ def walkable(town):
 
 def write_json(triangles, sizes, static, town, dated):
     inst = layout(static) + dated
+    inst += [{"asset": n, "position": [round(v, 3) for v in pos], "rotation_y_deg": round(deg, 2)}
+             for n, pos, deg in town.instances]
     count = {}
     for i in inst:
         count[i["asset"]] = count.get(i["asset"], 0) + 1
@@ -217,7 +221,7 @@ def main():
     os.makedirs(C.ASSET_DIR, exist_ok=True)
     env_textures.build_all()
     for f in os.listdir(C.ASSET_DIR):
-        if f.endswith(".glb") and (f.startswith(("set_", "crownmarket_autumn", "crownmarket_winter", "crownmarket_later")) or f in ("tree_a.glb", "grove.glb")):
+        if f.endswith(".glb") and (f.startswith(("set_", "crownmarket_spring", "crownmarket_autumn", "crownmarket_mk_", "crownmarket_winter", "crownmarket_later")) or f in ("tree_a.glb", "grove.glb")):
             os.remove(os.path.join(C.ASSET_DIR, f))
     builders = A.build_all() + S.build_all()
     mb = C.MB("town_near")
@@ -234,17 +238,28 @@ def main():
     env_town.build(town)
     env_town.winter(town)
     env_town.later(town)
+    env_market.build(town)
     for whens, parts in S.SEASONAL.items():
         town.seasonal.setdefault(whens, []).extend(parts)
     builders += town.static
+    fallen = C.MB("arcade_litter")
+    A.fallen_leaves(fallen)
+    town.seasonal.setdefault(("autumn",), []).append(fallen)
     town.arcade = builders
     far = {"town_far", "hill_terrain", "hill_castle"}
-    env_ao.bake([b for b in builders if b.name not in far], near=lambda p: abs(p[0]) < 30.0 and -48.0 < p[2] < 30.0, budget=15000)
+    env_ao.bake([b for b in builders if b.name not in far], near=lambda p: abs(p[0]) < 30.0 and -48.0 < p[2] < 30.0, budget=10600,
+                thaw=lambda p: p[1] < -1.0 and p[2] < (-19.4 if p[0] >= -3.5 else -24.9))
+    env_wear.weather([b for b in builders if b.name not in far], levels=(-1.2, 0.0),
+                     near=lambda p: abs(p[0]) < 22.0 and -30.0 < p[2] < 14.0)
     triangles = share_out(builders)
     extra, dated = env_seasons.pack(town, [b for b in builders if b.name not in far],
                                     near=lambda p: abs(p[0]) < 30.0 and -48.0 < p[2] < 30.0)
     static = sorted(triangles)
     triangles.update(extra)
+    for name, model in town.assets.items():
+        env_ao.roof_over(model, [(pos, deg) for n, pos, deg in town.instances if n == name]
+                         + [(pos, deg) for n, pos, deg, _, _ in town.seasonal_instances if n == name], builders)
+        triangles[name] = model.export()
     triangles.update(N.build_all())
     sizes = {k: os.path.getsize(os.path.join(C.ASSET_DIR, k + ".glb")) for k in triangles}
     doc = write_json(triangles, sizes, static, town, dated)

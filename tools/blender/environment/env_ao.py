@@ -18,10 +18,10 @@ CHANGE = 0.05        # how far the middle may differ from the ends before a tria
 # The winter shader lays snow on upward faces whose mean vertex colour is above 0.85 and never below 0.62.
 UNDER_ROOF = 0.58    # the most an upward face under a roof may keep
 OPEN_GROUND = 0.9    # the least open ground keeps, away from walls
-GROUND = {"meadow", "cobble", "dirt", "field", "grass", "flag", "verge"}
+GROUND = {"meadow", "cobble", "dirt", "field", "canopy_hill", "flag", "verge", "litter", "tuft"}
 RAYS = 20
 # neither shade others nor are shaded: foliage, water, fire and things that shine by themselves
-LEFT_OUT = {"canopy", "leaves", "water", "flame", "ember"}
+LEFT_OUT = {"canopy", "leaves", "water", "flame", "ember", "tuft", "smoke", "puddle"}
 
 _DIRS = []
 for i in range(RAYS):
@@ -97,10 +97,11 @@ def _scaled(col, mean):
     return col if m < 1e-6 else tuple(min(1.0, c * mean / m) for c in col)
 
 
-def bake(builders, occluders=(), placed=(), near=None, budget=30000):
+def bake(builders, occluders=(), placed=(), near=None, budget=30000, thaw=None):
     """Shade `builders` in place. `occluders` are further builders that stand where they were built, `placed`
     (builder, position, yaw) copies of others; `near(point)` limits the work to what the player can come to, and
-    `budget` is the most triangles that halving may add."""
+    `budget` is the most triangles that halving may add. `thaw(point)` marks open ground that is to be shaded
+    lightly enough for snow to lie on it."""
     tree = _occluders(list(builders) + list(occluders), placed)
     field, roofs = _Field(tree), {}
     heap, leaves, count = [], [], [0]
@@ -133,7 +134,7 @@ def bake(builders, occluders=(), placed=(), near=None, budget=30000):
                 worth = max(worth, 0.02)
             within = [mul(add(add(q, q), c), 1.0 / 3.0) for q in p] + [mul(add(p[i], p[(i + 1) % 3]), 0.5) for i in range(3)]
             if up and len(set(over + [_roofed(tree, q, roofs) for q in within + [half, c]])) > 1:
-                worth = max(worth, 0.12)  # the eaves' line must be a line, or snow creeps indoors
+                worth = max(worth, 0.6 if key[1] in GROUND else 0.12)  # the eaves' line must be a line, or snow creeps indoors
             if worth > 0:
                 count[0] += 1
                 heapq.heappush(heap, (-worth * edges[a] ** 2, count[0], key, tri, depth, a, corner, over))
@@ -163,10 +164,13 @@ def bake(builders, occluders=(), placed=(), near=None, budget=30000):
 
     shade, under = {}, {}
     for key, tri, corner, over in leaves:
+        # a broad sheet of ground still unhalved would smear a wall's shade over the open square
+        broad = key[1] in GROUND and not (over and any(over)) and length(cross(sub(tri[1][0], tri[0][0]), sub(tri[2][0], tri[0][0]))) > 2.0
         for i, v in enumerate(tri):
             k = (key, v[0], v[1])
             if corner:
-                shade[k] = min(corner[i], shade.get(k, 1.0))
+                c = min(corner[i], 0.07) if broad else corner[i]
+                shade[k] = min(c, shade.get(k, 1.0))
             if over is not None:
                 under[k] = under.get(k, False) or over[i]
     out = {key: (dict(pos=[], nrm=[], uv=[], col=[], idx=[]), {}) for key in parts}
@@ -178,11 +182,14 @@ def bake(builders, occluders=(), placed=(), near=None, budget=30000):
                 at = index[v] = len(part["pos"])
                 k = (key, v[0], v[1])
                 col = v[3]
-                if under.get(k):
+                open_edge = thaw is not None and key[1] in GROUND and thaw(v[0])
+                if under.get(k) and not open_edge:
                     col = _scaled(col, min(UNDER_ROOF, sum(col) / 3))
                 elif key[1] in GROUND and v[1][1] > 0.9:
                     col = _scaled(col, OPEN_GROUND + (1.0 - OPEN_GROUND) * min(1.0, sum(col) / 3))
                 f = 1.0 - min(DARKEST, STRENGTH * shade.get(k, 0.0))
+                if open_edge:
+                    f = max(f, 0.9)
                 part["pos"].append(v[0])
                 part["nrm"].append(v[1])
                 part["uv"].append(v[2])

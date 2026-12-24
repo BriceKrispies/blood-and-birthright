@@ -8,7 +8,7 @@ use super::super::{Layout, Tap};
 use super::kit::{self, Opt};
 use super::{affairs, bridge, people, satchel};
 use bb_sim::ids::{item, person::*};
-use bb_sim::world::dialogue::{Beat, Topic, lines_for};
+use bb_sim::world::dialogue::{Beat, Topic, answer_to, lines_for};
 use bb_sim::world::electors::{ELECTORS, Office};
 use bb_sim::world::journal::{item_from, item_name};
 use bb_sim::world::promises::Term;
@@ -45,13 +45,19 @@ pub fn draw(cx: &mut Cx<'_>) {
         (Some((said, answer)), now) => {
             let mut all = vec![format!("You: \u{201c}{said}\u{201d}"), quoted(answer)];
             // If the talk has moved on, what they say next follows at once.
-            if let Some(b) = now.filter(|b| !b.replies.iter().any(|r| r.text == said.as_str())) {
+            // After one of the other matters their old line is not said again.
+            let on = now.filter(|_| cx.sel.section == 0);
+            if let Some(b) = on.filter(|b| !b.replies.iter().any(|r| r.text == said.as_str())) {
                 all.push(quoted(b.text));
             }
             all
         }
         _ if !person.alive => vec![format!("{} is dead.", person.name)],
-        _ if !here => vec![format!("{} is not here.", person.name)],
+        _ if !here => vec![format!(
+            "{} is not here, but at {}.",
+            person.name,
+            w.locate(who).name()
+        )],
         (None, Some(b)) => vec![quoted(b.text)],
         _ if who.0 >= FIRST_RESIDENT => vec![quoted(&w.resident_line(who))],
         _ => vec![format!("{} has nothing new to say to you.", person.name)],
@@ -93,8 +99,28 @@ pub fn draw(cx: &mut Cx<'_>) {
 
     let right_w = (area.w() * if phone { 0.5 } else { 0.4 }).max(340.0);
     let pad = if phone { 8.0 } else { 14.0 };
-    let news = if cx.sel.news.is_empty() { 0.0 } else { 54.0 };
+    let news_h = kit::news_height(cx, right_w - 2.0 * pad, 48.0);
+    let news = if cx.sel.news.is_empty() { 0.0 } else { news_h + 6.0 };
     let head = 54.0 + if tabbed { 54.0 } else { 0.0 };
+    // Where a phone would page the answers beside the speaker, everything takes the width instead.
+    let narrow = right_w - 2.0 * pad;
+    if kit::crowded(cx, &opts, narrow, area.h() - head - 2.0 * pad) {
+        let name = w.people[&who].name.clone();
+        // What the person has said folds to the size of the answers.
+        let said = spoken(cx, &line);
+        let mut also = Vec::new();
+        if tabbed {
+            let (key, label, to) = if section == 0 {
+                ("tab-matters", "Other matters", 1)
+            } else {
+                ("tab-say", "Reply", 0)
+            };
+            also.push((key, label.to_string(), Btn::tap(Tap::Section(to))));
+        }
+        let list = kit::across(cx, &name, true, &said, &opts, also);
+        cx.prefer(first.as_deref().unwrap_or("nothing-to-take"));
+        return kit::options(cx, list, opts, 1);
+    }
     let tall = head + news + kit::options_height(cx, &opts, right_w - 2.0 * pad) + 2.0 * pad;
     let tall = tall.min(area.h());
     let panel = Rect::new(area.max.x - right_w, area.max.y - tall, right_w, tall);
@@ -113,7 +139,10 @@ pub fn draw(cx: &mut Cx<'_>) {
     );
     let mut right = Rect::new(inner.min.x, inner.min.y + 54.0, inner.w(), inner.h() - 54.0);
     if news > 0.0 {
-        kit::news(cx, Rect::new(right.min.x, right.max.y - 48.0, right.w(), 48.0));
+        kit::news(
+            cx,
+            Rect::new(right.min.x, right.max.y - news_h, right.w(), news_h),
+        );
         right = Rect::new(right.min.x, right.min.y, right.w(), right.h() - news);
     }
 
@@ -161,12 +190,24 @@ fn matter(cx: &mut Cx<'_>, id: DecisionId) {
     let right_w = (area.w() * if phone { 0.5 } else { 0.4 }).max(340.0);
     let pad = if phone { 8.0 } else { 14.0 };
     // Once answered, what the answer changed is told under it.
+    let news_h = kit::news_height(cx, right_w - 2.0 * pad, 48.0);
     let news = if d.answer.is_some() && !cx.sel.news.is_empty() {
-        54.0
+        news_h + 6.0
     } else {
         0.0
     };
-    let tall = 54.0 + news + kit::options_height(cx, &opts, right_w - 2.0 * pad) + 2.0 * pad;
+    let narrow = right_w - 2.0 * pad;
+    if d.answer.is_none() && kit::crowded(cx, &opts, narrow, area.h() - 54.0 - 2.0 * pad) {
+        let name = match voice {
+            Some(v) => format!("{} \u{b7} {}", w.people[&v.who].name, d.title),
+            None => d.title.clone(),
+        };
+        let said = spoken(cx, &[line]);
+        let list = kit::across(cx, &name, true, &said, &opts, Vec::new());
+        cx.prefer("nothing-to-take");
+        return kit::options(cx, list, opts, 1);
+    }
+    let tall = 54.0 + news + kit::options_height(cx, &opts, narrow) + 2.0 * pad;
     let panel = Rect::new(
         area.max.x - right_w,
         area.max.y - tall.min(area.h()),
@@ -188,7 +229,10 @@ fn matter(cx: &mut Cx<'_>, id: DecisionId) {
     );
     let mut right = Rect::new(inner.min.x, inner.min.y + 54.0, inner.w(), inner.h() - 54.0);
     if news > 0.0 {
-        kit::news(cx, Rect::new(right.min.x, right.max.y - 48.0, right.w(), 48.0));
+        kit::news(
+            cx,
+            Rect::new(right.min.x, right.max.y - news_h, right.w(), news_h),
+        );
         right = Rect::new(right.min.x, right.min.y, right.w(), right.h() - news);
     }
     let tag = match voice {
@@ -210,6 +254,12 @@ fn matter(cx: &mut Cx<'_>, id: DecisionId) {
         "nothing-to-take"
     });
     kit::options(cx, right, opts, 1);
+}
+
+/// What is said, in the lettering of a panel rather than of speech.
+fn spoken(cx: &Cx<'_>, line: &[String]) -> Vec<(String, TextStyle)> {
+    let st = TextStyle::new(cx.t(theme::BODY_DP), Face::Regular, theme::IVORY);
+    line.iter().map(|s| (s.clone(), st)).collect()
 }
 
 /// What is said, at the foot and at the size of speech, under the speaker's name. The portrait is shown only of
@@ -326,6 +376,15 @@ fn replies(cx: &Cx<'_>, beat: Option<&Beat>, beats: usize, said: Option<&str>) -
     opts
 }
 
+/// One of the other things to put to them. Whatever it is, they answer it.
+fn put(cx: &Cx<'_>, who: PersonId, label: impl Into<String>, action: Action) -> Opt {
+    let then = answer_to(cx.world, who, &action)
+        .map(|(said, answer)| Tap::Answer { said, answer })
+        .into_iter()
+        .collect();
+    kit::act_then(cx, label, action, then)
+}
+
 /// Everything else that concerns this person, whether or not their talk has come round to it.
 fn matters(cx: &Cx<'_>, who: PersonId) -> Vec<Opt> {
     let w = cx.world;
@@ -339,22 +398,22 @@ fn matters(cx: &Cx<'_>, who: PersonId) -> Vec<Opt> {
                 item: object,
                 from: who,
             };
-            opts.push(kit::act(cx, format!("Take {}", item_name(object)), take).primary());
+            opts.push(put(cx, who, format!("Take {}", item_name(object)), take).primary());
             let decline = Action::DeclineOffer {
                 item: object,
                 from: who,
             };
-            opts.push(kit::act(cx, "Not now, keep it", decline));
+            opts.push(put(cx, who, "Not now, keep it", decline));
         }
     }
     if who == YSABEL
         && w.holder.get(&item::YSABEL_LETTER) == Some(&YSABEL)
         && !w.offers.contains_key(&item::YSABEL_LETTER)
     {
-        opts.push(kit::act(cx, "May I have your letter now?", talk(Topic::Letter)).primary());
+        opts.push(put(cx, who, "May I have your letter now?", talk(Topic::Letter)).primary());
     }
     if elector && who != ROLF {
-        let mut ask = kit::act(cx, "Where do you stand on the vote?", talk(Topic::Stance));
+        let mut ask = put(cx, who, "Where do you stand on the vote?", talk(Topic::Stance));
         if let Some(k) = w.known_stance(me, who) {
             ask.note = format!("{} Last heard: {}.", ask.note, stance_word(k.stance));
         }
@@ -363,8 +422,9 @@ fn matters(cx: &Cx<'_>, who: PersonId) -> Vec<Opt> {
     for (&object, &holder) in &w.holder {
         if holder == who && object != item::YSABEL_LETTER {
             let get = Action::Obtain { item: object };
-            opts.push(kit::act(
+            opts.push(put(
                 cx,
+                who,
                 format!("Ask for {}", item_from(w, object, who)),
                 get,
             ));
@@ -376,7 +436,7 @@ fn matters(cx: &Cx<'_>, who: PersonId) -> Vec<Opt> {
                 item: object,
                 to: who,
             };
-            opts.push(kit::act(cx, format!("Show {}", item_name(object)), show));
+            opts.push(put(cx, who, format!("Show {}", item_name(object)), show));
         }
     }
     if me == EDRIC {
@@ -385,8 +445,9 @@ fn matters(cx: &Cx<'_>, who: PersonId) -> Vec<Opt> {
                 continue;
             }
             let promise = Action::Promise { to: who, term };
-            opts.push(kit::act(
+            opts.push(put(
                 cx,
+                who,
                 format!("Promise {}", kit::term_words(term)),
                 promise,
             ));
@@ -395,7 +456,9 @@ fn matters(cx: &Cx<'_>, who: PersonId) -> Vec<Opt> {
     if elector && who != ROLF && me == EDRIC {
         for office in Office::ALL {
             let appoint = Action::Appoint { to: who, office };
-            opts.push(kit::act(cx, format!("Make them {}", office.title()), appoint));
+            let name: Vec<&str> = w.people[&who].name.split(' ').take(2).collect();
+            let label = format!("Make {} {}", name.join(" "), office.title());
+            opts.push(put(cx, who, label, appoint));
         }
     }
     if who == ELINOR && me == EDRIC && !w.flags.contains(&bb_sim::world::dialogue::Flag::FamilyAgreed) {
@@ -403,12 +466,12 @@ fn matters(cx: &Cx<'_>, who: PersonId) -> Vec<Opt> {
             who,
             topic: Topic::Archive,
         };
-        opts.push(kit::act(cx, "Open the family archive to me", ask));
+        opts.push(put(cx, who, "Open the family archive to me", ask));
         let grain = Action::Persuade {
             who,
             topic: Topic::Grain,
         };
-        opts.push(kit::act(cx, "Stand with me on the grain stores", grain));
+        opts.push(put(cx, who, "Stand with me on the grain stores", grain));
     }
     if opts.is_empty() {
         opts.push(Opt::new(

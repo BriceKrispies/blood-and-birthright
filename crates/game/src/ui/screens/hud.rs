@@ -416,7 +416,8 @@ fn signs(cx: &mut Cx<'_>, safe: Rect, phone: bool, card: Option<f32>) -> Rect {
         y += caption(cx, Rect::new(x, y, w, 0.0), "The herald", line) + 4.0;
     }
     if news {
-        let h = if phone { 48.0 } else { cx.t(54.0) };
+        let least = if phone { 48.0 } else { cx.t(54.0) };
+        let h = kit::news_height(cx, w, least);
         kit::news(cx, Rect::new(x, y, w, h));
         y += h + 4.0;
     }
@@ -483,18 +484,29 @@ fn sign(cx: &mut Cx<'_>, top: Vec2, line: &str, way: bool) -> f32 {
 }
 
 /// Where the shortcuts begin, from the left and from the top.
-fn shortcuts_room(cx: &Cx<'_>, safe: Rect, phone: bool) -> (f32, f32) {
+fn shortcuts_room(cx: &mut Cx<'_>, safe: Rect, phone: bool) -> (f32, f32) {
+    let row = shortcut_row(cx, phone);
     if phone {
-        let w = cx.t(118.0).min(178.0);
-        (safe.max.x - 3.0 * w - 30.0, safe.max.y - 62.0)
+        let wide: f32 = row.iter().map(|b| b.width + 8.0).sum();
+        (safe.max.x - wide - 6.0, safe.max.y - 62.0)
     } else {
-        let w = cx.t(178.0).min(178.0);
+        let wide = row.iter().map(|b| b.width).fold(0.0, f32::max);
         let tall = 4.0 * (cx.t(44.0).max(48.0) + 5.0) + 12.0;
-        (safe.max.x - w - 14.0, safe.max.y - tall - 4.0)
+        (safe.max.x - wide - 14.0, safe.max.y - tall - 4.0)
     }
 }
 
-fn shortcuts(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
+struct Shortcut {
+    key: &'static str,
+    label: String,
+    cap: &'static str,
+    icon: Icon,
+    screen: Screen,
+    width: f32,
+}
+
+/// The shortcuts, each wide enough for its word to stand whole beside its key.
+fn shortcut_row(cx: &mut Cx<'_>, phone: bool) -> Vec<Shortcut> {
     let waiting = cx.world.decisions.values().filter(|d| d.answer.is_none()).count();
     let errands = if waiting > 0 {
         format!("Errands ({waiting})")
@@ -502,30 +514,74 @@ fn shortcuts(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
         "Errands".to_string()
     };
     let mut rows = vec![
-        ("hud-errands", errands.as_str(), "Q", Icon::Pin, Screen::Errands),
-        ("hud-dynasty", "Dynasty", "Tab", Icon::Crown, Screen::Dynasty),
-        ("hud-journal", "Journal", "J", Icon::Journal, Screen::Journal),
+        ("hud-errands", errands, "Q", Icon::Pin, Screen::Errands),
+        (
+            "hud-dynasty",
+            "Dynasty".into(),
+            "Tab",
+            Icon::Crown,
+            Screen::Dynasty,
+        ),
+        (
+            "hud-journal",
+            "Journal".into(),
+            "J",
+            Icon::Journal,
+            Screen::Journal,
+        ),
     ];
     if !phone {
-        rows.push(("hud-menu", "Menu", "Esc", Icon::Heron, Screen::Pause));
+        rows.push(("hud-menu", "Menu".into(), "Esc", Icon::Heron, Screen::Pause));
     }
+    let least = cx.t(if phone { 118.0 } else { 178.0 }).min(178.0);
+    let st = TextStyle::new(cx.t(18.0), Face::Medium, theme::IVORY);
+    rows.into_iter()
+        .map(|(key, label, cap, icon, screen)| {
+            let width = if cx.keys() {
+                let word = cx.text.measure(&label, &st, None).x;
+                (word_left(cx, cap) + word + 10.0).max(least)
+            } else {
+                least
+            };
+            Shortcut {
+                key,
+                label,
+                cap,
+                icon,
+                screen,
+                width,
+            }
+        })
+        .collect()
+}
+
+/// Where the word begins on a shortcut with its key shown.
+fn word_left(cx: &mut Cx<'_>, cap: &str) -> f32 {
+    62.0 + (cx.key_width(cap) * 0.5).max(14.0) + 8.0
+}
+
+fn shortcuts(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
+    let row = shortcut_row(cx, phone);
     // On a phone they lie in one row along the foot, so that the card has the room beside the person.
     let h = if phone { 52.0 } else { cx.t(44.0).max(48.0) };
     let gap = if phone { 8.0 } else { 5.0 };
-    let w = cx.t(if phone { 118.0 } else { 178.0 }).min(178.0);
-    let n = rows.len() as f32;
-    for (i, (key, label, cap, icon, screen)) in rows.into_iter().enumerate() {
+    let n = row.len() as f32;
+    let wide = row.iter().map(|b| b.width).fold(0.0, f32::max);
+    let mut left = safe.max.x - row.iter().map(|b| b.width).sum::<f32>() - (n - 1.0) * gap - 10.0;
+    for (i, b) in row.into_iter().enumerate() {
         let r = if phone {
-            let x = safe.max.x - n * w - (n - 1.0) * gap - 10.0 + i as f32 * (w + gap);
-            Rect::new(x, safe.max.y - h - 10.0, w, h)
+            let x = left;
+            left += b.width + gap;
+            Rect::new(x, safe.max.y - h - 10.0, b.width, h)
         } else {
             let y = safe.max.y - (n - i as f32) * (h + gap) - 12.0;
-            Rect::new(safe.max.x - w - 10.0, y, w, h)
+            Rect::new(safe.max.x - wide - 10.0, y, wide, h)
         };
         let (x, y) = (r.min.x, r.min.y);
+        let (key, label, icon) = (b.key, b.label.as_str(), b.icon);
         // A letter still sealed waits in the Journal.
-        let sealed = screen == Screen::Journal && satchel::unread(cx.world);
-        let tap = Tap::Push(screen);
+        let sealed = b.screen == Screen::Journal && satchel::unread(cx.world);
+        let tap = Tap::Push(b.screen);
         if cx.keys() {
             cx.plate(r);
             cx.hot(key, r);
@@ -534,15 +590,16 @@ fn shortcuts(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
             if icon != Icon::Heron {
                 super::super::widgets::draw_icon(cx.list, icon, ic, 11.0, theme::GOLD_LIGHT);
             }
-            cx.key_cap(Vec2::new(x + 62.0, r.center().y), cap);
-            let at = Rect::new(x + 82.0, y, w - 86.0, h);
+            cx.key_cap(Vec2::new(x + 62.0, r.center().y), b.cap);
+            let from = word_left(cx, b.cap);
+            let at = Rect::new(x + from, y, r.w() - from - 4.0, h);
             let st = cx.fit(label, st, at.w());
             cx.label(at, label, st);
             cx.hit(key, r, tap, true);
         } else {
-            let b = Btn::tap(tap);
-            let b = if icon == Icon::Heron { b } else { b.icon(icon) };
-            cx.button(key, r, label, b);
+            let btn = Btn::tap(tap);
+            let btn = if icon == Icon::Heron { btn } else { btn.icon(icon) };
+            cx.button(key, r, label, btn);
         }
         if sealed {
             let at = Vec2::new(r.max.x - 10.0, r.min.y + 8.0);
@@ -556,13 +613,20 @@ fn vote_ahead(w: &bb_sim::World) -> bool {
 }
 
 /// The most pressing thing, as the tracker words it: title, line and date.
+/// The aim that only waits on the years.
+const YEARS: &str = "The years go on";
+
 fn aim_words(cx: &Cx<'_>) -> Option<(bb_sim::world::outlook::Aim, [(String, TextStyle); 3])> {
     let aim = bb_sim::world::outlook::aims(cx.world).into_iter().next()?;
-    let date = aim.date.map_or(String::new(), |t| {
-        let d = t.date();
-        let month = bb_sim::calendar::MONTHS[(d.month - 1) as usize];
-        format!("{} {month} {}", d.day, d.year)
-    });
+    // The day of a death is nobody's appointment.
+    let date = aim
+        .date
+        .filter(|_| aim.title != YEARS)
+        .map_or(String::new(), |t| {
+            let d = t.date();
+            let month = bb_sim::calendar::MONTHS[(d.month - 1) as usize];
+            format!("{} {month} {}", d.day, d.year)
+        });
     let size = cx.t(16.0);
     let words = [
         (
@@ -606,18 +670,20 @@ fn tracker_rect(cx: &mut Cx<'_>, safe: Rect, phone: bool) -> Rect {
                 .map(|(s, st)| cx.layout(s, st, Some(w - 20.0)).height + 2.0)
                 .sum()
         });
-        (w, (tall + 14.0).max(52.0))
+        (w, (tall + 14.0 + cx.t(WAY_DP)).max(52.0))
     } else {
         let w = cx.t(310.0);
-        let more = lead(cx.world).map_or(0.0, |a| {
-            let st = lead_style(cx);
-            cx.layout(&a.title, &st, Some(w - 24.0)).height + 6.0
-        });
+        let more = lead(cx.world).map_or(0.0, |_| LEAD_DP);
         (w, cx.t(18.0) * 1.35 + cx.t(16.0) * 1.35 + 56.0 + more)
     };
     let top = safe.min.y + cx.t(18.0) * 1.32 + 28.0;
     Rect::new(safe.max.x - w - 14.0, top, w, h)
 }
+
+/// The height of the plate's foot that says what pressing it does.
+const WAY_DP: f32 = 28.0;
+/// The height of the vote plate's own button for what the evidence calls for.
+const LEAD_DP: f32 = 54.0;
 
 fn lead_style(cx: &Cx<'_>) -> TextStyle {
     TextStyle::new(cx.t(16.0), Face::Medium, theme::GOLD_LIGHT).align(Align::Center)
@@ -677,7 +743,7 @@ fn slim_lines(cx: &Cx<'_>) -> Vec<(String, TextStyle)> {
     let Some(aim) = bb_sim::world::outlook::aims(cx.world).into_iter().next() else {
         return vec![(common::date_text(cx), small)];
     };
-    let day = match aim.date {
+    let day = match aim.date.filter(|_| aim.title != YEARS) {
         Some(due) => format!("{} \u{b7} due {} {}", short(now), short(due), due.date().year),
         None => common::date_text(cx),
     };
@@ -692,14 +758,61 @@ fn slim_words(cx: &mut Cx<'_>, r: Rect, mut y: f32) {
     }
 }
 
+/// What the aim plate says it will do when pressed.
+fn way_words(cx: &Cx<'_>, goto: Goto) -> String {
+    let w = cx.world;
+    match goto {
+        Goto::Person(who) if w.locate(who) == w.player_spot => "Speak".to_string(),
+        Goto::Person(_) => "Where to find them".to_string(),
+        Goto::Chamber => "Go to the chamber".to_string(),
+        Goto::Waiting => "See the matter".to_string(),
+        Goto::Promises => "See the promise".to_string(),
+        Goto::Time => "Let time pass".to_string(),
+        Goto::Bridge => "Go to the bridge".to_string(),
+        Goto::Family => "See the family".to_string(),
+        Goto::Things => "Open your things".to_string(),
+        Goto::Letter => "Read the letter".to_string(),
+    }
+}
+
+/// Where pressing toward an aim leads. Travel asks where to, as it does from the errands.
+fn toward(cx: &Cx<'_>, goto: Goto) -> Tap {
+    let w = cx.world;
+    let tollhouse = bb_sim::Spot::Tollhouse;
+    if goto == Goto::Bridge && w.player_spot != tollhouse {
+        let section = super::wait::section_of(tollhouse.place());
+        return Tap::Seq(vec![Tap::Push(Screen::Travel), Tap::Section(section)]);
+    }
+    Tap::Seq(super::after::open(cx, goto))
+}
+
+/// The foot of a pressable plate: what it does, and a chevron.
+fn way_line(cx: &mut Cx<'_>, r: Rect, words: &str) {
+    let st = TextStyle::new(cx.t(16.0), Face::Bold, theme::GOLD_LIGHT).align(Align::Center);
+    ornament::divider(cx.list, r.min.x + 12.0, r.max.x - 12.0, r.min.y, theme::GOLD);
+    cx.label(
+        Rect::new(r.min.x + 8.0, r.min.y + 2.0, r.w() - 16.0, r.h() - 2.0),
+        &format!("{words} \u{203a}"),
+        st,
+    );
+}
+
 fn aim_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
     let r = tracker_rect(cx, safe, phone);
     let Some((aim, words)) = aim_words(cx) else {
         return;
     };
-    cx.plate(r);
+    // A button, so that it looks and answers like one under finger, mouse and keys.
+    let tap = toward(cx, aim.goto);
+    cx.button("aim-tracker", r, "", Btn::tap(tap));
     if phone {
         slim_words(cx, r, r.min.y + 4.0);
+        let chevron = TextStyle::new(cx.t(22.0), Face::Bold, theme::GOLD_LIGHT).align(Align::Center);
+        cx.label(
+            Rect::new(r.max.x - 16.0, r.min.y, 14.0, r.h()),
+            "\u{203a}",
+            chevron,
+        );
     } else {
         let mut y = r.min.y + 7.0;
         for (s, st) in &words {
@@ -708,9 +821,13 @@ fn aim_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
                 y += cx.paragraph(at, s, *st) + 2.0;
             }
         }
+        let foot = cx.t(WAY_DP);
+        way_line(
+            cx,
+            Rect::new(r.min.x, r.max.y - foot, r.w(), foot - 3.0),
+            &way_words(cx, aim.goto),
+        );
     }
-    let taps = super::after::open(cx, aim.goto);
-    cx.hit("aim-tracker", r, Tap::Seq(taps), true);
 }
 
 fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
@@ -734,15 +851,19 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
     let line_size = cx.t(16.0);
     let r = tracker_rect(cx, safe, phone);
     cx.plate(r);
-    // What the evidence calls for lies along the foot of the desktop's plate.
+    // What the evidence calls for is a button of its own along the foot of the desktop's plate.
     let more = lead(cx.world).filter(|_| !phone);
     let mut h = r.h();
     if let Some(a) = &more {
+        let at = Rect::new(r.min.x + 6.0, r.max.y - LEAD_DP + 2.0, r.w() - 12.0, 48.0);
+        let tap = toward(cx, a.goto);
+        cx.button("aim-lead", at, "", Btn::tap(tap));
         let st = lead_style(cx);
-        let tall = cx.layout(&a.title, &st, Some(r.w() - 24.0)).height;
-        let at = Rect::new(r.min.x + 12.0, r.max.y - tall - 7.0, r.w() - 24.0, tall);
-        cx.paragraph(at, &a.title, st);
-        h -= tall + 6.0;
+        let words = format!("{} \u{203a}", a.title);
+        let tall = cx.layout(&words, &st, Some(at.w() - 16.0)).height.min(at.h());
+        let y = at.center().y - tall * 0.5;
+        cx.paragraph(Rect::new(at.min.x + 8.0, y, at.w() - 16.0, tall), &words, st);
+        h -= LEAD_DP;
     }
     if phone {
         // Seven small shields over what is had and needed.
@@ -817,8 +938,11 @@ fn election_tracker(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
         let c = shields_x + gap * (i as f32 + 0.5);
         ornament::lion_shield(cx.list, Rect::new(c - sw * 0.5, y, sw, sh), won);
     }
+    // The rest of the plate opens the council.
+    let above = Rect::new(r.min.x, r.min.y, r.w(), h);
+    cx.hot("vote-tracker", above);
     let tap = tracker_taps(cx);
-    cx.hit("vote-tracker", r, tap, true);
+    cx.hit("vote-tracker", above, tap, true);
 }
 
 /// The centre of a scene's ground and the scale that fits all of it into a disc of radius `r`.

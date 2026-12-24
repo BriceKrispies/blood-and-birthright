@@ -151,6 +151,10 @@ fn row(cx: &mut Cx<'_>, r: Rect, title: &str, screen: Screen, key: &str, phone: 
             cx.label(
                 Rect::new(b.min.x, b.min.y, tw, b.h()),
                 &match (cx.world.warden, phone) {
+                    _ if cx.world.player == HUGH_VALE => match super::council::named(cx.world) {
+                        Some(w) => format!("{} was named Warden", common::short_name(cx, w)),
+                        None => "No Warden was named".to_string(),
+                    },
                     (Some(w), _) => format!("{} is Warden", common::short_name(cx, w)),
                     (None, true) => format!("{secured} pledged, {needed} needed"),
                     (None, false) => {
@@ -317,7 +321,16 @@ fn letter_panel(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     let body = if offer {
         "Ysabel holds a sealed letter out to you."
     } else if held && !read {
-        data::HEARTH_LINES[0]
+        let promised = cx
+            .world
+            .promises
+            .values()
+            .any(|p| p.term == bb_sim::world::promises::Term::RestoreTolls);
+        if promised {
+            "Ysabel's letter lies unread."
+        } else {
+            data::HEARTH_LINES[0]
+        }
     } else if held {
         "I found Father's toll ledger. Beran signed every page."
     } else {

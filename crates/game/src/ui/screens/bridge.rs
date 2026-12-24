@@ -1,6 +1,8 @@
 //! The bridge dispute played out: the news to the heir, the company's claim, what each witness says, the table
 //! where the charter is sealed, and the last words over it. One speaker at a time, in the talk's layout.
 use super::super::draw::Rect;
+use super::super::text::{Face, TextStyle};
+use super::super::theme;
 use super::super::widgets::{Btn, Cx};
 use super::super::{Layout, Screen, Tap, Ui};
 use super::kit::{self, Opt};
@@ -57,6 +59,10 @@ impl Ui {
                     return speaker(Told::LastWords).unwrap_or(Stage::Bridge(end));
                 }
                 Screen::Heir => return speaker(Told::News).unwrap_or(Stage::Street),
+                Screen::Charge => {
+                    let who = self.sel.charge.and_then(|c| super::charges::speaker(w, c));
+                    return who.map_or(Stage::Street, Stage::Speaker);
+                }
                 Screen::Dialogue => {
                     return match self.sel.scene {
                         Some(Told::Table) => match speaker(Told::Table) {
@@ -168,6 +174,79 @@ fn label(o: CharterOption) -> &'static str {
     }
 }
 
+/// The phone's terms, all at once: the five two across, with what stands against all of them said once
+/// above, and the two things to ask Holt side by side in the sixth place.
+fn seal_across(cx: &mut Cx<'_>, mut opts: Vec<Opt>, costs: [String; 5], back: Btn<'_>) {
+    const UNASKED: &str = "Ask someone, or bargain, before you bind the house.";
+    let mut said = Vec::new();
+    if opts.iter().any(|o| o.note.ends_with(UNASKED)) {
+        for o in &mut opts {
+            if let Some(short) = o.note.strip_suffix(UNASKED) {
+                o.note = short.trim_end().to_string();
+            }
+        }
+        let st = TextStyle::new(cx.t(theme::MIN_TEXT_DP), Face::Medium, theme::GOLD_LIGHT);
+        said.push((UNASKED.to_string(), st));
+    }
+    // Where the five will not stand with what each rests on, each says what it costs and no more.
+    let area = kit::safe(cx).inset(4.0);
+    let pad = 8.0;
+    let line = if said.is_empty() {
+        0.0
+    } else {
+        kit::text_height(cx, &said, area.w()) + 6.0
+    };
+    let room = area.h() - 2.0 * pad - 54.0 - line;
+    let tall = |cx: &mut Cx<'_>, opts: &[Opt]| {
+        let mut six: Vec<Opt> = opts[..5]
+            .iter()
+            .map(|o| Opt::new("", &o.label, &o.note, Tap::None))
+            .collect();
+        six.push(Opt::new("", " ", " ", Tap::None));
+        let rows = kit::pair_heights(cx, &six, area.w() - 2.0 * pad);
+        rows.iter().sum::<f32>() + 12.0
+    };
+    if tall(cx, &opts) > room {
+        for (o, cost) in opts.iter_mut().zip(costs) {
+            o.note = cost;
+        }
+    }
+    // Each as short as it can be said, for the sixth place to share.
+    let mut asks = opts.split_off(5);
+    for (o, short) in asks.iter_mut().zip(["Ask Holt: buy out?", "Ask Holt: share?"]) {
+        o.label = short.to_string();
+        o.note = String::new();
+    }
+    // Room is measured for six places, of which the last is the asking.
+    let mut all = opts;
+    all.push(Opt::new("asks", " ", " ", Tap::None));
+    let also = vec![("tell-back", "Hear again".to_string(), back)];
+    let list = kit::across(cx, "The seal", true, &said, &all, also);
+    // A seal is never set by a stray key.
+    cx.prefer("tell-back");
+    all.pop();
+    let rows = kit::pair_heights(cx, &all, list.w());
+    let tall = rows.iter().sum::<f32>() + 6.0 * (rows.len() as f32 - 1.0);
+    if tall > list.h() + 0.5 {
+        // Lettering too large for one page: the asking takes its turn with the rest.
+        all.extend(asks);
+        return kit::options(cx, list, all, 1);
+    }
+    let cell = (list.w() - 6.0) * 0.5;
+    let y = list.min.y + rows[0] + rows[1] + 12.0;
+    kit::options(cx, list, all, 1);
+    let half = (cell - 6.0) * 0.5;
+    for (i, o) in asks.into_iter().enumerate() {
+        let x = list.min.x + cell + 6.0 + i as f32 * (half + 6.0);
+        let at = Rect::new(x, y, half, rows[2]);
+        let mut press = Btn::tap(o.tap);
+        if !o.enabled {
+            press = press.disabled(&o.label);
+        }
+        cx.button(&o.key, at, &o.label, press);
+    }
+}
+
 /// The terms, each with what it rests on and what it costs.
 fn seal(cx: &mut Cx<'_>, first: usize) {
     let w = cx.world;
@@ -194,9 +273,20 @@ fn seal(cx: &mut Cx<'_>, first: usize) {
     }
     let phone = cx.layout == Layout::Phone;
     let area = kit::safe(cx).inset(if phone { 5.0 } else { 14.0 });
-    let (_, body) = frame(cx, area, "The seal", true, &opts, 0.46);
     // The last word before the terms stays open to be heard again.
     let back = Btn::tap(Tap::Step(first.saturating_sub(1)));
+    if phone {
+        let costs = [
+            CharterOption::RenewToHolt,
+            CharterOption::ReturnToCrown,
+            CharterOption::BuyOut,
+            CharterOption::SharedLease,
+            CharterOption::FreeBridge,
+        ]
+        .map(|o| dispute::terms(w, o).1);
+        return seal_across(cx, opts, costs, back);
+    }
+    let (_, body) = frame(cx, area, "The seal", true, &opts, 0.46);
     let at = Rect::new(area.min.x, area.max.y - 48.0, 160.0, 48.0);
     cx.button("tell-back", at, "Hear again", back);
     // A seal is never set by a stray key.

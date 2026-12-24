@@ -19,6 +19,11 @@ pub fn date_text(cx: &Cx<'_>) -> String {
     )
 }
 
+/// Whether the sun is down, as the street shows it.
+fn dark(now: bb_sim::calendar::Time) -> bool {
+    crate::render::Light::afternoon().at(now).day < 0.5
+}
+
 /// What the player has learned of where an elector stands, or `None`.
 pub fn known(cx: &Cx<'_>, who: PersonId) -> Option<Stance> {
     cx.world.known_stance(cx.world.player, who).map(|k| k.stance)
@@ -89,12 +94,12 @@ pub fn date_plate(cx: &mut Cx<'_>, right: f32, top: f32, phone: bool) -> f32 {
     let h = size * 1.32 + 12.0;
     let plate = Rect::new(right - w - size * 2.0 - 24.0, top, w + size * 2.0 + 24.0, h);
     cx.plate(plate);
-    ornament::sun(
-        cx.list,
-        Vec2::new(plate.min.x + 12.0 + size * 0.55, plate.center().y),
-        size * 0.62,
-        theme::GOLD_LIGHT,
-    );
+    let c = Vec2::new(plate.min.x + 12.0 + size * 0.55, plate.center().y);
+    if dark(cx.world.now) {
+        ornament::moon(cx.list, c, size * 0.5, theme::IVORY);
+    } else {
+        ornament::sun(cx.list, c, size * 0.62, theme::GOLD_LIGHT);
+    }
     cx.text(Vec2::new(plate.max.x - w - 12.0, plate.min.y + 6.0), &date, st);
     plate.min.x
 }

@@ -45,8 +45,11 @@ def ground(mb):
             z0 = max(z0, quay)
             if x1 <= x0 or z1 <= z0:
                 continue
-            a, b, c, d = v(x0, z0), v(x0, z1), v(x1, z1), v(x1, z0)
-            tris += [(a, b, c), (a, c, d)]
+            # a row of its own along the quay, so that the coping's shade stays a narrow strip
+            rows = [z0, quay + 0.3, quay + 0.85, z1] if z0 == quay and z1 - quay > 1.0 else [z0, z1]
+            for za, zb in zip(rows, rows[1:]):
+                a, b, c, d = v(x0, za), v(x0, zb), v(x1, zb), v(x1, za)
+                tris += [(a, b, c), (a, c, d)]
     mb.mesh("cobble", verts, tris, normals=[(0, 1, 0)] * len(verts))
     # plain ground beyond the houses, so that no gap between them opens onto nothing
     mb.shade = lambda p, n: 0.55
@@ -298,7 +301,7 @@ def build_all():
     ground(ground_mb)
     mb = MB("square_furniture")
     goods, shut, later = MB("square_goods"), MB("square_covers"), MB("square_wares")
-    SEASONAL.update({("autumn",): [goods], ("winter",): [shut], ("later",): [later]})
+    SEASONAL.update({("spring", "autumn"): [goods], ("winter",): [shut], ("later",): [later]})
     platform(mb)
     kinds = [[RED, GRAPE, ORANGE], [GREEN, RED, ORANGE], [ORANGE, GREEN], [RED, GRAPE, GREEN], [WHITE_GRAPE, RED],
              [ORANGE, RED, GREEN], [GREEN, GRAPE]]

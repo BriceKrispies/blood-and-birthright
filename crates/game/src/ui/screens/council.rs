@@ -1,6 +1,5 @@
 //! Council: seven electors around a carved heron table. A seal's shape and colour show where each
 //! stands, as far as the player has learned it and no further.
-use super::super::data;
 use super::super::draw::{Color, Rect};
 use super::super::ornament::{self, Sym};
 use super::super::text::{Align, Face, TextStyle};
@@ -75,7 +74,7 @@ pub fn draw(cx: &mut Cx<'_>, content: Rect) {
             ornament::corner_foliage(cx.list, corner + dir * 3.0, dir, inner.h() * 0.2);
         }
         seats_round_table(cx, inner.split_top(top - inner.min.y).1);
-        if !phone && !heir(cx) {
+        if !phone && !past(cx) {
             footer(
                 cx,
                 Rect::new(table_r.min.x, main.max.y + 4.0, table_r.w(), foot - 4.0),
@@ -83,7 +82,7 @@ pub fn draw(cx: &mut Cx<'_>, content: Rect) {
         }
     }
     cx.panel(card_r);
-    if heir(cx) {
+    if past(cx) {
         record_card(cx, card_r.inset(9.0), phone && card_r.h() < 420.0);
         return;
     }
@@ -102,7 +101,7 @@ fn header(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
         .align(Align::Center);
     let mut y = r.min.y + 2.0;
     let th = title.size * 1.25;
-    let name = if heir(cx) {
+    let name = if past(cx) {
         "The Council of 1462"
     } else {
         "The Succession Vote"
@@ -115,9 +114,10 @@ fn header(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
         None => format!("{s} pledged, {VOTES_NEEDED} needed"),
     };
     let sh = sub.size * 1.3;
-    let line = if heir(cx) {
-        match cx.world.warden {
-            Some(w) => format!("{} was named Warden", common::short_name(cx, w)),
+    let line = if past(cx) {
+        // The office lapses at a death: what the council did is read from its history.
+        match named(cx.world) {
+            Some(who) => format!("{} was named Warden", common::short_name(cx, who)),
             None => "No Warden was named".to_string(),
         }
     } else if phone {
@@ -134,7 +134,7 @@ fn header(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
     };
     cx.label(Rect::new(r.min.x, y, r.w(), sh), &line, sub);
     y += sh;
-    if !phone && cx.world.warden.is_none() && !heir(cx) {
+    if !phone && cx.world.warden.is_none() && !past(cx) {
         let d = cx.world.vote_at.date();
         let when = format!(
             "The herald: the council sits at noon on {} {}. Four of seven elect the Warden.",
@@ -147,6 +147,19 @@ fn header(cx: &mut Cx<'_>, r: Rect, phone: bool) -> f32 {
         y += h;
     }
     y
+}
+
+/// Whom the council of 1462 gave the wardenship, if it gave it at all.
+pub fn named(w: &bb_sim::World) -> Option<PersonId> {
+    let given = w.history.iter().rev().find_map(|e| match e.kind {
+        EventKind::CouncilResult { elected, .. } => Some(elected),
+        _ => None,
+    });
+    match given.flatten() {
+        Some(Candidate::Edric) => Some(bb_sim::ids::person::EDRIC),
+        Some(Candidate::Rolf) => Some(bb_sim::ids::person::ROLF),
+        None => w.warden,
+    }
 }
 
 fn seats_round_table(cx: &mut Cx<'_>, r: Rect) {
@@ -203,8 +216,8 @@ fn seats_in_rows(cx: &mut Cx<'_>, r: Rect) {
 }
 
 /// Whether the house has passed to the next generation: the council of 1462 is then a record.
-fn heir(cx: &Cx<'_>) -> bool {
-    cx.world.player == HUGH_VALE
+fn past(cx: &Cx<'_>) -> bool {
+    cx.world.council_done
 }
 
 fn selected(cx: &Cx<'_>) -> PersonId {
@@ -229,7 +242,7 @@ fn seat(cx: &mut Cx<'_>, who: PersonId, p: Vec2, pr: f32, lw: f32, phone: bool) 
         cx.list.ring(p, pr + 6.0, 2.0, theme::FOCUS);
     }
     cx.portrait(who, p, pr);
-    let (face, sym, _) = if heir(cx) {
+    let (face, sym, _) = if past(cx) {
         recorded(cx, who)
     } else {
         seal(common::known(cx, who))
@@ -289,7 +302,10 @@ fn notes(cx: &Cx<'_>, who: PersonId) -> Vec<String> {
         .world
         .knows(me, |k| matches!(k, EventKind::DemandMade { by } if *by == who))
     {
-        out.push("Named a price: the river tolls restored before the vote.".to_string());
+        out.push(format!(
+            "Named a price: the river tolls restored, by {}.",
+            Term::RestoreTolls.due().date()
+        ));
     }
     for p in cx
         .world
@@ -312,11 +328,13 @@ fn card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
     let gap = if phone { 4.0 } else { 8.0 };
     let by = r.max.y - (bh + gap) * 2.0;
     let name = cx.world.people[&p].name.clone();
-    let role = format!(
-        "{}  \u{2022}  Age {}",
-        data::role(p, cx.world.player),
-        cx.world.now.date().year - cx.world.people[&p].born
-    );
+    let them = &cx.world.people[&p];
+    let age = if them.alive {
+        format!("Age {}", cx.world.now.date().year - them.born)
+    } else {
+        "Dead".to_string()
+    };
+    let role = format!("{}  \u{2022}  {age}", kit::role(cx.world, p));
     let opinion = format!("Opinion {:+}", cx.world.people[&p].opinion);
     let small = cx.t(if phone { 14.0 } else { 17.0 });
     let lh = small * 1.3;
@@ -477,6 +495,9 @@ fn recorded(cx: &Cx<'_>, who: PersonId) -> (Color, Sym, &'static str) {
         _ => None,
     });
     match voted {
+        Some(Candidate::Edric) if cx.world.player == bb_sim::ids::person::EDRIC => {
+            (Color::hex(0x4f7f2c), Sym::Check, "Named you")
+        }
         Some(Candidate::Edric) => (Color::hex(0x4f7f2c), Sym::Check, "Named your father"),
         Some(Candidate::Rolf) => (theme::SEAL_RED, Sym::Cross, "Named Rolf"),
         None => (Color::hex(0x5d6068), Sym::Question, "No vote recorded"),
@@ -502,8 +523,8 @@ fn record_card(cx: &mut Cx<'_>, r: Rect, phone: bool) {
         }
     };
     line(cx, &name, if phone { 17.0 } else { 27.0 }, Face::Medium, &mut y);
-    let role = data::role(p, cx.world.player);
-    line(cx, role, 15.0, Face::Italic, &mut y);
+    let role = kit::role(cx.world, p);
+    line(cx, &role, 15.0, Face::Italic, &mut y);
     let (_, _, word) = recorded(cx, p);
     line(cx, word, 16.0, Face::Regular, &mut y);
     let state = if alive {

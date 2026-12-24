@@ -95,7 +95,7 @@ def cart(P, mb, x, y, z, yaw, load="sacks", seed=0, later="sacks"):
     """A cart laden in the open months and roped under a cloth in winter. yaw in radians, as E.cart."""
     E.cart(mb, x, y, z, yaw)
     if load == "sacks":
-        with P.during("autumn", *(("later",) if later == "sacks" else ())):
+        with P.during("spring", "autumn", *(("later",) if later == "sacks" else ())):
             goods = P.mb("loads")
             goods.push((x, y, z), yaw)
             for dx, dz, s in ((-0.25, -0.55, 1.0), (0.25, -0.35, 0.9), (-0.2, 0.15, 0.95), (0.24, 0.45, 1.0),

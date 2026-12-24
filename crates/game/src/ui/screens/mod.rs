@@ -3,6 +3,7 @@
 pub mod affairs;
 pub mod after;
 pub mod bridge;
+pub mod charges;
 pub mod common;
 pub mod council;
 pub mod dynasty;
@@ -56,6 +57,7 @@ pub fn draw(cx: &mut Cx<'_>) {
         Screen::Hud => hud::draw(cx),
         // A conversation leaves the street and its people in view.
         Screen::Dialogue => talk::draw(cx),
+        Screen::Charge => charges::draw(cx),
         Screen::Errands => over(cx, errands::draw),
         Screen::Aftermath => over(cx, after::draw),
         Screen::Receipts => over(cx, receipts::draw),
@@ -94,7 +96,7 @@ pub fn draw(cx: &mut Cx<'_>) {
 fn tab(cx: &mut Cx<'_>, screen: Screen, f: fn(&mut Cx<'_>, Rect)) {
     let mut content = common::chrome(cx, screen);
     if !cx.sel.news.is_empty() && cx.sel.news_alpha > 0.0 {
-        let h = 48.0;
+        let h = kit::news_height(cx, content.w(), 48.0);
         kit::news(cx, Rect::new(content.min.x, content.max.y - h, content.w(), h));
         content = Rect::new(content.min.x, content.min.y, content.w(), content.h() - h - 4.0);
     }

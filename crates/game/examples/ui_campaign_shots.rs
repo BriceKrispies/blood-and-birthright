@@ -38,7 +38,7 @@ impl Shooter<'_> {
         let (_, w, h, p) = self.size;
         let mut vp = Viewport::new((w as f32 * p) as u32, (h as f32 * p) as u32, p);
         // The plain phone is one with a notch.
-        if self.size.0 == "phone" {
+        if self.size.0 == "phone" || self.size.0 == "small" {
             (vp.safe.left, vp.safe.right, vp.safe.bottom) = (47.0, 47.0, 21.0);
         }
         vp
@@ -564,6 +564,7 @@ async fn run(out: &str, background: Option<&image::RgbaImage>) {
     for (size, text_scale) in [
         (("phone", 844, 390, 2.0), 1.0),
         (("phone13", 844, 390, 2.0), 1.3),
+        (("small", 740, 360, 2.0), 1.0),
         (("720p", 1280, 720, 1.0), 1.0),
         (("4x3", 960, 720, 1.0667), 1.0),
     ] {

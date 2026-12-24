@@ -767,6 +767,26 @@ pub fn sun(list: &mut DrawList, c: Vec2, r: f32, color: Color) {
     }
 }
 
+/// A crescent, by the date after dark.
+pub fn moon(list: &mut DrawList, c: Vec2, r: f32, color: Color) {
+    let arc = |centre: Vec2, r: f32, from: f32, to: f32| {
+        (0..=14).map(move |i| {
+            let a = from + (to - from) * i as f32 / 14.0;
+            centre + v(a.cos(), a.sin()) * r
+        })
+    };
+    // Outer edge round the left, inner edge back: the two circles meet at the horns.
+    let outer: Vec<Vec2> = arc(c, r, 1.05, 5.23).collect();
+    let horn = v(1.05_f32.cos(), 1.05_f32.sin()) * r;
+    let inner = v(c.x + r * 0.62, c.y);
+    let reach = (c + horn - inner).length();
+    let turn = (c.y + horn.y - inner.y).atan2(c.x + horn.x - inner.x);
+    let back: Vec<Vec2> = arc(inner, reach, std::f32::consts::TAU - turn, turn).collect();
+    for i in 0..14 {
+        list.fill_poly(&[outer[i], outer[i + 1], back[13 - i], back[14 - i]], color);
+    }
+}
+
 /// The face of a key cap; its letters are written over it.
 pub fn key_cap(list: &mut DrawList, r: Rect) {
     let outer = round_rect_points(r, 4.0, list.px_per_dp);

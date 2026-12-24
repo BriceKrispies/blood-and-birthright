@@ -198,8 +198,8 @@ impl Campaign {
 
     /// Saves the moment, for a lost focus, a hidden page or a closing window.
     pub fn suspend(&mut self) {
+        // A finished story is kept too: opened again, it opens on its chronicle.
         if self.started
-            && self.world.ending.is_none()
             && let Err(e) = self.store.autosave(&self.world)
         {
             log::error!("autosave: {e}");
@@ -626,7 +626,8 @@ impl App {
             _ => {}
         }
         for (piece, batch) in &self.dressing {
-            g.renderer.batches[*batch].visible = dressing::shown(&self.game.world).contains(piece);
+            let at_table = matches!(scene_of, Stage::Table | Stage::AtTable(_));
+            g.renderer.batches[*batch].visible = dressing::shown(&self.game.world, at_table).contains(piece);
         }
         if sitting && let Some(p) = self.game.layout.seats.get(7) {
             // The house stands to be heard, before the table.
@@ -645,6 +646,12 @@ impl App {
             .collect();
         marks.extend(cast::watch(self.scene));
         if let Some(who) = comes
+            && !marks.iter().any(|m| m.who == who)
+        {
+            marks.push(staging::beside(who, self.game.walker.at, self.game.walker.yaw));
+        }
+        // Where a place is full, whoever is spoken to steps up to the player.
+        if let (Some(who), Stage::Speaker(_), false) = (speaking, scene_of, sitting)
             && !marks.iter().any(|m| m.who == who)
         {
             marks.push(staging::beside(who, self.game.walker.at, self.game.walker.yaw));
@@ -681,6 +688,11 @@ impl App {
                 m.speaking && !self.waiting && !sitting && !at_table
             })
             .and_then(|m| staging::talk(*m, aspect, |at, dir, far| self.place.clear(at, dir, far)));
+        let speaker = marks.iter().find(|m| m.speaking).map(|m| m.at);
+        self.cast.unseen = talk
+            .as_ref()
+            .zip(speaker)
+            .is_some_and(|(c, s)| staging::covers(c, s, self.game.walker.at));
         if let Some(camera) = &talk {
             staging::make_room(&mut marks, camera);
         } else if !sitting && matches!(scene_of, Stage::Street) {
@@ -710,8 +722,9 @@ impl App {
             }
         };
         let view = texture.texture.create_view(&Default::default());
+        let now = self.game.world.now;
         let mut light = match self.sky {
-            Sky::Open => Light::outdoors(self.season, self.game.world.now.date().month as u32),
+            Sky::Open => Light::outdoors(self.season, now.date().month).at(now),
             Sky::Indoors => Light::indoors(),
         };
         light.exposure *= 1.0 - self.veil;

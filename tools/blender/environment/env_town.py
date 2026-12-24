@@ -144,7 +144,7 @@ def lanes(P, mb):
         mb.pop()
         P.block(14.2, z, 6.2, 3.1, SQ, 4.0)
     wash = MB("crownmarket_washing")
-    P.seasonal.setdefault(("autumn", "later"), []).append(wash)
+    P.seasonal.setdefault(("spring", "autumn", "later"), []).append(wash)
     for x, cols in ((12.9, ((0.75, 0.7, 0.6), (0.4, 0.1, 0.07), (0.2, 0.28, 0.45))),
                     (15.2, ((0.6, 0.48, 0.2), (0.75, 0.72, 0.65)))):
         E.beam(mb, "bark", (x, SQ + 3.35, -3.4), (x, SQ + 3.35, 0.6), 0.012)

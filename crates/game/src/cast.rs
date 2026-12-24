@@ -157,6 +157,8 @@ pub struct Cast {
     met: Vec3,
     /// Where the letter was drawn last.
     pub last: Mat4,
+    /// The player stands where the camera looks through, and is left out of the picture.
+    pub unseen: bool,
 }
 
 fn standing(at: Vec3, yaw: f32) -> Mat4 {
@@ -216,6 +218,7 @@ impl Cast {
         let mut sheet = nowhere();
         let (mut caught, last) = (self.caught, self.last);
         let mut offered_at = None;
+        let unseen = self.unseen;
         let mut seen = vec![];
         let mut near: Vec<(f32, &Mark)> = marks.iter().map(|m| (m.at.distance(walker.at), m)).collect();
         near.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -328,7 +331,8 @@ impl Cast {
                     sheet = fingers * between(caught, settled, ramp(RELEASED + 0.4, RELEASED + 1.6, since));
                 }
             }
-            r.place(batch, &[Instance::at(place)]);
+            let shown = if unseen { nowhere() } else { place };
+            r.place(batch, &[Instance::at(shown)]);
             r.pose(batch, &pose.palette(model));
             face(r, batch, model, seconds, 0.0);
         }

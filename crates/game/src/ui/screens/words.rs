@@ -1,8 +1,42 @@
 //! News as a person would tell it: one plain sentence to the player for each change worth knowing.
+use bb_sim::PersonId;
 use bb_sim::ids::item;
-use bb_sim::world::journal::{item_from, item_name};
+use bb_sim::ids::person::{EDRIC, HUGH_VALE};
+use bb_sim::world::journal::{callings_within, item_from, item_name};
 use bb_sim::world::succession::{DecisionId, Effect};
 use bb_sim::{Event, EventKind, ItemId, World};
+
+/// Who did a thing, as the player would say it: "You", or for the heir "Your father".
+pub fn doer(w: &World, who: PersonId) -> String {
+    if who == w.player {
+        "You".into()
+    } else if w.player == HUGH_VALE && who == EDRIC {
+        "Your father".into()
+    } else {
+        w.people[&who].name.clone()
+    }
+}
+
+/// [`doer`] as an owner: "Your", "Your father's".
+pub fn whose(w: &World, who: PersonId) -> String {
+    if who == w.player {
+        "Your".into()
+    } else {
+        format!("{}'s", doer(w, who))
+    }
+}
+
+/// Words written for Edric about Aldren, as Hugh reads them: Aldren was his grandfather.
+pub fn kin(w: &World, words: &str) -> String {
+    if w.player != HUGH_VALE {
+        return words.into();
+    }
+    words
+        .replace("Your father", "Your grandfather")
+        .replace("your father", "your grandfather")
+        .replace("Father's", "Grandfather's")
+        .replace("Father ", "Grandfather ")
+}
 
 fn thing(object: ItemId) -> &'static str {
     if object == item::YSABEL_LETTER {
@@ -48,6 +82,7 @@ pub fn news_line(w: &World, e: &Event) -> Option<String> {
         }
         _ => w.describe(e),
     })
+    .map(callings_within)
 }
 
 /// Who thinks differently of the house, and what the house takes in differently, after a matter.
@@ -82,10 +117,16 @@ pub fn changed_by(w: &World, id: DecisionId, option: u8) -> Vec<String> {
         }
     }
     let mut out = Vec::new();
-    for (names, how) in [(better, "better"), (worse, "worse")] {
+    for (mut names, how) in [(better, "better"), (worse, "worse")] {
         if !names.is_empty() {
             let verb = if names.len() > 1 { "think" } else { "thinks" };
-            out.push(format!("{} {verb} {how} of you.", names.join(" and ")));
+            let last = names.pop().unwrap_or_default();
+            let who = if names.is_empty() {
+                last
+            } else {
+                format!("{} and {last}", names.join(", "))
+            };
+            out.push(callings_within(format!("{who} {verb} {how} of you.")));
         }
     }
     out.extend(rest);

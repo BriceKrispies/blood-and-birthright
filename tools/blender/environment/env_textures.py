@@ -60,7 +60,7 @@ def emit(name, albedo, height, rough=None, ao=None, depth=6.0, size=None):
     k = depth * h.shape[1] / 512.0
     nx, ny, nz = -gx * k, gy * k, np.ones_like(h)
     ln = np.sqrt(nx * nx + ny * ny + nz * nz)
-    save(np.stack([nx / ln, ny / ln, nz / ln], -1) * 0.5 + 0.5, name + "_normal.jpg", size=size)
+    save(np.stack([nx / ln, ny / ln, nz / ln], -1) * 0.5 + 0.5, name + "_normal.jpg", size=size, quality=72)
     save(np.clip(albedo, 0, 1), name + "_albedo.jpg", size=size)
 
 
@@ -97,12 +97,17 @@ def coursed(name, n, courses, widths, tint, seed, joint=1.2, mortar=1.10, vary=0
     blotch = noise(n, seed + 5, 3.0)
     cloud = noise(n, seed + 7, 2.4)
     pits = np.clip((noise(n, seed + 6, 1.0) - 0.72) * 5, 0, 1)
+    runs = np.clip((noise(n, seed + 9, 2.0, (1.0, 7.0), cut=6.0) - 0.56) * 3.2, 0, 1) * np.clip(cloud * 1.8 - 0.4, 0, 1)
+    d1, d2, _ = cells(n, 6, seed + 10)
+    crack = np.clip(1 - (d2 - d1) / 0.015, 0, 1) * np.clip((noise(n, seed + 11, 2.2) - 0.72) * 8, 0, 1)
     alb = colour * (0.92 + 0.16 * grain[..., None]) * (0.96 + 0.08 * fine[..., None])
     pale = np.clip((blotch - 0.55) * 2.5, 0, 1)[..., None] * 0.22 * weather
     alb = alb * (1 - pale) + np.array([0.80, 0.77, 0.70]) * pale
     soot = np.clip((0.5 - cloud) * 2.2, 0, 1)[..., None] * weather
     alb = alb * (1 - soot * np.array([0.14, 0.16, 0.18]))
     alb = alb * (1 - 0.14 * pits[..., None])
+    alb = alb * (1 - runs[..., None] * weather * np.array([0.11, 0.12, 0.13]))
+    alb = alb * (1 - 0.28 * crack[..., None] * min(1.0, weather))
     if moss:
         m = np.clip((noise(n, seed + 8, 2.0) - 0.62) * 4, 0, 1) * np.clip(1.6 - edge / (joint * 6), 0, 1)
         alb = alb * (1 - moss * m[..., None]) + np.array([0.28, 0.29, 0.15]) * moss * m[..., None]
@@ -198,13 +203,22 @@ def grass():
 
 
 def plaster():
+    """Old limewash: mottled, streaked below where rain gets in, cracked, and here and there fallen away."""
     n = 512
     fine = noise(n, 70, 1.2)
     mott = noise(n, 71, 2.8)
     alb = np.array([0.86, 0.78, 0.63]) * (0.82 + 0.3 * mott[..., None]) * (0.93 + 0.13 * fine[..., None])
     damp = np.clip((noise(n, 72, 2.2, (1.0, 0.25)) - 0.62) * 3, 0, 1)[..., None]
     alb = alb * (1 - damp * np.array([0.18, 0.22, 0.28]))
-    emit("plaster", alb, fine * 0.35 + mott * 0.4, depth=3.0)
+    runs = np.clip((noise(n, 73, 2.0, (1.0, 7.0), cut=6.0) - 0.56) * 3.0, 0, 1)[..., None]
+    alb = alb * (1 - runs * np.array([0.15, 0.19, 0.23]))
+    d1, d2, _ = cells(n, 5, 74)
+    crack = np.clip(1 - (d2 - d1) / 0.014, 0, 1) * np.clip((noise(n, 78, 2.2) - 0.68) * 7, 0, 1)
+    alb = alb * (1 - 0.32 * crack[..., None])
+    fallen = np.clip((noise(n, 79, 2.6) - 0.85) * 14, 0, 1)
+    under = np.array([0.66, 0.54, 0.40]) * (0.75 + 0.5 * fine[..., None])
+    alb = alb * (1 - fallen[..., None]) + under * fallen[..., None]
+    emit("plaster", alb, fine * 0.35 + mott * 0.4 - crack * 0.3 - fallen * 0.25, depth=3.0)
 
 
 def trim():
@@ -599,24 +613,126 @@ def planks():
 
 
 def meadow():
-    """Autumn turf underfoot: short blades, worn patches and a few fallen leaves."""
+    """Turf underfoot, the same the year round: short blades and worn, drier patches. What the season drops or
+    grows on it (leaves, tufts, flowers) lies on top and is dated."""
     n = 512
     blades = noise(n, 191, 1.2, (5.0, 1.0))
     fine = noise(n, 192, 0.6)
     patch = noise(n, 193, 2.6)
-    dry = np.clip((noise(n, 194, 2.2) - 0.45) * 2.6, 0, 1)[..., None]
-    alb = np.array([0.27, 0.30, 0.11]) * (1 - dry) + np.array([0.46, 0.37, 0.15]) * dry
-    alb = alb * ((0.7 + 0.6 * blades) * (0.85 + 0.3 * fine) * (0.85 + 0.3 * patch))[..., None]
-    img = _img(alb)
+    dry = np.clip((noise(n, 194, 2.2) - 0.58) * 2.4, 0, 1)[..., None]
+    alb = np.array([0.23, 0.29, 0.11]) * (1 - dry) + np.array([0.34, 0.33, 0.15]) * dry
+    alb = alb * ((0.7 + 0.6 * blades) * (0.85 + 0.3 * fine) * (0.88 + 0.24 * patch))[..., None]
+    emit("meadow", alb, blades * 0.3 + fine * 0.2, depth=3.0)
+
+
+def litter():
+    """Fallen leaves, lying thick in places: a cutout laid over turf and earth in autumn."""
+    n = 512
+    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     rng = rng_for(195)
-    for _ in range(170):
-        x, y = rng.uniform(8, n - 8), rng.uniform(8, n - 8)
-        r, a = rng.uniform(3.5, 7.0), rng.uniform(0, 6.3)
-        col = [(150, 74, 20), (168, 118, 30), (128, 52, 18), (120, 92, 40)][int(rng.integers(4))]
-        d.polygon([(x + r * math.cos(a + k * math.pi / 2) * (1.0 if k % 2 == 0 else 0.5),
-                    y + r * math.sin(a + k * math.pi / 2) * (1.0 if k % 2 == 0 else 0.5)) for k in range(4)], fill=col)
-    emit("meadow", np.asarray(img).astype(float) / 255.0, blades * 0.3 + fine * 0.2, depth=3.0)
+    for _ in range(70):
+        a, rr = rng.uniform(0, 2 * math.pi), rng.uniform(0, 1) ** 1.05
+        x, y = n / 2 + rr * n * 0.45 * math.cos(a), n / 2 + rr * n * 0.45 * math.sin(a)
+        _leaf(d, x, y, rng.uniform(10.0, 17.0), rng.uniform(-3.1, 3.1),
+              LEAF_COLOURS[int(rng.integers(4))], rng.uniform(0.7, 1.0))
+    img = img.resize((256, 256), Image.LANCZOS)
+    _bleed(img, (0.55, 0.25, 0.07)).save(os.path.join(TEX_DIR, "litter_alpha.png"), optimize=True)
+
+
+def tufts():
+    """Spring ground cover for crossed cards: a clump of grass blades with daisies, buttercups and speedwell.
+    The left half carries flowers, the right half is grass alone."""
+    w, h = 1024, 512
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    rng = rng_for(196)
+    for half in (0, 1):
+        for _ in range(95):
+            x = half * 512 + 256 + rng.normal(0, 90)
+            x = min(max(x, half * 512 + 40), half * 512 + 472)
+            top = rng.uniform(90, 400)
+            lean = rng.uniform(-70, 70)
+            tip = min(max(x + lean, half * 512 + 8), half * 512 + 504)
+            g = int(rng.uniform(100, 180))
+            d.polygon([(x - 11, h), (x + 11, h), (tip, top)], fill=(int(g * 0.46), int(g * 0.76), int(g * 0.22), 255))
+    for k in range(24):
+        x, y = rng.uniform(60, 450), rng.uniform(100, 330)
+        col = [(250, 248, 235), (250, 248, 235), (245, 200, 30), (110, 130, 230)][k % 4]
+        d.line([(x, h - 60), (x, y)], fill=(70, 120, 30, 255), width=8)
+        r = rng.uniform(17, 27)
+        for p in range(6):
+            a = 2 * math.pi * p / 6
+            d.ellipse([x + r * 0.7 * math.cos(a) - r * 0.55, y + r * 0.7 * math.sin(a) - r * 0.55,
+                       x + r * 0.7 * math.cos(a) + r * 0.55, y + r * 0.7 * math.sin(a) + r * 0.55], fill=col + (255,))
+        d.ellipse([x - r * 0.45, y - r * 0.45, x + r * 0.45, y + r * 0.45], fill=(235, 170, 20, 255))
+    img = img.resize((256, 128), Image.LANCZOS)
+    _bleed(img, (0.22, 0.38, 0.08)).save(os.path.join(TEX_DIR, "tuft_alpha.png"), optimize=True)
+
+
+def signs():
+    """Painted shop and way signs, four to the sheet: a ferry boat, a loaf, a boot and a tankard, each flat
+    bright shapes that read from across a street."""
+    n = 1024
+    img = Image.new("RGB", (n, n), (226, 210, 170))
+    d = ImageDraw.Draw(img)
+
+    def cell(i):
+        return (i % 2) * 512, (i // 2) * 512
+
+    def P_(o, pts):
+        return [(o[0] + x, o[1] + y) for x, y in pts]
+
+    grounds = [(226, 210, 170), (120, 36, 28), (38, 66, 52), (36, 48, 82)]
+    for i, col in enumerate(grounds):
+        x, y = cell(i)
+        d.rectangle([x, y, x + 511, y + 511], fill=col)
+        d.rectangle([x + 18, y + 18, x + 493, y + 493], outline=(196, 150, 60), width=16)
+    o = cell(0)  # the ferry: a boat with its ferryman poling, on three waves
+    dark, wood = (60, 34, 20), (140, 80, 36)
+    d.polygon(P_(o, [(52, 290), (460, 290), (400, 372), (120, 372)]), fill=wood, outline=dark, width=12)
+    d.line(P_(o, [(62, 290), (450, 290)]), fill=dark, width=18)
+    d.ellipse([o[0] + 214, o[1] + 92, o[0] + 276, o[1] + 154], fill=dark)
+    d.polygon(P_(o, [(208, 286), (222, 160), (272, 160), (296, 286)]), fill=(150, 44, 30))
+    d.line(P_(o, [(350, 70), (196, 346)]), fill=dark, width=18)
+    d.line(P_(o, [(250, 190), (318, 140)]), fill=(150, 44, 30), width=26)
+    for k, yy in enumerate((398, 430, 462)):
+        pts = [(46 + 20 * j + 10 * k, yy + 13 * math.sin(j * 1.25)) for j in range(21)]
+        d.line(P_(o, pts), fill=(36, 74, 130), width=15, joint="curve")
+    o = cell(1)  # a loaf
+    d.ellipse([o[0] + 80, o[1] + 150, o[0] + 432, o[1] + 380], fill=(214, 160, 76), outline=(70, 36, 16), width=14)
+    for k in range(3):
+        x = 170 + 80 * k
+        d.line(P_(o, [(x, 190), (x - 34, 300)]), fill=(120, 70, 30), width=22)
+    o = cell(2)  # a boot
+    d.polygon(P_(o, [(170, 80), (300, 80), (290, 280), (420, 330), (430, 400), (170, 400)]), fill=(196, 140, 70),
+              outline=(30, 20, 12), width=14)
+    d.rectangle([o[0] + 164, o[1] + 390, o[0] + 438, o[1] + 430], fill=(30, 20, 12))
+    o = cell(3)  # a tankard
+    d.ellipse([o[0] + 296, o[1] + 190, o[0] + 420, o[1] + 340], outline=(214, 196, 150), width=34)
+    d.rectangle([o[0] + 130, o[1] + 150, o[0] + 334, o[1] + 420], fill=(176, 180, 190), outline=(20, 20, 30), width=14)
+    for cx in (156, 212, 268, 316):
+        d.ellipse([o[0] + cx - 44, o[1] + 96, o[0] + cx + 44, o[1] + 184], fill=(245, 240, 222))
+    img = img.resize((512, 512), Image.LANCZOS)
+    img.save(os.path.join(TEX_DIR, "signs_albedo.jpg"), quality=86, optimize=True)
+
+
+def smoke():
+    """A wisp: a ragged column, thin and dense at the foot, broad and full of holes above."""
+    n = 512
+    yy, xx = np.mgrid[0:n, 0:n] / (n - 1.0)
+    up = 1.0 - yy
+    wander = (noise(n, 197, 2.6) - 0.5) * 0.35
+    half = 0.08 + 0.34 * up
+    core = 1.0 - np.abs(xx - 0.5 - wander - 0.08 * np.sin(up * 7.0)) / half
+    puff = noise(n, 198, 2.0)
+    wisp = noise(n, 199, 1.1)
+    alpha = np.clip((core * 0.75 + (puff - 0.5) * 1.3 + (wisp - 0.5) * 0.9 - 0.12 - 0.42 * up) * 7.0, 0, 1)
+    alpha[:4] = 0.0
+    shade = 0.80 + 0.2 * puff
+    alb = np.stack([shade * 0.95, shade * 0.95, shade], -1)
+    img = _img(np.concatenate([alb, alpha[..., None]], -1))
+    img.resize((128, 256), Image.LANCZOS).save(os.path.join(TEX_DIR, "smoke_alpha.png"), optimize=True)
 
 
 def oak():
@@ -746,6 +862,10 @@ def build_all():
     foliage()
     planks()
     meadow()
+    litter()
+    tufts()
+    signs()
+    smoke()
     oak()
     thatch()
     dirt()

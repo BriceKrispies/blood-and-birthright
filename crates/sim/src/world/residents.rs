@@ -527,7 +527,7 @@ fn mortality(w: &mut World, year: i32) {
                 continue;
             }
             w.holder.remove(&object);
-            w.record_in(place, EventKind::ItemLost { item: object }, &[], &[], &[]);
+            w.record_in(place, EventKind::ItemLost { item: object }, &[], &[], &[player]);
         }
     }
 }
@@ -680,6 +680,63 @@ fn reaction(w: &World, h: &Household, holding: PlaceId, trigger: Trigger) -> i32
     }
 }
 
+/// A wedding into the house binds the other household to it and warms their neighbours.
+pub(crate) fn react_wedding(w: &mut World, spouse: PersonId, cause: EventId) {
+    let (house, holding) = {
+        let p = &w.people[&spouse];
+        (p.house, p.home.place())
+    };
+    let near: Vec<u32> = w
+        .residents()
+        .filter(|(_, p)| p.alive && p.home.place() == holding)
+        .map(|(_, p)| p.house)
+        .collect();
+    for h in std::collections::BTreeSet::from_iter(near) {
+        if let Some(h) = w.households.get_mut(&h) {
+            h.mood = (h.mood + 8).min(100);
+        }
+    }
+    if let Some(h) = w.households.get_mut(&house) {
+        h.mood = (h.mood + 30).min(100);
+        h.belief = Belief::ValesKeepFaith;
+    }
+    w.record_in(
+        holding,
+        EventKind::TownMood {
+            holding,
+            delta: 8,
+            why: "the wedding".into(),
+        },
+        &[],
+        &[cause],
+        &[],
+    );
+    spread(w, cause);
+}
+
+/// The grown people of the valley hear of what touches them all: at once where it happened, elsewhere as fast as
+/// a rider goes.
+fn spread(w: &mut World, event: EventId) {
+    let from = w.history[event.0 as usize].place;
+    let year = w.now.year();
+    let folk: Vec<(PersonId, PlaceId)> = w
+        .residents()
+        .filter(|(_, p)| p.alive && year - p.born >= GROWN)
+        .map(|(&id, p)| (id, p.home.place()))
+        .collect();
+    for (to, home) in folk {
+        if home == from {
+            w.learn(to, event);
+        } else {
+            let at = w.now.plus_minutes(crate::geo::news_minutes(from, home));
+            w.schedule_at(at, super::schedule::Happening::News { event, to });
+        }
+    }
+}
+
+/// The age from which people have opinions about bridges.
+const GROWN: i32 = 14;
+
 /// Every household takes the news by its own need and belief; each holding's shift is recorded.
 pub(crate) fn react_town(w: &mut World, trigger: Trigger, cause: EventId) {
     let mut shift: BTreeMap<PlaceId, (i32, i32)> = BTreeMap::new();
@@ -726,6 +783,7 @@ pub(crate) fn react_town(w: &mut World, trigger: Trigger, cause: EventId) {
             );
         }
     }
+    spread(w, cause);
 }
 
 impl World {
@@ -750,28 +808,132 @@ impl World {
         else {
             return String::new();
         };
+        // The young talk of their own affairs.
+        let born = self.people[&who].born;
+        let age = self.now.year() - born;
+        if age < 5 {
+            return "Up!".into();
+        }
+        if age < GROWN {
+            let lines = [
+                "I counted nine herons. Nobody believes me.",
+                "I'm to carry this and not run.",
+                "Mam says bow to the blue coat. Is this it?",
+                "When I'm big I'll work the pole.",
+            ];
+            return lines[who.0 as usize % lines.len()].into();
+        }
+        let hungry = self.knows(who, |k| matches!(k, EventKind::Famine { .. }));
         let tolls = self.tolls_active && self.knows(who, |k| matches!(k, EventKind::TollsEnacted { .. }));
         let elected = self.knows(who, |k| {
             matches!(k, EventKind::CouncilResult { elected: Some(_), .. })
         });
-        let line = match (h.need, self.warden) {
-            (Need::Road, _) if tolls => "A penny out, a penny back. I have stopped taking the small loads.",
-            (Need::Bread, _) if tolls => "Bread's up again. They say it is the bridge.",
-            (Need::Work, _) if tolls => "Tolls mean repairs, and repairs mean me. I'll not grumble loudly.",
-            (_, Some(person::ROLF)) if elected => "New Warden. Same mud.",
-            (_, Some(person::EDRIC)) if elected && h.mood >= 0 => {
-                "The young lord has it. His father would be pleased."
-            }
-            (_, Some(person::EDRIC)) if elected => "So it stays with the Vales. Naturally.",
+        let year = self.now.year();
+        // The day a lord is buried nobody talks of tolls to his son.
+        let mourning = self.player == person::HUGH_VALE
+            && self.now < super::succession::Milestone::EdricDies.time().plus_days(40);
+        // Neighbours do not say the same thing: each takes the next in turn.
+        let here = self.locate(who);
+        let turn = self
+            .people
+            .range(PersonId(person::FIRST_RESIDENT)..who)
+            .filter(|(id, p)| p.alive && year - p.born >= GROWN && self.locate(**id) == here)
+            .count();
+        if mourning && turn % 2 == 0 {
+            const SORRY: [&str; 6] = [
+                "Sorry for your father, my lord. He knew my name.",
+                "We rang the bell for him. All of it, not the short way.",
+                "He stopped here once and held my horse. A lord. Held my horse.",
+                "You've his walk. It gave me a turn, just now.",
+                "My wife sent bread up to the Keep. It's not much. It was what there was.",
+                "I never agreed with him. I'd have liked to go on not agreeing.",
+            ];
+            return SORRY[turn / 2 % SORRY.len()].into();
+        }
+        let said: &[&str] = match (h.need, self.warden) {
+            (Need::Road, _) if tolls => &[
+                "A penny out, a penny back. I have stopped taking the small loads.",
+                "I load heavier now. The mule has views on it.",
+                "I sat a day at that barrier behind a cheese cart. A day.",
+            ],
+            (Need::Bread, _) if tolls => &[
+                "Bread's up again. They say it is the bridge.",
+                "Same penny, smaller loaf. The baker says to ask the bridge.",
+                "I buy yesterday's now. It's only bread that's thought about things.",
+            ],
+            (Need::Work, _) if tolls => &[
+                "Tolls mean repairs, and repairs mean me. I'll not grumble loudly.",
+                "They want four men for the piers. I've told them I'm two of them.",
+                "Say what you like about tolls. I've new boots.",
+            ],
+            (_, Some(person::ROLF)) if elected => &[
+                "New Warden. Same mud.",
+                "Lord Rolf rode through. He counted the chimneys.",
+                "They say he's hard. The last soft one was before my time.",
+                "I doffed to him. He looked at the hat, not at me.",
+                "It'll be levies. It's always levies, with the Marches.",
+            ],
+            (_, Some(person::EDRIC)) if elected && h.mood >= 0 && year < 1466 => &[
+                "The young lord has it. His father would be pleased.",
+                "Four to three, I heard. My wife says that's a lot. I say it's one.",
+                "He walks about, this one. I've seen the mud on him.",
+                "We had a drink on it. Then we had one on the harvest.",
+                "Warden, is it? He bought a pie off me on Tuesday, same as ever.",
+            ],
+            (_, Some(person::EDRIC)) if elected && h.mood >= 0 => &[
+                "He's kept the chair warm. Warmer than most.",
+                "I've known worse. I've known them by name.",
+                "He asks after my knee. It's been the same knee for years, but he asks.",
+                "My girl's never known another Warden. Thinks they come with the town.",
+            ],
+            (_, Some(person::EDRIC)) if elected => &[
+                "So it stays with the Vales. Naturally.",
+                "Elected, they call it. Funny how it finds the same house.",
+                "He's Warden when there's a feast. When there's a hole in the road he's a lord.",
+                "I'll believe in him when the roof's mended.",
+            ],
             _ => match h.belief {
-                Belief::ValesKeepFaith => "The Vales have never let us starve. Not yet.",
-                Belief::FreeRoads => "God made rivers. Who said a man should pay to cross one?",
-                Belief::AldrenWasHonest => {
-                    "I saw old Aldren up to his knees in the flood, shouting at masons."
-                }
-                Belief::GreatOnesTake => "Vale or Rolf, somebody's hand is in the box.",
+                Belief::ValesKeepFaith if hungry => &[
+                    "It was a thin winter, and they saw it was. I'll say no more than that.",
+                    "We ate the seed oats. You don't forget the taste of next year.",
+                    "They came down themselves with the cart. Late. But they came.",
+                ],
+                Belief::ValesKeepFaith => &[
+                    "The Vales have never let us starve. Not yet.",
+                    "My mother worked for that house. She'd have worked for them for nothing. Don't tell them.",
+                    "If a Vale says Tuesday, it's Tuesday. Wednesday at the outside.",
+                    "They know which gate sticks. That's how you tell a good lord.",
+                    "I'd sooner owe a Vale than be owed by a Holt.",
+                ],
+                Belief::FreeRoads => &[
+                    "God made rivers. Who said a man should pay to cross one?",
+                    "I was born that side and wed this side. That's two tolls for one life.",
+                    "A bridge is only a road that's holding its breath.",
+                    "My father swam it to spite them. He had a cough ever after.",
+                    "Put a gate on a thing and somebody'll stand by it with his hand out.",
+                ],
+                Belief::AldrenWasHonest if 1460 - born < GROWN => &[
+                    "My father saw old Aldren up to his knees in the flood, shouting at masons.",
+                    "They say the old lord paid his debts before breakfast. I wasn't born, but they say it.",
+                    "Gran keeps a nail from the old bridge. Says Lord Aldren gave it her himself.",
+                ],
+                Belief::AldrenWasHonest => &[
+                    "I saw old Aldren up to his knees in the flood, shouting at masons.",
+                    "Lord Aldren owed me for a gate once. He walked down with it. Walked.",
+                    "He'd a temper, the old lord. Never turned it on anyone smaller.",
+                    "They'll say things now he can't answer. They always wait for that.",
+                    "I carried his coffin, back left. He was lighter than you'd think.",
+                ],
+                Belief::GreatOnesTake => &[
+                    "Vale or Rolf, somebody's hand is in the box.",
+                    "I've noticed it's never the great ones who are asked to wait.",
+                    "They mend the road up to their own gate. Have a look. It stops there.",
+                    "My lord says this, my lord says that. My lord's never carried a hod.",
+                    "Count your fingers after you shake on it. Any colour of coat.",
+                ],
             },
         };
+        let line = said[turn % said.len()];
         line.into()
     }
 }

@@ -6,22 +6,26 @@ here, with the reason). Record facts, never estimates of duration.
 
 ## Now
 
-- **State:** all six scenes, the whole cast, the interface and the campaign are in the game. In a desktop window the
-  letter was followed to the ferryman and his book, and one succession vote was played to a defeat. On an emulated phone
-  the opening, its conversation and the council chamber were played by touch. After the vote the desktop game was played to the first
-  decisions of winter in opposition; the years after that only by scripted tests.
-- **Known failing tests:** none at the last full run (`bb-game` 47, `bb-sim` 36).
-- **Launch command:** desktop `cargo run -p bb-game`; phone `scripts/build-web.sh`, then serve `dist/web`.
-- **Evidence:** scripted desktop key presses with screenshots, kept outside git. No playthrough of a whole campaign on screen yet.
-- **Blockers:** the network allows no texture, sound or image library (see Environment).
+- **State:** the whole campaign is in the game. Played by hand in a desktop window: the lost-vote route from the vote to
+  Hugh's inheritance in 1476 and Holt's claim, on several builds; and the winning route from the letter to December 1462
+  as Warden (elected 4 to 3). On an emulated phone: the opening and the council as far as the first challenge.
+- **Owner's verdict:** the people look awful, the beards worst. This is the first priority: a harsh critic who may
+  change things is rebuilding beards, hair, skin, faces and hands against Crusader Kings 3 pictures (study only, never
+  committed). Branch `people-ck3`.
+- **Quality control:** four read-only testers play or read the whole game for contradictions, missing subtleties and
+  things that do not belong. Their reports are open until answered here.
+- **Known failing tests:** none at the last full run (`bb-game` 54, every `bb-sim` suite, `bb-bot` 16).
+- **Launch command:** desktop `cargo run --release -p bb-game`; phone `scripts/build-web.sh`, then serve `dist/web`.
+- **Evidence:** window pictures and saves, kept outside git.
 
 ## Next task
 
-1. Answer the first critics: art director, and first player with agency and continuity.
-2. Play on in a window: winter's decisions, the years between, Hugh, an ending; then the same as Warden.
-3. The bot's opening on both builds, then the four required runs.
-4. Distinct faces, grown Hugh, cloth and the herald's lion.
-5. A second critique cycle, then packages from the final source and the clean-install check.
+1. Merge the people, then look at every head and both hands in the game itself.
+2. Answer the testers' findings. Merge `voices`: electors who speak their vote, reactions to papers and offices, and the
+   toll choice as a scene at the booth.
+3. Play in a window: Hugh's witnesses, seal and endings; the Warden years; the vote on the phone.
+4. The bot's investigation, bargain and family runs, and defeat by touch.
+5. A second critique cycle with fresh critics, then packages from the final source and the clean-install check.
 
 ## Environment
 
@@ -32,8 +36,8 @@ here, with the reason). Record facts, never estimates of duration.
   frame time measured here says anything about a real phone or desktop.
 - Chromium 159 with touch emulation. WebGPU and WebGL2 both work in it through SwiftShader, also software. WebGPU
   canvases stay blank unless `--use-vulkan=swiftshader --use-angle=vulkan` accompany the WebGPU flags.
-- Reachable: crates.io, PyPI, npm, Ubuntu packages, GitHub. Refused by the network policy: Poly Haven, ambientCG,
-  OpenGameArt, Freesound, Wikimedia Commons, archive.org.
+- Reachable: crates.io, PyPI, npm, Ubuntu packages, GitHub and, since the owner allowed them, Poly Haven, ambientCG and
+  the sites with Crusader Kings 3 pictures. Refused: OpenGameArt, Freesound, Wikimedia Commons, archive.org.
 
 ## Requirements
 
@@ -44,9 +48,9 @@ here, with the reason). Record facts, never estimates of duration.
 | 4 | Five locations, interiors, roads, ferry | in progress | all six scenes visited in play in a desktop window; council chamber and Heron Bridge also by touch in emulated phone Chromium; doors, mill sails and a ferry that carries the player are tested by `moving.rs` on the real scene file, not yet ridden in a window |
 | 4 | Toll investigation with four pieces of evidence | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test; in a desktop window the letter was followed to the ferryman and his book obtained; the other three pieces not yet found in a window |
 | 4 | Routes: Beran, Maud, Agnes, losing or declining | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window |
-| 4 | Live council and vote, including absence | in progress | headless tests in `crates/sim/tests`; played by keyboard in a desktop window from the first word to a lost vote and the talk after it, with the councillors seated and the camera on each voter; not yet played on the phone |
-| 4 | Winter as Warden and in opposition | in progress | headless tests in `crates/sim/tests`; as opposition reached in a desktop window after a lost vote: the talk with Ysabel, the passage to December, snow at Goldacre and the levy's three answers read but none chosen; as Warden only by scripted test |
-| 4 | Years between, Edric's death, play as Hugh | in progress | headless tests in `crates/sim/tests`; played through the interface by scripted test, without a window; the later Heron Bridge and Crownmarket drawn with `examples/stage.rs`, not yet seen in play |
+| 4 | Live council and vote, including absence | in progress | headless tests in `crates/sim/tests`; played in a desktop window to a lost vote and to a win, 4 to 3; on the emulated phone as far as the first challenge |
+| 4 | Winter as Warden and in opposition | in progress | headless tests; opposition played through in a window; as Warden the bridge settled in a window, the other two matters not yet |
+| 4 | Years between, Edric's death, play as Hugh | in progress | headless tests; played in a window from 1463 to Hugh's inheritance and Holt's claim; the new death scene, witnesses and seal only drawn by a script |
 | 4 | Three or more endings with causes from the run | in progress | headless tests in `crates/sim/tests`; six endings; ending book drawn and inspected |
 | 5 | Simulation, about 200 residents, economy | tested | headless tests in `crates/sim/tests`; economy balance untuned |
 | 5 | Knowledge, promises, event history | tested | headless tests in `crates/sim/tests` |
@@ -58,11 +62,11 @@ here, with the reason). Record facts, never estimates of duration.
 | 7 | Research, asset licences, Blender pipeline | in progress | `docs/ASSETS.md` |
 | 7 | Principal cast, resemblance, portraits | in progress | everyone in the story has their own model and a portrait made from it; faces of the women too alike, grown Hugh too like Edric, the herald's lion smeared |
 | 7 | Audio | in progress | 36 generated sounds, checked only by measurement; nobody has listened to them; not run in a browser |
-| 9 | External bot and isolated session | in progress | works against its own test page only; fails to read some desktop buttons |
+| 9 | External bot and isolated session | in progress | plays the real game; opening passed on desktop and on an emulated phone by touch; its programs are cleaned up even when it is killed |
 | 9 | Run: Investigation (touch) | not started | |
 | 9 | Run: Bargain | not started | |
 | 9 | Run: Family | not started | |
-| 9 | Run: Defeat | not started | |
+| 9 | Run: Defeat | in progress | one full run on the real desktop game (960x540, seed 1), passed by `bb-bot grade`; not by touch |
 | 9 | Additional tests | not started | |
 | 10 | Two or more full critique cycles | in progress | round one received from the art director and the first player: `docs/reviews/`; fixes under way, no reassessment yet |
 | 11 | Packages, clean-install check, handoff | in progress | `scripts/package.sh`; the Linux package unpacked with an empty home folder starts a new game (llvmpipe); the Windows package builds and has not been run; both must be rebuilt from the final source |
