@@ -274,6 +274,11 @@ impl Shooter<'_> {
         self.press("pause-save");
         self.press("slot-0");
         self.shot("14-pause");
+        self.press("pause-save");
+        self.press("slot-0");
+        self.shot("14a-confirm");
+        self.press("confirm-no");
+        self.press("leave");
         self.press("pause-settings");
         self.shot("14b-settings");
         self.press("settings-back");

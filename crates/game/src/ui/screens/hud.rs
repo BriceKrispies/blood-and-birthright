@@ -95,7 +95,13 @@ pub fn draw(cx: &mut Cx<'_>) {
     // A narrow panel over the street has the card's place.
     let aside = matches!(
         cx.top(),
-        Screen::Errands | Screen::Travel | Screen::Wait | Screen::People | Screen::Confirm
+        Screen::Errands
+            | Screen::Travel
+            | Screen::Wait
+            | Screen::People
+            | Screen::Confirm
+            | Screen::News
+            | Screen::Heir
     );
     if let Some(card) = card.filter(|_| !aside) {
         interaction_card(cx, safe, phone, card, above);
