@@ -20,7 +20,7 @@ pub const VOTES_NEEDED: usize = 4;
 /// The sitting may adjourn this many times before the seat is left vacant.
 const MAX_ATTEMPTS: u8 = 2;
 /// The order in which names are called.
-const ROLL: [PersonId; 7] = [
+pub const ROLL: [PersonId; 7] = [
     person::ROLF,
     person::AGNES,
     person::BERAN,

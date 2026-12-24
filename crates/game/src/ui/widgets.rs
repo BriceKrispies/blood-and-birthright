@@ -44,6 +44,7 @@ pub struct Cx<'a> {
     pub position: Option<Vec2>,
     pub plan: &'a super::plan::Plan,
     pub near_prop: Option<bb_sim::ItemId>,
+    pub travelling: Option<bb_sim::Spot>,
     pub person_at: Option<[Vec2; 2]>,
 }
 

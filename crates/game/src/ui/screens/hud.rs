@@ -11,9 +11,9 @@ use super::super::widgets::{Btn, Cx, Icon};
 use super::super::{Layout, Screen, Tap};
 use super::common::{self, known};
 use super::kit;
-use super::words;
-use bb_sim::Stance;
+use super::{satchel, words};
 use bb_sim::world::council::VOTES_NEEDED;
+use bb_sim::{Spot, Stance};
 use glam::Vec2;
 use std::f32::consts::{PI, TAU};
 
@@ -47,6 +47,10 @@ fn east_north(d: Vec2) -> Vec2 {
 pub fn draw(cx: &mut Cx<'_>) {
     let phone = cx.layout == Layout::Phone;
     let safe = common::safe_rect(cx);
+
+    if let Some(to) = cx.travelling {
+        return journey(cx, safe, to);
+    }
 
     // Identity and resources, top left.
     let id_right = common::identity(cx, safe.min + Vec2::new(8.0, 6.0), phone);
@@ -92,6 +96,44 @@ pub fn draw(cx: &mut Cx<'_>) {
         interaction_card(cx, safe, phone, card, above);
     }
     shortcuts(cx, safe, phone);
+}
+
+/// Between places: where the player is bound and how long the way is, alone in the middle of the dark.
+fn journey(cx: &mut Cx<'_>, safe: Rect, to: Spot) {
+    let from = cx.sel.came_from.filter(|from| *from != to);
+    let abroad = from.is_none_or(|f| f.place() != to.place());
+    let head = if abroad {
+        format!("On the road to {}", data::place_name(to.place()))
+    } else {
+        format!("To {}", to.name())
+    };
+    let w = safe.w().min(640.0) - 24.0;
+    let size = cx.t(30.0);
+    let at = Rect::new(
+        safe.center().x - w * 0.5,
+        safe.center().y - size * 1.4,
+        w,
+        size * 1.4,
+    );
+    let st = TextStyle::new(size, Face::Medium, theme::IVORY).align(Align::Center);
+    cx.label(at, &head, st);
+    ornament::divider(
+        cx.list,
+        at.min.x + w * 0.25,
+        at.max.x - w * 0.25,
+        at.max.y + 8.0,
+        theme::GOLD,
+    );
+    let Some(from) = from else { return };
+    let minutes = bb_sim::geo::travel_minutes(from, to);
+    let how = match minutes {
+        60 => "an hour's ride".to_string(),
+        m if abroad && m % 60 == 0 => format!("{} hours' ride", m / 60),
+        m if abroad => format!("{m} minutes' ride"),
+        m => format!("a walk of {}", kit::span(m)),
+    };
+    let st = TextStyle::new(cx.t(20.0), Face::Italic, theme::GOLD_LIGHT).align(Align::Center);
+    cx.label(Rect::new(at.min.x, at.max.y + 18.0, w, size), &how, st);
 }
 
 /// A line with the bearings and the landmarks, turning with the player, and the place name beneath.
@@ -393,7 +435,7 @@ fn shortcuts_room(cx: &Cx<'_>, safe: Rect, phone: bool) -> (f32, f32) {
     } else {
         let w = cx.t(178.0).min(178.0);
         let tall = 4.0 * (cx.t(44.0).max(48.0) + 5.0) + 12.0;
-        (safe.max.x - w - 14.0, safe.max.y - tall)
+        (safe.max.x - w - 14.0, safe.max.y - tall - 4.0)
     }
 }
 
@@ -422,10 +464,12 @@ fn shortcuts(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
             let x = safe.max.x - n * w - (n - 1.0) * gap - 10.0 + i as f32 * (w + gap);
             Rect::new(x, safe.max.y - h - 10.0, w, h)
         } else {
-            let y = safe.max.y - (n - i as f32) * (h + gap) - 8.0;
+            let y = safe.max.y - (n - i as f32) * (h + gap) - 12.0;
             Rect::new(safe.max.x - w - 10.0, y, w, h)
         };
         let (x, y) = (r.min.x, r.min.y);
+        // A letter still sealed waits in the Journal.
+        let sealed = screen == Screen::Journal && satchel::unread(cx.world);
         let tap = Tap::Push(screen);
         if cx.keys() {
             cx.plate(r);
@@ -444,6 +488,10 @@ fn shortcuts(cx: &mut Cx<'_>, safe: Rect, phone: bool) {
             let b = Btn::tap(tap);
             let b = if icon == Icon::Heron { b } else { b.icon(icon) };
             cx.button(key, r, label, b);
+        }
+        if sealed {
+            let at = Vec2::new(r.max.x - 10.0, r.min.y + 8.0);
+            ornament::wax_seal(cx.list, at, 10.0, theme::SEAL_RED, ornament::Sym::Heron);
         }
     }
 }

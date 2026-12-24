@@ -36,7 +36,19 @@ struct Shooter<'a> {
 impl Shooter<'_> {
     fn viewport(&self) -> Viewport {
         let (_, w, h, p) = self.size;
-        Viewport::new((w as f32 * p) as u32, (h as f32 * p) as u32, p)
+        let mut vp = Viewport::new((w as f32 * p) as u32, (h as f32 * p) as u32, p);
+        // The plain phone is one with a notch.
+        if self.size.0 == "phone" {
+            (vp.safe.left, vp.safe.right, vp.safe.bottom) = (47.0, 47.0, 21.0);
+        }
+        vp
+    }
+
+    /// Time passing with nothing pressed.
+    fn linger(&mut self) {
+        for _ in 0..60 {
+            self.frame(Vec::new());
+        }
     }
 
     fn frame(&mut self, pointers: Vec<PointerEvent>) -> bb_game::ui::draw::DrawList {
@@ -262,6 +274,12 @@ impl Shooter<'_> {
         self.press("pause-save");
         self.press("slot-0");
         self.shot("14-pause");
+        self.press("pause-settings");
+        self.shot("14b-settings");
+        self.press("settings-back");
+        self.press("pause-controls");
+        self.shot("14c-controls");
+        self.press("controls-back");
         self.press("pause-load");
         self.shot("15-load");
         self.press("leave");
@@ -295,11 +313,17 @@ impl Shooter<'_> {
             });
         }
         self.shot("21-sitting-voting");
+        self.linger();
+        self.shot("21b-sitting-sealed");
+        self.press(&format!("seat-{}", bb_sim::ids::person::AGNES.0));
+        self.shot("21c-sitting-about");
+        self.press("seat-back");
         while self.game.world.session.is_some() {
             self.act(Action::Council {
                 step: CouncilMove::Call,
             });
         }
+        self.linger();
         self.shot("22-sitting-result");
         self.press("rise");
         self.skip(Action::AdvanceTo {
@@ -391,6 +415,10 @@ impl Shooter<'_> {
         // Walking from one spot to another names it.
         self.game.world.player_spot = Spot::Archive;
         self.shot("44-entered");
+        // In the dark between places.
+        self.ui.travelling = Some(Spot::Village);
+        self.shot("53-on-the-road");
+        self.ui.travelling = None;
         // Rents as a holding's own entries, once winter has begun.
         self.game.world.advance(75 * 24 * 60);
         self.ui = Ui::new();
@@ -464,6 +492,7 @@ async fn run(out: &str, background: Option<&image::RgbaImage>) {
         (("phone", 844, 390, 2.0), 1.0),
         (("phone13", 844, 390, 2.0), 1.3),
         (("720p", 1280, 720, 1.0), 1.0),
+        (("4x3", 960, 720, 1.0667), 1.0),
     ] {
         let mut shooter = Shooter {
             device: &device,
